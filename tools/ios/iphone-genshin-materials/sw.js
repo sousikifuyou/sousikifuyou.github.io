@@ -2,7 +2,11 @@
  *
  * 画像配信サーバー（Project Amber / Enka.Network）のアイコンだけを対象に、
  * 一度読み込んだ画像をブラウザの Cache Storage に保存し、次回からは通信せずに表示する。
- * アプリ本体（HTML）やデータ（genshin-data.json）は対象外（常に最新を読み込むため）。
+ * データ（genshin-data.json）は対象外（アプリが毎回サーバーに確認して読み込む）。
+ *
+ * アプリ本体（HTML）は保存しない。代わりにページを開くたびにサーバーへ確認して最新版を返す
+ * （Safari は再起動時のタブ復元で、保存済みの古いページをサーバーに確認せず表示することがあるため）。
+ * 通信できないときは通常どおりブラウザに保存されたページを使う。
  *
  * 保存する／しないはアプリの「画像を保存」設定に従う。サービスワーカーは localStorage を読めないため、
  * アプリが Cache Storage の "icon-settings" に設定値（on/off）を書き、ここで読む。
@@ -52,14 +56,26 @@ async function shrink(res, url) {
   } catch { return res; }
 }
 
+const SW_VERSION = "2";   // この値やファイル内容が変わると、ブラウザが新しいサービスワーカーに入れ替える
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+// ページ本体（HTML）の読み込み：サーバーに確認して最新版を返す（未変更なら 304 で本文は送られない）
+async function freshPage(req) {
+  try {
+    const res = await fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
+    if (res.ok && !res.redirected) return res;
+  } catch {}
+  return fetch(req);   // 通信できない等 → 通常の読み込み（ブラウザに保存されたページ）
+}
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   let url;
   try { url = new URL(req.url); } catch { return; }
+  if (req.mode === "navigate" && url.origin === self.location.origin) { e.respondWith(freshPage(req)); return; }
   if (!ICON_HOSTS.includes(url.hostname)) return;
 
   e.respondWith((async () => {
