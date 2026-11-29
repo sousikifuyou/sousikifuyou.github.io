@@ -232,21 +232,33 @@ def build(raw, source_version):
 
     characters.sort(key=lambda c: (str(c["version"]) or "0", c["key"]))
 
-    # ---- 武器（★4以上）→ 武器突破素材シリーズ ----
+    # ---- 武器（★3以上）→ 武器突破素材シリーズ・精鋭素材・敵素材 ----
+    weapon_ver = versions.get("weapons", {})
     weapons = []
     for key, w in ja["weapons"].items():
-        if (w.get("rarity") or 0) < 4:
+        if (w.get("rarity") or 0) < 3:
             continue
-        items = collect((w.get("costs") or {}).values())
+        costs = w.get("costs") or {}
+        items = collect(costs.values())
         sk = next((weapon_id2key[x["id"]] for x in items if x["id"] in weapon_id2key), None)
         if not sk:
             continue
+        # 突破1段階目の並びは [モラ, 武器突破素材, 精鋭素材, 敵素材]。精鋭・敵素材は最低レア（系統の代表名）を使う
+        first = [it for it in (costs.get("ascend1") or []) if it["id"] != 202 and it["id"] not in weapon_id2key]
+        elite = reg(mats.get(first[0]["id"]) or stub(first[0])) if len(first) > 0 else None
+        common = reg(mats.get(first[1]["id"]) or stub(first[1])) if len(first) > 1 else None
+        stat = w.get("mainStatText") or ""
         weapons.append({
             "key": key,
             "name": w["name"],
             "rarity": w.get("rarity"),
             "weapon": WEAPON.get(w.get("weaponType"), ""),
             "series": sk,
+            "elite": elite,
+            "common": common,
+            "substat": f"{stat} {w.get('baseStatText') or ''}".strip() if stat else "",
+            "effect": w.get("effectName") or "",
+            "version": weapon_ver.get(key, ""),
             "icon": (img_weapons.get(key) or {}).get("filename_icon"),
         })
     weapons.sort(key=lambda w: (-w["rarity"], w["key"]))

@@ -10,7 +10,7 @@
   // 同じフォルダの sw.js や genshin-data.json を見つけられない。正しい形の URL に置き換えて開き直す。
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
 </script>
-<title>原神素材_R0.58</title>
+<title>原神素材_R0.59</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
@@ -112,7 +112,7 @@
   .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px;box-shadow:var(--shadow)}
   .card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .card-title{font-size:16px;font-weight:800;margin:0}
-  .tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--surface-2);color:var(--muted)}
+  .tag{white-space:nowrap;font-size:11px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--surface-2);color:var(--muted)}
   .tag.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
   .tag.r5{color:var(--r5);background:color-mix(in srgb,var(--r5) 14%,transparent)}
   .tag.r4{color:var(--r4);background:color-mix(in srgb,var(--r4) 14%,transparent)}
@@ -143,6 +143,18 @@
   /* キャラ画面のカード（押すと素材シートを表示） */
   button.card.char{display:block;width:100%;text-align:left;font-family:inherit;color:inherit;cursor:pointer}
   button.card.char .go{margin-left:auto;font-size:22px;line-height:1;color:var(--muted)}
+  /* 武器 */
+  button.card.wpn{display:block;width:100%;text-align:left;font-family:inherit;color:inherit;cursor:pointer;border-left:4px solid var(--rc,var(--line))}
+  button.card.wpn .go{margin-left:auto;font-size:22px;line-height:1;color:var(--muted)}
+  .rc5{--rc:var(--r5)} .rc4{--rc:var(--r4)} .rc3{--rc:#5b9bd5}
+  .wbox{--s:40px;position:relative;display:inline-grid;place-items:center;flex:0 0 auto;width:var(--s);height:var(--s);border-radius:10px;overflow:hidden;
+    background:linear-gradient(160deg,color-mix(in srgb,var(--rc,var(--muted)) 45%,var(--surface-2)),color-mix(in srgb,var(--rc,var(--muted)) 15%,var(--surface-2)));
+    font-size:calc(var(--s) * .4);font-weight:800;color:var(--text)}
+  .wbox img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .av b,.wbox b{font-weight:inherit}
+  .av:has(img) b,.wbox:has(img) b{visibility:hidden}   /* 画像があるときは頭文字を隠す（透過部分から透けないように） */
+  button.tag.wep{border:0;font-family:inherit;cursor:pointer}
+  button.tag.wep:hover{filter:brightness(1.1)}
   /* キャラの必要素材シート（今日画面の上に重ねて表示） */
   .sheet-back{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-end;justify-content:center;
     --dim:1;background:rgba(5,8,16,0);visibility:hidden;pointer-events:none;
@@ -180,7 +192,7 @@
 
   /* キャラカード */
   .char{border-left:4px solid var(--el,var(--line))}
-  .char .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .char .meta,.wpn .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
   .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px}
   .kv>div:nth-child(odd){color:var(--muted);white-space:nowrap}
 
@@ -259,7 +271,7 @@
   html.pc .card:hover{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
   /* キャラ：カードをグリッド表示 */
   html.pc .search{max-width:520px}
-  html.pc #charList{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start;gap:14px}
+  html.pc #charList,html.pc #weaponList{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start;gap:14px}
   /* 情報：読みやすい幅に */
   html.pc #view-about{max-width:760px}
   /* 表示切替のセグメント（情報画面） */
@@ -318,6 +330,18 @@
       <div id="charList" class="stack"></div>
     </section>
 
+    <!-- 武器 -->
+    <section id="view-weapons" class="view">
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="weaponSearch" type="search" placeholder="武器名で検索（例：霧切）" enterkeyhint="search" />
+      </div>
+      <div class="scroller" id="wTypeChips"></div>
+      <div class="scroller" id="wRarityChips"></div>
+      <div class="scroller" id="wOpenChips"></div>
+      <div id="weaponList" class="stack"></div>
+    </section>
+
     <!-- 設定 -->
     <section id="view-about" class="view">
       <div class="group-label">表示</div>
@@ -374,6 +398,9 @@
     <button class="tab" data-route="characters">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span class="tab-label">キャラ</span>
     </button>
+    <button class="tab" data-route="weapons">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/></svg><span class="tab-label">武器</span>
+    </button>
     <button class="tab" data-route="about">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span class="tab-label">情報</span>
     </button>
@@ -410,7 +437,7 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R0.58";
+const APP_VERSION="R0.59";
 const K={ DATA:"genshin-data-v4", FETCHED_AT:"genshin-data-fetched-at-v4", FROM:"genshin-data-from-v4", LOCAL_OVERRIDES:"local-overrides-v2", THEME:"theme-pref-v1", FOLD:"fold-state-v1", ORDER:"region-order-v1", LAYOUT:"layout-pref-v1", ICONS:"icons-pref-v1", ICON_SAVE:"icon-save-pref-v1" };
 // 旧バージョンのキャッシュを掃除
 // local-overrides-v1 は旧版が同梱の characters.local.json を自動保存したもの（古い天賦本・旧キー名を含む）なので破棄する
@@ -532,7 +559,7 @@ function icFail(img){
   if(window.caches) caches.open(ICON_CACHE).then(c=>c.delete(img.currentSrc||img.src)).catch(()=>{});
   const i=+(img.dataset.i||0)+1;if(i<ICON_HOSTS.length){img.dataset.i=i;img.src=ICON_HOSTS[i]+img.dataset.f+".png";}else img.remove();}
 const imgTag=(f,cls)=>f?`<img class="${cls||""}" src="${ICON_HOSTS[0]}${safe(f)}.png" data-f="${safe(f)}" alt="" loading="lazy" decoding="async" onerror="icFail(this)">`:"";
-const avatar=(c,size)=>iconsOn()?`<span class="av el-${safe(c.element)}" style="--s:${size||24}px" aria-hidden="true">${safe(String(c.name||"?").replace(/^旅人（(.)）$/,"$1").slice(0,1))}${imgTag(c.icon)}</span>`:"";
+const avatar=(c,size)=>iconsOn()?`<span class="av el-${safe(c.element)}" style="--s:${size||24}px" aria-hidden="true"><b>${safe(String(c.name||"?").replace(/^旅人（(.)）$/,"$1").slice(0,1))}</b>${imgTag(c.icon)}</span>`:"";
 const itemIcon=(name)=>{if(!iconsOn())return"";const f=(appData.itemIcons||{})[name];return f?imgTag(f,"ii"):"";};
 const iconOf=(f)=>iconsOn()&&f?imgTag(f,"ii"):"";
 const person=(c)=>`<button type="button" class="person el-${safe(c.element)} ${c.rarity===5?"r5":""} ${iconsOn()?"has-av":""}" data-char="${safe(c.key)}" aria-label="${safe(c.name)}の必要素材を表示">${avatar(c,24)}${safe(c.name)}</button>`;
@@ -542,7 +569,7 @@ const CHEV='<span class="chev">▾</span>';
 
 /* ===== ルーティング ===== */
 let currentRoute="today";
-const TITLES={today:"今日の素材",characters:"キャラ",about:"情報"};
+const TITLES={today:"今日の素材",characters:"キャラ",weapons:"武器",about:"情報"};
 function setRoute(route){
   currentRoute=route;
   document.querySelectorAll(".tab").forEach(a=>a.classList.toggle("active",a.dataset.route===route));
@@ -550,6 +577,7 @@ function setRoute(route){
   $("#title").textContent=TITLES[route];
   if(route==="today") renderToday();
   if(route==="characters") renderCharacters();
+  if(route==="weapons") renderWeapons();
   if(route==="about") renderAbout();
   window.scrollTo({top:0});
   document.querySelector("nav.tabbar")?.classList.remove("compact");
@@ -624,11 +652,11 @@ function renderToday(){
     const wList=$("#todayWeapon"); wList.innerHTML="";
     if(!ws.length) wList.innerHTML='<div class="empty">武器素材データがありません（データ更新を試してください）。</div>';
     for(const s of ws){
-      const weps=(weaponsOf.get(s.key)||[]);
+      const weps=(weaponsOf.get(s.key)||[]).filter(x=>(x.rarity||0)>=4);
       const el=document.createElement("details"); el.className="card";
       el.innerHTML=`<summary class="card-head">${iconOf(s.icon)}<h3 class="card-title">${safe(s.name)}</h3><span class="tag">${safe(s.region)}</span><span class="tag">武器 ${weps.length}</span>${CHEV.replace('chev"','chev" style="margin-left:auto"')}</summary>
         ${s.items&&s.items.length?`<div class="items">${s.items.map(safe).join(" → ")}</div>`:""}
-        <div class="people">${weps.length?weps.map(x=>`<span class="tag wep ${x.rarity===5?"r5":"r4"}">${iconOf(x.icon)}${safe(x.name)}</span>`).join(""):'<span class="empty">—</span>'}</div>`;
+        <div class="people">${weps.length?weps.filter(x=>(x.rarity||0)>=4).map(x=>`<button type="button" class="tag wep ${x.rarity===5?"r5":"r4"}" data-wep="${safe(x.key)}" aria-label="${safe(x.name)}の必要素材を表示">${iconOf(x.icon)}${safe(x.name)}</button>`).join(""):'<span class="empty">—</span>'}</div>`;
       wList.appendChild(el);
     }
   }
@@ -725,7 +753,7 @@ function openCharSheet(key){
   const a=c.ascension||{};
   const row=(label,v,ic)=>v?`<div>${label}</div><div class="iv">${ic?itemIcon(v):""}${safe(v)}</div>`:"";
   const sheet=document.querySelector("#charSheet .sheet");
-  sheet.className=`sheet el-${safe(c.element)}`;
+  sheet.className=`sheet el-${safe(c.element)}`; sheet.style.removeProperty("--el");
   $("#sheetBody").innerHTML=`
     <div class="card-head">${avatar(c,52)}<h3 class="card-title" id="sheetTitle">${safe(c.name)}</h3>
       ${c.rarity?`<span class="tag ${c.rarity===5?"r5":"r4"}">★${c.rarity}</span>`:""}
@@ -742,12 +770,44 @@ function openCharSheet(key){
       ${row("実装",c.version?`Ver.${c.version}`:"")}
     </div>
     <div class="sheet-actions"><button id="sheetOk" class="primary">閉じる</button></div>`;
-  const back=$("#charSheet");
+  showSheet();
+}
+// シートを開く（キャラ・武器共通）
+function showSheet(){
+  const back=$("#charSheet"), sheet=back.querySelector(".sheet");
   sheet.style.transform=""; back.style.removeProperty("--dim");
   back.classList.add("open"); back.setAttribute("aria-hidden","false");
   document.body.style.overflow="hidden";
   $("#sheetClose").onclick=closeCharSheet; $("#sheetOk").onclick=closeCharSheet;
   sheet.scrollTop=0;
+}
+
+/* ===== 武器の必要素材シート ===== */
+const RLABEL={5:"rc5",4:"rc4",3:"rc3"};
+const wbox=(w,size)=>`<span class="wbox ${RLABEL[w.rarity]||""}" style="--s:${size||40}px" aria-hidden="true"><b>${safe(String(w.name||"?").replace(/^「/,"").slice(0,1))}</b>${iconsOn()?imgTag(w.icon):""}</span>`;
+function openWeaponSheet(key){
+  const data=view(); const w=(data.weapons||[]).find(x=>x.key===key); if(!w) return;
+  const s=(data.weaponSeries||[]).find(x=>x.key===w.series);
+  const today=gameDayKey();
+  const open=s&&(today==="Sun"||s.days.includes(today));
+  const row=(label,v,ic)=>v?`<div>${label}</div><div class="iv">${ic?itemIcon(v):""}${safe(v)}</div>`:"";
+  const sheet=document.querySelector("#charSheet .sheet");
+  sheet.className=`sheet ${RLABEL[w.rarity]||""}`; sheet.style.setProperty("--el","var(--rc)");
+  $("#sheetBody").innerHTML=`
+    <div class="card-head">${wbox(w,52)}<h3 class="card-title" id="sheetTitle">${safe(w.name)}</h3>
+      ${w.rarity?`<span class="tag ${w.rarity===5?"r5":w.rarity===4?"r4":""}">★${w.rarity}</span>`:""}
+      <button class="icon-x" id="sheetClose" aria-label="閉じる">×</button></div>
+    <div class="meta" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><span class="tag">${WLABEL[w.weapon]||safe(w.weapon)||"?"}</span>${w.substat?`<span class="tag">${safe(w.substat)}</span>`:""}${s?`<span class="tag">${safe(s.region)}</span>`:""}</div>
+    <div class="books">${s?`<div class="book">${iconOf(s.icon)}突破素材 ${safe(s.name)} ${dayPills(s.days,today)}${open?'<span class="tag ok">今日OK</span>':""}</div>`:'<div class="empty">突破素材：不明</div>'}</div>
+    <div class="kv">
+      ${s&&s.items&&s.items.length?row("突破素材（低→高）",s.items.join(" → ")):""}
+      ${row("精鋭素材",w.elite,true)}
+      ${row("敵素材",w.common,true)}
+      ${row("武器効果",w.effect)}
+      ${row("実装",w.version?`Ver.${w.version}`:"")}
+    </div>
+    <div class="sheet-actions"><button id="sheetOk" class="primary">閉じる</button></div>`;
+  showSheet();
 }
 // 閉じる（×・閉じる・外側タップ・Esc・下スワイプ共通）：カードは下へ滑って閉じる
 function closeCharSheet(){
@@ -795,6 +855,52 @@ document.addEventListener("keydown",(e)=>{ if(e.key==="Escape") closeCharSheet()
 })();
 $("#todayTalent").addEventListener("click",(e)=>{ const b=e.target.closest("button.person[data-char]"); if(b) openCharSheet(b.dataset.char); });
 $("#charList").addEventListener("click",(e)=>{ const b=e.target.closest("button.card.char[data-char]"); if(b) openCharSheet(b.dataset.char); });
+$("#todayWeapon").addEventListener("click",(e)=>{ const b=e.target.closest("button[data-wep]"); if(b) openWeaponSheet(b.dataset.wep); });
+$("#weaponList").addEventListener("click",(e)=>{ const b=e.target.closest("button.card.wpn[data-wep]"); if(b) openWeaponSheet(b.dataset.wep); });
+
+/* ===== 画面: 武器 ===== */
+const verNum=(v)=>{const m=String(v||"").match(/^(\d+)\.(\d+)/);return m?(+m[1])*100+(+m[2]):0;};
+function renderWeapons(){
+  const data=view();
+  const tc=$("#wTypeChips"), rc=$("#wRarityChips"), oc=$("#wOpenChips");
+  const prevT=chipValue(tc), prevR=chipValue(rc), prevO=chipValue(oc);
+  makeChips(tc,[{value:"All",label:"全武器種"},...Object.keys(WLABEL).map(w=>({value:w,label:WLABEL[w]}))],list);
+  makeChips(rc,[{value:"all",label:"全レア"},{value:"5",label:"★5"},{value:"4",label:"★4"},{value:"3",label:"★3"}],list);
+  makeChips(oc,[{value:"all",label:"すべて"},{value:"today",label:"今日突破素材を集められる武器"}],list);
+  keepChip(tc,prevT); keepChip(rc,prevR); keepChip(oc,prevO);
+  $("#weaponSearch").oninput=()=>list();
+  const seriesByKey=new Map((data.weaponSeries||[]).map(s=>[s.key,s]));
+  const today=gameDayKey();
+  // 新しい武器を上に（同じ実装バージョンならレア度の高い順）
+  const all=(data.weapons||[]).slice().sort((a,b)=>verNum(b.version)-verNum(a.version)||(b.rarity||0)-(a.rarity||0));
+
+  function list(){
+    const q=normKana(($("#weaponSearch").value||"").trim());
+    const t=chipValue(tc)||"All", r=chipValue(rc)||"all", o=chipValue(oc)||"all";
+    const out=$("#weaponList"); out.innerHTML="";
+    const isOpen=(w)=>{const s=seriesByKey.get(w.series);return !!s&&(today==="Sun"||s.days.includes(today));};
+    const arr=all
+      .filter(w=>t==="All"||w.weapon===t)
+      .filter(w=>r==="all"||String(w.rarity)===r)
+      .filter(w=>o==="all"||isOpen(w))
+      .map(w=>[w,searchScore(w,q)]).filter(([,sc])=>sc>0)
+      .sort((x,y)=>y[1]-x[1]).map(([w])=>w);
+    if(!arr.length){out.innerHTML='<div class="empty">該当する武器が見つかりません。</div>'; return;}
+    for(const w of arr){
+      const s=seriesByKey.get(w.series);
+      const card=document.createElement("button"); card.type="button";
+      card.className=`card wpn ${RLABEL[w.rarity]||""}`; card.dataset.wep=w.key;
+      card.setAttribute("aria-label",`${w.name}の必要素材を表示`);
+      card.innerHTML=`<span class="card-head">${wbox(w,40)}<span class="card-title">${safe(w.name)}</span>
+            ${w.rarity?`<span class="tag ${w.rarity===5?"r5":w.rarity===4?"r4":""}">★${w.rarity}</span>`:""}
+            ${isOpen(w)?'<span class="tag ok">今日OK</span>':""}
+            <span class="go" aria-hidden="true">›</span></span>
+          <span class="meta"><span class="tag">${WLABEL[w.weapon]||safe(w.weapon)||"?"}</span>${w.substat?`<span class="tag">${safe(w.substat)}</span>`:""}${s?`<span class="tag">${safe(s.region)} ${daysText(s.days.filter(d=>d!=="Sun"))}</span>`:""}</span>`;
+      out.appendChild(card);
+    }
+  }
+  list();
+}
 
 /* ===== 画面: 情報 ===== */
 /* ===== アイコン画像のキャッシュ（sw.js が一度読んだ画像を保存し、次回は通信せずに表示） ===== */
