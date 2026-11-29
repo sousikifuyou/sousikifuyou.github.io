@@ -10,7 +10,7 @@
   // 同じフォルダの sw.js や genshin-data.json を見つけられない。正しい形の URL に置き換えて開き直す。
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
 </script>
-<title>原神素材_R0.60</title>
+<title>原神素材_R0.62</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
@@ -370,7 +370,7 @@
 
       <div class="group-label">データ</div>
       <div class="list-group" id="dataInfo"></div>
-      <div class="note">GitHub Actions が毎日 genshin-db から genshin-data.json を自動生成しています。</div>
+      <div class="note">曜日素材の切替：ゲーム内の日付が変わる時刻（アジアサーバーで毎日 5:00）。この時刻に曜日が変わり、開放される天賦本・武器素材の秘境が入れ替わります。<br>データの自動更新：GitHub Actions が毎日 genshin-db の最新データから genshin-data.json を作り直します（新キャラ・新武器の追加など）。</div>
 
       <div class="group-label">ローカルJSON（手動上書き）</div>
       <div class="list-group">
@@ -437,7 +437,7 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R0.60";
+const APP_VERSION="R0.62";
 const K={ DATA:"genshin-data-v4", FETCHED_AT:"genshin-data-fetched-at-v4", FROM:"genshin-data-from-v4", LOCAL_OVERRIDES:"local-overrides-v2", THEME:"theme-pref-v1", FOLD:"fold-state-v1", ORDER:"region-order-v1", LAYOUT:"layout-pref-v1", ICONS:"icons-pref-v1", ICON_SAVE:"icon-save-pref-v1" };
 // 旧バージョンのキャッシュを掃除
 // local-overrides-v1 は旧版が同梱の characters.local.json を自動保存したもの（古い天賦本・旧キー名を含む）なので破棄する
@@ -600,7 +600,12 @@ document.querySelectorAll("#orderSeg button").forEach(b=>b.onclick=()=>{try{loca
   };
   window.addEventListener("scroll",()=>{if(!ticking){ticking=true;requestAnimationFrame(update);}},{passive:true});
 })();
-function updateSubtitle(){const s=appData.source||{};$("#subtitle").textContent=`${s.gameVersion?`Ver.${s.gameVersion}まで収録 · `:""}リセットまで ${untilReset()}`;}
+function updateSubtitle(){
+  const s=appData.source||{};
+  // ゲーム内の日付が変わる（曜日素材が切り替わる）までの残り時間
+  $("#subtitle").textContent=`${s.gameVersion?`Ver.${s.gameVersion}まで収録 · `:""}日付切替（5:00）まで ${untilReset()}`;
+  const el=$("#resetInfo"); if(el) el.textContent=`毎日 5:00（あと ${untilReset()}）`;
+}
 
 /* ===== 画面: 今日の曜日素材 ===== */
 function renderToday(){
@@ -653,10 +658,9 @@ function renderToday(){
     if(!ws.length) wList.innerHTML='<div class="empty">武器素材データがありません（データ更新を試してください）。</div>';
     for(const s of ws){
       const weps=(weaponsOf.get(s.key)||[]).filter(x=>(x.rarity||0)>=4);
-      const el=document.createElement("details"); el.className="card";
-      el.innerHTML=`<summary class="card-head">${iconOf(s.icon)}<h3 class="card-title">${safe(s.name)}</h3><span class="tag">${safe(s.region)}</span><span class="tag">武器 ${weps.length}</span>${CHEV.replace('chev"','chev" style="margin-left:auto"')}</summary>
-        ${s.items&&s.items.length?`<div class="items">${s.items.map(safe).join(" → ")}</div>`:""}
-        <div class="people">${weps.length?weps.filter(x=>(x.rarity||0)>=4).map(x=>`<button type="button" class="tag wep ${x.rarity===5?"r5":"r4"}" data-wep="${safe(x.key)}" aria-label="${safe(x.name)}の必要素材を表示">${iconOf(x.icon)}${safe(x.name)}</button>`).join(""):'<span class="empty">—</span>'}</div>`;
+      const el=document.createElement("div"); el.className="card";
+      el.innerHTML=`<div class="card-head">${iconOf(s.icon)}<h3 class="card-title">${safe(s.name)}</h3><span class="tag">${safe(s.region)}</span>${dayPills(s.days,w)}</div>
+        <div class="people">${weps.length?weps.map(x=>`<button type="button" class="tag wep ${x.rarity===5?"r5":"r4"}" data-wep="${safe(x.key)}" aria-label="${safe(x.name)}の必要素材を表示">${iconOf(x.icon)}${safe(x.name)}</button>`).join(""):'<span class="empty">該当武器なし</span>'}</div>`;
       wList.appendChild(el);
     }
   }
@@ -994,6 +998,8 @@ function renderAbout(){
   const r=(k,v)=>`<div class="row"><span>${k}</span><span>${v}</span></div>`;
   $("#dataInfo").innerHTML=
     r("アプリのバージョン",APP_VERSION)+
+    r("曜日素材の切替",`<span id="resetInfo">毎日 5:00（あと ${untilReset()}）</span>`)+
+    r("データの自動更新","毎日 6:17 頃")+
     r("データ元",`${safe(s.name||"—")} ${s.version?`v${safe(s.version)}`:""}`)+
     r("収録ゲームVer.",s.gameVersion?`〜 ${safe(s.gameVersion)}`:"—")+
     r("データ生成",fmtDate(d.generatedAt))+
