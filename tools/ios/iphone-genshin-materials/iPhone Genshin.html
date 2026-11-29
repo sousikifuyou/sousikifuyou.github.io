@@ -10,7 +10,7 @@
   // 同じフォルダの sw.js や genshin-data.json を見つけられない。正しい形の URL に置き換えて開き直す。
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
 </script>
-<title>原神素材_R0.56</title>
+<title>原神素材_R0.57</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
@@ -410,7 +410,7 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R0.56";
+const APP_VERSION="R0.57";
 const K={ DATA:"genshin-data-v4", FETCHED_AT:"genshin-data-fetched-at-v4", FROM:"genshin-data-from-v4", LOCAL_OVERRIDES:"local-overrides-v2", THEME:"theme-pref-v1", FOLD:"fold-state-v1", ORDER:"region-order-v1", LAYOUT:"layout-pref-v1", ICONS:"icons-pref-v1", ICON_SAVE:"icon-save-pref-v1" };
 // 旧バージョンのキャッシュを掃除
 // local-overrides-v1 は旧版が同梱の characters.local.json を自動保存したもの（古い天賦本・旧キー名を含む）なので破棄する
@@ -936,6 +936,34 @@ $("#btnExport").onclick=()=>{
 };
 
 /* ===== 起動 ===== */
+/* ===== アプリ本体の更新チェック =====
+   Safari はアプリを終了して開き直したとき、保存済みの古いページをサーバーに確認せず表示することがある。
+   起動時に「ページが更新されていないか」をサーバーに確認し（変更が無ければ本文は送られないので通信はわずか）、
+   新しいバージョンがあればページを取り直して再読み込みする。 */
+async function checkAppUpdate(){
+  if(!/^https?:$/.test(location.protocol)) return;
+  try{
+    const url=location.href.split("#")[0];
+    const res=await fetch(url,{cache:"no-cache"});          // サーバーに確認（未変更なら 304 で本文なし）
+    if(!res.ok) return;
+    const m=(await res.text()).match(/const APP_VERSION="([^"]+)"/);
+    if(!m||m[1]===APP_VERSION) return;
+    // 同じ版への再読み込みを繰り返さない（キャッシュが更新されない環境での無限ループ防止）
+    if(sessionStorage.getItem("app-update-tried")===m[1]) return;
+    sessionStorage.setItem("app-update-tried",m[1]);
+    toast(`新しいバージョン（${m[1]}）に更新します…`);
+    await fetch(url,{cache:"reload"}).catch(()=>{});       // ブラウザの保存済みページを最新に置き換える
+    setTimeout(()=>location.reload(),700);
+  }catch{}
+}
+// アプリに戻ってきたとき（タブの復元・バックグラウンドからの復帰）も確認する
+window.addEventListener("pageshow",(e)=>{ if(e.persisted) checkAppUpdate(); });
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible") return;
+  const last=+(sessionStorage.getItem("app-update-checked")||0);
+  if(Date.now()-last>30*60e3){ sessionStorage.setItem("app-update-checked",String(Date.now())); checkAppUpdate(); }
+});
+
 (async function init(){
   await syncIconCacheFlag();
   registerIconCache();
@@ -946,6 +974,8 @@ $("#btnExport").onclick=()=>{
   setInterval(updateSubtitle,60e3);
   if(await loadLatest()){ setRoute(currentRoute); updateSubtitle(); }
   else if(dataFrom==="内蔵データ") toast("データを取得できませんでした（内蔵の最小データで表示中）");
+  sessionStorage.setItem("app-update-checked",String(Date.now()));
+  checkAppUpdate();
 })();
 </script>
 </body>
