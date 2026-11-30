@@ -1,0 +1,1840 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="関数電卓">
+<meta name="theme-color" content="#16181d">
+<title>関数電卓_R0.1</title>
+<style>
+:root{
+  color-scheme: dark;
+  --body:#16181d;          /* 本体 */
+  --panel:#1f2229;
+  --lcd:#cdd6c4;           /* 液晶 */
+  --lcd-edge:#aab59f;
+  --ink:#101409;           /* 液晶文字 */
+  --ink2:#4c5643;
+  --kfn:#353a45;           /* 関数キー */
+  --kfn-on:#4b5262;
+  --kfn-ink:#f2f3f5;
+  --knum:#dfe1e6;          /* 数字キー */
+  --knum-on:#b9bcc4;
+  --knum-ink:#15171b;
+  --kdel:#3d7be0;          /* DEL/AC */
+  --kdel-on:#2c62bb;
+  --shift:#f2b33d;         /* SHIFT 文字 */
+  --alpha:#ff7a7a;         /* ALPHA 文字 */
+  --fsz: min(4.2vw, 2.1dvh, 19px);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--body);color:#eee;overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue","Hiragino Sans","Noto Sans JP",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+#app{
+  height:100%;width:100%;max-width:560px;margin:0 auto;
+  display:flex;flex-direction:column;gap:1.2dvh;
+  padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px);
+}
+#left{display:flex;flex-direction:column;gap:8px;min-height:0}
+#hist{display:none}
+
+/* ===== 液晶 ===== */
+#screen{
+  position:relative;height:clamp(150px,27dvh,300px);flex:0 0 auto;
+  background:linear-gradient(180deg,#d6dece,var(--lcd));color:var(--ink);
+  border-radius:10px;border:3px solid #0c0d10;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.35), 0 0 0 1px #2c3038;
+  display:flex;flex-direction:column;overflow:hidden;
+  font-variant-numeric:tabular-nums;
+}
+#status{
+  height:18px;flex:0 0 auto;display:flex;gap:6px;align-items:center;
+  padding:1px 8px 0;font-size:11px;font-weight:700;color:var(--ink);letter-spacing:.02em;
+}
+#status .ind{opacity:.12}
+#status .ind.on{opacity:1}
+#status .inv{background:var(--ink);color:var(--lcd);padding:0 3px;border-radius:2px}
+#status .sp{flex:1}
+#view{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+
+.calcv{flex:1;display:flex;flex-direction:column;min-height:0;padding:2px 10px 6px}
+#inp,.inp{
+  flex:1 1 auto;min-height:0;overflow-y:auto;font-size:calc(var(--fsz)*1.25);line-height:1.5;
+  word-break:break-all;padding:2px 0;
+}
+.res{
+  flex:0 0 auto;text-align:right;font-size:calc(var(--fsz)*1.9);line-height:1.25;white-space:nowrap;
+  overflow:hidden;padding-top:2px;min-height:1.3em;
+}
+.res .sub{font-size:.45em;color:var(--ink2);display:block}
+.res.multi{font-size:calc(var(--fsz)*1.35)}
+.res.multi div{display:flex;justify-content:space-between;gap:8px}
+.basealt{font-size:calc(var(--fsz)*.7);color:var(--ink2);text-align:right;line-height:1.3;white-space:nowrap}
+.basealt b{display:inline-block;width:2.6em;text-align:left;font-weight:700}
+
+/* 数式描画 */
+.t{display:inline}
+.fn{font-style:normal}
+.var{font-style:italic;font-weight:600}
+.ng{display:inline-block;transform:scaleX(.8)}
+.ex{font-size:.8em;font-weight:700}
+.op{margin:0 .06em}
+.cur{display:inline-block;width:0;height:1.15em;border-left:2px solid var(--ink);vertical-align:-.2em;margin:0 -1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.box{display:inline-block;min-width:.6em;height:.85em;border:1.5px dotted var(--ink2);vertical-align:-.05em;margin:0 .05em;text-align:center}
+.box .cur{height:.8em;vertical-align:top}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .1em;line-height:1.15}
+.fr>.nu{border-bottom:1.5px solid currentColor;padding:0 .15em .05em;min-width:100%;text-align:center}
+.fr>.de{padding:.05em .15em 0}
+.sup{font-size:.68em;vertical-align:.75em;line-height:1}
+.sub2{font-size:.68em;vertical-align:-.35em;line-height:1}
+.sq{display:inline-block;position:relative;padding-left:.62em;margin-left:.05em;line-height:1.2}
+.sq>svg{position:absolute;left:0;top:0;height:100%;width:.62em;overflow:visible}
+.sq>svg path{fill:none;stroke:currentColor;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.sq>.rad{display:inline-block;border-top:1.6px solid currentColor;padding:.06em .08em 0}
+.idx{font-size:.58em;vertical-align:.95em;margin-right:-.5em;line-height:1}
+.big{display:inline-flex;align-items:center;vertical-align:middle;line-height:1.1}
+.big .sym{font-size:1.6em;line-height:1;margin-right:.02em}
+.big .lims{display:inline-flex;flex-direction:column;justify-content:space-between;font-size:.62em;margin-right:.1em;align-self:stretch}
+.big .lims.c{align-items:center}
+.abs{border-left:1.6px solid currentColor;border-right:1.6px solid currentColor;padding:0 .12em;display:inline-block;line-height:1.2}
+
+/* エラー */
+.err{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.err .m{font-size:calc(var(--fsz)*1.5);font-weight:800;border:2px solid var(--ink);padding:2px 12px;border-radius:4px}
+.err .h{font-size:calc(var(--fsz)*.78)}
+
+/* メニュー */
+.menu{flex:1;min-height:0;overflow-y:auto;padding:2px 8px 6px}
+.menu .ttl{font-size:calc(var(--fsz)*.8);font-weight:800;border-bottom:1.5px solid var(--ink);margin-bottom:2px;padding-bottom:1px;display:flex;justify-content:space-between}
+.menu .items{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+.menu .items.one{grid-template-columns:1fr}
+.menu .it{font-size:calc(var(--fsz)*.95);padding:3px 4px;border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.menu .it.sel{background:var(--ink);color:var(--lcd)}
+.menu .it .no{font-weight:800;margin-right:.3em}
+.menu .note{font-size:calc(var(--fsz)*.7);color:var(--ink2);margin-top:4px}
+
+/* プロンプト */
+.pmt{flex:1;display:flex;flex-direction:column;min-height:0;padding:2px 10px 6px}
+.pmt .subx{font-size:calc(var(--fsz)*.85);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmt .lbl{font-size:calc(var(--fsz)*1.15);font-weight:700;margin-top:2px}
+.pmt .curv{font-size:calc(var(--fsz)*1.3);text-align:right;color:var(--ink2)}
+
+/* グリッド・表 */
+.grid{flex:1;min-height:0;overflow:auto;padding:0 6px}
+.grid table{border-collapse:collapse;width:100%;font-size:calc(var(--fsz)*.95)}
+.grid th{font-size:.8em;border-bottom:1.5px solid var(--ink);padding:1px 3px;position:sticky;top:0;background:var(--lcd)}
+.grid td{border-bottom:1px solid var(--lcd-edge);padding:2px 4px;text-align:right;white-space:nowrap;max-width:7em;overflow:hidden;text-overflow:ellipsis}
+.grid td.rn{color:var(--ink2);font-size:.75em;text-align:center;width:1.6em}
+.grid td.sel{background:var(--ink);color:var(--lcd)}
+.grid tr.selr td{background:rgba(0,0,0,.08)}
+.gfoot{flex:0 0 auto;border-top:1.5px solid var(--ink);padding:1px 8px 4px;min-height:1.9em;font-size:calc(var(--fsz)*1.1);display:flex;gap:6px;align-items:baseline}
+.gfoot .l{font-size:.75em;font-weight:700;color:var(--ink2);white-space:nowrap}
+.gfoot .v{flex:1;text-align:right;overflow:hidden;white-space:nowrap}
+.gfoot .inp{overflow:hidden;line-height:1.3}
+.list{flex:1;min-height:0;overflow-y:auto;padding:2px 10px 6px}
+.list .ln{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:calc(var(--fsz)*1.1);padding:2px 0;border-bottom:1px solid var(--lcd-edge)}
+.list .ln .lk{font-weight:700;white-space:nowrap}
+.list .ln .lv{text-align:right;white-space:nowrap;overflow:hidden}
+.list .ttl{font-size:calc(var(--fsz)*.8);font-weight:800;border-bottom:1.5px solid var(--ink);padding-bottom:1px}
+.list .hint{font-size:calc(var(--fsz)*.7);color:var(--ink2);margin-top:4px}
+.flabel{font-size:calc(var(--fsz)*.8);font-weight:800;color:var(--ink2)}
+
+/* ===== キー ===== */
+#keys{flex:1;min-height:0;display:flex;flex-direction:column;gap:1dvh}
+#keyL{display:flex;flex-direction:column;gap:.6dvh;flex:5}
+#top{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:1fr 1fr;column-gap:2.2%;flex:2;min-height:0}
+#fn{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:repeat(3,1fr);column-gap:2.2%;flex:3;min-height:0}
+#num{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,1fr);column-gap:2.6%;row-gap:.2dvh;flex:5.2;min-height:0}
+.k{display:flex;flex-direction:column;min-height:0;min-width:0}
+.k .lab{height:calc(var(--fsz)*.82);flex:0 0 auto;display:flex;justify-content:space-between;align-items:flex-end;
+  font-size:calc(var(--fsz)*.6);line-height:1;padding:0 1px 1px;white-space:nowrap;gap:2px;overflow:visible}
+.k .lab .ls{color:var(--shift);opacity:.78}
+.k .lab .la{color:var(--alpha);opacity:.78;margin-left:auto}
+body.sh .k .lab .ls{opacity:1;text-shadow:0 0 6px rgba(242,179,61,.6)}
+body.al .k .lab .la{opacity:1;text-shadow:0 0 6px rgba(255,122,122,.6)}
+body.sh .k .lab .la, body.al .k .lab .ls{opacity:.3}
+.k button{
+  flex:1;min-height:0;width:100%;border:0;border-radius:8px;padding:0;
+  font:inherit;font-size:calc(var(--fsz)*.95);font-weight:600;line-height:1;
+  color:var(--kfn-ink);background:var(--kfn);
+  box-shadow:0 2px 0 #0a0b0e, inset 0 1px 0 rgba(255,255,255,.08);
+  display:flex;align-items:center;justify-content:center;white-space:nowrap;
+  -webkit-appearance:none;appearance:none;cursor:pointer;touch-action:manipulation;
+}
+.k button.on{background:var(--kfn-on);transform:translateY(1px);box-shadow:0 1px 0 #0a0b0e}
+.k button .sup{font-size:.62em;vertical-align:.6em}
+#fn .k button{border-radius:999px/70%}
+#num .k button{background:var(--knum);color:var(--knum-ink);font-size:calc(var(--fsz)*1.35);border-radius:9px;box-shadow:0 2px 0 #7f838c, inset 0 1px 0 #fff}
+#num .k button.on{background:var(--knum-on)}
+#num .k button.del{background:var(--kdel);color:#fff;font-size:calc(var(--fsz)*1.05);box-shadow:0 2px 0 #1a3e7c}
+#num .k button.del.on{background:var(--kdel-on)}
+#num .k button.sm{font-size:calc(var(--fsz)*1.0)}
+.k button.mod{font-size:calc(var(--fsz)*.72);font-weight:800;border-radius:6px}
+.k button.shift{color:var(--shift)}
+.k button.alpha{color:var(--alpha)}
+.k button.lit{outline:2px solid currentColor;outline-offset:-3px}
+.k.dis button{opacity:.35}
+.k button.hexd{font-size:calc(var(--fsz)*1.15)}
+.kfr{display:inline-flex;flex-direction:column;align-items:center;line-height:1;gap:1px}
+.kfr>span:first-child{border-bottom:1.5px solid currentColor;padding-bottom:1px}
+.kb{display:inline-block;width:.5em;height:.6em;border:1.3px solid currentColor;border-radius:1px;vertical-align:middle}
+.k button .sub2{font-size:.6em;vertical-align:-.3em}
+.k button sup{font-size:.6em}
+#pad{grid-column:3 / span 2;grid-row:1 / span 2;position:relative;margin:0;height:calc(100% - 4px);max-width:100%;aspect-ratio:1/1;width:auto;justify-self:center;align-self:center;
+  display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;
+  background:radial-gradient(circle,#2a2e37 0 30%,#3b404c 31% 100%);border-radius:50%;
+  box-shadow:0 2px 0 #0a0b0e, inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden}
+#pad button{background:transparent;border:0;color:#e6e8ec;font-size:calc(var(--fsz)*.85);padding:0;cursor:pointer;touch-action:manipulation}
+#pad button.on{background:rgba(255,255,255,.12)}
+#pad .u{grid-column:2;grid-row:1} #pad .l{grid-column:1;grid-row:2} #pad .r{grid-column:3;grid-row:2} #pad .d{grid-column:2;grid-row:3}
+#pad .c{grid-column:2;grid-row:2;font-size:calc(var(--fsz)*.55);color:#8d93a0;display:flex;align-items:center;justify-content:center}
+
+/* ===== 横長レイアウト（タブレット/PC/横向き） ===== */
+@media (orientation:landscape) and (min-width:640px){
+  :root{ --fsz: min(2.2vw, 3.3dvh, 22px); }
+  #app{max-width:1500px;flex-direction:row;gap:1.4vw}
+  #left{flex:1 1 34%;min-width:0}
+  #screen{height:auto;flex:0 0 56%}
+  #hist{display:flex;flex-direction:column;flex:1;min-height:0;background:var(--panel);border-radius:10px;overflow:hidden}
+  #keys{flex:1 1 66%;flex-direction:row;gap:1.4vw;min-width:0}
+  #keyL{flex:6}
+  #num{flex:5}
+  #fn{row-gap:.6dvh}
+  #num .k .lab{font-size:calc(var(--fsz)*.5)}
+  #pad{border-radius:22px;height:auto;align-self:stretch;justify-self:stretch;aspect-ratio:auto;margin:2px 4%}
+}
+@media (orientation:landscape) and (min-width:640px) and (max-height:500px){
+  #hist{display:none}
+  #screen{flex:1}
+}
+#hist .hh{font-size:12px;font-weight:700;color:#9aa1ad;padding:6px 10px;border-bottom:1px solid #2c3038;display:flex;justify-content:space-between}
+#hist .hh button{background:none;border:0;color:#9aa1ad;font-size:12px;cursor:pointer}
+#hist .hl{flex:1;overflow-y:auto;padding:4px 0}
+#hist .he{padding:6px 12px;border-bottom:1px solid #262a32;cursor:pointer;font-variant-numeric:tabular-nums}
+#hist .he:hover{background:#262a32}
+#hist .he .e{font-size:14px;color:#c9ced8;word-break:break-all}
+#hist .he .r{font-size:17px;text-align:right;color:#fff}
+#hist .empty{color:#6b7280;font-size:13px;padding:12px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="left">
+    <div id="screen">
+      <div id="status"></div>
+      <div id="view"></div>
+    </div>
+    <div id="hist"><div class="hh"><span>履歴（タップで呼び出し）</span><button id="histClr">消去</button></div><div class="hl" id="histList"></div></div>
+  </div>
+  <div id="keys">
+    <div id="keyL">
+      <div id="top"></div>
+      <div id="fn"></div>
+    </div>
+    <div id="num"></div>
+  </div>
+</div>
+<script>
+'use strict';
+/* =====================================================================
+   関数電卓  — 計算エンジン
+   値: 有理数 {q:1,n:BigInt,d:BigInt} または 浮動小数 number
+   ===================================================================== */
+class CalcErr extends Error{ constructor(m){ super(m); this.calc=true; } }
+const MathE=()=>new CalcErr('Math ERROR');
+const SynE =()=>new CalcErr('Syntax ERROR');
+const ArgE =()=>new CalcErr('Argument ERROR');
+const StkE =()=>new CalcErr('Stack ERROR');
+
+const babs=x=>x<0n?-x:x;
+function bgcd(a,b){ a=babs(a); b=babs(b); while(b){ const t=a%b; a=b; b=t; } return a; }
+function Q(n,d=1n){ n=BigInt(n); d=BigInt(d); if(d===0n) throw MathE(); if(d<0n){ n=-n; d=-d; } const g=bgcd(n,d)||1n; return {q:1,n:n/g,d:d/g}; }
+const isQ=v=>v!==null&&typeof v==='object'&&v.q===1;
+const LIM=10n**40n;
+const Q0=Q(0), Q1=Q(1);
+function fl(v){
+  if(typeof v==='number') return v;
+  if(isQ(v)) return Number(v.n)/Number(v.d);
+  if(v&&v.multi) return fl(v.multi[0][1]);
+  throw MathE();
+}
+function chk(x){ if(typeof x!=='number'||isNaN(x)||!isFinite(x)||Math.abs(x)>=1e100) throw MathE(); return x; }
+function nz(v){
+  if(isQ(v)){ if(babs(v.n)>LIM||v.d>LIM) return chk(Number(v.n)/Number(v.d)); if(babs(v.n)>=10n**100n*v.d) throw MathE(); return v; }
+  return chk(v);
+}
+function qFromStr(s){ // "12.5e-3" 形式 → 有理数
+  const m=/^(\d*)(?:\.(\d*))?(?:e([+-]?\d+))?$/i.exec(s);
+  if(!m||(m[1]===''&&(m[2]===undefined||m[2]===''))) throw SynE();
+  const ip=m[1]||'0', fp=m[2]||''; let e=m[3]?parseInt(m[3],10):0;
+  let n=BigInt(ip+fp), d=10n**BigInt(fp.length);
+  if(e>200||e<-200){ return chk(parseFloat(ip+'.'+fp+'e'+e)); }
+  if(e>0) n*=10n**BigInt(e); else if(e<0) d*=10n**BigInt(-e);
+  return nz(Q(n,d));
+}
+function toQ(v){ // 可能なら有理数化（浮動小数は短い分数のみ）
+  if(isQ(v)) return v;
+  const x=fl(v); if(Number.isInteger(x)&&Math.abs(x)<2**53) return Q(BigInt(x));
+  return null;
+}
+function add(a,b){ return (isQ(a)&&isQ(b))?nz(Q(a.n*b.d+b.n*a.d,a.d*b.d)):chk(fl(a)+fl(b)); }
+function sub(a,b){ return (isQ(a)&&isQ(b))?nz(Q(a.n*b.d-b.n*a.d,a.d*b.d)):chk(fl(a)-fl(b)); }
+function mul(a,b){ return (isQ(a)&&isQ(b))?nz(Q(a.n*b.n,a.d*b.d)):chk(fl(a)*fl(b)); }
+function div(a,b){ if(isZero(b)) throw MathE(); return (isQ(a)&&isQ(b))?nz(Q(a.n*b.d,a.d*b.n)):chk(fl(a)/fl(b)); }
+function neg(a){ return isQ(a)?{q:1,n:-a.n,d:a.d}:-fl(a); }
+function isZero(v){ return isQ(v)?v.n===0n:fl(v)===0; }
+function sgn(v){ return isQ(v)?(v.n>0n?1:v.n<0n?-1:0):Math.sign(fl(v)); }
+function vabs(v){ return sgn(v)<0?neg(v):v; }
+function toBigInt(v){ // 整数なら BigInt、そうでなければ null
+  if(isQ(v)) return v.d===1n?v.n:null;
+  const x=fl(v), r=Math.round(x);
+  if(Math.abs(x-r)<=1e-9*Math.max(1,Math.abs(x))&&Math.abs(r)<9e15) return BigInt(r);
+  return null;
+}
+function needInt(v){ const b=toBigInt(v); if(b===null) throw MathE(); return b; }
+function r15(x){ if(typeof x!=='number'||x===0||!isFinite(x)) return x; return +x.toPrecision(15); }
+function iroot(n,k){ // n>=0, k>=1 BigInt → 正確な k 乗根 or null
+  if(n<0n) return null; if(n<2n) return n;
+  let x=BigInt(Math.ceil(Math.pow(Number(n),1/Number(k))*(1+1e-9)))+2n;
+  for(;;){ const y=((k-1n)*x+n/(x**(k-1n)))/k; if(y>=x) break; x=y; }
+  while(x**k>n) x--; while((x+1n)**k<=n) x++;
+  return x**k===n?x:null;
+}
+function ipow(a,e){ // a:有理数, e:BigInt
+  if(e<0n){ if(a.n===0n) throw MathE(); a=Q(a.d*(a.n<0n?-1n:1n),babs(a.n)); e=-e; }
+  if(e===0n){ if(a.n===0n) throw MathE(); return Q1; }
+  const bits=(a.n.toString(2).length+a.d.toString(2).length)*Number(e);
+  if(bits>400) return chk(Math.pow(fl(a),Number(e)));
+  return nz(Q(a.n**e,a.d**e));
+}
+function pw(a,b){
+  if(isQ(a)&&isQ(b)){
+    if(b.d===1n&&babs(b.n)<=100000n) return ipow(a,b.n);
+    if(b.d<=64n&&b.d>1n){
+      const ng=a.n<0n; if(ng&&b.d%2n===0n) throw MathE();
+      const rn=iroot(babs(a.n),b.d), rd=iroot(a.d,b.d);
+      if(rn!==null&&rd!==null) return ipow(Q(ng?-rn:rn,rd),b.n);
+      if(ng){ const r=Math.pow(-fl(a),fl(b)); return chk(b.n%2n?-r:r); }
+    }
+  }
+  const x=fl(a), y=fl(b);
+  if(x===0){ if(y<=0) throw MathE(); return Q0; }
+  if(x<0){
+    const yi=Math.round(y); if(Math.abs(y-yi)<1e-12) return chk(Math.pow(x,yi));
+    const f=toFrac(y,99); if(f&&f[1]%2===1){ const r=Math.pow(-x,y); return chk(f[0]%2?-r:r); }
+    throw MathE();
+  }
+  if(y===0.5) return chk(Math.sqrt(x));
+  return chk(Math.pow(x,y));
+}
+function sqrtV(a){ if(sgn(a)<0) throw MathE(); return pw(a,Q(1,2)); }
+function nroot(n,a){ // ˣ√a
+  const nb=toBigInt(n);
+  if(nb!==null&&nb!==0n){ if(sgn(a)<0&&nb%2n===0n) throw MathE(); return pw(a,Q(1n,nb)); }
+  if(isZero(n)) throw MathE();
+  return pw(a,div(Q1,n));
+}
+/* 連分数で近似分数を探す */
+function toFrac(x,maxD,tol){
+  if(!isFinite(x)) return null; const s=x<0?-1:1; x=Math.abs(x);
+  if(tol===undefined) tol=Math.max(x*1e-12,1e-300);
+  let h1=1,h2=0,k1=0,k2=1,y=x;
+  for(let i=0;i<40;i++){
+    const a=Math.floor(y); const h=a*h1+h2, k=a*k1+k2;
+    if(k>maxD||h>9.9e15) break;
+    h2=h1;h1=h;k2=k1;k1=k;
+    if(Math.abs(h/k-x)<=tol) return [s*h,k];
+    const f=y-a; if(f<1e-16) break; y=1/f;
+  }
+  return null;
+}
+
+/* ===== 角度 ===== */
+const SET={ang:'D',disp:'Norm',dig:1,frac:'dc'}; // disp: Norm(dig=1/2) / Fix / Sci
+function angToRad(x){ return SET.ang==='D'?x*Math.PI/180:SET.ang==='G'?x*Math.PI/200:x; }
+function radToAng(r){ return SET.ang==='D'?r*180/Math.PI:SET.ang==='G'?r*200/Math.PI:r; }
+function angToDeg(v){ const x=fl(v); return SET.ang==='D'?x:SET.ang==='G'?x*0.9:x*180/Math.PI; }
+function trig(fn,v){
+  const deg=angToDeg(v);
+  if(Math.abs(deg)>=1e12) throw MathE();
+  const q=deg/90, qr=Math.round(q);
+  if(Math.abs(q-qr)<1e-12*Math.max(1,Math.abs(q))){
+    const k=((qr%4)+4)%4;
+    if(fn==='sin') return Q([0,1,0,-1][k]);
+    if(fn==='cos') return Q([1,0,-1,0][k]);
+    if(k%2) throw MathE(); return Q0;
+  }
+  const r=deg*Math.PI/180;
+  return chk(fn==='sin'?Math.sin(r):fn==='cos'?Math.cos(r):Math.tan(r));
+}
+function atrig(fn,v){
+  const x=fl(v);
+  if(fn!=='atan'&&Math.abs(x)>1) throw MathE();
+  const r=fn==='asin'?Math.asin(x):fn==='acos'?Math.acos(x):Math.atan(x);
+  return chk(r15(radToAng(r)));
+}
+function convAngle(v,from){ // DRG▶: from 'D','R','G' → 現在の単位
+  const to=SET.ang; if(from===to) return v;
+  const f={D:Q(1),G:Q(9,10)}; // 度に換算
+  if(from!=='R'&&to!=='R') return div(mul(v,f[from]),f[to]);
+  let rad = from==='R'?fl(v):from==='D'?fl(v)*Math.PI/180:fl(v)*Math.PI/200;
+  return chk(r15(to==='R'?rad:to==='D'?rad*180/Math.PI:rad*200/Math.PI));
+}
+
+/* ===== 各種関数 ===== */
+function logv(base,a){ // base: null=10
+  if(sgn(a)<=0) throw MathE();
+  if(base===null){
+    if(isQ(a)){ // 10の累乗なら正確
+      for(const [n,d,s] of [[a.n,a.d,1],[a.d,a.n,-1]]){ if(d===1n){ const t=n.toString(); if(/^10*$/.test(t)) return Q(s*(t.length-1)); } }
+    }
+    return chk(Math.log10(fl(a)));
+  }
+  if(sgn(base)<=0||(isQ(base)&&base.n===base.d)) throw MathE();
+  const lb=Math.log(fl(base)); if(lb===0) throw MathE();
+  return chk(Math.log(fl(a))/lb);
+}
+function lnv(a){ if(sgn(a)<=0) throw MathE(); return chk(Math.log(fl(a))); }
+function fact(v){ const n=needInt(v); if(n<0n||n>69n) throw MathE(); let r=1n; for(let i=2n;i<=n;i++) r*=i; return Q(r); }
+function nPr(nv,rv){ const n=needInt(nv), r=needInt(rv); if(n<0n||r<0n||r>n||n>=10n**10n) throw MathE();
+  let p=1n; for(let i=0n;i<r;i++){ p*=n-i; if(p>10n**100n) throw MathE(); } return Q(p); }
+function nCr(nv,rv){ const n=needInt(nv); let r=needInt(rv); if(n<0n||r<0n||r>n||n>=10n**10n) throw MathE();
+  if(r>n-r) r=n-r; let p=1n; for(let i=1n;i<=r;i++){ p=p*(n-r+i)/i; if(p>10n**100n) throw MathE(); } return Q(p); }
+function gcdv(a,b){ const x=needInt(a), y=needInt(b); return Q(bgcd(x,y)); }
+function lcmv(a,b){ const x=needInt(a), y=needInt(b); if(x===0n||y===0n) return Q0; return nz(Q(babs(x*y)/bgcd(x,y))); }
+function intv(v){ if(isQ(v)) return Q(v.n/v.d); return chk(Math.trunc(fl(v))); }
+function intgv(v){ if(isQ(v)){ let q=v.n/v.d; if(v.n<0n&&q*v.d!==v.n) q-=1n; return Q(q); } return chk(Math.floor(fl(v))); }
+function rndv(v){ const s=fmtPlain(fl(v)); return s[0]==='-'?neg(qFromStr(s.slice(1))):qFromStr(s); }
+
+/* ===== 数値積分 (適応 Gauss-Kronrod 7-15) ===== */
+const XGK=[0.991455371120812639,0.949107912342758525,0.864864423359769073,0.741531185599394440,0.586087235467691130,0.405845151377397167,0.207784955007898468,0];
+const WGK=[0.022935322010529225,0.063092092629978553,0.104790010322250184,0.140653259715525919,0.169004726639267903,0.190350578064785410,0.204432940075298892,0.209482141084727828];
+const WG=[0.129484966168869693,0.279705391489276668,0.381830050505118945,0.417959183673469388];
+function gk15(f,a,b){
+  const c=(a+b)/2,h=(b-a)/2, fc=f(c); let rk=fc*WGK[7], rg=fc*WG[3];
+  for(let j=0;j<7;j++){ const dx=h*XGK[j], s=f(c-dx)+f(c+dx); rk+=WGK[j]*s; if(j%2===1) rg+=WG[(j-1)/2]*s; }
+  return {a,b,v:rk*h,e:Math.abs((rk-rg)*h)};
+}
+function integrate(f,a,b){
+  if(a===b) return 0;
+  let segs=[gk15(f,a,b)];
+  for(let it=0;it<400;it++){
+    let tot=0,err=0,wi=0; segs.forEach((s,i)=>{ tot+=s.v; err+=s.e; if(s.e>segs[wi].e) wi=i; });
+    if(err<=Math.max(1e-13,1e-11*Math.abs(tot))) break;
+    const s=segs[wi], m=(s.a+s.b)/2; segs.splice(wi,1,gk15(f,s.a,m),gk15(f,m,s.b));
+  }
+  return segs.reduce((t,s)=>t+s.v,0);
+}
+/* 数値微分 (Ridders) */
+function deriv(f,x){
+  const CON=1.4,CON2=CON*CON,N=10; let h=0.05*Math.max(1,Math.abs(x));
+  const a=[...Array(N)].map(()=>new Array(N)); a[0][0]=(f(x+h)-f(x-h))/(2*h);
+  let err=Infinity, ans=a[0][0];
+  for(let i=1;i<N;i++){
+    h/=CON; a[0][i]=(f(x+h)-f(x-h))/(2*h); let fac=CON2;
+    for(let j=1;j<=i;j++){
+      a[j][i]=(a[j-1][i]*fac-a[j-1][i-1])/(fac-1); fac*=CON2;
+      const e=Math.max(Math.abs(a[j][i]-a[j-1][i]),Math.abs(a[j][i]-a[j-1][i-1]));
+      if(e<=err){ err=e; ans=a[j][i]; }
+    }
+    if(Math.abs(a[i][i]-a[i-1][i-1])>=2*err) break;
+  }
+  return ans;
+}
+
+/* ===== 定数・単位換算 ===== */
+const CONSTS=[
+ ['mp','m<sub>p</sub>','陽子質量',1.67262192369e-27],['mn','m<sub>n</sub>','中性子質量',1.67492749804e-27],
+ ['me','m<sub>e</sub>','電子質量',9.1093837015e-31],['mμ','m<sub>μ</sub>','ミューオン質量',1.883531627e-28],
+ ['a0','a<sub>0</sub>','ボーア半径',5.29177210903e-11],['h','h','プランク定数',6.62607015e-34],
+ ['μN','μ<sub>N</sub>','核磁子',5.0507837461e-27],['μB','μ<sub>B</sub>','ボーア磁子',9.2740100783e-24],
+ ['hb','ħ','換算プランク定数',1.054571817e-34],['α','α','微細構造定数',7.2973525693e-3],
+ ['re','r<sub>e</sub>','古典電子半径',2.8179403262e-15],['λc','λ<sub>c</sub>','コンプトン波長',2.42631023867e-12],
+ ['γp','γ<sub>p</sub>','陽子磁気回転比',2.6752218744e8],['R∞','R<sub>∞</sub>','リュードベリ定数',10973731.568160],
+ ['u','u','原子質量単位',1.66053906660e-27],['F','F','ファラデー定数',96485.33212],
+ ['qe','e','電気素量',1.602176634e-19],['NA','N<sub>A</sub>','アボガドロ定数',6.02214076e23],
+ ['kB','k','ボルツマン定数',1.380649e-23],['Vm','V<sub>m</sub>','理想気体モル体積',22.41396954e-3],
+ ['R','R','気体定数',8.314462618],['c0','C<sub>0</sub>','真空中の光速',299792458],
+ ['c1','C<sub>1</sub>','第1放射定数',3.741771852e-16],['c2','C<sub>2</sub>','第2放射定数',1.438776877e-2],
+ ['σ','σ','シュテファン=ボルツマン定数',5.670374419e-8],['ε0','ε<sub>0</sub>','真空の誘電率',8.8541878128e-12],
+ ['μ0','μ<sub>0</sub>','真空の透磁率',1.25663706212e-6],['φ0','φ<sub>0</sub>','磁束量子',2.067833848e-15],
+ ['g','g','標準重力加速度',9.80665],['G0','G<sub>0</sub>','コンダクタンス量子',7.748091729e-5],
+ ['Z0','Z<sub>0</sub>','真空の特性インピーダンス',376.730313668],['t','t','セルシウス温度',273.15],
+ ['G','G','万有引力定数',6.67430e-11],['atm','atm','標準気圧',101325],
+];
+const CONST_MAP=Object.fromEntries(CONSTS.map(c=>[c[0],c]));
+const CONVS=[];
+[['in','cm','2.54'],['ft','m','0.3048'],['yd','m','0.9144'],['mile','km','1.609344'],['n mile','m','1852'],
+ ['acre','m²','4046.8564224'],['gal(US)','L','3.785411784'],['gal(UK)','L','4.54609'],['pc','km','30856775814913.673'],
+ ['km/h','m/s',null],['oz','g','28.349523125'],['lb','kg','0.45359237'],['atm','Pa','101325'],
+ ['mmHg','Pa','133.322387415'],['hp','kW','0.745699872'],['kgf/cm²','Pa','98066.5'],['kgf·m','J','9.80665'],
+ ['lbf/in²','kPa','6.894757293168361'],['J','cal',null],['°F','°C',null]
+].forEach(([a,b,f])=>{
+  let fw,bw;
+  if(a==='km/h'){ fw=v=>div(v,Q(18,5)); bw=v=>mul(v,Q(18,5)); }
+  else if(a==='J'){ fw=v=>div(v,qFromStr('4.184')); bw=v=>mul(v,qFromStr('4.184')); }
+  else if(a==='°F'){ fw=v=>mul(sub(v,Q(32)),Q(5,9)); bw=v=>add(mul(v,Q(9,5)),Q(32)); }
+  else { const q=qFromStr(f); fw=v=>mul(v,q); bw=v=>div(v,q); }
+  CONVS.push([a+'▶'+b,fw]); CONVS.push([b+'▶'+a,bw]);
+});
+const CONV_MAP=Object.fromEntries(CONVS);
+
+/* ===== 統計 ===== */
+const STAT={type:'1VAR',data:[]};
+const REGS={ '1VAR':'1-変数', 'lin':'y=a+bx', 'quad':'y=a+bx+cx²', 'ln':'y=a+b·lnx', 'eexp':'y=a·e^(bx)', 'abexp':'y=a·b^x', 'pow':'y=a·x^b', 'inv':'y=a+b/x' };
+function statCalc(){
+  const D=STAT.data.filter(r=>r[0]!==null&&(STAT.type==='1VAR'||r[1]!==null));
+  const n=D.length; if(!n) throw MathE();
+  const fr=r=>STAT.type==='1VAR'?(r[1]===null?1:fl(r[1])):1;
+  const X=D.map(r=>fl(r[0])), Y=STAT.type==='1VAR'?null:D.map(r=>fl(r[1])), W=D.map(fr);
+  const S={}; let N=0,sx=0,sx2=0,sx3=0,sx4=0,sy=0,sy2=0,sxy=0,sx2y=0;
+  X.forEach((x,i)=>{ const w=W[i]; N+=w; sx+=w*x; sx2+=w*x*x; sx3+=w*x**3; sx4+=w*x**4; if(Y){ const y=Y[i]; sy+=y; sy2+=y*y; sxy+=x*y; sx2y+=x*x*y; } });
+  S.n=N; S['Σx']=sx; S['Σx²']=sx2; S['x̄']=sx/N;
+  const vx=Math.max(0,sx2/N-(sx/N)**2); S['σx']=Math.sqrt(vx); S['sx']=N>1?Math.sqrt(vx*N/(N-1)):NaN;
+  S.minX=Math.min(...X); S.maxX=Math.max(...X);
+  // 中央値・四分位
+  const xs=[]; X.forEach((x,i)=>{ for(let k=0;k<Math.round(W[i]);k++) xs.push(x); }); xs.sort((a,b)=>a-b);
+  const med=a=>{ const m=a.length; return m?(m%2?a[(m-1)/2]:(a[m/2-1]+a[m/2])/2):NaN; };
+  if(STAT.type==='1VAR'&&xs.length){ S.med=med(xs); const h=Math.floor(xs.length/2); S.Q1=med(xs.slice(0,h)); S.Q3=med(xs.slice(xs.length%2?h+1:h)); }
+  if(Y){
+    S['Σy']=sy; S['Σy²']=sy2; S['Σxy']=sxy; S['Σx³']=sx3; S['Σx²y']=sx2y; S['Σx⁴']=sx4; S['ȳ']=sy/N;
+    const vy=Math.max(0,sy2/N-(sy/N)**2); S['σy']=Math.sqrt(vy); S['sy']=N>1?Math.sqrt(vy*N/(N-1)):NaN;
+    S.minY=Math.min(...Y); S.maxY=Math.max(...Y);
+    Object.assign(S,regress(X,Y));
+  }
+  return S;
+}
+function linfit(X,Y){
+  const n=X.length; let sx=0,sy=0,sxx=0,sxy=0,syy=0;
+  for(let i=0;i<n;i++){ sx+=X[i]; sy+=Y[i]; sxx+=X[i]*X[i]; sxy+=X[i]*Y[i]; syy+=Y[i]*Y[i]; }
+  const Sxx=sxx-sx*sx/n, Sxy=sxy-sx*sy/n, Syy=syy-sy*sy/n;
+  if(Sxx===0) return {A:NaN,B:NaN,r:NaN};
+  const B=Sxy/Sxx, A=(sy-B*sx)/n; return {A,B,r:Sxy/Math.sqrt(Sxx*Syy)};
+}
+function regress(X,Y){
+  const t=STAT.type; const L=Math.log;
+  if(t==='lin'){ const f=linfit(X,Y); return {a:f.A,b:f.B,r:f.r}; }
+  if(t==='quad'){
+    const n=X.length; let m=[[0,0,0,0],[0,0,0,0],[0,0,0,0]];
+    for(let i=0;i<n;i++){ const p=[1,X[i],X[i]*X[i]]; for(let r=0;r<3;r++){ for(let c=0;c<3;c++) m[r][c]+=p[r]*p[c]; m[r][3]+=p[r]*Y[i]; } }
+    const s=gaussF(m); if(!s) return {a:NaN,b:NaN,c:NaN}; return {a:s[0],b:s[1],c:s[2]};
+  }
+  if(t==='ln'){ const f=linfit(X.map(x=>L(x)),Y); return {a:f.A,b:f.B,r:f.r}; }
+  if(t==='eexp'){ const f=linfit(X,Y.map(y=>L(y))); return {a:Math.exp(f.A),b:f.B,r:f.r}; }
+  if(t==='abexp'){ const f=linfit(X,Y.map(y=>L(y))); return {a:Math.exp(f.A),b:Math.exp(f.B),r:f.r}; }
+  if(t==='pow'){ const f=linfit(X.map(x=>L(x)),Y.map(y=>L(y))); return {a:Math.exp(f.A),b:f.B,r:f.r}; }
+  if(t==='inv'){ const f=linfit(X.map(x=>1/x),Y); return {a:f.A,b:f.B,r:f.r}; }
+  return {};
+}
+function gaussF(m){ // 浮動小数ガウス消去 (拡大係数行列)
+  const n=m.length; m=m.map(r=>r.slice());
+  for(let c=0;c<n;c++){
+    let p=c; for(let r=c+1;r<n;r++) if(Math.abs(m[r][c])>Math.abs(m[p][c])) p=r;
+    if(Math.abs(m[p][c])<1e-300) return null; [m[c],m[p]]=[m[p],m[c]];
+    for(let r=0;r<n;r++) if(r!==c){ const f=m[r][c]/m[c][c]; for(let k=c;k<=n;k++) m[r][k]-=f*m[c][k]; }
+  }
+  return m.map((r,i)=>r[n]/r[i]);
+}
+function statPredY(x){ const S=statCalc(), t=STAT.type, X=fl(x);
+  if(t==='1VAR') throw MathE();
+  const a=S.a,b=S.b; let y;
+  switch(t){ case 'lin': y=a+b*X; break; case 'quad': y=a+b*X+S.c*X*X; break; case 'ln': y=a+b*Math.log(X); break;
+    case 'eexp': y=a*Math.exp(b*X); break; case 'abexp': y=a*Math.pow(b,X); break; case 'pow': y=a*Math.pow(X,b); break; case 'inv': y=a+b/X; break; }
+  return chk(y); }
+function statPredX(y,k){ const S=statCalc(), t=STAT.type, Y=fl(y); const a=S.a,b=S.b; let x;
+  switch(t){
+    case 'lin': x=(Y-a)/b; break;
+    case 'quad': { const c=S.c, D=b*b-4*c*(a-Y); if(D<0||c===0) throw MathE(); x=(-b+(k===2?-1:1)*Math.sqrt(D))/(2*c); break; }
+    case 'ln': x=Math.exp((Y-a)/b); break; case 'eexp': x=Math.log(Y/a)/b; break; case 'abexp': x=Math.log(Y/a)/Math.log(b); break;
+    case 'pow': x=Math.pow(Y/a,1/b); break; case 'inv': x=b/(Y-a); break; default: throw MathE(); }
+  return chk(x); }
+
+/* =====================================================================
+   字句解析・構文解析
+   式は「行」= ノード配列。ノード: {t:'c',v:'sin('} または テンプレート {t:'frac',s:[行,行]}
+   ===================================================================== */
+const VARS=['A','B','C','D','E','F','X','Y','M'];
+const MEM={vars:Object.fromEntries(VARS.map(v=>[v,Q0])),ans:Q0,preAns:Q0};
+const FN1=new Set(['sin(','cos(','tan(','asin(','acos(','atan(','sinh(','cosh(','tanh(','asinh(','acosh(','atanh(','log(','ln(','Abs(','Pol(','Rec(','GCD(','LCM(','Int(','Intg(','Rnd(','RanInt#(','Not(','Neg(','(']);
+const POSTFIX=new Set(['!','⁻¹','%','u°','uʳ','uᵍ','s:ŷ','s:x̂','s:x̂1','s:x̂2']);
+const INFIX={'+':1,'-':1,'*':2,'/':2,'P':4,'C':4};
+function isOperandStart(tk){
+  if(!tk) return false;
+  if(tk.k==='num'||tk.k==='T') return tk.k==='num'||tk.node.t!=='pow';
+  const v=tk.v;
+  return FN1.has(v)||v==='π'||v==='e'||v==='Ans'||v==='PreAns'||v==='Ran#'||v.startsWith('v')&&v.length===2||v.startsWith('k:')||(v.startsWith('s:')&&!POSTFIX.has(v));
+}
+function lex(row){
+  const out=[]; let i=0;
+  const isD=n=>n&&n.t==='c'&&/^[0-9.]$/.test(n.v);
+  while(i<row.length){
+    const nd=row[i];
+    if(nd.t!=='c'){ out.push({k:'T',node:nd}); i++; continue; }
+    if(isD(nd)||nd.v==='E'){
+      let s=''; while(isD(row[i])){ s+=row[i].v; i++; }
+      if(row[i]&&row[i].t==='c'&&row[i].v==='E'){
+        if(s==='') s='1'; i++; let e='';
+        if(row[i]&&row[i].t==='c'&&(row[i].v==='neg'||row[i].v==='-')){ e='-'; i++; }
+        let dg=''; while(row[i]&&row[i].t==='c'&&/^[0-9]$/.test(row[i].v)){ dg+=row[i].v; i++; }
+        if(!dg) throw SynE(); s+='e'+e+dg;
+      }
+      if((s.match(/\./g)||[]).length>1) throw SynE();
+      out.push({k:'num',s}); continue;
+    }
+    out.push({k:'op',v:nd.v}); i++;
+  }
+  return out;
+}
+class Parser{
+  constructor(row){ this.tk=lex(row); this.p=0; }
+  peek(){ return this.tk[this.p]; }
+  isOp(v){ const t=this.peek(); return t&&t.k==='op'&&t.v===v; }
+  next(){ return this.tk[this.p++]; }
+  parseTop(){
+    const a=this.parseExpr();
+    let r=a;
+    if(this.isOp('=')){ this.next(); r={t:'eq',a,b:this.parseExpr()}; }
+    if(this.isOp('→')){ this.next(); const v=this.next(); if(!v||v.k!=='op'||!(v.v.length===2&&v.v[0]==='v')) throw SynE(); r={t:'sto',a:r,n:v.v[1]}; }
+    if(this.p<this.tk.length) throw SynE();
+    return r;
+  }
+  parseExpr(){
+    let a=this.parseMul();
+    for(;;){ const t=this.peek(); if(t&&t.k==='op'&&(t.v==='+'||t.v==='-')){ this.next(); a={t:'bin',op:t.v,a,b:this.parseMul()}; } else break; }
+    return a;
+  }
+  parseMul(){
+    let a=this.parseImp();
+    for(;;){ const t=this.peek(); if(t&&t.k==='op'&&(t.v==='*'||t.v==='/')){ this.next(); a={t:'bin',op:t.v,a,b:this.parseImp()}; } else break; }
+    return a;
+  }
+  parseImp(){
+    let a=this.parsePerm();
+    while(isOperandStart(this.peek())) a={t:'bin',op:'*',a,b:this.parsePerm()};
+    return a;
+  }
+  parsePerm(){
+    let a=this.parseUnary();
+    for(;;){ const t=this.peek(); if(t&&t.k==='op'&&(t.v==='P'||t.v==='C')){ this.next(); a={t:'bin',op:t.v,a,b:this.parseUnary()}; } else break; }
+    return a;
+  }
+  parseUnary(){
+    const t=this.peek(); if(!t) throw SynE();
+    if(t.k==='op'&&(t.v==='neg'||t.v==='-')){ this.next(); return {t:'neg',a:this.parseUnary()}; }
+    if(t.k==='op'&&t.v==='+'){ this.next(); return this.parseUnary(); }
+    return this.parsePost();
+  }
+  parsePost(){
+    let a=this.parsePrimary();
+    for(;;){
+      const t=this.peek(); if(!t) break;
+      if(t.k==='T'&&t.node.t==='pow'){ this.next(); a={t:'pow',a,b:parseSlot(t.node.s[0])}; continue; }
+      if(t.k==='op'&&(POSTFIX.has(t.v)||t.v.startsWith('cv:'))){ this.next(); a={t:'post',op:t.v,a}; continue; }
+      break;
+    }
+    return a;
+  }
+  parseArgs(){ // '(' の後
+    const args=[this.parseExpr()];
+    while(this.isOp(',')){ this.next(); args.push(this.parseExpr()); }
+    if(this.isOp(')')) this.next(); // 閉じ括弧の省略を許可
+    return args;
+  }
+  parsePrimary(){
+    const t=this.next(); if(!t) throw SynE();
+    if(t.k==='num'){
+      let v={t:'num',v:qFromStr(t.s)};
+      if(this.isOp('°')){ // 度分秒
+        this.next(); const parts=[v];
+        while(parts.length<3){ const a=this.tk[this.p], b=this.tk[this.p+1];
+          if(a&&a.k==='num'&&b&&b.k==='op'&&b.v==='°'){ parts.push({t:'num',v:qFromStr(a.s)}); this.p+=2; } else break; }
+        return {t:'dms',parts};
+      }
+      return v;
+    }
+    if(t.k==='T'){
+      const nd=t.node; if(nd.t==='pow') throw SynE();
+      return {t:'tmpl',k:nd.t,args:nd.s.map(parseSlot)};
+    }
+    const v=t.v;
+    if(FN1.has(v)){ const args=this.parseArgs(); return v==='('?(args.length===1?{t:'paren',a:args[0]}:(()=>{throw SynE();})()):{t:'fn',f:v,args}; }
+    if(v==='π'||v==='e'||v==='Ans'||v==='PreAns'||v==='Ran#') return {t:'const',c:v};
+    if(v.length===2&&v[0]==='v') return {t:'var',n:v[1]};
+    if(v.startsWith('k:')) return {t:'pc',c:v.slice(2)};
+    if(v.startsWith('s:')) return {t:'stat',n:v.slice(2)};
+    throw SynE();
+  }
+}
+function parseSlot(row){ if(!row.length) throw SynE(); const p=new Parser(row); return p.parseTop(); }
+function parseRow(row){ if(!row.length) throw SynE(); return new Parser(row).parseTop(); }
+
+/* ===== 評価 ===== */
+function ev(n){
+  switch(n.t){
+    case 'num': return n.v;
+    case 'paren': return ev(n.a);
+    case 'dms': { let v=ev(n.parts[0]); const ds=[Q(1),Q(60),Q(3600)];
+      for(let i=1;i<n.parts.length;i++) v=add(v,div(ev(n.parts[i]),ds[i])); return v; }
+    case 'neg': return neg(ev(n.a));
+    case 'bin': { const a=ev(n.a), b=ev(n.b);
+      switch(n.op){ case '+':return add(a,b); case '-':return sub(a,b); case '*':return mul(a,b); case '/':return div(a,b); case 'P':return nPr(a,b); case 'C':return nCr(a,b); } }
+    case 'pow': return pw(ev(n.a),ev(n.b));
+    case 'post': { const a=ev(n.a);
+      switch(n.op){
+        case '!': return fact(a); case '⁻¹': return div(Q1,a); case '%': return div(a,Q(100));
+        case 'u°': return convAngle(a,'D'); case 'uʳ': return convAngle(a,'R'); case 'uᵍ': return convAngle(a,'G');
+        case 's:ŷ': return statPredY(a); case 's:x̂': case 's:x̂1': return statPredX(a,1); case 's:x̂2': return statPredX(a,2);
+      }
+      if(n.op.startsWith('cv:')){ const f=CONV_MAP[n.op.slice(3)]; if(f) return f(a); }
+      throw SynE(); }
+    case 'const':
+      if(n.c==='π') return Math.PI; if(n.c==='e') return Math.E;
+      if(n.c==='Ans') return MEM.ans; if(n.c==='PreAns') return MEM.preAns;
+      return Q(Math.floor(Math.random()*1000),1000);
+    case 'var': return MEM.vars[n.n];
+    case 'pc': return CONST_MAP[n.c][3];
+    case 'stat': { const S=statCalc(); const v=S[n.n]; if(v===undefined||!isFinite(v)) throw MathE(); return chk(v); }
+    case 'eq': return ev(n.b);
+    case 'sto': { const v=finalize(ev(n.a)); MEM.vars[n.n]=v&&v.multi?v.multi[0][1]:v; return v; }
+    case 'fn': return evFn(n);
+    case 'tmpl': return evTmpl(n);
+  }
+  throw SynE();
+}
+function evFn(n){
+  const A=n.args.map(ev), f=n.f;
+  const one=()=>{ if(A.length!==1) throw SynE(); return A[0]; };
+  switch(f){
+    case 'sin(': return trig('sin',one()); case 'cos(': return trig('cos',one()); case 'tan(': return trig('tan',one());
+    case 'asin(': return atrig('asin',one()); case 'acos(': return atrig('acos',one()); case 'atan(': return atrig('atan',one());
+    case 'sinh(': return chk(Math.sinh(fl(one()))); case 'cosh(': return chk(Math.cosh(fl(one()))); case 'tanh(': return chk(Math.tanh(fl(one())));
+    case 'asinh(': return chk(Math.asinh(fl(one())));
+    case 'acosh(': { const x=fl(one()); if(x<1) throw MathE(); return chk(Math.acosh(x)); }
+    case 'atanh(': { const x=fl(one()); if(Math.abs(x)>=1) throw MathE(); return chk(Math.atanh(x)); }
+    case 'log(': if(A.length===2) return logv(A[0],A[1]); return logv(null,one());
+    case 'ln(': return lnv(one());
+    case 'Abs(': return vabs(one());
+    case 'Int(': return intv(one()); case 'Intg(': return intgv(one()); case 'Rnd(': return rndv(one());
+    case 'GCD(': if(A.length!==2) throw SynE(); return gcdv(A[0],A[1]);
+    case 'LCM(': if(A.length!==2) throw SynE(); return lcmv(A[0],A[1]);
+    case 'RanInt#(': { if(A.length!==2) throw SynE(); const a=needInt(A[0]), b=needInt(A[1]); if(a>b) throw MathE();
+      return Q(a+BigInt(Math.floor(Math.random()*Number(b-a+1n)))); }
+    case 'Pol(': { if(A.length!==2) throw SynE(); const x=fl(A[0]), y=fl(A[1]); if(x===0&&y===0) throw MathE();
+      const r=sqrtV(add(mul(A[0],A[0]),mul(A[1],A[1])));
+      const th=chk(r15(radToAng(Math.atan2(y,x))));
+      MEM.vars.X=r; MEM.vars.Y=th; return {multi:[['r',r],['θ',th]]}; }
+    case 'Rec(': { if(A.length!==2) throw SynE(); const x=mul(A[0],trig('cos',A[1])), y=mul(A[0],trig('sin',A[1]));
+      MEM.vars.X=x; MEM.vars.Y=y; return {multi:[['X',x],['Y',y]]}; }
+  }
+  throw SynE();
+}
+function withX(fn){ const save=MEM.vars.X; try{ return fn(); } finally{ MEM.vars.X=save; } }
+function evTmpl(n){
+  const a=n.args;
+  switch(n.k){
+    case 'frac': return div(ev(a[0]),ev(a[1]));
+    case 'mixed': { const i=ev(a[0]), f=div(ev(a[1]),ev(a[2])); return sgn(i)<0?sub(i,f):add(i,f); }
+    case 'sqrt': return sqrtV(ev(a[0]));
+    case 'root': return nroot(ev(a[0]),ev(a[1]));
+    case 'tenpow': return pw(Q(10),ev(a[0]));
+    case 'epow': { const e=ev(a[0]); if(isZero(e)) return Q1; return chk(Math.exp(fl(e))); }
+    case 'log': return logv(ev(a[0]),ev(a[1]));
+    case 'abs': return vabs(ev(a[0]));
+    case 'integ': { const lo=fl(ev(a[1])), hi=fl(ev(a[2]));
+      return withX(()=>chk(integrate(x=>{ MEM.vars.X=x; return fl(ev(a[0])); },lo,hi))); }
+    case 'deriv': { const x0=fl(ev(a[1]));
+      return withX(()=>chk(deriv(x=>{ MEM.vars.X=x; return fl(ev(a[0])); },x0))); }
+    case 'sum': case 'prod': { const lo=needInt(ev(a[1])), hi=needInt(ev(a[2])); if(hi<lo||hi-lo>100000n) throw MathE();
+      return withX(()=>{ let s=n.k==='sum'?Q0:Q1; for(let i=lo;i<=hi;i++){ MEM.vars.X=Q(i); s=n.k==='sum'?add(s,ev(a[0])):mul(s,ev(a[0])); } return s; }); }
+  }
+  throw SynE();
+}
+function finalize(v){
+  if(v&&v.multi){ v.multi=v.multi.map(([k,x])=>[k,finalize(x)]); return v; }
+  if(isQ(v)) return v;
+  const x=r15(chk(v)); if(Math.abs(x)<1e-99) return Q0; return x;
+}
+function evalRow(row){ return finalize(ev(parseRow(row))); }
+function usedVars(row,set=new Set()){
+  for(const nd of row){ if(nd.t==='c'){ if(nd.v.length===2&&nd.v[0]==='v') set.add(nd.v[1]); } else nd.s.forEach(s=>usedVars(s,set)); }
+  return set;
+}
+
+/* ===== SOLVE ===== */
+function solveFor(ast,vn,x0){
+  const f=x=>{ MEM.vars[vn]=x; const v=ast.t==='eq'?sub(ev(ast.a),ev(ast.b)):ev(ast); return fl(v); };
+  const safe=x=>{ try{ const y=f(x); return isFinite(y)?y:NaN; }catch(e){ return NaN; } };
+  const save=MEM.vars[vn];
+  try{
+    let x=fl(x0);
+    // ニュートン法
+    for(let it=0;it<200;it++){
+      const y=safe(x); if(isNaN(y)) break; if(y===0) return [x,0];
+      const h=1e-6*Math.max(1,Math.abs(x)); const d=(safe(x+h)-safe(x-h))/(2*h);
+      if(!isFinite(d)||d===0) break;
+      let nx=x-y/d; if(!isFinite(nx)) break;
+      if(Math.abs(nx-x)<=1e-15*Math.max(1,Math.abs(x))){ x=nx; break; }
+      x=nx;
+    }
+    let y=safe(x);
+    if(!isNaN(y)&&Math.abs(y)<1e-10*Math.max(1,Math.abs(x))) return [x,y];
+    // 符号変化を探索して二分法
+    const s=fl(x0); let lo=null,hi=null;
+    for(let k=0;k<400&&lo===null;k++){
+      const step=0.1*Math.pow(1.15,k)*Math.max(1,Math.abs(s));
+      for(const dir of [1,-1]){
+        const a=s+dir*step*(k?1/1.15:0), b=s+dir*step; const fa=safe(a), fb=safe(b);
+        if(!isNaN(fa)&&!isNaN(fb)&&fa*fb<=0){ lo=Math.min(a,b); hi=Math.max(a,b); break; }
+      }
+    }
+    if(lo===null) throw new CalcErr("Can't Solve");
+    let flo=safe(lo);
+    for(let it=0;it<300;it++){ const m=(lo+hi)/2, fm=safe(m); if(isNaN(fm)) break; if(fm===0){ lo=hi=m; break; } if(flo*fm<0) hi=m; else { lo=m; flo=fm; } if(hi-lo<=1e-15*Math.max(1,Math.abs(m))) break; }
+    x=(lo+hi)/2; y=safe(x);
+    if(isNaN(y)) throw new CalcErr("Can't Solve");
+    return [x,y];
+  } finally { MEM.vars[vn]=save; }
+}
+
+/* ===== 方程式 ===== */
+function solveLinear(M){ // M: n×(n+1) 値, 正確演算
+  const n=M.length; M=M.map(r=>r.slice());
+  const near0=v=>isQ(v)?v.n===0n:Math.abs(fl(v))<1e-12;
+  let rank=0; const piv=[];
+  for(let c=0;c<n&&rank<n;c++){
+    let p=-1, best=0;
+    for(let r=rank;r<n;r++){ if(!near0(M[r][c])){ const a=Math.abs(fl(M[r][c])); if(p<0||(!isQ(M[r][c])&&a>best)){ p=r; best=a; if(isQ(M[r][c])) break; } } }
+    if(p<0) continue;
+    [M[rank],M[p]]=[M[p],M[rank]];
+    for(let r=0;r<n;r++) if(r!==rank&&!near0(M[r][c])){ const f=div(M[r][c],M[rank][c]); for(let k=c;k<=n;k++) M[r][k]=sub(M[r][k],mul(f,M[rank][k])); }
+    piv.push(c); rank++;
+  }
+  if(rank<n){
+    for(let r=rank;r<n;r++) if(!near0(M[r][n])) return {none:true};
+    return {inf:true};
+  }
+  return {x:piv.map((c,i)=>finalize(div(M[i][n],M[i][c])))};
+}
+/* 二次方程式: 正確解 (a+b√m 形式) */
+function quadExact(a,b,c){ // 有理数係数 → 解の配列 {re:Q, co:Q, m:BigInt, im:bool}
+  const D=sub(mul(b,b),mul(Q(4),mul(a,c)));
+  const re=div(neg(b),mul(Q(2),a));
+  if(isZero(D)) return [{re,co:Q0,m:1n,im:false}];
+  const ad=vabs(D); // √(p/q) = √(pq)/q
+  const pq=ad.n*ad.d; const sf=sqfree(pq); if(!sf) return null; const [k,m]=sf;
+  const co=div(Q(k,ad.d),vabs(mul(Q(2),a)));
+  return [{re,co,m,im:sgn(D)<0,sg:1},{re,co,m,im:sgn(D)<0,sg:-1}];
+}
+function sqfree(N){ // N = k²·m （N ≤ 1e12）
+  N=BigInt(N); if(N>10n**12n) return null;
+  let m=Number(N),k=1; for(let p=2;p*p<=m;p++){ const pp=p*p; while(m%pp===0){ m/=pp; k*=p; } }
+  return [BigInt(k),BigInt(m)];
+}
+function polyRoots(c){ // c: 係数（高次→低次）浮動小数, Durand–Kerner
+  let a=c.map(fl); const lead=a[0]; a=a.map(v=>v/lead); const n=a.length-1;
+  const R=1+Math.max(...a.slice(1).map(Math.abs));
+  let z=[]; for(let i=0;i<n;i++){ const t=2*Math.PI*i/n+0.4; z.push([R*0.9*Math.cos(t),R*0.9*Math.sin(t)]); }
+  const cm=(p,q)=>[p[0]*q[0]-p[1]*q[1],p[0]*q[1]+p[1]*q[0]];
+  const cd=(p,q)=>{ const d=q[0]*q[0]+q[1]*q[1]; return [(p[0]*q[0]+p[1]*q[1])/d,(p[1]*q[0]-p[0]*q[1])/d]; };
+  const ev=x=>{ let r=[1,0]; for(let i=1;i<=n;i++){ r=cm(r,x); r=[r[0]+a[i],r[1]]; } return r; };
+  for(let it=0;it<2000;it++){
+    let mx=0;
+    for(let i=0;i<n;i++){ let den=[1,0]; for(let j=0;j<n;j++) if(j!==i) den=cm(den,[z[i][0]-z[j][0],z[i][1]-z[j][1]]);
+      const d=cd(ev(z[i]),den); z[i]=[z[i][0]-d[0],z[i][1]-d[1]]; mx=Math.max(mx,Math.hypot(d[0],d[1])); }
+    if(mx<1e-15*R) break;
+  }
+  // ニュートン法で仕上げ
+  const dev=x=>{ let r=[n,0]; let p=[1,0]; // 導関数
+    let res=[0,0]; for(let i=0;i<n;i++){ const coef=(n-i)*(i===0?1:a[i]); res=cm(res,x); res=[res[0]+coef,res[1]]; } return res; };
+  z=z.map(x=>{ for(let k=0;k<5;k++){ const d=dev(x); if(d[0]===0&&d[1]===0) break; const s=cd(ev(x),d); x=[x[0]-s[0],x[1]-s[1]]; } return x; });
+  return z.map(([re,im])=>{ const s=Math.max(1,Math.abs(re)); if(Math.abs(im)<1e-10*s) im=0; return [r15(re),r15(im)]; });
+}
+function rationalRoots(cq){ // cq: 有理数係数（高次→低次）→ 有理根を1つ探す
+  let L=1n; cq.forEach(v=>{ L=L/bgcd(L,v.d)*v.d; });
+  const ci=cq.map(v=>v.n*(L/v.d));
+  if(ci[ci.length-1]===0n) return Q0;
+  const a0=babs(ci[0]), an=babs(ci[ci.length-1]);
+  if(a0>10n**9n||an>10n**9n) return null;
+  const divs=N=>{ const r=[]; for(let i=1n;i*i<=N;i++) if(N%i===0n){ r.push(i); if(i*i!==N) r.push(N/i); } return r; };
+  const P=divs(an), Qd=divs(a0);
+  if(P.length*Qd.length>20000) return null;
+  for(const p of P) for(const q of Qd) for(const s of [1n,-1n]){
+    let v=0n, x=Q(s*p,q); let acc=Q0; for(const c of ci) acc=add(mul(acc,x),Q(c));
+    if(isZero(acc)) return x;
+  }
+  return null;
+}
+function deflate(cq,r){ const out=[]; let acc=Q0; for(let i=0;i<cq.length-1;i++){ acc=add(mul(acc,r),cq[i]); out.push(acc); } return out; }
+</script>
+<script>
+'use strict';
+/* =====================================================================
+   表示フォーマット
+   ===================================================================== */
+const trimZ=s=>s.includes('.')?s.replace(/0+$/,'').replace(/\.$/,''):s;
+function sciP(x,sig,trim){ const s=x.toExponential(sig-1); let [m,e]=s.split('e'); if(trim) m=trimZ(m); return {m,e:+e}; }
+function fmtParts(x,eng){
+  const ax=Math.abs(x);
+  if(eng!==null&&eng!==undefined){
+    if(x===0) return {m:'0',e:0};
+    const e=+x.toExponential(9).split('e')[1]; const e3=Math.floor(e/3)*3+3*eng;
+    const m=x/Math.pow(10,e3); return {m:trimZ(Math.abs(m)>=1e10?m.toExponential(9):m.toPrecision(10)),e:e3};
+  }
+  if(SET.disp==='Fix'){ if(ax>=1e10) return sciP(x,10,true); return {m:x.toFixed(SET.dig),e:null}; }
+  if(SET.disp==='Sci') return sciP(x,SET.dig||10,false);
+  if(x===0) return {m:'0',e:null};
+  const thr=SET.dig===2?1e-9:0.01;
+  if(ax<thr||ax>=1e10) return sciP(x,10,true);
+  const id=Math.floor(Math.log10(ax))+1; const s=trimZ(x.toFixed(Math.min(20,Math.max(0,10-id))));
+  if(Math.abs(+s)>=1e10) return sciP(x,10,true);
+  return {m:s,e:null};
+}
+function fmtPlain(x){ const p=fmtParts(x,null); return p.e===null?p.m:p.m+'e'+p.e; }
+function numHTML(x,eng){
+  const p=fmtParts(x,eng); const m=p.m.replace('-','−');
+  return m+(p.e!==null?`<span class="x10">×10<span class="sup">${p.e<0?'−'+(-p.e):p.e}</span></span>`:'');
+}
+const SQSVG='<svg viewBox="0 0 10 20" preserveAspectRatio="none"><path d="M0.5 12.5 L3 11 L6 19.3 L10 0.8"/></svg>';
+const sqHTML=inner=>`<span class="sq">${SQSVG}<span class="rad">${inner}</span></span>`;
+const fracHTML=(ng,n,d)=>(ng?'−':'')+`<span class="fr"><span class="nu">${n}</span><span class="de">${d}</span></span>`;
+const ndig=b=>babs(BigInt(b)).toString().length;
+function qHTML(q,mixed){
+  if(q.d===1n) return ndig(q.n)<=10?(q.n<0n?'−':'')+babs(q.n).toString():numHTML(fl(q));
+  if(ndig(q.n)+ndig(q.d)>10) return null;
+  const ng=q.n<0n, an=babs(q.n);
+  if(mixed&&an>q.d) return (ng?'−':'')+(an/q.d)+fracHTML(false,an%q.d,q.d);
+  return fracHTML(ng,an,q.d);
+}
+function surdHTML(k,m,d,ng){ // k√m/d
+  k=BigInt(k); d=BigInt(d); m=BigInt(m);
+  const s=m===1n?String(k):(k===1n?'':String(k))+sqHTML(String(m));
+  return d===1n?(ng?'−':'')+s:fracHTML(ng,s,String(d));
+}
+function exactHTML(v,mixed){
+  if(isQ(v)) return qHTML(v,mixed);
+  const x=fl(v), ax=Math.abs(x);
+  if(ax>=1e10||ax<1e-6) return null;
+  let f=toFrac(x,99999);
+  if(f){ const q=Q(f[0],f[1]); const h=qHTML(q,mixed); if(h) return h; }
+  const y=r15(x*x); f=toFrac(y,9999,y*1e-13);
+  if(f&&f[1]<1e6&&Math.abs(f[0])<1e9){
+    const ad=BigInt(f[1]), an=BigInt(Math.abs(f[0])); const sf=sqfree(an*ad);
+    if(sf){ let [k,m]=sf; if(m>1n&&m<100000n){ const g=bgcd(k,ad); const kk=k/g, dd=ad/g; if(ndig(kk)+ndig(m)+ndig(dd)<=10) return surdHTML(kk,m,dd,x<0); } }
+  }
+  const p=x/Math.PI; f=toFrac(r15(p),999,Math.abs(p)*1e-13);
+  if(f&&Math.abs(f[0])<1000&&f[0]!==0){ const num=(Math.abs(f[0])===1?'':Math.abs(f[0]))+'π'; return f[1]===1?(f[0]<0?'−':'')+num:fracHTML(f[0]<0,num,f[1]); }
+  return null;
+}
+function dmsHTML(x){
+  const ng=x<0; let a=Math.abs(x); let d=Math.floor(a); let mm=(a-d)*60; let m=Math.floor(mm+1e-9); let s=Math.round((mm-m)*60*100)/100;
+  if(s>=60){ s-=60; m++; } if(m>=60){ m-=60; d++; }
+  if(d>=1e10) throw MathE();
+  return (ng?'−':'')+d+'°'+m+'′'+(+s.toFixed(2))+'″';
+}
+function factHTML(v){
+  const b=toBigInt(v); if(b===null||babs(b)<2n||babs(b)>=10n**10n) return null;
+  let n=babs(b); const parts=[];
+  for(let p=2n;p*p<=n;p+=(p===2n?1n:2n)){ let c=0; while(n%p===0n){ n/=p; c++; } if(c) parts.push(c>1?`${p}<span class="sup">${c}</span>`:`${p}`); }
+  if(n>1n) parts.push(String(n));
+  return (b<0n?'−':'')+parts.join('×');
+}
+function valueHTML(v,R){
+  R=R||{};
+  if(v&&v.multi) return v.multi.map(([k,x])=>`<div><span>${k}=</span><span>${valueHTML(x,R)}</span></div>`).join('');
+  if(R.dms) return dmsHTML(fl(v));
+  if(R.fact){ const f=factHTML(v); if(f) return f; }
+  if(R.eng!==null&&R.eng!==undefined) return numHTML(fl(v),R.eng);
+  if(!R.dec){ const h=exactHTML(v,R.mixed!==undefined?R.mixed:SET.frac==='ab'); if(h) return h; }
+  return numHTML(fl(v),null);
+}
+function shortHTML(v){ // 表・グリッド用（1行・小数）
+  if(v===null||v===undefined) return '';
+  return numHTML(fl(v),null);
+}
+
+/* =====================================================================
+   エディタ（自然表示入力）
+   ===================================================================== */
+const NSLOT={frac:2,mixed:3,sqrt:1,root:2,pow:1,tenpow:1,epow:1,log:2,abs:1,integ:3,deriv:2,sum:3,prod:3};
+const clone=o=>JSON.parse(JSON.stringify(o));
+class Ed{
+  constructor(){ this.clear(); }
+  clear(){ this.root=[]; this.cur={row:this.root,i:0}; }
+  load(row,atStart){ this.root=clone(row); this.cur={row:this.root,i:atStart?0:this.root.length}; }
+  empty(){ return !this.root.length; }
+  walk(){
+    const pos=[], par=new Map();
+    const w=row=>{ for(let i=0;i<=row.length;i++){ pos.push({row,i}); const nd=row[i]; if(nd&&nd.t!=='c') nd.s.forEach((s,si)=>{ par.set(s,{nd,si,row,i}); w(s); }); } };
+    w(this.root); return {pos,par};
+  }
+  idx(){ const {pos}=this.walk(); return [pos,pos.findIndex(p=>p.row===this.cur.row&&p.i===this.cur.i)]; }
+  left(){ const [p,k]=this.idx(); this.cur=k>0?p[k-1]:p[p.length-1]; }
+  right(){ const [p,k]=this.idx(); this.cur=k>=0&&k<p.length-1?p[k+1]:p[0]; }
+  vert(dir){
+    const {par}=this.walk(); let row=this.cur.row;
+    while(par.has(row)){
+      const {nd,si}=par.get(row); const t=nd.t; let to=null;
+      if(t==='frac'){ if(dir>0&&si===0) to=1; if(dir<0&&si===1) to=0; }
+      else if(t==='mixed'){ if(dir>0&&si===1) to=2; if(dir<0&&si===2) to=1; }
+      else if(t==='integ'||t==='sum'||t==='prod'){ if(dir>0&&si===2) to=1; if(dir<0&&si===1) to=2; }
+      if(to!==null){ const s=nd.s[to]; this.cur={row:s,i:s.length}; return true; }
+      row=par.get(row).row;
+    }
+    return false;
+  }
+  insChar(v){ this.cur.row.splice(this.cur.i,0,{t:'c',v}); this.cur.i++; }
+  insT(k,init,cs){
+    init=init||[]; if(cs===undefined) cs=0;
+    const nd={t:k,s:[]}; for(let j=0;j<NSLOT[k];j++) nd.s.push((init[j]||[]).map(v=>({t:'c',v})));
+    this.cur.row.splice(this.cur.i,0,nd); this.cur.i++;
+    if(cs>=0){ const s=nd.s[cs]; this.cur={row:s,i:s.length}; }
+  }
+  del(){
+    const {row,i}=this.cur;
+    if(i>0){
+      const nd=row[i-1];
+      if(nd.t==='c'||nd.s.every(s=>!s.length)||(nd.t==='pow'&&nd.s[0].length<=1)){ row.splice(i-1,1); this.cur.i--; }
+      else { const s=nd.s[nd.s.length-1]; this.cur={row:s,i:s.length}; }
+      return;
+    }
+    const {par}=this.walk(); const p=par.get(row); if(!p) return;
+    if(p.nd.s.every(s=>!s.length)){ p.row.splice(p.i,1); this.cur={row:p.row,i:p.i}; }
+    else if(p.si>0){ const s=p.nd.s[p.si-1]; this.cur={row:s,i:s.length}; }
+    else this.cur={row:p.row,i:p.i};
+  }
+}
+const TOKL={'*':'<span class="op">×</span>','/':'<span class="op">÷</span>','-':'<span class="op">−</span>','+':'<span class="op">+</span>',
+ 'neg':'<span class="ng">−</span>','E':'<span class="ex">ᴇ</span>','=':'<span class="op">=</span>','°':'°','⁻¹':'<span class="sup">−1</span>',
+ 'P':'<b>P</b>','C':'<b>C</b>','e':'<i>e</i>','u°':'<span class="sup">o</span>','uʳ':'<span class="sup">r</span>','uᵍ':'<span class="sup">g</span>',
+ 'asin(':'sin<span class="sup">−1</span>(','acos(':'cos<span class="sup">−1</span>(','atan(':'tan<span class="sup">−1</span>(',
+ 'asinh(':'sinh<span class="sup">−1</span>(','acosh(':'cosh<span class="sup">−1</span>(','atanh(':'tanh<span class="sup">−1</span>(',
+ 'and':' and ','or':' or ','xor':' xor ','xnor':' xnor ','→':'→','pd':'<b>d</b>','ph':'<b>h</b>','pb':'<b>b</b>','po':'<b>o</b>',
+ 'Ran#':'Ran#','RanInt#(':'RanInt#('};
+const STATL={'n':'n','x̄':'x̄','σx':'σx','sx':'sx','Σx':'Σx','Σx²':'Σx²','ȳ':'ȳ','σy':'σy','sy':'sy','Σy':'Σy','Σy²':'Σy²','Σxy':'Σxy','Σx³':'Σx³','Σx²y':'Σx²y','Σx⁴':'Σx⁴',
+ 'minX':'minX','maxX':'maxX','minY':'minY','maxY':'maxY','a':'<b>a</b>','b':'<b>b</b>','c':'<b>c</b>','r':'<b>r</b>','ŷ':'ŷ','x̂':'x̂','x̂1':'x̂₁','x̂2':'x̂₂','med':'med','Q1':'Q₁','Q3':'Q₃'};
+function tokHTML(v){
+  if(TOKL[v]) return TOKL[v];
+  if(v.length===2&&v[0]==='v') return `<span class="var">${v[1]}</span>`;
+  if(v.length===2&&v[0]==='h') return v[1];
+  if(v.startsWith('k:')) return `<span class="var">${CONST_MAP[v.slice(2)][1]}</span>`;
+  if(v.startsWith('cv:')) return `<span class="ex">[${v.slice(3)}]</span>`;
+  if(v.startsWith('s:')) return `<span class="var">${STATL[v.slice(2)]||v.slice(2)}</span>`;
+  return v;
+}
+function renderEd(ed,showCur){
+  const rows=[]; ed._rows=rows;
+  const R=row=>{
+    const id=rows.push(row)-1; let h='';
+    if(!row.length&&row!==ed.root) return `<span class="box" data-r="${id}" data-i="0">${showCur&&ed.cur.row===row?'<span class="cur"></span>':''}</span>`;
+    for(let i=0;i<=row.length;i++){
+      if(showCur&&ed.cur.row===row&&ed.cur.i===i) h+='<span class="cur"></span>';
+      if(i===row.length) break;
+      const nd=row[i];
+      h+=nd.t==='c'?`<span class="t" data-r="${id}" data-i="${i}">${tokHTML(nd.v)}</span>`:`<span class="t tm" data-r="${id}" data-i="${i}">${tmplHTML(nd,R)}</span>`;
+    }
+    return h;
+  };
+  return R(ed.root);
+}
+function tmplHTML(nd,R){
+  const s=nd.s;
+  switch(nd.t){
+    case 'frac': return `<span class="fr"><span class="nu">${R(s[0])}</span><span class="de">${R(s[1])}</span></span>`;
+    case 'mixed': return `${R(s[0])}<span class="fr"><span class="nu">${R(s[1])}</span><span class="de">${R(s[2])}</span></span>`;
+    case 'sqrt': return sqHTML(R(s[0]));
+    case 'root': return `<span class="idx">${R(s[0])}</span>${sqHTML(R(s[1]))}`;
+    case 'pow': return `<span class="sup">${R(s[0])}</span>`;
+    case 'tenpow': return `10<span class="sup">${R(s[0])}</span>`;
+    case 'epow': return `<i>e</i><span class="sup">${R(s[0])}</span>`;
+    case 'log': return `log<span class="sub2">${R(s[0])}</span>(${R(s[1])})`;
+    case 'abs': return `<span class="abs">${R(s[0])}</span>`;
+    case 'integ': { const f=R(s[0]),a=R(s[1]),b=R(s[2]); return `<span class="big"><span class="sym">∫</span><span class="lims"><span>${b}</span><span>${a}</span></span>${f}<span>&thinsp;d<i>x</i></span></span>`; }
+    case 'deriv': { const f=R(s[0]),a=R(s[1]); return `<span class="big"><span class="fr"><span class="nu">d</span><span class="de">d<i>x</i></span></span>(${f})<span class="sub2">|<i>x</i>=${a}</span></span>`; }
+    case 'sum': case 'prod': { const f=R(s[0]),a=R(s[1]),b=R(s[2]); return `<span class="big"><span class="lims c"><span>${b}</span><span style="font-size:2.3em;line-height:.9">${nd.t==='sum'?'Σ':'Π'}</span><span><i>x</i>=${a}</span></span>(${f})</span>`; }
+  }
+  return '?';
+}
+
+/* =====================================================================
+   BASE-N
+   ===================================================================== */
+const BASES={DEC:10,HEX:16,BIN:2,OCT:8};
+const PFX={pd:10,ph:16,pb:2,po:8};
+const i32=x=>BigInt.asIntN(32,x);
+function baseCheck(x){ if(x< -(2n**31n)||x>=2n**32n) throw MathE(); return i32(x); }
+function baseEval(row){
+  const tk=[]; let i=0; const B=BASES[S.base];
+  const dval=v=>/^[0-9]$/.test(v)?+v:(v.length===2&&v[0]==='h'?'ABCDEF'.indexOf(v[1])+10:-1);
+  while(i<row.length){
+    const nd=row[i]; if(nd.t!=='c') throw SynE();
+    let base=B; if(PFX[nd.v]){ base=PFX[nd.v]; i++; }
+    if(i<row.length&&row[i].t==='c'&&dval(row[i].v)>=0){
+      let n=0n; while(i<row.length&&row[i].t==='c'&&dval(row[i].v)>=0){ const d=dval(row[i].v); if(d>=base) throw SynE(); n=n*BigInt(base)+BigInt(d); i++; }
+      if(base===10){ if(n>=2n**31n) throw MathE(); } else { if(n>=2n**32n) throw MathE(); n=i32(n); }
+      tk.push({k:'num',v:n}); continue;
+    }
+    if(PFX[nd.v]) throw SynE();
+    tk.push({k:'op',v:nd.v}); i++;
+  }
+  let p=0; const pk=()=>tk[p], is=v=>tk[p]&&tk[p].k==='op'&&tk[p].v===v;
+  const lvl=[['or','xor','xnor'],['and'],['+','-'],['*','/']];
+  const bin=(L)=>{ if(L===4) return un();
+    let a=bin(L+1);
+    while(tk[p]&&tk[p].k==='op'&&lvl[L].includes(tk[p].v)){ const o=tk[p++].v; const b=bin(L+1);
+      switch(o){ case '+': a=baseCheck(a+b); break; case '-': a=baseCheck(a-b); break; case '*': a=baseCheck(a*b); break;
+        case '/': if(b===0n) throw MathE(); a=baseCheck(a/b); break;
+        case 'and': a=i32(a&b); break; case 'or': a=i32(a|b); break; case 'xor': a=i32(a^b); break; case 'xnor': a=i32(~(a^b)); break; } }
+    return a; };
+  const un=()=>{
+    const t=tk[p++]; if(!t) throw SynE();
+    if(t.k==='num') return t.v;
+    if(t.v==='-'||t.v==='neg') return baseCheck(-un());
+    if(t.v==='+') return un();
+    if(t.v==='Ans'){ const a=toBigInt(intv(MEM.ans)); return i32(a); }
+    if(t.v.length===2&&t.v[0]==='v'){ return i32(toBigInt(intv(MEM.vars[t.v[1]]))); }
+    if(t.v==='('||t.v==='Not('||t.v==='Neg('){ const v=bin(0); if(is(')')) p++; return t.v==='Not('?i32(~v):t.v==='Neg('?i32(-v):v; }
+    throw SynE();
+  };
+  const r=bin(0); if(p<tk.length) throw SynE();
+  return Q(r);
+}
+function baseStr(n,base){
+  n=toBigInt(n); if(n===null) return '—';
+  if(base==='DEC') return String(i32(n));
+  const u=BigInt.asUintN(32,n); const s=u.toString(BASES[base]).toUpperCase();
+  return base==='BIN'?s.padStart(Math.ceil(s.length/4)*4,'0').replace(/(.{4})(?=.)/g,'$1 '):s;
+}
+
+/* =====================================================================
+   状態
+   ===================================================================== */
+const S={mode:'COMP',phase:'edit',shift:false,alpha:false,hyp:false,sto:false,rcl:false,
+  ed:new Ed(),res:null,R:{dec:false,eng:null,dms:false,fact:false},err:'',hist:[],hidx:-1,ov:null,base:'DEC',
+  eqn:null,tbl:{f:[],start:'1',end:'5',step:'1'},calcRow:null};
+const freshR=()=>({dec:false,eng:null,dms:false,fact:false});
+const isOperatorTok=v=>['+','-','*','/','P','C','!','⁻¹','%','u°','uʳ','uᵍ','and','or','xor','xnor','s:ŷ','s:x̂','s:x̂1','s:x̂2','→'].includes(v)||v.startsWith('cv:');
+
+/* キー定義: [通常, SHIFT, ALPHA] の動作 と ラベル */
+const KB='<span class="kb"></span>';
+const KDEF={
+  shift:{l:['SHIFT'],cls:'mod shift'}, alpha:{l:['ALPHA'],cls:'mod alpha'},
+  mode:{l:['MODE','SETUP'],a:['c:mode','c:setup'],cls:'mod'}, on:{l:['ON'],a:['c:on'],cls:'mod'},
+  calc:{l:['CALC','SOLVE','='],a:['c:calc','c:solve','i:='],cls:'mod'},
+  integ:{l:['∫'+KB,'d/dx','Π'],a:['T:integ','T:deriv','T:prod']},
+  inv:{l:['x<span class="sup">−1</span>','x!'],a:['i:⁻¹','i:!']},
+  logab:{l:['log<span class="sub2">'+KB+'</span>'+KB,'Σ'],a:['T:log','T:sum']},
+  frac:{l:[`<span class="kfr"><span>${KB}</span><span>${KB}</span></span>`,'a b/c'],a:['T:frac','T:mixed']},
+  sqrt:{l:['√'+KB,'∛'],a:['T:sqrt','c:cbrt']},
+  sq:{l:['x²','x³'],a:['c:sq','c:cube']},
+  pow:{l:['x<span class="sup">'+KB+'</span>','ˣ√'],a:['T:pow','c:xroot']},
+  log:{l:['log','10<sup>x</sup>'],a:['i:log(','T:tenpow']},
+  ln:{l:['ln','e<sup>x</sup>'],a:['i:ln(','T:epow']},
+  neg:{l:['(−)','','A'],a:['i:neg','','i:vA']},
+  dms:{l:['°′″','FACT','B'],a:['c:dms','c:fact','i:vB']},
+  hyp:{l:['hyp','Abs','C'],a:['c:hyp','T:abs','i:vC']},
+  sin:{l:['sin','sin⁻¹','D'],a:['c:sin','c:asin','i:vD']},
+  cos:{l:['cos','cos⁻¹','E'],a:['c:cos','c:acos','i:vE']},
+  tan:{l:['tan','tan⁻¹','F'],a:['c:tan','c:atan','i:vF']},
+  rcl:{l:['RCL','STO'],a:['c:rcl','c:sto']},
+  eng:{l:['ENG','←'],a:['c:eng','c:engl']},
+  lp:{l:['(','%'],a:['i:(','i:%']},
+  rp:{l:[')',',','X'],a:['i:)','i:,','i:vX']},
+  sd:{l:['S⇔D','ab/c⇔d/c','Y'],a:['c:sd','c:mixtog','i:vY']},
+  mplus:{l:['M+','M−','M'],a:['c:m+','c:m-','i:vM']},
+  '7':{l:['7','CONST'],a:['i:7','c:const']}, '8':{l:['8','CONV'],a:['i:8','c:conv']}, '9':{l:['9','CLR'],a:['i:9','c:clr']},
+  '4':{l:['4','FUNC'],a:['i:4','c:func']}, '5':{l:['5','GCD'],a:['i:5','i:GCD(']}, '6':{l:['6','LCM'],a:['i:6','i:LCM(']},
+  '1':{l:['1','STAT'],a:['i:1','c:stat']}, '2':{l:['2',''],a:['i:2','']}, '3':{l:['3','BASE'],a:['i:3','c:basemenu']},
+  '0':{l:['0','Rnd'],a:['i:0','i:Rnd(']}, dot:{l:['.','Ran#','RanInt'],a:['i:.','i:Ran#','i:RanInt#(']},
+  exp:{l:['×10<sup>x</sup>','π','e'],a:['i:E','i:π','i:e'],cls:'sm'}, ans:{l:['Ans','DRG▶','PreAns'],a:['i:Ans','c:drg','i:PreAns'],cls:'sm'},
+  del:{l:['DEL'],a:['c:del'],cls:'del'}, ac:{l:['AC'],a:['c:ac'],cls:'del'},
+  mul:{l:['×','nPr'],a:['i:*','i:P']}, div:{l:['÷','nCr'],a:['i:/','i:C']},
+  add:{l:['+','Pol'],a:['i:+','i:Pol(']}, sub:{l:['−','Rec'],a:['i:-','i:Rec(']},
+  eq:{l:['='],a:['c:eq']},
+  up:{a:['c:up']},down:{a:['c:down']},left:{a:['c:left']},right:{a:['c:right']},
+};
+const BASEDEF={
+  sq:{l:['DEC'],a:['c:bDEC'],cls:'mod'}, pow:{l:['HEX'],a:['c:bHEX'],cls:'mod'}, log:{l:['BIN'],a:['c:bBIN'],cls:'mod'}, ln:{l:['OCT'],a:['c:bOCT'],cls:'mod'},
+  neg:{l:['A'],a:['i:hA'],cls:'hexd'}, dms:{l:['B'],a:['i:hB'],cls:'hexd'}, hyp:{l:['C'],a:['i:hC'],cls:'hexd'},
+  sin:{l:['D'],a:['i:hD'],cls:'hexd'}, cos:{l:['E'],a:['i:hE'],cls:'hexd'}, tan:{l:['F'],a:['i:hF'],cls:'hexd'},
+  '3':{l:['3','BASE'],a:['i:3','c:basemenu']},
+};
+const BASE_OFF=new Set(['integ','inv','logab','frac','sqrt','eng','sd','dot','exp','calc']);
+function kdef(id){
+  if(S.mode==='BASE'){
+    if(BASEDEF[id]){ const d=BASEDEF[id]; return d.cls==='hexd'?Object.assign({},d,{dis:S.base!=='HEX'}):d; }
+    if(/^[0-9]$/.test(id)) return {l:[id,id==='3'?'BASE':''],a:['i:'+id,id==='3'?'c:basemenu':''],dis:+id>=BASES[S.base]};
+    if(BASE_OFF.has(id)) return {l:[(KDEF[id].l||[''])[0]],a:[''],dis:true};
+  }
+  const d=KDEF[id];
+  if(id==='1'&&S.mode!=='STAT') return {l:['1',''],a:['i:1','']};
+  if(id==='3'&&S.mode!=='BASE') return {l:['3',''],a:['i:3','']};
+  if(id==='rcl'&&S.mode==='BASE') return d;
+  return d;
+}
+function keyAct(id,mod){ const d=kdef(id); if(!d||!d.a) return ''; const k=mod==='s'?1:mod==='a'?2:0; return d.a[k]||''; }
+
+/* =====================================================================
+   入力処理（共通）
+   ===================================================================== */
+function trigTok(act){ const f=act.slice(2); const inv=f[0]==='a'; const base=inv?f.slice(1):f; const h=S.hyp; S.hyp=false; return (inv?'a':'')+base+(h?'h':'')+'('; }
+function insertAct(ed,act){
+  if(!act) return false;
+  if(act.startsWith('i:')){ const v=act.slice(2);
+    if(S.mode==='BASE'&&!baseTokOk(v)) return true;
+    ed.insChar(v); return true; }
+  if(act.startsWith('T:')){ ed.insT(act.slice(2)); return true; }
+  switch(act){
+    case 'c:sq': ed.insT('pow',[['2']],-1); return true;
+    case 'c:cube': ed.insT('pow',[['3']],-1); return true;
+    case 'c:cbrt': ed.insT('root',[['3']],1); return true;
+    case 'c:xroot': ed.insT('root',[],0); return true;
+    case 'c:sin': case 'c:cos': case 'c:tan': case 'c:asin': case 'c:acos': case 'c:atan': ed.insChar(trigTok(act)); return true;
+  }
+  return false;
+}
+function baseTokOk(v){
+  const B=BASES[S.base];
+  if(/^[0-9]$/.test(v)) return +v<B;
+  if(v.length===2&&v[0]==='h') return B===16;
+  return ['+','-','*','/','(',')','Ans','and','or','xor','xnor','Not(','Neg(','pd','ph','pb','po','neg','→'].includes(v)||(v.length===2&&v[0]==='v');
+}
+function actIsOperator(act){
+  if(act.startsWith('i:')) return isOperatorTok(act.slice(2));
+  return act==='c:sq'||act==='c:cube'||act==='T:pow';
+}
+/* 編集中の汎用キー（プロンプト・セル編集で使用） */
+function editKey(ed,act){
+  if(insertAct(ed,act)) return true;
+  switch(act){
+    case 'c:del': ed.del(); return true;
+    case 'c:left': ed.left(); return true;
+    case 'c:right': ed.right(); return true;
+    case 'c:up': ed.vert(-1); return true;
+    case 'c:down': ed.vert(1); return true;
+    case 'c:hyp': S.hyp=true; return true;
+  }
+  return false;
+}
+
+/* =====================================================================
+   キー押下
+   ===================================================================== */
+function press(id){
+  if(id==='shift'){ S.shift=!S.shift; S.alpha=false; render(); return; }
+  if(id==='alpha'){ S.alpha=!S.alpha; S.shift=false; render(); return; }
+  const mod=S.shift?'s':S.alpha?'a':''; S.shift=false; S.alpha=false;
+  const act=keyAct(id,mod);
+  if(act!=='c:hyp'&&!/^c:a?(sin|cos|tan)$/.test(act)&&S.hyp&&act) S.hyp=false;
+  try{
+    if(act==='c:on'){ S.ov=null; S.sto=S.rcl=false; S.hyp=false; if(S.mode==='EQN') eqnHome(); else { S.ed.clear(); S.phase='edit'; } }
+    else if(act==='c:mode'){ S.sto=S.rcl=false; openModeMenu(); }
+    else if(act==='c:setup'){ S.sto=S.rcl=false; openSetup(); }
+    else if(S.ov) S.ov.key(act,id);
+    else if(S.mode==='EQN') eqnKey(act,id);
+    else calcKey(act,id);
+  }catch(e){
+    if(e&&e.calc){ showError(e.message); }
+    else { console.error(e); showError('Error'); }
+  }
+  save(); render();
+}
+function showError(msg){
+  if(S.ov&&S.ov.type==='prompt'){ S.ov.err=msg; return; }
+  if(S.ov&&S.ov.type==='grid'){ S.ov.err=msg; return; }
+  if(S.mode==='EQN'&&S.eqn&&!S.ov){ S.eqn.err=msg; return; }
+  S.ov=null; S.err=msg; S.phase='error';
+}
+const VARKEY={neg:'A',dms:'B',hyp:'C',sin:'D',cos:'E',tan:'F',rp:'X',sd:'Y',mplus:'M'};
+
+function calcKey(act,id){
+  // STO / RCL 待ち
+  if(S.sto||S.rcl){
+    const v=VARKEY[id]; const sto=S.sto; S.sto=S.rcl=false;
+    if(!v||act==='c:ac') return;
+    if(sto){
+      if(S.phase==='result'||S.ed.empty()){ S.ed.load([{t:'c',v:'Ans'}]); }
+      S.ed.cur={row:S.ed.root,i:S.ed.root.length}; S.ed.insChar('→'); S.ed.insChar('v'+v); doEq();
+    } else {
+      S.ed.load([{t:'c',v:'v'+v}]); S.res=MEM.vars[v]; S.R=freshR(); S.phase='result';
+    }
+    return;
+  }
+  if(S.phase==='error'){
+    if(act==='c:left'||act==='c:right'||act==='c:del'){ S.phase='edit'; S.ed.cur={row:S.ed.root,i:S.ed.root.length}; return; }
+    if(act==='c:ac'||act==='c:eq'){ S.phase='edit'; S.ed.clear(); return; }
+    if(!act) return;
+    S.phase='edit'; S.ed.clear();
+  }
+  const isRes=S.phase==='result';
+  // 挿入系
+  if(act&&(act.startsWith('i:')||act.startsWith('T:')||['c:sq','c:cube','c:cbrt','c:xroot','c:sin','c:cos','c:tan','c:asin','c:acos','c:atan'].includes(act))){
+    if(act==='i:='&&S.mode==='BASE') return;
+    if(isRes){ S.ed.clear(); if(actIsOperator(act)) S.ed.insChar('Ans'); S.phase='edit'; S.R=freshR(); }
+    insertAct(S.ed,act); S.hidx=-1; return;
+  }
+  switch(act){
+    case 'c:hyp': S.hyp=!S.hyp; return;
+    case 'c:ac': S.ed.clear(); S.phase='edit'; S.hidx=-1; S.R=freshR(); return;
+    case 'c:del': if(isRes){ S.phase='edit'; S.ed.cur={row:S.ed.root,i:S.ed.root.length}; } else S.ed.del(); return;
+    case 'c:left': if(isRes){ S.phase='edit'; S.ed.cur={row:S.ed.root,i:S.ed.root.length}; } else S.ed.left(); return;
+    case 'c:right': if(isRes){ S.phase='edit'; S.ed.cur={row:S.ed.root,i:0}; } else S.ed.right(); return;
+    case 'c:up': case 'c:down':
+      if(!isRes&&S.ed.vert(act==='c:up'?-1:1)) return;
+      histMove(act==='c:up'?1:-1); return;
+    case 'c:eq':
+      if(S.mode==='TABLE'){ tableStart(); return; }
+      doEq(); return;
+    case 'c:sd':
+      if(S.mode==='BASE') return;
+      if(!isRes){ doEq(); if(S.phase==='result'){ S.R.dec=true; } return; }
+      S.R.dec=!S.R.dec; S.R.eng=null; S.R.dms=false; S.R.fact=false; return;
+    case 'c:mixtog': if(isRes){ S.R.mixed=!(S.R.mixed!==undefined?S.R.mixed:SET.frac==='ab'); S.R.dec=false; } return;
+    case 'c:eng': case 'c:engl':
+      if(S.mode==='BASE') return;
+      if(!isRes){ doEq(); if(S.phase!=='result') return; }
+      if(S.res&&S.res.multi) return;
+      S.R.dms=false; S.R.fact=false;
+      S.R.eng = S.R.eng===null ? (act==='c:eng'?0:1) : S.R.eng+(act==='c:eng'?-1:1); return;
+    case 'c:dms':
+      if(isRes){ S.R.dms=!S.R.dms; S.R.eng=null; return; }
+      S.ed.insChar('°'); return;
+    case 'c:fact': if(isRes){ S.R.fact=!S.R.fact; S.R.dms=false; S.R.eng=null; } return;
+    case 'c:m+': case 'c:m-': {
+      if(!isRes) doEq(); if(S.phase!=='result') return;
+      const v=S.res&&S.res.multi?S.res.multi[0][1]:S.res; MEM.vars.M=finalize(act==='c:m+'?add(MEM.vars.M,v):sub(MEM.vars.M,v));
+      S.flash=act==='c:m+'?'M+':'M−'; return; }
+    case 'c:rcl': S.rcl=true; return;
+    case 'c:sto': S.sto=true; return;
+    case 'c:calc': startCalc(); return;
+    case 'c:solve': startSolve(); return;
+    case 'c:const': openConst(); return;
+    case 'c:conv': openConv(); return;
+    case 'c:clr': openClr(); return;
+    case 'c:func': openFunc(); return;
+    case 'c:drg': openDrg(); return;
+    case 'c:stat': if(S.mode==='STAT') openStatMenu(); return;
+    case 'c:basemenu': if(S.mode==='BASE') openLogic(); return;
+    case 'c:bDEC': case 'c:bHEX': case 'c:bBIN': case 'c:bOCT':
+      S.base=act.slice(3); renderKeys(); if(isRes) return; return;
+  }
+}
+function doEq(){
+  if(S.ed.empty()){ return; }
+  const row=clone(S.ed.root);
+  let v;
+  if(S.mode==='BASE') v=baseEval(row);
+  else { const ast=parseRow(row); v=finalize(ev(ast)); if(ast.t==='eq'&&ast.a.t==='var') MEM.vars[ast.a.n]=v&&v.multi?v.multi[0][1]:v; }
+  MEM.preAns=MEM.ans; MEM.ans=v&&v.multi?v.multi[0][1]:v;
+  S.res=v; S.R=freshR(); S.phase='result'; S.hidx=-1;
+  pushHist(row,v);
+}
+function pushHist(row,v){
+  const last=S.hist[S.hist.length-1];
+  S.hist.push({row,v:clone(valToJ(v)),mode:S.mode});
+  if(S.hist.length>60) S.hist.shift();
+  renderHist();
+}
+function histMove(d){
+  const H=S.hist.filter(h=>h.mode===S.mode); if(!H.length) return;
+  let k=S.hidx+d; if(k<0){ S.hidx=-1; S.ed.clear(); S.phase='edit'; return; }
+  if(k>=H.length) k=H.length-1;
+  S.hidx=k; const h=H[H.length-1-k];
+  S.ed.load(h.row); S.res=jToVal(h.v); S.R=freshR(); S.phase='result';
+}
+
+/* ===== CALC / SOLVE ===== */
+function promptVars(list,i,done,label){
+  if(i>=list.length){ done(); return; }
+  const v=list[i];
+  openPrompt(`<span class="var">${v}</span>?`,MEM.vars[v],label,val=>{ MEM.vars[v]=val; promptVars(list,i+1,done,label); });
+}
+function startCalc(){
+  if(S.mode==='BASE'||S.mode==='TABLE') return;
+  let row=S.ed.empty()&&S.calcRow?S.calcRow:clone(S.ed.root); if(!row.length) return;
+  S.calcRow=row; const ast=parseRow(row);
+  const vars=[...usedVars(row)]; if(ast.t==='eq'&&ast.a.t==='var'){ const i=vars.indexOf(ast.a.n); if(i>=0) vars.splice(i,1); }
+  const sub=edHTMLstatic(row);
+  promptVars(vars,0,()=>{
+    S.ed.load(row); let v=finalize(ev(ast));
+    if(ast.t==='eq'&&ast.a.t==='var') MEM.vars[ast.a.n]=v;
+    MEM.preAns=MEM.ans; MEM.ans=v&&v.multi?v.multi[0][1]:v; S.res=v; S.R=freshR(); S.phase='result'; pushHist(row,v);
+  },sub);
+}
+function startSolve(){
+  if(S.mode==='BASE'||S.mode==='TABLE') return;
+  const row=clone(S.ed.root); if(!row.length) return;
+  const ast=parseRow(row);
+  const vars=[...usedVars(row)]; if(!vars.length) throw SynE();
+  let sv=vars.includes('X')?'X':vars[0];
+  if(ast.t==='eq'&&ast.a.t==='var'&&ast.a.n!==sv&&!usedVars(row).has(ast.a.n)) {}
+  const order=vars.filter(v=>v!==sv).concat([sv]);
+  const sub=edHTMLstatic(row);
+  promptVars(order,0,()=>{
+    const [x,lr]=solveFor(ast,sv,MEM.vars[sv]);
+    const xv=finalize(x); MEM.vars[sv]=xv;
+    S.ed.load(row); S.phase='edit';
+    openList('SOLVE',[[`<span class="var">${sv}</span>=`,valueHTML(xv)],['L−R=',numHTML(r15(lr)||0,null)]],
+      {hint:'[=] 再計算　[AC] 戻る',onEq:()=>{ S.ov=null; startSolve(); }});
+  },sub);
+}
+function edHTMLstatic(row){ const e=new Ed(); e.load(row); return renderEd(e,false); }
+
+/* ===== オーバーレイ: メニュー ===== */
+function openMenu(title,items,opt){
+  opt=opt||{};
+  S.ov={type:'menu',title,items,sel:0,buf:'',one:opt.one!==undefined?opt.one:items.length<=3,note:opt.note||'',
+    key(act){
+      const o=this, pick=k=>{ if(k<0||k>=o.items.length) return; S.ov=null; o.items[k][1](); };
+      const m=/^i:([0-9])$/.exec(act);
+      if(m){
+        if(o.items.length<=10){ pick(o.items.findIndex((it,i)=>menuKey(o,it,i)===m[1])); return; }
+        o.buf+=m[1]; const n=+o.buf;
+        if(o.buf.length>=2||n*10>o.items.length){ o.buf=''; pick(n-1); }
+        return;
+      }
+      const cols=o.one?1:2;
+      if(act==='c:up') o.sel=Math.max(0,o.sel-cols);
+      else if(act==='c:down') o.sel=Math.min(o.items.length-1,o.sel+cols);
+      else if(act==='c:left') o.sel=Math.max(0,o.sel-1);
+      else if(act==='c:right') o.sel=Math.min(o.items.length-1,o.sel+1);
+      else if(act==='c:eq') { if(o.buf){ const n=+o.buf; o.buf=''; pick(n-1); } else pick(o.sel); }
+      else if(act==='c:ac'||act==='c:del'){ if(o.buf) o.buf=''; else S.ov=null; }
+    }};
+}
+function menuKey(o,it,i){ return it[2]!==undefined?String(it[2]):o.items.length<=10?String((i+1)%10):String(i+1); }
+function openModeMenu(){
+  const go=m=>()=>{ setMode(m); };
+  openMenu('MODE',[['COMP（計算）',go('COMP')],['STAT（統計）',()=>openStatType(true)],['TABLE（数表）',go('TABLE')],['EQN（方程式）',()=>openEqnType()],['BASE-N（n進）',go('BASE')]],{one:true});
+}
+function setMode(m){
+  S.mode=m; S.ov=null; S.ed.clear(); S.phase='edit'; S.hidx=-1; S.sto=S.rcl=false;
+  if(m==='TABLE'){ S.ed.load(S.tbl.f||[]); }
+  if(m==='EQN'&&!S.eqn) S.eqn=newEqn(2,'sim');
+  renderKeys();
+}
+function openSetup(){
+  openMenu('SETUP'+`　<span style="font-weight:400">${SET.ang==='D'?'Deg':SET.ang==='R'?'Rad':'Gra'} / ${SET.disp}${SET.disp==='Norm'?SET.dig:SET.disp==='Sci'&&SET.dig===0?10:SET.dig} / ${SET.frac==='ab'?'ab/c':'d/c'}</span>`,[
+    ['Deg（度）',()=>{SET.ang='D';}],['Rad（ラジアン）',()=>{SET.ang='R';}],['Gra（グラード）',()=>{SET.ang='G';}],
+    ['Fix（小数桁）',()=>openMenu('Fix 0〜9 ?',[...Array(10)].map((_,i)=>[`${i} 桁`,()=>{SET.disp='Fix';SET.dig=i;},i]),{note:'小数点以下の桁数'})],
+    ['Sci（有効桁）',()=>openMenu('Sci 1〜10 ?',[1,2,3,4,5,6,7,8,9,10].map(i=>[`${i} 桁`,()=>{SET.disp='Sci';SET.dig=i%10;}]),{note:'10 桁は 0 キー'})],
+    ['Norm（標準）',()=>openMenu('Norm 1〜2 ?',[['Norm1 (|x|<0.01 で指数)',()=>{SET.disp='Norm';SET.dig=1;}],['Norm2 (|x|<10⁻⁹ で指数)',()=>{SET.disp='Norm';SET.dig=2;}]],{one:true})],
+    ['ab/c（帯分数）',()=>{SET.frac='ab';}],['d/c（仮分数）',()=>{SET.frac='dc';}],
+  ],{note:'SHIFT MODE で開く設定です'});
+  // Sci で 0 キー → 10 桁: メニュー番号 10 は 0 キー
+}
+function openClr(){
+  openMenu('CLR（クリア）',[
+    ['Setup（設定を初期化）',()=>{ Object.assign(SET,{ang:'D',disp:'Norm',dig:1,frac:'dc'}); flashMsg('Setup をクリアしました'); }],
+    ['Memory（変数・Ans）',()=>{ VARS.forEach(v=>MEM.vars[v]=Q0); MEM.ans=Q0; MEM.preAns=Q0; flashMsg('Memory をクリアしました'); }],
+    ['All（すべて）',()=>{ Object.assign(SET,{ang:'D',disp:'Norm',dig:1,frac:'dc'}); VARS.forEach(v=>MEM.vars[v]=Q0); MEM.ans=Q0; MEM.preAns=Q0; S.hist=[]; STAT.data=[]; S.eqn=null; S.tbl={f:[],start:'1',end:'5',step:'1'}; setMode('COMP'); renderHist(); flashMsg('すべてクリアしました'); }],
+  ],{one:true});
+}
+function flashMsg(m){ openList('',[[m,'']],{hint:'[AC] 戻る'}); }
+function insertIntoMain(v){ // メニューからの挿入
+  if(S.ov&&S.ov.type==='prompt'){ S.ov.ed.insChar(v); return; }
+  if(S.phase==='result'||S.phase==='error'){ S.ed.clear(); if(isOperatorTok(v)) S.ed.insChar('Ans'); S.phase='edit'; }
+  S.ed.insChar(v);
+}
+function insTmplMain(k){ if(S.phase!=='edit'){ S.ed.clear(); S.phase='edit'; } S.ed.insT(k); }
+function openConst(){
+  openMenu('CONST（物理定数）',CONSTS.map(c=>[`${c[1]} <small>${c[2]}</small>`,()=>insertIntoMain('k:'+c[0])]),{one:true,note:'番号2桁 or タップ'});
+}
+function openConv(){
+  openMenu('CONV（単位換算）',CONVS.map(c=>[c[0],()=>insertIntoMain('cv:'+c[0])]),{note:'値の後に付けて使います（例: 10[in▶cm]）'});
+}
+function openFunc(){
+  openMenu('FUNC',[['Int( 整数部',()=>insertIntoMain('Int(')],['Intg( 床関数',()=>insertIntoMain('Intg(')],['Rnd( 丸め',()=>insertIntoMain('Rnd(')],
+    ['RanInt#( 乱整数',()=>insertIntoMain('RanInt#(')],['GCD( 最大公約数',()=>insertIntoMain('GCD(')],['LCM( 最小公倍数',()=>insertIntoMain('LCM(')],
+    ['Abs( 絶対値',()=>insertIntoMain('Abs(')],['log( 常用対数',()=>insertIntoMain('log(')]]);
+}
+function openDrg(){
+  openMenu('DRG▶（角度単位）',[['° (度)',()=>insertIntoMain('u°')],['ʳ (ラジアン)',()=>insertIntoMain('uʳ')],['ᵍ (グラード)',()=>insertIntoMain('uᵍ')]],{one:true,note:'入力値の単位を指定 → 現在の角度単位へ換算'});
+}
+function openLogic(){
+  openMenu('BASE（論理演算）',[['and',()=>insertIntoMain('and')],['or',()=>insertIntoMain('or')],['xor',()=>insertIntoMain('xor')],['xnor',()=>insertIntoMain('xnor')],
+    ['Not(',()=>insertIntoMain('Not(')],['Neg(',()=>insertIntoMain('Neg(')],['d (10進指定)',()=>insertIntoMain('pd')],['h (16進指定)',()=>insertIntoMain('ph')],['b (2進指定)',()=>insertIntoMain('pb')],['o (8進指定)',()=>insertIntoMain('po')]]);
+}
+
+/* ===== オーバーレイ: プロンプト ===== */
+function openPrompt(label,cur,sub,onOk,onCancel){
+  const ed=new Ed();
+  S.ov={type:'prompt',label,cur,sub,ed,err:'',
+    key(act){
+      if(this.err){ this.err=''; if(act==='c:ac') return; }
+      if(act==='c:eq'){ const v=ed.empty()?this.cur:evalRow(ed.root); S.ov=null; onOk(v); return; }
+      if(act==='c:ac'){ if(!ed.empty()) ed.clear(); else { S.ov=null; if(onCancel) onCancel(); } return; }
+      if(act==='c:calc'){ S.ov=null; if(onCancel) onCancel(); return; }
+      if(act==='c:up'||act==='c:down'){ editKey(ed,act); return; }
+      editKey(ed,act);
+    }};
+}
+
+/* ===== オーバーレイ: 結果リスト ===== */
+function openList(title,lines,opt){
+  opt=opt||{};
+  S.ov={type:'list',title,lines,hint:opt.hint||'',
+    key(act){
+      if(act==='c:eq'&&opt.onEq){ opt.onEq(); return; }
+      if(act==='c:ac'||act==='c:eq'||act==='c:del'||act==='c:left'||act==='c:right'){ S.ov=null; if(opt.onClose) opt.onClose(); return; }
+      if(act==='c:up'||act==='c:down'){ const el=document.querySelector('.list'); if(el) el.scrollTop+=(act==='c:up'?-40:40); }
+    }};
+}
+
+/* ===== TABLE ===== */
+function tableStart(){
+  if(S.ed.empty()) return;
+  const f=clone(S.ed.root); parseRow(f); S.tbl.f=f;
+  const ask=(lbl,key,next)=>{ const cur=qFromStrSafe(S.tbl[key]);
+    openPrompt(lbl,cur,'f(<i>x</i>)='+edHTMLstatic(f),v=>{ S.tbl[key]=valToStr(v); next(); },()=>{}); };
+  ask('Start?','start',()=>ask('End?','end',()=>ask('Step?','step',()=>{
+    const st=qFromStrSafe(S.tbl.start), en=qFromStrSafe(S.tbl.end), sp=qFromStrSafe(S.tbl.step);
+    if(sgn(sp)<=0||sgn(sub(en,st))<0) throw MathE();
+    const cnt=Math.floor(fl(div(sub(en,st),sp))+1e-9)+1; if(cnt>100) throw new CalcErr('Range ERROR');
+    const ast=parseRow(f); const rows=[];
+    withX(()=>{ for(let i=0;i<cnt;i++){ const x=add(st,mul(sp,Q(i))); MEM.vars.X=x; let y; try{ y=finalize(ev(ast)); }catch(e){ y='ERROR'; } rows.push([x,y]); } });
+    openTable(rows);
+  })));
+}
+function qFromStrSafe(s){ try{ if(typeof s==='object') return jToVal(s); return s.startsWith('-')?neg(qFromStr(s.slice(1))):qFromStr(s); }catch(e){ return Q0; } }
+function valToStr(v){ if(isQ(v)) return v.d===1n?String(v.n):{n:String(v.n),d:String(v.d),q:1}; return String(fl(v)); }
+function openTable(rows){
+  S.ov={type:'table',rows,sel:0,
+    key(act){
+      if(act==='c:up') this.sel=Math.max(0,this.sel-1);
+      else if(act==='c:down') this.sel=Math.min(this.rows.length-1,this.sel+1);
+      else if(act==='c:ac'||act==='c:eq'||act==='c:del'){ S.ov=null; S.phase='edit'; }
+    }};
+}
+
+/* ===== STAT ===== */
+function openStatType(enter){
+  openMenu('STAT 種類',Object.entries(REGS).map(([k,l])=>[l,()=>{ if(STAT.type!==k){ const was1=STAT.type==='1VAR', is1=k==='1VAR'; STAT.type=k; if(was1!==is1) STAT.data=STAT.data.map(r=>[r[0],is1?Q1:null]).filter(r=>r[0]!==null); } if(S.mode!=='STAT') setMode('STAT'); openStatData(); }]),{one:false});
+}
+function openStatData(){
+  const one=STAT.type==='1VAR';
+  openGrid({
+    title:REGS[STAT.type], cols:one?['x','FREQ']:['x','y'],
+    get rows(){ return STAT.data; }, dynamic:true,
+    defRow:()=>[null,one?Q1:null],
+    onAC(){ S.ov=null; S.ed.clear(); S.phase='edit'; },
+    onEq(){ S.ov=null; openStatList(); },
+    hint:'[AC] 計算画面へ　[DEL] 行削除',
+  });
+}
+function openStatMenu(){
+  const one=STAT.type==='1VAR';
+  const ins=n=>()=>insertIntoMain('s:'+n);
+  const sub=(t,arr)=>()=>openMenu(t,arr.map(n=>[STATL[n]||n,ins(n)]));
+  const items=[['Type（種類）',()=>openStatType()],['Data（データ）',()=>openStatData()],['結果一覧',()=>openStatList()],
+    ['Sum',sub('Sum',one?['Σx','Σx²']:['Σx','Σx²','Σy','Σy²','Σxy','Σx³','Σx²y','Σx⁴'])],
+    ['Var',sub('Var',one?['n','x̄','σx','sx']:['n','x̄','σx','sx','ȳ','σy','sy'])],
+    ['MinMax',sub('MinMax',one?['minX','maxX','med','Q1','Q3']:['minX','maxX','minY','maxY'])]];
+  if(!one) items.push(['Reg（回帰）',sub('Reg',STAT.type==='quad'?['a','b','c','x̂1','x̂2','ŷ']:['a','b','r','x̂','ŷ'])]);
+  openMenu('STAT',items);
+}
+function openStatList(){
+  const St=statCalc(); const keys=Object.keys(St).filter(k=>STATL[k]);
+  openList('STAT 結果 '+REGS[STAT.type],keys.map(k=>[STATL[k]+(['a','b','c','r'].includes(k)?'':'')+' =',isFinite(St[k])?numHTML(r15(St[k]),null):'—']),{hint:'[AC] 戻る'});
+}
+
+/* ===== グリッド（STATデータ / EQN係数） ===== */
+function openGrid(g){
+  g.type='grid'; g.r=0; g.c=0; g.ed=null; g.err='';
+  g.commit=function(){ // 編集中の値を確定
+    if(!this.ed) return;
+    if(this.ed.empty()){ this.ed=null; return; }
+    const v=evalRow(this.ed.root); const rows=this.rows;
+    if(this.dynamic&&this.r>=rows.length) rows.push(this.defRow());
+    rows[this.r][this.c]=v&&v.multi?v.multi[0][1]:v; this.ed=null;
+  };
+  g.nrows=function(){ return this.rows.length+(this.dynamic?1:0); };
+  g.key=function(act){
+    if(this.err){ this.err=''; if(act==='c:ac') return; }
+    const nc=this.cols.length;
+    if(this.ed){
+      if(act==='c:eq'||act==='c:down'||act==='c:up'){
+        this.commit();
+        if(act==='c:up') this.r=Math.max(0,this.r-1);
+        else if(act==='c:down'||this.dynamic) this.r=Math.min(this.nrows()-1,this.r+1);
+        else { if(this.c<nc-1) this.c++; else if(this.r<this.nrows()-1){ this.r++; this.c=0; } }
+        return; }
+      if(act==='c:ac'){ this.ed=null; return; }
+      if(act==='c:left'||act==='c:right'||act==='c:del'){ editKey(this.ed,act); return; }
+      if(this.ed.empty()&&act==='c:del') { this.ed=null; return; }
+      editKey(this.ed,act); return;
+    }
+    switch(act){
+      case 'c:up': this.r=Math.max(0,this.r-1); return;
+      case 'c:down': this.r=Math.min(this.nrows()-1,this.r+1); return;
+      case 'c:left': this.c=Math.max(0,this.c-1); return;
+      case 'c:right': this.c=Math.min(nc-1,this.c+1); return;
+      case 'c:ac': this.onAC&&this.onAC(); return;
+      case 'c:eq': this.onEq&&this.onEq(); return;
+      case 'c:del':
+        if(this.dynamic){ if(this.r<this.rows.length){ this.rows.splice(this.r,1); this.r=Math.min(this.r,this.nrows()-1); } }
+        else this.rows[this.r][this.c]=Q0;
+        return;
+    }
+    const ed=new Ed();
+    if(editKey(ed,act)&&!ed.empty()){ this.ed=ed; }
+  };
+  S.ov=g;
+}
+
+/* ===== EQN ===== */
+function newEqn(n,kind){
+  const cols=kind==='sim'?n+1:n+1;
+  const rows=kind==='sim'?n:1;
+  return {kind,n,data:[...Array(rows)].map(()=>Array(cols).fill(Q0)),err:''};
+}
+function openEqnType(){
+  const go=(n,k)=>()=>{ S.eqn=newEqn(n,k); if(S.mode!=='EQN') setMode('EQN'); eqnHome(); };
+  openMenu('EQN 種類',[['連立 2元 (aX+bY=c)',go(2,'sim')],['連立 3元',go(3,'sim')],['連立 4元',go(4,'sim')],
+    ['2次 aX²+bX+c=0',go(2,'poly')],['3次 aX³+…+d=0',go(3,'poly')],['4次 aX⁴+…+e=0',go(4,'poly')]]);
+}
+function eqnHome(){
+  const E=S.eqn; const L='abcde';
+  openGrid({title:E.kind==='sim'?`連立方程式 ${E.n}元`:`${E.n}次方程式`,cols:[...L.slice(0,E.n+1)],rows:E.data,dynamic:false,
+    onAC(){}, onEq(){ eqnSolve(); }, hint:'[=] 解く　[MODE] 種類変更'});
+}
+function eqnKey(act){ eqnHome(); S.ov.key(act); }
+function rootHTML(r){
+  if(r.cplx){ const [re,im]=r.cplx; if(im===0) return valueHTML(re);
+    const reh=re===0?'':valueHTML(re); return `${reh}${im<0?(reh?' − ':'−'):(reh?' + ':'')}${Math.abs(im)===1?'':valueHTML(Math.abs(im))}<i>i</i>`; }
+  if(r.v!==undefined) return valueHTML(r.v);
+  // 正確な a ± b√m (i)
+  const {re,co,m,im,sg}=r;
+  if(isZero(co)) return valueHTML(re);
+  if(im){ const reh=isZero(re)?'':valueHTML(re); const ih=(m===1n&&co.n===1n&&co.d===1n)?'':surdHTML(co.n,m,co.d,false);
+    return `${reh}${sg<0?(reh?' − ':'−'):(reh?' + ':'')}${ih}<i>i</i>`; }
+  if(m===1n) return valueHTML(add(re,mul(Q(sg),co)));
+  let L=re.d/bgcd(re.d,co.d)*co.d; const A=re.n*(L/re.d), B=co.n*(L/co.d)*BigInt(sg);
+  if(ndig(A)+ndig(B)+ndig(m)+ndig(L)>14) return numHTML(r15(fl(re)+sg*fl(co)*Math.sqrt(Number(m))),null);
+  const num=(A!==0n?(A<0n?'−':'')+babs(A):'')+(A!==0n?(B<0n?' − ':' + '):(B<0n?'−':''))+(babs(B)===1n?'':babs(B))+sqHTML(String(m));
+  return L===1n?num:fracHTML(false,num,String(L));
+}
+function eqnSolve(){
+  const E=S.eqn; const nm=['X','Y','Z','T'];
+  const lines=[];
+  if(E.kind==='sim'){
+    const r=solveLinear(E.data);
+    if(r.none) lines.push(['No Solution','解なし']); else if(r.inf) lines.push(['Infinite Solution','解が無数']);
+    else r.x.forEach((v,i)=>lines.push([`<span class="var">${nm[i]}</span>=`,valueHTML(v)]));
+  } else {
+    let c=E.data[0].slice(); if(isZero(c[0])) throw MathE();
+    const roots=[]; const allQ=c.every(isQ);
+    if(allQ){
+      let cq=c;
+      while(cq.length>3){ const r=rationalRoots(cq); if(!r) break; roots.push({v:r}); cq=deflate(cq,r); }
+      const qe=cq.length===3?quadExact(cq[0],cq[1],cq[2]):null;
+      if(qe) qe.forEach(r=>roots.push(r));
+      else if(cq.length===2) roots.push({v:div(neg(cq[1]),cq[0])});
+      else polyRoots(cq).forEach(z=>roots.push({cplx:z}));
+    } else polyRoots(c).forEach(z=>roots.push({cplx:z}));
+    // 実数解→虚数解の順、重複解はまとめる
+    const key=r=>r.cplx?(r.cplx[1]!==0?1:0):(r.im?1:0);
+    const num=r=>r.cplx?r.cplx[0]:r.v!==undefined?fl(r.v):fl(r.re)+(r.sg||0)*fl(r.co)*Math.sqrt(Number(r.m));
+    roots.sort((a,b)=>key(a)-key(b)||(key(a)?0:num(a)-num(b)));
+    roots.forEach((r,i)=>lines.push([roots.length===1?'<i>x</i>=':`<i>x</i><sub>${i+1}</sub>=`,rootHTML(r)]));
+    if(E.n===2){ const [a,b,cc]=c; const xv=finalize(div(neg(b),mul(Q(2),a))); const yv=finalize(sub(cc,div(mul(b,b),mul(Q(4),a))));
+      lines.push([sgn(a)>0?'最小値 <i>x</i>=':'最大値 <i>x</i>=',valueHTML(xv)]); lines.push(['　　 <i>y</i>=',valueHTML(yv)]); }
+  }
+  openList(E.kind==='sim'?'解':'解',lines,{hint:'[=]/[AC] 係数へ戻る',onClose:()=>eqnHome()});
+}
+
+/* =====================================================================
+   描画
+   ===================================================================== */
+const $=s=>document.querySelector(s);
+function renderStatus(){
+  const ind=(t,on,cls)=>`<span class="ind ${on?'on':''} ${cls||''}">${t}</span>`;
+  const H=S.hist.filter(h=>h.mode===S.mode).length;
+  let h=ind('S',S.shift,'inv')+ind('A',S.alpha,'inv')+ind('M',!isZero(MEM.vars.M))+ind('STO',S.sto)+ind('RCL',S.rcl)+ind('hyp',S.hyp);
+  if(S.mode!=='COMP') h+=`<span class="ind on">${S.mode==='BASE'?S.base.charAt(0)+S.base.slice(1).toLowerCase():S.mode}</span>`;
+  h+=ind(SET.ang==='D'?'D':SET.ang==='R'?'R':'G',S.mode!=='BASE');
+  if(SET.disp!=='Norm') h+=ind(SET.disp.toUpperCase(),true);
+  h+='<span class="sp"></span>'+ind('Math',S.mode!=='BASE')+ind('▲▼',H>0&&!S.ov);
+  $('#status').innerHTML=h;
+}
+function fitRes(el,base){
+  if(!el) return; el.style.fontSize='';
+  let s=100; while(el.scrollWidth>el.clientWidth+1&&s>40){ s-=6; el.style.fontSize=`calc(${base} * ${s/100})`; }
+}
+function renderView(){
+  const V=$('#view'); const o=S.ov;
+  document.body.classList.toggle('sh',S.shift); document.body.classList.toggle('al',S.alpha);
+  if(o&&o.type==='menu'){
+    V.innerHTML=`<div class="menu"><div class="ttl"><span>${o.title}</span><span>${o.buf||''}</span></div><div class="items ${o.one?'one':''}">${o.items.map((it,i)=>`<div class="it ${i===o.sel?'sel':''}" data-mi="${i}"><span class="no">${menuKey(o,it,i)}:</span>${it[0]}</div>`).join('')}</div>${o.note?`<div class="note">${o.note}</div>`:''}</div>`;
+    const sel=V.querySelector('.it.sel'); if(sel) sel.scrollIntoView({block:'nearest'});
+    return;
+  }
+  if(o&&o.type==='prompt'){
+    if(o.err){ V.innerHTML=errHTML(o.err); return; }
+    V.innerHTML=`<div class="pmt"><div class="subx">${o.sub||''}</div><div class="lbl">${o.label}</div><div class="inp" id="inp">${renderEd(o.ed,true)}</div><div class="curv">${o.ed.empty()?valueHTML(o.cur):''}</div></div>`;
+    bindTap(o.ed); return;
+  }
+  if(o&&o.type==='list'){
+    V.innerHTML=`<div class="list">${o.title?`<div class="ttl">${o.title}</div>`:''}${o.lines.map(([k,v])=>`<div class="ln"><span class="lk">${k}</span><span class="lv">${v}</span></div>`).join('')}${o.hint?`<div class="hint">${o.hint}</div>`:''}</div>`;
+    V.querySelectorAll('.list .ln .lv').forEach(el=>fitRes(el,'calc(var(--fsz)*1.1)'));
+    return;
+  }
+  if(o&&o.type==='table'){
+    const r=o.rows[o.sel];
+    V.innerHTML=`<div class="grid"><table><tr><th></th><th><i>x</i></th><th>f(<i>x</i>)</th></tr>${o.rows.map((r,i)=>`<tr class="${i===o.sel?'selr':''}" data-tr="${i}"><td class="rn">${i+1}</td><td>${shortHTML(r[0])}</td><td class="${i===o.sel?'sel':''}">${r[1]==='ERROR'?'ERROR':shortHTML(r[1])}</td></tr>`).join('')}</table></div>
+      <div class="gfoot"><span class="l">f(${shortHTML(r[0])})=</span><span class="v">${r[1]==='ERROR'?'ERROR':valueHTML(r[1],{dec:true})}</span></div>`;
+    const s=V.querySelector('tr.selr'); if(s) s.scrollIntoView({block:'nearest'});
+    return;
+  }
+  if(o&&o.type==='grid'){
+    if(o.err){ V.innerHTML=errHTML(o.err); return; }
+    const n=o.nrows();
+    let t=`<div class="grid"><table><tr><th></th>${o.cols.map(c=>`<th>${c}</th>`).join('')}</tr>`;
+    for(let i=0;i<n;i++){ const row=o.rows[i];
+      t+=`<tr class="${i===o.r?'selr':''}"><td class="rn">${i+1}</td>${o.cols.map((_,j)=>`<td class="${i===o.r&&j===o.c?'sel':''}" data-gr="${i}" data-gc="${j}">${row&&row[j]!==null&&row[j]!==undefined?shortHTML(row[j]):''}</td>`).join('')}</tr>`; }
+    t+='</table></div>';
+    const cv=o.rows[o.r]?o.rows[o.r][o.c]:null;
+    t+=`<div class="gfoot"><span class="l">${o.title} ${o.cols[o.c]}${o.r+1}</span>${o.ed?`<span class="v inp" id="inp" style="text-align:left">${renderEd(o.ed,true)}</span>`:`<span class="v">${cv!==null&&cv!==undefined?valueHTML(cv):''}</span>`}</div>`;
+    V.innerHTML=t;
+    const s=V.querySelector('td.sel'); if(s) s.scrollIntoView({block:'nearest',inline:'nearest'});
+    if(o.ed) bindTap(o.ed);
+    return;
+  }
+  // メイン計算画面
+  if(S.phase==='error'){ V.innerHTML=errHTML(S.err); return; }
+  const showCur=S.phase==='edit';
+  let lbl=S.mode==='TABLE'?'<span class="flabel">f(<i>x</i>)=</span>':'';
+  let res='', cls='res', extra='';
+  if(S.phase==='result'&&S.res!==null){
+    if(S.mode==='BASE'){ res=baseStr(S.res,S.base); extra=`<div class="basealt">${['DEC','HEX','BIN','OCT'].filter(b=>b!==S.base).map(b=>`<div><b>${b.slice(0,3)}</b>${baseStr(S.res,b)}</div>`).join('')}</div>`; }
+    else { res=valueHTML(S.res,S.R); if(S.res.multi) cls+=' multi'; }
+    if(S.flash){ res=`<span class="sub">${S.flash}</span>`+res; S.flash=''; }
+  }
+  V.innerHTML=`<div class="calcv"><div id="inp" class="inp">${lbl}${renderEd(S.ed,showCur)}</div><div class="${cls}" id="res">${res}</div>${extra}</div>`;
+  if(!S.res||!S.res.multi) fitRes($('#res'),'calc(var(--fsz)*1.9)');
+  bindTap(S.ed);
+  const c=V.querySelector('.cur'); if(c){ const box=$('#inp'); const cr=c.getBoundingClientRect(), br=box.getBoundingClientRect(); if(cr.bottom>br.bottom) box.scrollTop+=cr.bottom-br.bottom+4; if(cr.top<br.top) box.scrollTop-=br.top-cr.top+4; }
+}
+function errHTML(m){ return `<div class="err"><div class="m">${m}</div><div class="h">[AC] :キャンセル　[◀][▶] :戻る</div></div>`; }
+let tapEd=null;
+function bindTap(ed){ tapEd=ed; }
+function render(){ if(S.mode==='EQN'&&!S.ov){ if(!S.eqn) S.eqn=newEqn(2,'sim'); eqnHome(); } renderStatus(); renderView(); updateKeyLit(); }
+
+/* ===== キー描画 ===== */
+const TOPL=[['shift','alpha',null,null,'mode','on'],['calc','integ',null,null,'inv','logab']];
+const FNL=[['frac','sqrt','sq','pow','log','ln'],['neg','dms','hyp','sin','cos','tan'],['rcl','eng','lp','rp','sd','mplus']];
+const NUML=[['7','8','9','del','ac'],['4','5','6','mul','div'],['1','2','3','add','sub'],['0','dot','exp','ans','eq']];
+function keyHTML(id){
+  if(id===null) return '';
+  const d=kdef(id); const l=d.l||[];
+  return `<div class="k ${d.dis?'dis':''}"><div class="lab"><span class="ls">${l[1]||''}</span><span class="la">${l[2]||''}</span></div><button data-id="${id}" class="${d.cls||(KDEF[id]&&KDEF[id].cls)||''}"><span>${l[0]||''}</span></button></div>`;
+}
+function renderKeys(){
+  $('#top').innerHTML=TOPL[0].map(keyHTML).join('')+`<div id="pad"><button class="u" data-id="up">▲</button><button class="l" data-id="left">◀</button><span class="c"></span><button class="r" data-id="right">▶</button><button class="d" data-id="down">▼</button></div>`+TOPL[1].map(keyHTML).join('');
+  // grid 配置: pad は CSS で col3-4 / row1-2
+  const top=$('#top'); const ks=top.querySelectorAll('.k');
+  const pos=[[1,1],[2,1],[5,1],[6,1],[1,2],[2,2],[5,2],[6,2]];
+  ks.forEach((k,i)=>{ k.style.gridColumn=pos[i][0]; k.style.gridRow=pos[i][1]; });
+  $('#fn').innerHTML=FNL.flat().map(keyHTML).join('');
+  $('#num').innerHTML=NUML.flat().map(keyHTML).join('');
+}
+function updateKeyLit(){
+  document.querySelectorAll('button[data-id="shift"]').forEach(b=>b.classList.toggle('lit',S.shift));
+  document.querySelectorAll('button[data-id="alpha"]').forEach(b=>b.classList.toggle('lit',S.alpha));
+  document.querySelectorAll('button[data-id="hyp"]').forEach(b=>b.classList.toggle('lit',S.hyp&&S.mode!=='BASE'));
+}
+
+/* ===== 履歴パネル ===== */
+function renderHist(){
+  const L=$('#histList'); if(!L) return;
+  if(!S.hist.length){ L.innerHTML='<div class="empty">計算履歴はまだありません</div>'; return; }
+  L.innerHTML=S.hist.map((h,i)=>({h,i})).reverse().map(({h,i})=>{
+    let r; try{ const v=jToVal(h.v); r=h.mode==='BASE'?baseStr(v,'DEC'):valueHTML(v); }catch(e){ r=''; }
+    return `<div class="he" data-hi="${i}"><div class="e">${edHTMLstatic(h.row)}</div><div class="r">${r}</div></div>`; }).join('');
+}
+
+/* ===== 保存 ===== */
+function valToJ(v){ if(v===null||v===undefined) return null; if(v.multi) return {m:v.multi.map(([k,x])=>[k,valToJ(x)])}; if(isQ(v)) return {n:String(v.n),d:String(v.d)}; if(v==='ERROR') return 'ERROR'; return fl(v); }
+function jToVal(j){ if(j===null||j===undefined) return Q0; if(typeof j==='number') return j; if(j==='ERROR') return j; if(j.m) return {multi:j.m.map(([k,x])=>[k,jToVal(x)])}; return Q(BigInt(j.n),BigInt(j.d)); }
+const KEY='fxcalc.v1';
+let saveT=0;
+function save(){ clearTimeout(saveT); saveT=setTimeout(()=>{ try{
+  localStorage.setItem(KEY,JSON.stringify({set:SET,vars:Object.fromEntries(VARS.map(v=>[v,valToJ(MEM.vars[v])])),ans:valToJ(MEM.ans),preAns:valToJ(MEM.preAns),
+    hist:S.hist,mode:S.mode,base:S.base,stat:{type:STAT.type,data:STAT.data.map(r=>r.map(valToJ))},
+    eqn:S.eqn?{kind:S.eqn.kind,n:S.eqn.n,data:S.eqn.data.map(r=>r.map(valToJ))}:null,tbl:S.tbl}));
+}catch(e){} },200); }
+function load(){ try{
+  const j=JSON.parse(localStorage.getItem(KEY)||'null'); if(!j) return;
+  Object.assign(SET,j.set||{}); VARS.forEach(v=>{ if(j.vars&&j.vars[v]!==undefined) MEM.vars[v]=jToVal(j.vars[v]); });
+  MEM.ans=jToVal(j.ans); MEM.preAns=jToVal(j.preAns); S.hist=j.hist||[]; S.base=j.base||'DEC';
+  if(j.stat){ STAT.type=j.stat.type; STAT.data=j.stat.data.map(r=>r.map(x=>x===null?null:jToVal(x))); }
+  if(j.eqn){ S.eqn={kind:j.eqn.kind,n:j.eqn.n,data:j.eqn.data.map(r=>r.map(jToVal)),err:''}; }
+  if(j.tbl) S.tbl=j.tbl;
+  if(j.mode&&j.mode!=='COMP'){ S.mode=j.mode; if(S.mode==='TABLE') S.ed.load(S.tbl.f||[]); if(S.mode==='EQN'&&!S.eqn) S.eqn=newEqn(2,'sim'); }
+}catch(e){ console.warn(e); } }
+
+/* =====================================================================
+   入力イベント
+   ===================================================================== */
+let rpt=null;
+const REPEAT=new Set(['del','left','right','up','down']);
+function stopRpt(){ if(rpt){ clearTimeout(rpt.t); clearInterval(rpt.i); rpt=null; } document.querySelectorAll('button.on').forEach(b=>b.classList.remove('on')); }
+document.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('button[data-id]');
+  if(b){ e.preventDefault(); const id=b.dataset.id; b.classList.add('on'); press(id);
+    stopRptKeep(b);
+    if(REPEAT.has(id)){ rpt={t:setTimeout(()=>{ rpt.i=setInterval(()=>press(id),75); },420)}; }
+    return; }
+  const mi=e.target.closest('[data-mi]');
+  if(mi&&S.ov&&S.ov.type==='menu'){ e.preventDefault(); const o=S.ov; S.ov=null; try{ o.items[+mi.dataset.mi][1](); }catch(err){ if(err.calc) showError(err.message); else console.error(err); } save(); render(); return; }
+  const tr=e.target.closest('[data-tr]');
+  if(tr&&S.ov&&S.ov.type==='table'){ S.ov.sel=+tr.dataset.tr; render(); return; }
+  const gc=e.target.closest('[data-gc]');
+  if(gc&&S.ov&&S.ov.type==='grid'){ const o=S.ov; try{ if(o.ed) o.commit(); }catch(err){ o.ed=null; } o.r=+gc.dataset.gr; o.c=+gc.dataset.gc; render(); return; }
+  const he=e.target.closest('[data-hi]');
+  if(he){ const h=S.hist[+he.dataset.hi]; if(h&&h.mode===S.mode&&!S.ov){ S.ed.load(h.row); S.res=jToVal(h.v); S.R=freshR(); S.phase='result'; render(); } return; }
+  const t=e.target.closest('#inp [data-r]');
+  if(t&&tapEd&&tapEd._rows){
+    const row=tapEd._rows[+t.dataset.r]; let i=+t.dataset.i;
+    if(row){
+      if(!t.classList.contains('box')){ const rc=t.getBoundingClientRect(); if(e.clientX>rc.left+rc.width/2) i++; }
+      tapEd.cur={row,i:Math.min(i,row.length)};
+      if(tapEd===S.ed&&S.phase!=='edit') S.phase='edit';
+      render();
+    }
+  }
+},{passive:false});
+function stopRptKeep(b){ if(rpt){ clearTimeout(rpt.t); clearInterval(rpt.i); rpt=null; } }
+['pointerup','pointercancel','pointerleave'].forEach(ev=>document.addEventListener(ev,e=>{ if(ev==='pointerleave'&&e.target!==document) return; stopRpt(); }));
+document.addEventListener('contextmenu',e=>e.preventDefault());
+$('#histClr').addEventListener('click',()=>{ S.hist=[]; renderHist(); save(); render(); });
+
+/* PCキーボード */
+const KBMAP={'0':'0','1':'1','2':'2','3':'3','4':'4','5':'5','6':'6','7':'7','8':'8','9':'9','.':'dot','+':'add','-':'sub','*':'mul','/':'div',
+  '(':'lp',')':'rp','Enter':'eq','=':'eq','Backspace':'del','Delete':'ac','Escape':'ac','ArrowLeft':'left','ArrowRight':'right','ArrowUp':'up','ArrowDown':'down',
+  '^':'pow','s':'sin','c':'cos','t':'tan','l':'ln','g':'log','r':'sqrt','!':'inv','p':'exp','x':'rp','Shift':null};
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey) return;
+  let id=KBMAP[e.key]; if(id===undefined) return;
+  e.preventDefault();
+  if(e.key==='!'){ S.shift=true; S.alpha=false; }
+  else if(e.key==='p'){ S.shift=true; S.alpha=false; }
+  else if(e.key==='x'){ S.alpha=true; S.shift=false; }
+  else if(e.key==='%'){ }
+  if(id) press(id);
+});
+
+/* 起動 */
+load(); renderKeys(); renderHist(); render();
+window.__press=press; window.__S=S;
+</script>
+</body>
+</html>
