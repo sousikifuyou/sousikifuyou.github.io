@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="関数電卓">
 <meta name="theme-color" content="#16181d">
-<title>関数電卓_R0.12</title>
+<title>関数電卓_R0.13</title>
 <style>
 :root{
   color-scheme: dark;
@@ -41,7 +41,7 @@ body{
 #app{
   position:fixed;inset:0;width:100%;max-width:560px;margin:0 auto;
   display:flex;flex-direction:column;gap:1.2dvh;
-  padding:calc(var(--sat, env(safe-area-inset-top)) + 8px) calc(env(safe-area-inset-right) + 8px) max(env(safe-area-inset-bottom), 8px) calc(env(safe-area-inset-left) + 8px);
+  padding:var(--padtop, calc(env(safe-area-inset-top) + 8px)) calc(env(safe-area-inset-right) + 8px) max(env(safe-area-inset-bottom), 8px) calc(env(safe-area-inset-left) + 8px);
 }
 #left{display:flex;flex-direction:column;gap:8px;min-height:0}
 #hist{display:none}
@@ -1833,12 +1833,22 @@ document.addEventListener('keydown',e=>{
 });
 
 /* 起動 */
-/* ステータスバーが不透明（画面がその下から始まる）場合は上の安全領域を二重に空けない */
-function fixTop(){
-  const h=window.innerHeight, full=Math.abs(h-screen.height)<2||Math.abs(h-screen.width)<2;
-  document.documentElement.style.setProperty('--sat',full?'env(safe-area-inset-top)':'0px');
+/* ホーム画面から起動したとき（standalone）の上下レイアウト補正
+   ・iOS は上端（ステータスバー付近）の内容をぼかすため、液晶をぼかし帯の下へ下げる
+   ・iOS は画面の高さをステータスバー分だけ小さく報告することがあるため、実際の画面の高さに合わせる */
+function fixLayout(){
+  const pr=document.createElement('div'); pr.style.cssText='position:fixed;top:0;left:0;visibility:hidden;padding-top:env(safe-area-inset-top)';
+  document.body.appendChild(pr); const sat=parseFloat(getComputedStyle(pr).paddingTop)||0; pr.remove();
+  const app=document.getElementById('app'); const root=document.documentElement.style;
+  const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+  if(!standalone){ app.style.height=''; app.style.bottom=''; root.removeProperty('--padtop'); return; }
+  const portrait=window.innerHeight>=window.innerWidth;
+  const H=portrait?Math.max(screen.width,screen.height):Math.min(screen.width,screen.height);
+  app.style.bottom='auto'; app.style.height=H+'px';
+  const extra=sat>30?30:sat>0?12:8;  // ノッチ/ダイナミックアイランド機は大きめに
+  root.setProperty('--padtop',(sat+extra)+'px');
 }
-fixTop(); window.addEventListener('resize',fixTop); window.addEventListener('orientationchange',()=>setTimeout(fixTop,300));
+fixLayout(); window.addEventListener('resize',fixLayout); window.addEventListener('orientationchange',()=>setTimeout(fixLayout,300));
 load(); renderKeys(); renderHist(); render();
 window.__press=press; window.__S=S;
 </script>
