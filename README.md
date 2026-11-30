@@ -16,7 +16,7 @@
     └── ios/                    iPhone 向けツール
         ├── iphone-fft/         FFT解析
         ├── iphone-angle/       方位・水準器
-        ├── iphone-calculator/  関数電卓（カシオ風操作、HTML 単体）
+        ├── iphone-calculator/  関数電卓（カシオ風操作、HTML 単体 + ホーム画面用アイコン）
         └── iphone-genshin-materials/  原神素材
             ├── genshin-data.json       自動生成データ（毎日更新）
             ├── sw.js                   アイコン画像のキャッシュ（サービスワーカー）
