@@ -7,21 +7,24 @@
 
 ```
 .
-├── index.html                  トップページ（各ツールへのリンク）
+├── index.html                  トップページ（各ツール・ゲームへのリンク）
 ├── README.md
-└── tools/
-    ├── html-editor/            HTML コードエディタ（PC 向け）
-    │   └── lib/                CodeMirror ライブラリ
-    ├── multi-tool/             自分用マルチツール（PC 向け、HTML 単体）
-    └── ios/                    iPhone 向けツール
-        ├── iphone-fft/         FFT解析
-        ├── iphone-angle/       方位・水準器
-        ├── iphone-calculator/  関数電卓（カシオ風操作、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
-        └── iphone-genshin-materials/  原神素材
-            ├── genshin-data.json       自動生成データ（毎日更新）
-            ├── sw.js                   アイコン画像のキャッシュ（サービスワーカー）
-            ├── icon.svg / apple-touch-icon.png  アプリのアイコン（ホーム画面用）
-            └── scripts/                データ生成スクリプト
+├── tools/
+│   ├── html-editor/            HTML コードエディタ（PC 向け）
+│   │   └── lib/                CodeMirror ライブラリ
+│   ├── multi-tool/             自分用マルチツール（PC 向け、HTML 単体）
+│   └── ios/                    iPhone 向けツール
+│       ├── iphone-fft/         FFT解析
+│       ├── iphone-angle/       方位・水準器
+│       ├── iphone-calculator/  関数電卓（カシオ風操作、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
+│       └── iphone-genshin-materials/  原神素材
+│           ├── genshin-data.json       自動生成データ（毎日更新）
+│           ├── sw.js                   アイコン画像のキャッシュ（サービスワーカー）
+│           ├── icon.svg / apple-touch-icon.png  アプリのアイコン（ホーム画面用）
+│           └── scripts/                データ生成スクリプト
+└── games/
+    └── ios/                    iPhone 向けゲーム
+        └── iphone-kokeniwa/    こけにわ（一筆書きパズル、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
 ```
 
 ## 原神素材データの自動更新
