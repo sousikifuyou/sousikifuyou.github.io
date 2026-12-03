@@ -117,7 +117,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:30px;}
       <div class="ic" style="background:var(--panel2);color:var(--sub);font-size:26px">？</div>
       <div><b>じゅんびちゅう</b><small>ほかのゲームも追加予定</small></div>
     </button>
-    <div class="foot">漢字etcゲーム R0.1</div>
+    <div class="foot">漢字etcゲーム R0.2</div>
   </div>
 </section>
 
@@ -142,12 +142,6 @@ input[type=range]{flex:1;accent-color:var(--accent);height:30px;}
     <div class="card">
       <h3>上から下まで通過する時間</h3>
       <div class="row"><input type="range" id="dur" min="3" max="60" step="1" value="15"><div class="val" id="durVal">15秒</div></div>
-      <h3 style="margin-top:14px">書体</h3>
-      <div class="seg" id="fontSeg">
-        <button data-v="mincho">明朝</button>
-        <button data-v="gothic">ゴシック</button>
-        <button data-v="maru">丸ゴシック</button>
-      </div>
       <h3 style="margin-top:14px">はじめのモード</h3>
       <div class="seg" id="modeSeg">
         <button data-v="q">問題（断面のみ）</button>
@@ -201,7 +195,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:30px;}
    ========================================================= */
 const $ = id => document.getElementById(id);
 const SAVE_KEY = 'kanjietc-v1';
-const save = {dur:15, font:'mincho', mode:'q', sep:true, loop:false};
+const save = {dur:15, mode:'q', sep:true, loop:false};
 try{Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'));}catch(e){}
 const persist = () => {try{localStorage.setItem(SAVE_KEY, JSON.stringify(save));}catch(e){}};
 
@@ -221,12 +215,9 @@ function toast(msg, color){
 /* =========================================================
    もじMRI
    ========================================================= */
-const FONTS = {
-  mincho:'"Hiragino Mincho ProN","Hiragino Mincho Pro","Yu Mincho","YuMincho","Noto Serif JP","Noto Serif CJK JP",serif',
-  gothic:'"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans JP","Noto Sans CJK JP",sans-serif',
-  maru:'"Hiragino Maru Gothic ProN","Hiragino Maru Gothic Pro","Kosugi Maru","M PLUS Rounded 1c","Hiragino Sans",sans-serif',
-};
-const FONT_WEIGHT = {mincho:'600', gothic:'600', maru:'400'};
+// 書体は固定：ヒラギノ角ゴシック W6（iPhone/Mac 標準）。ヒラギノが無い環境のみ代替フォント
+const FONT = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans JP","Noto Sans CJK JP",sans-serif';
+const FONT_WEIGHT = '600';
 
 const WORDS = [
   '巡回','超伝導','東京','富士山','新幹線','図書館','冷蔵庫','自転車','百科事典','温泉','花火','台風',
@@ -259,7 +250,6 @@ function swInit(id, key){
   const b=$(id); const sync=()=>b.classList.toggle('on', !!save[key]);
   b.addEventListener('click',()=>{save[key]=!save[key]; persist(); sync(); draw();}); sync();
 }
-segInit('fontSeg','font');
 segInit('modeSeg','mode');
 swInit('swSep','sep');
 swInit('swLoop','loop');
@@ -306,7 +296,7 @@ function buildMasks(word){
   for(const ch of chars){
     cx.clearRect(0,0,R,R);
     cx.fillStyle='#000'; cx.textAlign='center'; cx.textBaseline='middle';
-    cx.font=`${FONT_WEIGHT[save.font]} ${Math.round(R*0.88)}px ${FONTS[save.font]}`;
+    cx.font=`${FONT_WEIGHT} ${Math.round(R*0.88)}px ${FONT}`;
     cx.fillText(ch, R/2, R/2+R*0.02);
     const d=cx.getImageData(0,0,R,R).data;
     const m=new Uint8Array(R*R);
@@ -565,7 +555,7 @@ function roundRect(x,y,w,h,r){
 (()=>{
   const c=$('mriIcon').getContext('2d');
   c.fillStyle='#fbfaf7'; c.fillRect(0,0,120,120);
-  c.fillStyle='#111'; c.font=`600 92px ${FONTS.mincho}`; c.textAlign='center'; c.textBaseline='middle';
+  c.fillStyle='#111'; c.font=`600 92px ${FONT}`; c.textAlign='center'; c.textBaseline='middle';
   c.fillText('字',60,66);
   c.fillStyle='#e0302a'; c.fillRect(0,52,120,4);
 })();
