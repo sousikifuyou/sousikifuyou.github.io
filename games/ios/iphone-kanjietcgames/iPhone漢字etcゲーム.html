@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="漢字etc">
+<meta name="theme-color" content="#14161c">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./apple-touch-icon.png">
+<title>漢字etcゲーム</title>
+<style>
+:root{
+  --bg:#14161c; --panel:#1f232c; --panel2:#2a2f3a; --ink:#f2f2f4; --sub:#9aa0ad;
+  --accent:#e2453c; --gold:#c9a24a; --ok:#3fbf7f; --ng:#e2453c;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  overflow:hidden;overscroll-behavior:none;
+}
+button{font:inherit;color:inherit;border:0;background:none;touch-action:manipulation;cursor:pointer;}
+input,select{font:inherit;}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
+.screen.on{display:flex;}
+.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;}
+
+/* ---------- 共通パーツ ---------- */
+.top{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:56px;}
+.top .ttl{flex:1;text-align:center;font-weight:700;font-size:18px;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.iconBtn{width:42px;height:42px;border-radius:50%;background:var(--panel);font-size:18px;display:flex;align-items:center;justify-content:center;flex:none;}
+.card{background:var(--panel);border-radius:16px;padding:14px;margin:0 14px 12px;}
+.card h3{margin:0 0 10px;font-size:13px;color:var(--sub);font-weight:600;letter-spacing:.08em;}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;height:48px;border-radius:12px;background:var(--panel2);font-weight:700;font-size:16px;}
+.btn.primary{background:var(--accent);color:#fff;}
+.btn:active,.iconBtn:active,.seg button:active{filter:brightness(1.25);}
+.seg{display:flex;background:var(--panel2);border-radius:10px;padding:3px;gap:3px;}
+.seg button{flex:1;height:38px;border-radius:8px;font-size:15px;color:var(--sub);}
+.seg button.on{background:var(--ink);color:#111;font-weight:700;}
+.row{display:flex;align-items:center;gap:10px;}
+.hint{font-size:12px;color:var(--sub);line-height:1.6;margin:8px 0 0;}
+input[type=text]{
+  width:100%;height:56px;border-radius:12px;border:2px solid var(--panel2);background:#0e1015;color:var(--ink);
+  font-size:26px;padding:0 14px;letter-spacing:.1em;outline:none;-webkit-user-select:text;user-select:text;
+}
+input[type=text]:focus{border-color:var(--accent);}
+input[type=range]{flex:1;accent-color:var(--accent);height:30px;}
+.val{min-width:64px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;}
+.toggle{display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:15px;}
+.sw{position:relative;width:50px;height:30px;border-radius:15px;background:var(--panel2);transition:background .2s;flex:none;}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;}
+.sw.on{background:var(--ok);}
+.sw.on::after{transform:translateX(20px);}
+
+/* ---------- ホーム ---------- */
+.logo{text-align:center;margin:34px 0 22px;}
+.logo h1{margin:0;font-size:34px;letter-spacing:.15em;}
+.logo p{margin:6px 0 0;color:var(--sub);font-size:13px;letter-spacing:.1em;}
+.gameCard{display:flex;align-items:center;gap:14px;width:calc(100% - 28px);margin:0 14px 12px;padding:14px;border-radius:16px;background:var(--panel);text-align:left;}
+.gameCard .ic{width:60px;height:60px;border-radius:14px;flex:none;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.gameCard b{display:block;font-size:19px;}
+.gameCard small{display:block;color:var(--sub);font-size:12px;margin-top:3px;line-height:1.5;}
+.gameCard.soon{opacity:.4;pointer-events:none;}
+.foot{text-align:center;color:var(--sub);font-size:11px;margin:20px 0 30px;}
+
+/* ---------- もじMRI プレイ ---------- */
+#play .top{padding-bottom:4px;}
+.modeBadge{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--panel2);color:var(--sub);margin-left:6px;vertical-align:middle;letter-spacing:0;}
+.modeBadge.ans{background:var(--accent);color:#fff;}
+#boardWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 10px;}
+#board{display:block;touch-action:none;}
+.ctrl{padding:6px 14px 10px;}
+.prog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;}
+.prog span{min-width:44px;}
+.btns{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:6px;}
+.btns .btn{height:52px;}
+.guess{display:flex;gap:8px;margin-top:8px;}
+.guess input[type=text]{height:48px;font-size:20px;}
+.guess .btn{flex:none;width:84px;height:48px;}
+.speedRow{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px;color:var(--sub);}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.8);opacity:0;pointer-events:none;
+  font-size:44px;font-weight:800;padding:18px 34px;border-radius:22px;background:#000c;transition:all .25s;z-index:20;white-space:nowrap;}
+#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.shake{animation:shake .4s;}
+@keyframes shake{0%,100%{transform:none}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+
+/* 横向き：盤面の横に操作パネル */
+@media (orientation:landscape) and (max-height:520px){
+  #play{flex-direction:row;flex-wrap:wrap;}
+  #play .top{width:100%;min-height:46px;padding-top:4px;}
+  #boardWrap{flex:1;height:calc(100% - 50px);}
+  .ctrl{width:360px;height:calc(100% - 50px);overflow-y:auto;}
+  .btns .btn{font-size:14px;white-space:nowrap;height:46px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ================= ホーム ================= -->
+<section class="screen on" id="home">
+  <div class="scroll">
+    <div class="logo">
+      <h1>漢字etc</h1>
+      <p>もじで あそぶ ゲームあつめ</p>
+    </div>
+    <button class="gameCard" data-go="setup">
+      <div class="ic"><canvas id="mriIcon" width="120" height="120" style="width:60px;height:60px"></canvas></div>
+      <div><b>もじMRI</b><small>もじを上から輪切りにして順に表示。<br>断面だけを見て、元の言葉を当てよう！</small></div>
+    </button>
+    <button class="gameCard soon">
+      <div class="ic" style="background:var(--panel2);color:var(--sub);font-size:26px">？</div>
+      <div><b>じゅんびちゅう</b><small>ほかのゲームも追加予定</small></div>
+    </button>
+    <div class="foot">漢字etcゲーム R0.2</div>
+  </div>
+</section>
+
+<!-- ================= もじMRI 設定 ================= -->
+<section class="screen" id="setup">
+  <div class="top">
+    <button class="iconBtn" data-go="home" aria-label="もどる">◀</button>
+    <div class="ttl">もじMRI</div>
+    <div style="width:42px"></div>
+  </div>
+  <div class="scroll">
+    <div class="card">
+      <h3>お題（輪切りにするもじ）</h3>
+      <input type="text" id="word" maxlength="12" placeholder="例：巡回" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="randBtn" style="flex:1">🎲 おまかせ出題</button>
+        <button class="btn" id="clearBtn" style="width:96px">クリア</button>
+      </div>
+      <p class="hint" id="wordHint">出題者が入力して、スマホを相手に渡してね。<br>「おまかせ」なら自分ひとりでも遊べます（お題は表示されません）。</p>
+    </div>
+
+    <div class="card">
+      <h3>上から下まで通過する時間</h3>
+      <div class="row"><input type="range" id="dur" min="3" max="60" step="1" value="15"><div class="val" id="durVal">15秒</div></div>
+      <h3 style="margin-top:14px">はじめのモード</h3>
+      <div class="seg" id="modeSeg">
+        <button data-v="q">問題（断面のみ）</button>
+        <button data-v="a">答え（文字も表示）</button>
+      </div>
+      <div style="margin-top:10px">
+        <div class="toggle">文字の区切り線を表示 <button class="sw" id="swSep"></button></div>
+        <div class="toggle">最後まで行ったらくり返す <button class="sw" id="swLoop"></button></div>
+      </div>
+    </div>
+
+    <div style="padding:0 14px 30px">
+      <button class="btn primary" id="startBtn" style="width:100%;height:56px;font-size:18px">▶ スキャン開始</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= もじMRI プレイ ================= -->
+<section class="screen" id="play">
+  <div class="top">
+    <button class="iconBtn" id="backSetup" aria-label="設定にもどる">◀</button>
+    <div class="ttl" id="playTtl">もじMRI</div>
+    <button class="iconBtn" id="modeBtn" aria-label="問題/答え切替">👁</button>
+  </div>
+  <div id="boardWrap"><canvas id="board"></canvas></div>
+  <div class="ctrl">
+    <div class="prog">
+      <span id="posTxt">0%</span>
+      <input type="range" id="pos" min="0" max="1000" step="1" value="0">
+      <span id="timeTxt" style="text-align:right">0.0s</span>
+    </div>
+    <div class="btns">
+      <button class="btn" id="restartBtn">⏮ 最初から</button>
+      <button class="btn primary" id="playBtn">⏸ 一時停止</button>
+      <button class="btn" id="ansBtn">答え</button>
+    </div>
+    <div class="speedRow">通過時間 <input type="range" id="dur2" min="3" max="60" step="1" value="15"><div class="val" id="dur2Val">15秒</div></div>
+    <div class="guess" id="guessRow">
+      <input type="text" id="guessIn" placeholder="答えを入力" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <button class="btn primary" id="guessBtn">回答</button>
+    </div>
+  </div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   共通
+   ========================================================= */
+const $ = id => document.getElementById(id);
+const SAVE_KEY = 'kanjietc-v1';
+const save = {dur:15, mode:'q', sep:true, loop:false};
+try{Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'));}catch(e){}
+const persist = () => {try{localStorage.setItem(SAVE_KEY, JSON.stringify(save));}catch(e){}};
+
+function go(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on', s.id===id));
+  if(id!=='play') stopLoop();
+}
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+
+let toastTimer=0;
+function toast(msg, color){
+  const t=$('toast'); t.textContent=msg; t.style.color=color||'#fff';
+  t.classList.add('show'); clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'), 1100);
+}
+
+/* =========================================================
+   もじMRI
+   ========================================================= */
+// 書体は固定：ヒラギノ角ゴシック W6（iPhone/Mac 標準）。ヒラギノが無い環境のみ代替フォント
+const FONT = '"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","YuGothic","Noto Sans JP","Noto Sans CJK JP",sans-serif';
+const FONT_WEIGHT = '600';
+
+const WORDS = [
+  '巡回','超伝導','東京','富士山','新幹線','図書館','冷蔵庫','自転車','百科事典','温泉','花火','台風',
+  '地球','宇宙','銀河','恐竜','鉛筆','消しゴム','時計','電話','鏡','雪だるま','紅葉','桜',
+  '朝顔','向日葵','蜜柑','林檎','葡萄','西瓜','餃子','寿司','天ぷら','味噌汁','納豆','豆腐',
+  '漢字','辞書','算数','理科','音楽','体育','運動会','遠足','卒業','入学','誕生日','正月',
+  'クイズ','パズル','ピアノ','ギター','カメラ','テレビ','ラジオ','バナナ','メロン','トマト',
+  'ひらがな','かたかな','さくら','すいか','とけい','くじら','きりん','ぞうさん','うさぎ','ねこ',
+  '一石二鳥','十人十色','以心伝心','温故知新','電光石火','起承転結','四捨五入','春夏秋冬',
+  '北海道','沖縄','京都','大阪','名古屋','横浜','神戸','札幌','鎌倉','奈良',
+  '回転','直線','曲線','円周率','三角形','正方形','面積','体積','分数','小数',
+  '雷','虹','雲','嵐','霧','雪','雨','風','火山','地震','津波','砂漠','森林','湖','滝',
+  '日本','中国','米国','英語','国語','社会','歴史','地理','政治','経済',
+];
+
+const R = 240;                 // 1文字あたりのマスク解像度（px）
+const st = {
+  chars:[], masks:[], top:0, bottom:R, word:'', secret:false,
+  pos:0, playing:false, mode:'q', last:0, raf:0, endWait:0, revealed:false,
+};
+
+/* ---------- 設定画面 ---------- */
+function segInit(segId, key, onChange){
+  const seg=$(segId);
+  const sync=()=>seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.v===save[key]));
+  seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{save[key]=b.dataset.v; persist(); sync(); onChange&&onChange();}));
+  sync();
+}
+function swInit(id, key){
+  const b=$(id); const sync=()=>b.classList.toggle('on', !!save[key]);
+  b.addEventListener('click',()=>{save[key]=!save[key]; persist(); sync(); draw();}); sync();
+}
+segInit('modeSeg','mode');
+swInit('swSep','sep');
+swInit('swLoop','loop');
+
+function setDur(v){
+  save.dur=Math.max(3,Math.min(60,+v||15)); persist();
+  $('dur').value=$('dur2').value=save.dur;
+  $('durVal').textContent=$('dur2Val').textContent=save.dur+'秒';
+}
+$('dur').addEventListener('input',e=>setDur(e.target.value));
+$('dur2').addEventListener('input',e=>setDur(e.target.value));
+setDur(save.dur);
+
+let randWord='';
+$('randBtn').addEventListener('click',()=>{
+  let w; do{ w=WORDS[Math.floor(Math.random()*WORDS.length)]; }while(w===randWord && WORDS.length>1);
+  randWord=w;
+  $('word').value='';
+  $('word').placeholder=`🎲 おまかせ（${Array.from(w).length}文字）`;
+  $('wordHint').innerHTML='おまかせのお題をセットしました（ここには表示しません）。<br>入力欄に文字を入れると、そちらが優先されます。';
+});
+$('clearBtn').addEventListener('click',()=>{
+  randWord=''; $('word').value=''; $('word').placeholder='例：巡回';
+  $('wordHint').innerHTML='出題者が入力して、スマホを相手に渡してね。<br>「おまかせ」なら自分ひとりでも遊べます（お題は表示されません）。';
+});
+$('word').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.target.blur(); } });
+
+$('startBtn').addEventListener('click',()=>{
+  const typed=$('word').value.trim().replace(/\s+/g,'');
+  let w=typed, secret=false;
+  if(!w && randWord){ w=randWord; secret=true; }
+  if(!w){ $('word').classList.add('shake'); setTimeout(()=>$('word').classList.remove('shake'),400); toast('お題を入れてね'); return; }
+  $('word').blur();
+  startGame(w, secret);
+});
+
+/* ---------- 文字マスク生成 ---------- */
+function buildMasks(word){
+  const chars=Array.from(word).slice(0,12);
+  const cv=document.createElement('canvas'); cv.width=R; cv.height=R;
+  const cx=cv.getContext('2d',{willReadFrequently:true});
+  const masks=[];
+  let top=R, bottom=0;
+  for(const ch of chars){
+    cx.clearRect(0,0,R,R);
+    cx.fillStyle='#000'; cx.textAlign='center'; cx.textBaseline='middle';
+    cx.font=`${FONT_WEIGHT} ${Math.round(R*0.88)}px ${FONT}`;
+    cx.fillText(ch, R/2, R/2+R*0.02);
+    const d=cx.getImageData(0,0,R,R).data;
+    const m=new Uint8Array(R*R);
+    for(let i=0;i<R*R;i++){ if(d[i*4+3]>110){ m[i]=1; const y=(i/R)|0; if(y<top)top=y; if(y>bottom)bottom=y; } }
+    // 文字画像（表示用）
+    const img=document.createElement('canvas'); img.width=R; img.height=R;
+    img.getContext('2d').drawImage(cv,0,0);
+    masks.push({m, img});
+  }
+  if(top>bottom){ top=0; bottom=R-1; }
+  const pad=Math.round(R*0.03);
+  st.top=Math.max(0,top-pad); st.bottom=Math.min(R-1,bottom+pad);
+  st.chars=chars; st.masks=masks;
+}
+// 指定行のインク区間 [[x0,x1],...]
+function rowSegs(mask, y){
+  const segs=[]; const m=mask.m; const o=y*R; let s=-1;
+  for(let x=0;x<R;x++){
+    const v=m[o+x];
+    if(v && s<0) s=x;
+    else if(!v && s>=0){ segs.push([s,x]); s=-1; }
+  }
+  if(s>=0) segs.push([s,R]);
+  return segs;
+}
+
+/* ---------- ゲーム進行 ---------- */
+function startGame(word, secret){
+  st.word=word; st.secret=secret; st.mode=save.mode; st.revealed=(save.mode==='a');
+  buildMasks(word);
+  $('guessIn').value='';
+  go('play');
+  updateTitle();
+  resize();
+  restart();
+}
+function updateTitle(){
+  const ans=st.mode==='a';
+  $('playTtl').innerHTML = (ans ? escapeHtml(st.word) : '？'.repeat(st.chars.length)) +
+    `<span class="modeBadge ${ans?'ans':''}">${ans?'答え':'問題'}</span>`;
+  $('ansBtn').textContent = ans ? '問題に戻す' : '答えを見る';
+  $('guessRow').style.display = ans ? 'none' : 'flex';
+}
+function escapeHtml(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function restart(){ st.pos=0; st.endWait=0; play(); }
+function play(){
+  if(st.pos>=1) st.pos=0;
+  st.playing=true; st.last=performance.now();
+  $('playBtn').textContent='⏸ 一時停止';
+  if(!st.raf) st.raf=requestAnimationFrame(tick);
+}
+function pause(){
+  st.playing=false; $('playBtn').textContent='▶ 再生';
+}
+function stopLoop(){ pause(); cancelAnimationFrame(st.raf); st.raf=0; }
+
+function tick(now){
+  st.raf=0;
+  const dt=Math.min(0.1,(now-st.last)/1000); st.last=now;
+  if(st.playing){
+    if(st.endWait>0){
+      st.endWait-=dt;
+      if(st.endWait<=0){ st.pos=0; st.endWait=0; }
+    }else{
+      st.pos+=dt/save.dur;
+      if(st.pos>=1){
+        st.pos=1;
+        if(save.loop){ st.endWait=1.2; }
+        else { pause(); }
+      }
+    }
+  }
+  draw(); syncProg();
+  if(st.playing) st.raf=requestAnimationFrame(tick);
+}
+function syncProg(){
+  $('pos').value=Math.round(st.pos*1000);
+  $('posTxt').textContent=Math.round(st.pos*100)+'%';
+  $('timeTxt').textContent=(st.pos*save.dur).toFixed(1)+'s';
+}
+
+$('playBtn').addEventListener('click',()=>{ st.playing?pause():play(); if(!st.playing){draw();} });
+$('restartBtn').addEventListener('click',restart);
+$('backSetup').addEventListener('click',()=>go('setup'));
+function toggleMode(){
+  st.mode = st.mode==='a' ? 'q' : 'a';
+  if(st.mode==='a') st.revealed=true;
+  updateTitle(); resize();
+}
+$('modeBtn').addEventListener('click',toggleMode);
+$('ansBtn').addEventListener('click',toggleMode);
+
+// シーク（スライダー）
+let wasPlaying=false;
+$('pos').addEventListener('pointerdown',()=>{ wasPlaying=st.playing; pause(); });
+$('pos').addEventListener('input',e=>{ st.pos=e.target.value/1000; st.endWait=0; draw(); syncProg(); });
+$('pos').addEventListener('change',()=>{ if(wasPlaying) play(); });
+
+// 盤面を上下ドラッグしてもシークできる
+(()=>{
+  const b=$('board'); let drag=null;
+  b.addEventListener('pointerdown',e=>{ drag={y:e.clientY,p:st.pos,was:st.playing,moved:false}; b.setPointerCapture(e.pointerId); });
+  b.addEventListener('pointermove',e=>{
+    if(!drag) return;
+    const dy=e.clientY-drag.y;
+    if(Math.abs(dy)>6) drag.moved=true;
+    if(drag.moved){
+      pause();
+      st.pos=Math.max(0,Math.min(1,drag.p+dy/(b.clientHeight*0.9))); st.endWait=0;
+      draw(); syncProg();
+    }
+  });
+  const up=()=>{ if(!drag) return; const d=drag; drag=null; if(!d.moved){ st.playing?pause():play(); } else if(d.was) play(); };
+  b.addEventListener('pointerup',up); b.addEventListener('pointercancel',up);
+})();
+
+// 回答
+function norm(s){ return s.normalize('NFKC').replace(/\s+/g,'').toLowerCase(); }
+function kataToHira(s){ return s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)); }
+function submitGuess(){
+  const g=$('guessIn').value; if(!g.trim()) return;
+  $('guessIn').blur();
+  const ok = norm(g)===norm(st.word);
+  if(ok){
+    toast('⭕ 正解！', '#6ff0a8');
+    const pct=Math.round(st.pos*100);
+    setTimeout(()=>{ st.mode='a'; st.revealed=true; updateTitle(); resize(); toast(pct+'% で正解', '#fff'); }, 900);
+  }else{
+    const close = kataToHira(norm(g))===kataToHira(norm(st.word));
+    toast(close?'🔺 おしい！':'❌ ちがう…', close?'#ffd36b':'#ff8a80');
+    $('guessRow').classList.add('shake'); setTimeout(()=>$('guessRow').classList.remove('shake'),400);
+  }
+}
+$('guessBtn').addEventListener('click',submitGuess);
+$('guessIn').addEventListener('keydown',e=>{ if(e.key==='Enter') submitGuess(); });
+
+/* ---------- 描画 ---------- */
+const board=$('board'); const bx=board.getContext('2d');
+let L={};   // レイアウト
+function resize(){
+  if(!$('play').classList.contains('on')) return;
+  const wrap=$('boardWrap');
+  const W=wrap.clientWidth-20, H=wrap.clientHeight-8;
+  if(W<=0||H<=0) return;
+  const n=Math.max(1,st.chars.length);
+  const ans=st.mode==='a';
+  // 盤（白いボード）の内側サイズを決める
+  const frame=10, inPad=14, gap=6;
+  const maxCell = (W-frame*2-inPad*2-gap*(n-1))/n;
+  let cell;
+  if(ans){
+    // 断面ストリップ（cell*0.45）＋ 文字（cell の縦は scan 範囲）
+    const ratio=(st.bottom-st.top)/R;
+    const hNeed=c=> frame*2+inPad*2 + c*0.42 + 14 + c*ratio;
+    cell=Math.min(maxCell, 200);
+    while(cell>20 && hNeed(cell)>H) cell-=2;
+  }else{
+    cell=Math.min(maxCell, 200);
+  }
+  cell=Math.max(16,Math.floor(cell));
+  const stripH = ans ? Math.round(cell*0.42) : Math.round(Math.min(cell*0.6, 120));
+  const glyphH = ans ? Math.round(cell*(st.bottom-st.top)/R) : 0;
+  const innerW = n*cell+(n-1)*gap;
+  const bw = innerW+frame*2+inPad*2;
+  const bh = frame*2+inPad*2 + stripH + (ans? 14+glyphH : 0) + (ans?0:40);
+  const dpr=Math.min(3,window.devicePixelRatio||1);
+  board.width=Math.round(bw*dpr); board.height=Math.round(bh*dpr);
+  board.style.width=bw+'px'; board.style.height=bh+'px';
+  bx.setTransform(dpr,0,0,dpr,0,0);
+  L={bw,bh,frame,inPad,gap,cell,stripH,glyphH,n,ans,
+     x0:frame+inPad, stripY:frame+inPad+(ans?0:20), glyphY:frame+inPad+stripH+14};
+  draw();
+}
+window.addEventListener('resize',()=>setTimeout(resize,50));
+window.addEventListener('orientationchange',()=>setTimeout(resize,300));
+
+function draw(){
+  if(!L.cell || !st.masks.length) return;
+  const {bw,bh,frame,gap,cell,stripH,glyphH,n,ans,x0,stripY,glyphY}=L;
+  bx.clearRect(0,0,bw,bh);
+  // 額縁（赤＋金）
+  const g=bx.createLinearGradient(0,0,0,bh);
+  g.addColorStop(0,'#d8b45a'); g.addColorStop(.5,'#8c6a22'); g.addColorStop(1,'#d8b45a');
+  bx.fillStyle=g; roundRect(0,0,bw,bh,8); bx.fill();
+  bx.fillStyle='#b3262a'; roundRect(3,3,bw-6,bh-6,6); bx.fill();
+  bx.fillStyle='#fbfaf7'; bx.fillRect(frame,frame,bw-frame*2,bh-frame*2);
+
+  // 現在の走査行
+  const span=st.bottom-st.top;
+  const yRow=Math.min(R-1, Math.max(0, Math.round(st.top + st.pos*span)));
+  const onScreen = st.pos>0 && st.pos<1;   // 0%・100% は余白行（何も映らない）
+
+  // 断面ストリップ
+  const midY=stripY+stripH/2;
+  const barH=Math.max(6, Math.round(stripH*0.42));
+  for(let i=0;i<n;i++){
+    const cx0=x0+i*(cell+gap);
+    // 区切り線
+    if(save.sep && i>0){
+      bx.fillStyle='#55555580';
+      bx.fillRect(Math.round(cx0-gap/2)-0.5, stripY+stripH*0.1, 1, stripH*0.8);
+    }
+    if(!onScreen) continue;
+    const segs=rowSegs(st.masks[i], yRow);
+    bx.fillStyle='#111';
+    for(const [a,b] of segs){
+      const xa=cx0+a/R*cell, xb=cx0+b/R*cell;
+      bx.fillRect(xa, midY-barH/2, Math.max(1.5,xb-xa), barH);
+    }
+  }
+
+  if(!ans){
+    // 問題モード：進行ゲージ（上→下）を下部に
+    const gy=stripY+stripH+12, gw=bw-frame*2-L.inPad*2;
+    bx.fillStyle='#e4e1da'; roundRect(x0,gy,gw,6,3); bx.fill();
+    bx.fillStyle='#d23a30'; roundRect(x0,gy,Math.max(6,gw*st.pos),6,3); bx.fill();
+    bx.fillStyle='#8a857a'; bx.font='11px -apple-system,sans-serif'; bx.textBaseline='top';
+    bx.textAlign='left'; bx.fillText('上', x0, gy+10);
+    bx.textAlign='right'; bx.fillText('下', x0+gw, gy+10);
+    return;
+  }
+
+  // 答えモード：文字を横並び＋走査線（赤）
+  const sy=st.top, sh=span;
+  for(let i=0;i<n;i++){
+    const cx0=x0+i*(cell+gap);
+    bx.drawImage(st.masks[i].img, 0, sy, R, sh, cx0, glyphY, cell, glyphH);
+  }
+  if(onScreen){
+    const ly=glyphY + (yRow-st.top+0.5)/sh*glyphH;
+    // 赤線
+    bx.fillStyle='#e0302ab0';
+    bx.fillRect(x0-6, ly-1, n*cell+(n-1)*gap+12, 2);
+    // 断面箇所（文字と交わる部分）を太い赤で
+    bx.fillStyle='#e0201a';
+    const th=Math.max(3, cell*0.035);
+    for(let i=0;i<n;i++){
+      const cx0=x0+i*(cell+gap);
+      for(const [a,b] of rowSegs(st.masks[i], yRow)){
+        const xa=cx0+a/R*cell, xb=cx0+b/R*cell;
+        bx.fillRect(xa, ly-th/2, Math.max(1.5,xb-xa), th);
+      }
+    }
+    // ストリップと文字のつながりガイド
+    bx.fillStyle='#e0302a';
+    bx.beginPath(); bx.moveTo(x0-9,ly-5); bx.lineTo(x0-3,ly); bx.lineTo(x0-9,ly+5); bx.fill();
+  }
+}
+function roundRect(x,y,w,h,r){
+  bx.beginPath(); bx.moveTo(x+r,y); bx.arcTo(x+w,y,x+w,y+h,r); bx.arcTo(x+w,y+h,x,y+h,r);
+  bx.arcTo(x,y+h,x,y,r); bx.arcTo(x,y,x+w,y,r); bx.closePath();
+}
+
+/* ---------- ホームのアイコン ---------- */
+(()=>{
+  const c=$('mriIcon').getContext('2d');
+  c.fillStyle='#fbfaf7'; c.fillRect(0,0,120,120);
+  c.fillStyle='#111'; c.font=`600 92px ${FONT}`; c.textAlign='center'; c.textBaseline='middle';
+  c.fillText('字',60,66);
+  c.fillStyle='#e0302a'; c.fillRect(0,52,120,4);
+})();
+
+/* ---------- 画面が隠れたら一時停止 ---------- */
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); });
+
+/* ---------- オフライン対応 ---------- */
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
