@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HTMLオープン">
+<meta name="theme-color" content="#16181d">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./apple-touch-icon.png">
+<title>HTMLオープン_R0.1</title>
+<style>
+:root{
+  color-scheme: dark;
+  --bg:#16181d; --panel:#1f2229; --panel2:#272b34; --line:#343945;
+  --ink:#eef0f3; --sub:#9aa1ad; --accent:#3d7be0; --accent-on:#2c62bb;
+  --warn:#f2b33d; --danger:#e05a5a;
+  --st: env(safe-area-inset-top,0px); --sb: env(safe-area-inset-bottom,0px);
+  --sl: env(safe-area-inset-left,0px); --sr: env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,system-ui,"Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%}
+button,select{font:inherit;color:inherit;touch-action:manipulation}
+button{cursor:pointer}
+.hidden{display:none!important}
+
+/* ---------- ホーム ---------- */
+#home{min-height:100%;padding:calc(var(--st) + 18px) calc(var(--sr) + 16px) calc(var(--sb) + 28px) calc(var(--sl) + 16px);max-width:640px;margin:0 auto}
+.head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.head img{width:44px;height:44px;border-radius:10px}
+.head h1{font-size:20px;margin:0;line-height:1.2}
+.head small{color:var(--sub);font-size:12px}
+.big{display:block;width:100%;padding:16px;border:0;border-radius:14px;background:var(--accent);font-size:17px;font-weight:600}
+.big:active{background:var(--accent-on)}
+.big small{display:block;font-weight:400;font-size:12px;opacity:.85}
+.sub-btn{display:block;width:100%;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left}
+.sub-btn:active{background:var(--panel2)}
+h2{font-size:14px;color:var(--sub);font-weight:600;margin:26px 4px 8px}
+.card{background:var(--panel);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line);min-height:48px}
+.row:first-child{border-top:0}
+.row .grow{flex:1;min-width:0}
+.row .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{font-size:12px;color:var(--sub)}
+.hist-open{flex:1;min-width:0;background:none;border:0;padding:0;text-align:left}
+.icon-btn{border:0;background:none;color:var(--sub);font-size:18px;width:36px;height:36px;border-radius:8px}
+.icon-btn:active{background:var(--panel2)}
+.tag{font-size:11px;padding:1px 6px;border-radius:5px;background:var(--panel2);color:var(--sub);margin-right:6px}
+.empty{padding:14px;color:var(--sub);font-size:13px}
+.danger{color:var(--danger);background:none;border:0;padding:0}
+select.sel{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+/* スイッチ */
+.sw{position:relative;width:51px;height:31px;flex:none}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{position:absolute;inset:0;border-radius:31px;background:#4a4f5a;transition:.2s}
+.sw span::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+span{background:#34c759}
+.sw input:checked+span::after{transform:translateX(20px)}
+details{background:var(--panel);border-radius:12px;margin-top:8px;padding:0 14px}
+summary{padding:12px 0;font-weight:600;cursor:pointer}
+details[open] summary{border-bottom:1px solid var(--line)}
+details ul{margin:10px 0 14px;padding-left:1.2em;font-size:13.5px}
+details li{margin:4px 0}
+details p{font-size:13.5px;margin:10px 0}
+code{background:var(--panel2);padding:0 4px;border-radius:4px;font-size:12.5px}
+.foot{margin-top:24px;text-align:center;color:var(--sub);font-size:12px}
+
+/* ---------- ビューア ---------- */
+#viewer{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+#bar{flex:none;display:flex;align-items:center;gap:4px;padding:calc(var(--st) + 4px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 6px);background:var(--panel);border-bottom:1px solid var(--line)}
+#bar .icon-btn{color:var(--ink);font-size:19px;width:40px;height:38px;flex:none}
+#title{flex:1;min-width:0;text-align:center}
+#title span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}
+#pageSel{max-width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:14px}
+#banner{flex:none;background:#3a2f14;color:#ffd27a;font-size:12.5px;padding:6px 12px;padding-left:calc(var(--sl) + 12px)}
+#banner button{background:none;border:0;color:#ffd27a;text-decoration:underline;padding:0;font-size:12.5px}
+#banner ul{margin:4px 0 2px;padding-left:1.2em;max-height:30vh;overflow:auto;word-break:break-all}
+#banner .x{float:right;text-decoration:none;font-size:15px;line-height:1}
+#wrap{flex:1;position:relative;background:#fff}
+#wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+body.full #bar,body.full #banner{display:none}
+body.full #wrap{margin-top:var(--st)}
+#restore{position:fixed;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 18px);width:44px;height:44px;border-radius:50%;border:0;background:rgba(30,33,40,.55);color:#fff;font-size:20px;z-index:20;touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+/* ---------- 共通 ---------- */
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 80px);transform:translateX(-50%);max-width:calc(100% - 32px);background:rgba(20,22,27,.94);border:1px solid var(--line);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:50;opacity:0;transition:opacity .25s;pointer-events:none;word-break:break-all}
+#toast.show{opacity:1}
+#loading{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:40;font-size:15px}
+#loading div{background:var(--panel);padding:16px 22px;border-radius:14px}
+</style>
+</head>
+<body>
+
+<!-- ======================= ホーム ======================= -->
+<main id="home">
+  <div class="head">
+    <img src="./apple-touch-icon.png" alt="">
+    <div><h1>HTMLオープン</h1><small>iPhone で HTML ファイルを開いて表示</small></div>
+  </div>
+
+  <button class="big" id="btnOpen">ファイルを開く<small>HTML（.html / .htm）または ZIP</small></button>
+  <button class="sub-btn hidden" id="btnBack">▶ 表示中のファイルに戻る：<span id="backName"></span></button>
+  <input type="file" id="file" class="hidden" accept=".html,.htm,.xhtml,.zip,text/html,application/zip">
+
+  <section id="histSec">
+    <h2>最近開いたファイル</h2>
+    <div class="card" id="histList"></div>
+  </section>
+
+  <h2>設定</h2>
+  <div class="card">
+    <div class="row">
+      <div class="grow">履歴を保存する<div class="meta">開いたファイルをこの端末内に保存し、すぐ開き直せます。OFF にすると保存済みの履歴は削除されます。</div></div>
+      <label class="sw"><input type="checkbox" id="optHist"><span></span></label>
+    </div>
+    <div class="row" id="rowMax">
+      <div class="grow">保存する件数</div>
+      <select class="sel" id="optMax"><option>5</option><option>10</option><option>20</option><option>50</option></select>
+    </div>
+    <div class="row" id="rowClear">
+      <div class="grow"><button class="danger" id="btnClear">履歴をすべて削除</button></div>
+    </div>
+  </div>
+
+  <h2>使い方・注意</h2>
+  <details>
+    <summary>使い方</summary>
+    <ul>
+      <li>「ファイルを開く」から、「ファイル」アプリ内の HTML ファイルを選ぶと表示します。</li>
+      <li>CSS・JavaScript・画像などを<b>別ファイル</b>で読み込んでいる HTML は、<b>フォルダごと ZIP</b> にして開いてください（「ファイル」アプリでフォルダを長押し →「圧縮」）。</li>
+      <li>ZIP に HTML が複数あるときは <code>index.html</code> を最初に開きます。上部のメニューで切り替えられます。</li>
+      <li>表示中の上部ボタン：⌂ ホーム／↻ 再読み込み／⤢ 上部バーを隠す（右下の ⤡ で戻す、ドラッグで移動可）。</li>
+    </ul>
+  </details>
+  <details>
+    <summary>安全のための制限（できないこと）</summary>
+    <p>読み込んだ HTML は、このサイトや他のツールのデータに触れられないよう、<b>隔離された環境（sandbox）</b>で動かしています。そのため、次のことはできません。</p>
+    <ul>
+      <li><b>データの保存</b>：<code>localStorage</code>・<code>sessionStorage</code> は一時的な代わりのもので動きますが、閉じたり再読み込みすると消えます。<code>IndexedDB</code>・Cookie は使えません。</li>
+      <li>オフライン化（Service Worker）などのアプリ化の機能</li>
+      <li>このアプリ本体の操作、アプリの外への画面移動（<code>target="_blank"</code> のリンクは新しいタブで開きます）</li>
+      <li>ジャイロ・コンパス・カメラ・マイク・位置情報・フルスクリーン表示は、使えないことがあります</li>
+      <li>外部サイトから読み込むもの（CDN のライブラリなど）は、インターネット接続が必要です</li>
+    </ul>
+  </details>
+  <details>
+    <summary>ZIP で開く場合の対応範囲</summary>
+    <ul>
+      <li>HTML 内の <code>src</code>・<code>href</code>・<code>srcset</code>、CSS の <code>url()</code>・<code>@import</code> は自動でつなぎ替えます。</li>
+      <li>JavaScript からの <code>fetch</code>・<code>XMLHttpRequest</code>（非同期）、<code>img.src</code>／<code>new Audio()</code> への代入にも対応しています。</li>
+      <li>ZIP 内の別の HTML へのリンクは、このアプリ内で開きます。</li>
+      <li>対応していないもの：ES Modules の相対パスの <code>import</code>、JavaScript での <code>location.href</code> などのページ移動、Web Worker、パスワード付き ZIP</li>
+      <li>動画など大きなファイルを含むと、表示まで時間がかかったり重くなることがあります。</li>
+      <li>見つからないファイルがあると、上部に ⚠ のお知らせを表示します。</li>
+    </ul>
+  </details>
+  <details>
+    <summary>データの扱い</summary>
+    <ul>
+      <li>読み込んだファイルは端末内だけで処理され、どこにも送信されません。</li>
+      <li>履歴はこの端末のブラウザ内に保存されます。ホーム画面に追加せず Safari で使っている場合、しばらく使わないと Safari により自動で消されることがあります。</li>
+      <li>文字コードは UTF-8 / Shift_JIS / EUC-JP を自動判定します。</li>
+    </ul>
+  </details>
+
+  <div class="foot">HTMLオープン <span id="ver"></span></div>
+</main>
+
+<!-- ======================= ビューア ======================= -->
+<div id="viewer" class="hidden">
+  <div id="bar">
+    <button class="icon-btn" id="btnHome" title="ホーム">⌂</button>
+    <div id="title"><span id="titleName"></span><select id="pageSel" class="hidden"></select></div>
+    <button class="icon-btn" id="btnReload" title="再読み込み">↻</button>
+    <button class="icon-btn" id="btnFull" title="上部バーを隠す">⤢</button>
+  </div>
+  <div id="banner" class="hidden"></div>
+  <div id="wrap"></div>
+</div>
+<button id="restore" class="hidden" title="上部バーを表示">⤡</button>
+
+<div id="toast"></div>
+<div id="loading" class="hidden"><div>読み込み中…</div></div>
+
+<script>
+'use strict';
+const VER = 'R0.1';
+const $ = s => document.querySelector(s);
+/* 読み込んだ HTML を動かす iframe の制限。allow-same-origin を付けないことで
+   このサイト（他ツールの保存データ等）から完全に切り離す */
+const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups allow-downloads';
+const ALLOW = 'fullscreen; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; geolocation; camera; microphone';
+
+/* ===================================================================
+   設定
+   =================================================================== */
+const SKEY = 'htmlopen.settings';
+const S = { hist: true, max: 10 };
+try { Object.assign(S, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
+const saveS = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ===================================================================
+   小物
+   =================================================================== */
+const MIME = {
+  html:'text/html', htm:'text/html', xhtml:'application/xhtml+xml', css:'text/css', js:'text/javascript', mjs:'text/javascript',
+  json:'application/json', map:'application/json', txt:'text/plain', md:'text/plain', csv:'text/csv', xml:'application/xml',
+  svg:'image/svg+xml', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', gif:'image/gif', webp:'image/webp',
+  avif:'image/avif', bmp:'image/bmp', ico:'image/x-icon', heic:'image/heic',
+  mp3:'audio/mpeg', m4a:'audio/mp4', aac:'audio/aac', wav:'audio/wav', ogg:'audio/ogg', oga:'audio/ogg', opus:'audio/ogg',
+  mp4:'video/mp4', m4v:'video/mp4', mov:'video/quicktime', webm:'video/webm',
+  woff:'font/woff', woff2:'font/woff2', ttf:'font/ttf', otf:'font/otf',
+  pdf:'application/pdf', wasm:'application/wasm', glb:'model/gltf-binary', gltf:'model/gltf+json'
+};
+const TEXT_EXT = new Set(['js','mjs','json','map','txt','md','csv','xml','svg']);
+const extOf = p => { const m = /\.([^./]+)$/.exec(p); return m ? m[1].toLowerCase() : ''; };
+const mimeOf = p => MIME[extOf(p)] || 'application/octet-stream';
+const isHtml = p => /^(html?|xhtml)$/.test(extOf(p));
+const dirOf = p => { const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i + 1); };
+const SCHEME = /^[a-z][a-z0-9+.\-]*:/i;
+const enc = s => new TextEncoder().encode(s);
+function b64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function normPath(p) {
+  const out = [];
+  for (const s of p.split('/')) {
+    if (s === '' || s === '.') continue;
+    if (s === '..') { out.pop(); continue; }
+    out.push(s);
+  }
+  return out.join('/');
+}
+const hashOf = suf => { const i = suf.indexOf('#'); return i < 0 ? '' : suf.slice(i); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function fmtDate(t) {
+  const d = new Date(t), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+let toastTimer = 0;
+function toast(msg, ms = 2600) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+const loading = on => $('#loading').classList.toggle('hidden', !on);
+
+/* ===================================================================
+   文字コード判定（BOM → 宣言 → UTF-8 → Shift_JIS → EUC-JP）
+   =================================================================== */
+function sniffCharset(u8, kind) {
+  const head = new TextDecoder('windows-1252').decode(u8.subarray(0, 4096));
+  const m = kind === 'html'
+    ? /<meta[^>]*charset\s*=\s*["']?\s*([a-z0-9_\-:]+)/i.exec(head)
+    : /^@charset\s+["']([^"']+)["']/i.exec(head);
+  return m ? m[1] : null;
+}
+function decodeText(u8, hint) {
+  if (u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF) return new TextDecoder('utf-8').decode(u8.subarray(3));
+  if (u8[0] === 0xFF && u8[1] === 0xFE) return new TextDecoder('utf-16le').decode(u8.subarray(2));
+  if (u8[0] === 0xFE && u8[1] === 0xFF) return new TextDecoder('utf-16be').decode(u8.subarray(2));
+  if (hint && !/^utf-?8$/i.test(hint)) { try { return new TextDecoder(hint).decode(u8); } catch (e) {} }
+  for (const c of ['utf-8', 'shift_jis', 'euc-jp']) {
+    try { return new TextDecoder(c, { fatal: true }).decode(u8); } catch (e) {}
+  }
+  return new TextDecoder('utf-8').decode(u8);
+}
+
+/* ===================================================================
+   ZIP 展開（標準の DecompressionStream を使用。外部ライブラリなし）
+   =================================================================== */
+function decodeName(b, flag) {
+  if (flag & 0x800) return new TextDecoder().decode(b);
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) {}
+  try { return new TextDecoder('shift_jis').decode(b); } catch (e) {}
+  return new TextDecoder('windows-1252').decode(b);
+}
+function readZip(buf) {
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let e = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  }
+  if (e < 0) throw new Error('ZIP ファイルの形式が正しくありません');
+  let count = dv.getUint16(e + 10, true), cd = dv.getUint32(e + 16, true);
+  if ((count === 0xFFFF || cd === 0xFFFFFFFF) && e >= 20 && dv.getUint32(e - 20, true) === 0x07064b50) { // ZIP64
+    const z = Number(dv.getBigUint64(e - 12, true));
+    if (dv.getUint32(z, true) === 0x06064b50) {
+      count = Number(dv.getBigUint64(z + 32, true));
+      cd = Number(dv.getBigUint64(z + 48, true));
+    }
+  }
+  const list = [], skipped = [];
+  let p = cd;
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const flag = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true);
+    let csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    let loff = dv.getUint32(p + 42, true);
+    const name = decodeName(u8.subarray(p + 46, p + 46 + nl), flag);
+    let x = p + 46 + nl; const xe = x + xl;
+    while (x + 4 <= xe) {
+      const id = dv.getUint16(x, true), sz = dv.getUint16(x + 2, true);
+      if (id === 1) {
+        let q = x + 4;
+        if (usize === 0xFFFFFFFF) { usize = Number(dv.getBigUint64(q, true)); q += 8; }
+        if (csize === 0xFFFFFFFF) { csize = Number(dv.getBigUint64(q, true)); q += 8; }
+        if (loff === 0xFFFFFFFF) { loff = Number(dv.getBigUint64(q, true)); }
+      }
+      x += 4 + sz;
+    }
+    p = xe + cl;
+    if (name.endsWith('/')) continue;
+    if (flag & 1) { skipped.push(name + '（パスワード付き）'); continue; }
+    if (method !== 0 && method !== 8) { skipped.push(name + '（未対応の圧縮方式）'); continue; }
+    const ds = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true);
+    list.push({ name, method, data: u8.subarray(ds, ds + csize) });
+  }
+  return { list, skipped };
+}
+async function inflate(ent) {
+  if (ent.method === 0) return ent.data;
+  if (typeof DecompressionStream === 'undefined') throw new Error('このブラウザは ZIP の展開に対応していません（iOS 16.4 以降が必要です）');
+  const st = new Blob([ent.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+
+/* ===================================================================
+   読み込んだ HTML 内に差し込む補助スクリプト
+   ・localStorage / sessionStorage が使えない時はメモリ上の代わりを用意
+   ・ZIP 内の別 HTML へのリンク → 親（このアプリ）に移動を依頼
+   ・fetch / XHR / img.src / Audio の相対パス → 親から ZIP 内のファイルをもらう
+   =================================================================== */
+function helperCode(base, useFiles) {
+  return `(function(){var B=${JSON.stringify(base)},F=${useFiles ? 1 : 0},SCH=/^[a-z][a-z0-9+.\\-]*:/i,T=window.top;
+function mem(){var m=new Map(),s={getItem:function(k){k=String(k);return m.has(k)?m.get(k):null},setItem:function(k,v){m.set(String(k),String(v))},removeItem:function(k){m.delete(String(k))},clear:function(){m.clear()},key:function(i){var a=Array.from(m.keys());return i<a.length?a[i]:null}};Object.defineProperty(s,'length',{get:function(){return m.size}});return s}
+['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('_')}catch(e){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e2){}}});
+function isRel(u){u=String(u==null?'':u).trim();return !!u&&u[0]!=='#'&&u.slice(0,2)!=='//'&&!SCH.test(u)}
+addEventListener('click',function(e){if(e.defaultPrevented)return;var a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');if(!a)return;var nav=a.getAttribute('data-hov-nav');if(nav){e.preventDefault();T.postMessage({hov:'nav',path:nav},'*');return}if(isRel(a.getAttribute('href'))){e.preventDefault();T.postMessage({hov:'missing',path:a.getAttribute('href')},'*')}});
+if(!F)return;
+var W=new Map(),seq=0;
+addEventListener('message',function(e){var d=e.data;if(e.source===T&&d&&d.hov==='res'&&W.has(d.id)){W.get(d.id)(d);W.delete(d.id)}});
+function rel(u){if(!isRel(u))return null;try{return new URL(String(u).trim(),'https://hov.invalid/'+B).pathname.slice(1)}catch(e){return null}}
+function ask(p){return new Promise(function(ok){var id=++seq;W.set(id,ok);T.postMessage({hov:'get',id:id,path:p},'*')})}
+var OF=window.fetch;if(OF)window.fetch=function(i,o){var u=(typeof i==='string'||i instanceof URL)?String(i):(i&&i.url);var p=rel(u);if(p===null)return OF.apply(this,arguments);return ask(p).then(function(d){return d.ok?new Response(d.buf,{status:200,headers:{'Content-Type':d.mime}}):new Response('Not Found',{status:404,statusText:'Not Found'})})};
+var XP=XMLHttpRequest.prototype,XO=XP.open,XS=XP.send;
+XP.open=function(m,u,a){var p=(String(m).toUpperCase()==='GET'&&a!==false)?rel(u):null;this.__hov=p;if(p===null)return XO.apply(this,arguments);return XO.call(this,'GET','data:text/plain,',true)};
+XP.send=function(){var x=this,p=x.__hov;if(p==null)return XS.apply(this,arguments);ask(p).then(function(d){var ok=d.ok,buf=d.buf||new ArrayBuffer(0),rt=x.responseType,txt=null,r;function text(){if(txt===null)txt=new TextDecoder().decode(buf);return txt}
+if(!ok)r=rt===''||rt==='text'?'':null;else if(rt==='arraybuffer')r=buf;else if(rt==='blob')r=new Blob([buf],{type:d.mime});else if(rt==='json'){try{r=JSON.parse(text())}catch(e){r=null}}else if(rt==='document')r=new DOMParser().parseFromString(text(),'text/html');else r=text();
+function def(k,v){Object.defineProperty(x,k,{configurable:true,get:function(){return v}})}
+def('readyState',4);def('status',ok?200:404);def('statusText',ok?'OK':'Not Found');def('response',r);def('responseURL','');if(rt===''||rt==='text')def('responseText',r);
+x.getResponseHeader=function(h){return /^content-type$/i.test(h)&&ok?d.mime:null};x.getAllResponseHeaders=function(){return ok?'content-type: '+d.mime+'\\r\\n':''};
+['readystatechange','load','loadend'].forEach(function(t){x.dispatchEvent(new Event(t))})})};
+var BU=new Map();function blobUrl(p){if(!BU.has(p))BU.set(p,ask(p).then(function(d){return d.ok?URL.createObjectURL(new Blob([d.buf],{type:d.mime})):null}));return BU.get(p)}
+function hook(P){var d=Object.getOwnPropertyDescriptor(P,'src');if(!d||!d.set)return;Object.defineProperty(P,'src',{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){var p=rel(v),el=this;if(p===null)return d.set.call(el,v);blobUrl(p).then(function(u){d.set.call(el,u||v)})}})}
+hook(HTMLImageElement.prototype);hook(HTMLMediaElement.prototype);
+var OA=window.Audio;if(OA){window.Audio=function(u){var a=new OA();if(u!==undefined)a.src=u;return a};window.Audio.prototype=OA.prototype}
+})();`;
+}
+
+/* ===================================================================
+   読み込んだファイル一式（Pack）：参照のつなぎ替えを担当
+   =================================================================== */
+class Pack {
+  constructor(files, isZip) {
+    this.files = files;          // Map<パス, Uint8Array>
+    this.isZip = isZip;
+    this.lower = new Map();
+    for (const k of files.keys()) this.lower.set(k.toLowerCase(), k);
+    this.urls = new Map();       // パス → data URL
+    this.htmls = new Map();      // パス → 変換後 HTML
+    this.missing = new Set();
+  }
+  find(p) { return this.files.has(p) ? p : (this.lower.get(p.toLowerCase()) || null); }
+  /* 参照 → {path, suffix}（見つかった）／{miss:true}（無い）／null（外部 URL・#・data: など対象外） */
+  resolve(ref, dir) {
+    if (ref == null) return null;
+    ref = String(ref).trim();
+    if (!ref || ref[0] === '#' || ref.startsWith('//') || SCHEME.test(ref)) return null;
+    const m = /^([^?#]*)(.*)$/.exec(ref.replace(/\\/g, '/'));
+    const raw = m[1], suffix = m[2];
+    if (!raw) return null;
+    let dec = raw; try { dec = decodeURIComponent(raw); } catch (e) {}
+    const cands = [];
+    for (const r of new Set([dec, raw])) {
+      if (r.startsWith('/')) {
+        cands.push(normPath(r));
+        const top = dir.split('/')[0];
+        if (top) cands.push(normPath(top + '/' + r));
+      } else cands.push(normPath(dir + r));
+    }
+    for (const c of cands) { const f = this.find(c); if (f) return { path: f, suffix }; }
+    this.missing.add(cands[0] || ref);
+    return { miss: true };
+  }
+  url(path, stack) {
+    if (this.urls.has(path)) return this.urls.get(path);
+    const ext = extOf(path);
+    let u;
+    if (ext === 'css') {
+      if (stack.includes(path)) return 'data:text/css,';
+      u = 'data:text/css;charset=utf-8;base64,' + b64(enc(this.css(path, stack)));
+    } else if (isHtml(path)) {
+      if (stack.includes(path)) return 'about:blank';
+      u = 'data:text/html;charset=utf-8;base64,' + b64(enc(this.html(path, stack)));
+    } else if (TEXT_EXT.has(ext)) {
+      u = `data:${mimeOf(path)};charset=utf-8;base64,` + b64(enc(decodeText(this.files.get(path))));
+    } else {
+      u = `data:${mimeOf(path)};base64,` + b64(this.files.get(path));
+    }
+    this.urls.set(path, u);
+    return u;
+  }
+  css(path, stack) {
+    const bytes = this.files.get(path);
+    return this.rewriteCss(decodeText(bytes, sniffCharset(bytes, 'css')), dirOf(path), stack.concat(path));
+  }
+  rewriteCss(text, dir, stack) {
+    text = text.replace(/^\s*@charset[^;]*;/i, '');
+    text = text.replace(/@import\s+(["'])([^"']+)\1/gi, (all, q, r) => {
+      const x = this.resolve(r, dir);
+      return x && x.path ? `@import url("${this.url(x.path, stack)}")` : all;
+    });
+    return text.replace(/url\(\s*(["']?)([^"')]*?)\1\s*\)/gi, (all, q, r) => {
+      const x = this.resolve(r, dir);
+      return x && x.path ? `url("${this.url(x.path, stack)}${hashOf(x.suffix)}")` : all;
+    });
+  }
+  html(path, stack = []) {
+    if (this.htmls.has(path)) return this.htmls.get(path);
+    const bytes = this.files.get(path);
+    const out = this.rewriteHtml(decodeText(bytes, sniffCharset(bytes, 'html')), dirOf(path), stack.concat(path));
+    this.htmls.set(path, out);
+    return out;
+  }
+  rewriteHtml(text, dir, stack) {
+    const doc = new DOMParser().parseFromString(text, 'text/html');
+    // <base href> は相対パスの基準として反映してから取り除く
+    const base = doc.querySelector('base[href]');
+    if (base) {
+      const h = base.getAttribute('href').trim();
+      if (h && !SCHEME.test(h) && !h.startsWith('//')) {
+        const bp = normPath((h.startsWith('/') ? '' : dir) + h);
+        dir = h.endsWith('/') ? (bp ? bp + '/' : '') : dirOf(bp);
+        base.remove();
+      }
+    }
+    const fix = (el, attr) => {
+      const x = this.resolve(el.getAttribute(attr), dir);
+      if (x && x.path) el.setAttribute(attr, this.url(x.path, stack) + hashOf(x.suffix));
+    };
+    doc.querySelectorAll('[src]').forEach(el => fix(el, 'src'));
+    doc.querySelectorAll('[poster]').forEach(el => fix(el, 'poster'));
+    doc.querySelectorAll('object[data]').forEach(el => fix(el, 'data'));
+    doc.querySelectorAll('link[href]').forEach(el => { if (!/manifest|canonical|alternate/i.test(el.rel)) fix(el, 'href'); });
+    doc.querySelectorAll('[srcset]').forEach(el => {
+      el.setAttribute('srcset', el.getAttribute('srcset').split(/,(?=\s*\S)/).map(part => {
+        const m = /^(\s*)(\S+)(.*)$/.exec(part);
+        if (!m) return part;
+        const x = this.resolve(m[2], dir);
+        return x && x.path ? m[1] + this.url(x.path, stack) + m[3] : part;
+      }).join(','));
+    });
+    doc.querySelectorAll('a[href],area[href]').forEach(el => {
+      const x = this.resolve(el.getAttribute('href'), dir);
+      if (!x || !x.path) return;
+      if (isHtml(x.path)) { el.setAttribute('data-hov-nav', x.path + hashOf(x.suffix)); el.setAttribute('href', '#'); }
+      else el.setAttribute('href', this.url(x.path, stack));
+    });
+    doc.querySelectorAll('image,use,feImage').forEach(el => {
+      for (const a of ['href', 'xlink:href']) if (el.hasAttribute(a)) fix(el, a);
+    });
+    doc.querySelectorAll('style').forEach(el => { el.textContent = this.rewriteCss(el.textContent, dir, stack); });
+    doc.querySelectorAll('[style]').forEach(el => { el.setAttribute('style', this.rewriteCss(el.getAttribute('style'), dir, stack)); });
+    // 文字コードは UTF-8 に統一
+    doc.querySelectorAll('meta[charset],meta[http-equiv="Content-Type" i]').forEach(el => el.remove());
+    const sc = doc.createElement('script');
+    sc.textContent = helperCode(dir, this.isZip);
+    const mc = doc.createElement('meta');
+    mc.setAttribute('charset', 'utf-8');
+    doc.head.prepend(mc, sc);
+    const dt = doc.doctype;
+    const dts = dt ? `<!DOCTYPE ${dt.name}${dt.publicId ? ` PUBLIC "${dt.publicId}"` : ''}${dt.systemId ? `${dt.publicId ? '' : ' SYSTEM'} "${dt.systemId}"` : ''}>\n` : '';
+    return dts + doc.documentElement.outerHTML;
+  }
+}
+
+/* ===================================================================
+   履歴（IndexedDB：一覧用 meta と中身 data に分けて保存）
+   =================================================================== */
+let dbp = null;
+function db() {
+  if (!dbp) dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('htmlopen', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('meta', { keyPath: 'id' }); r.result.createObjectStore('data', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => { dbp = null; rej(r.error); };
+  });
+  return dbp;
+}
+const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function store(mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(['meta', 'data'], mode);
+    let out;
+    Promise.resolve(fn(t.objectStore('meta'), t.objectStore('data'))).then(v => { out = v; }, rej);
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error || new Error('abort'));
+  });
+}
+const histList = async () => (await store('readonly', m => reqP(m.getAll()))).sort((a, b) => b.time - a.time);
+const histGet = id => store('readonly', (m, d) => reqP(d.get(id)));
+const histDel = ids => store('readwrite', (m, d) => { for (const id of ids) { m.delete(id); d.delete(id); } });
+const histClear = () => store('readwrite', (m, d) => { m.clear(); d.clear(); });
+async function histAdd(name, kind, buf) {
+  const list = await histList();
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const old = list.filter(h => h.name === name && h.size === buf.byteLength).map(h => h.id);
+  const keep = list.filter(h => !old.includes(h.id));
+  const over = keep.slice(Math.max(0, S.max - 1)).map(h => h.id);
+  await histDel(old.concat(over));
+  await store('readwrite', (m, d) => {
+    m.put({ id, name, kind, size: buf.byteLength, time: Date.now() });
+    d.put({ id, buf });
+  });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+async function trimHist() {
+  const list = await histList();
+  if (list.length > S.max) await histDel(list.slice(S.max).map(h => h.id));
+}
+
+/* ===================================================================
+   画面
+   =================================================================== */
+let cur = null;    // { name, kind, pack, pages, page, skipped }
+let frame = null;
+
+async function renderHome() {
+  $('#ver').textContent = VER;
+  $('#optHist').checked = S.hist;
+  $('#optMax').value = String(S.max);
+  $('#rowMax').classList.toggle('hidden', !S.hist);
+  $('#rowClear').classList.toggle('hidden', !S.hist);
+  $('#histSec').classList.toggle('hidden', !S.hist);
+  $('#btnBack').classList.toggle('hidden', !cur);
+  if (cur) $('#backName').textContent = cur.name;
+  if (!S.hist) return;
+  let list = [];
+  try { list = await histList(); } catch (e) {}
+  const box = $('#histList');
+  if (!list.length) { box.innerHTML = '<div class="empty">まだありません</div>'; return; }
+  box.innerHTML = list.map(h => `<div class="row">
+    <button class="hist-open" data-id="${esc(h.id)}"><div class="name">${esc(h.name)}</div>
+    <div class="meta"><span class="tag">${h.kind === 'zip' ? 'ZIP' : 'HTML'}</span>${fmtSize(h.size)}・${fmtDate(h.time)}</div></button>
+    <button class="icon-btn" data-del="${esc(h.id)}" title="削除">✕</button></div>`).join('');
+}
+function showHome() {
+  document.body.classList.remove('full');
+  $('#restore').classList.add('hidden');
+  $('#viewer').classList.add('hidden');
+  $('#home').classList.remove('hidden');
+  renderHome();
+}
+function showViewer() {
+  $('#home').classList.add('hidden');
+  $('#viewer').classList.remove('hidden');
+  $('#restore').classList.toggle('hidden', !document.body.classList.contains('full'));
+}
+
+async function openBuffer(name, buf, save) {
+  loading(true);
+  try {
+    const u8 = new Uint8Array(buf);
+    const isZip = u8[0] === 0x50 && u8[1] === 0x4B && u8[2] === 3 && u8[3] === 4;
+    const files = new Map();
+    let pages, skipped = [];
+    if (isZip) {
+      const z = readZip(buf);
+      skipped = z.skipped;
+      for (const ent of z.list) {
+        const n = normPath(ent.name.replace(/\\/g, '/'));
+        if (!n || /(^|\/)__MACOSX\//.test(n) || /(^|\/)\._/.test(n) || /(^|\/)(\.DS_Store|Thumbs\.db)$/i.test(n)) continue;
+        files.set(n, await inflate(ent));
+      }
+      pages = [...files.keys()].filter(isHtml).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, 'ja'));
+      if (!pages.length) throw new Error('ZIP の中に HTML ファイルがありません');
+    } else {
+      const n = name.replace(/[\/\\]/g, '_') || 'index.html';
+      files.set(n, u8);
+      pages = [n];
+    }
+    const start = pages.find(p => /(^|\/)index\.html?$/i.test(p)) || pages[0];
+    cur = { name, kind: isZip ? 'zip' : 'html', pack: new Pack(files, isZip), pages, page: null, skipped };
+    const sel = $('#pageSel');
+    sel.innerHTML = pages.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    sel.classList.toggle('hidden', pages.length < 2);
+    $('#titleName').classList.toggle('hidden', pages.length >= 2);
+    $('#titleName').textContent = name;
+    showViewer();
+    openPage(start);
+    if (save && S.hist) histAdd(name, cur.kind, buf).catch(() => toast('履歴に保存できませんでした（端末の空き容量を確認してください）'));
+  } catch (e) {
+    toast('開けませんでした：' + (e && e.message || e), 4000);
+    console.error(e);
+  } finally {
+    loading(false);
+  }
+}
+
+let blobUrl = null;
+function openPage(target) {
+  if (!cur) return;
+  const m = /^([^#]*)(#.*)?$/.exec(target);
+  const path = cur.pack.find(m[1]);
+  if (!path) { toast('ファイルが見つかりません：' + m[1]); return; }
+  let html;
+  try { html = cur.pack.html(path); }
+  catch (e) { toast('表示できませんでした：' + e.message, 4000); console.error(e); return; }
+  cur.page = path;
+  $('#pageSel').value = path;
+  if (blobUrl) URL.revokeObjectURL(blobUrl);
+  blobUrl = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+  // 毎回 iframe を作り直す（前のページの状態を残さない）。sandbox は src より先に設定
+  const f = document.createElement('iframe');
+  f.setAttribute('sandbox', SANDBOX);
+  f.setAttribute('allow', ALLOW);
+  f.setAttribute('allowfullscreen', '');
+  f.src = blobUrl + (m[2] || '');
+  $('#wrap').replaceChildren(f);
+  frame = f;
+  updateBanner();
+}
+
+let bannerOpen = false, bannerClosed = false;
+function updateBanner() {
+  const b = $('#banner');
+  const miss = cur ? [...cur.pack.missing] : [];
+  const items = miss.concat(cur ? cur.skipped : []);
+  if (!items.length || bannerClosed) { b.classList.add('hidden'); return; }
+  b.classList.remove('hidden');
+  const hint = cur.kind === 'html' ? '<br>関連ファイル（CSS・画像など）があるときは、フォルダごと ZIP にして開いてください。' : '';
+  b.innerHTML = `<button class="x" id="bnX" title="閉じる">✕</button>⚠ 読み込めないファイルが ${items.length} 件あります。<button id="bnMore">${bannerOpen ? '閉じる' : '詳細'}</button>${hint}` +
+    (bannerOpen ? '<ul>' + items.map(s => `<li>${esc(s)}</li>`).join('') + '</ul>' : '');
+}
+
+/* 補助スクリプトからの依頼を受ける（表示中の iframe とその子フレームからのみ） */
+function fromViewer(w) {
+  if (!frame || !w) return false;
+  let x = w;
+  for (let i = 0; i < 12 && x; i++) {
+    if (x === frame.contentWindow) return true;
+    let p; try { p = x.parent; } catch (e) { return false; }
+    if (!p || p === x) return false;
+    x = p;
+  }
+  return false;
+}
+addEventListener('message', e => {
+  const d = e.data;
+  if (!d || typeof d !== 'object' || typeof d.hov !== 'string' || !cur || !fromViewer(e.source)) return;
+  if (d.hov === 'nav') openPage(String(d.path));
+  else if (d.hov === 'missing') toast('リンク先のファイルがありません：' + d.path);
+  else if (d.hov === 'get') {
+    const x = cur.pack.resolve(String(d.path), '');
+    let msg = { hov: 'res', id: d.id, ok: false }, tr = [];
+    if (x && x.path) {
+      const buf = cur.pack.files.get(x.path).slice().buffer;
+      msg = { hov: 'res', id: d.id, ok: true, mime: mimeOf(x.path), buf };
+      tr = [buf];
+    } else updateBanner();
+    e.source.postMessage(msg, '*', tr);
+  }
+});
+
+/* ===================================================================
+   操作
+   =================================================================== */
+$('#btnOpen').onclick = () => $('#file').click();
+$('#file').onchange = async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  bannerClosed = false; bannerOpen = false;
+  let buf;
+  try { buf = await f.arrayBuffer(); } catch (err) { toast('ファイルを読み込めませんでした'); return; }
+  openBuffer(f.name, buf, true);
+};
+$('#btnBack').onclick = showViewer;
+$('#histList').onclick = async e => {
+  const del = e.target.closest('[data-del]');
+  if (del) { await histDel([del.dataset.del]).catch(() => {}); renderHome(); return; }
+  const op = e.target.closest('[data-id]');
+  if (!op) return;
+  loading(true);
+  try {
+    const rec = await histGet(op.dataset.id);
+    const meta = (await histList()).find(h => h.id === op.dataset.id);
+    if (!rec || !meta) { toast('履歴のデータが見つかりません'); renderHome(); return; }
+    bannerClosed = false; bannerOpen = false;
+    await histAdd(meta.name, meta.kind, rec.buf).catch(() => {}); // 一番上に移動
+    openBuffer(meta.name, rec.buf, false);
+  } catch (err) { toast('履歴を開けませんでした'); }
+  finally { loading(false); }
+};
+$('#optHist').onchange = async e => {
+  if (!e.target.checked) {
+    let n = 0;
+    try { n = (await histList()).length; } catch (err) {}
+    if (n && !confirm(`保存済みの履歴（${n} 件）を削除して、履歴の保存を OFF にしますか？`)) { e.target.checked = true; return; }
+    await histClear().catch(() => {});
+  }
+  S.hist = e.target.checked; saveS(); renderHome();
+};
+$('#optMax').onchange = async e => { S.max = +e.target.value; saveS(); await trimHist().catch(() => {}); renderHome(); };
+$('#btnClear').onclick = async () => {
+  if (!confirm('履歴をすべて削除しますか？')) return;
+  await histClear().catch(() => {}); renderHome();
+};
+$('#btnHome').onclick = showHome;
+$('#btnReload').onclick = () => { if (cur && cur.page) openPage(cur.page); };
+$('#pageSel').onchange = e => openPage(e.target.value);
+$('#banner').onclick = e => {
+  if (e.target.id === 'bnMore') { bannerOpen = !bannerOpen; updateBanner(); }
+  else if (e.target.id === 'bnX') { bannerClosed = true; updateBanner(); }
+};
+$('#btnFull').onclick = () => { document.body.classList.add('full'); $('#restore').classList.remove('hidden'); };
+
+/* 全画面中の「バーを戻す」ボタン（ドラッグで移動、タップで戻す） */
+(() => {
+  const r = $('#restore');
+  let sx = 0, sy = 0, ox = 0, oy = 0, moved = false, drag = false;
+  r.addEventListener('pointerdown', e => {
+    drag = true; moved = false; sx = e.clientX; sy = e.clientY;
+    const b = r.getBoundingClientRect(); ox = b.left; oy = b.top;
+    r.setPointerCapture(e.pointerId);
+  });
+  r.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!moved && Math.hypot(dx, dy) < 8) return;
+    moved = true;
+    const x = Math.min(innerWidth - 50, Math.max(6, ox + dx)), y = Math.min(innerHeight - 50, Math.max(6, oy + dy));
+    Object.assign(r.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
+  });
+  r.addEventListener('pointerup', () => {
+    drag = false;
+    if (!moved) { document.body.classList.remove('full'); r.classList.add('hidden'); }
+  });
+})();
+
+renderHome();
+if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').catch(() => {});
+</script>
+</body>
+</html>
