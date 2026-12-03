@@ -5,158 +5,200 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="漢字etc">
-<meta name="theme-color" content="#14161c">
+<meta name="theme-color" content="#f2efe8">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./apple-touch-icon.png">
 <title>漢字etcゲーム</title>
 <style>
 :root{
-  --bg:#14161c; --panel:#1f232c; --panel2:#2a2f3a; --ink:#f2f2f4; --sub:#9aa0ad;
-  --accent:#e2453c; --gold:#c9a24a; --ok:#3fbf7f; --ng:#e2453c;
+  --bg:#f2efe8;        /* 生成り */
+  --paper:#fbfaf6;     /* 紙 */
+  --ink:#2a2824;       /* 墨 */
+  --sub:#8b867b;       /* 薄墨 */
+  --line:#dcd6ca;      /* 罫線 */
+  --line2:#c9c2b4;
+  --shu:#a8432f;       /* 朱（要所のみ） */
+  --mincho:"Hiragino Mincho ProN","Hiragino Mincho Pro","Yu Mincho","YuMincho","Noto Serif JP",serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;height:100%;}
 body{
   background:var(--bg);color:var(--ink);
   font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
+  font-weight:400;
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
   overflow:hidden;overscroll-behavior:none;
 }
 button{font:inherit;color:inherit;border:0;background:none;touch-action:manipulation;cursor:pointer;}
 input,select{font:inherit;}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
 .screen.on{display:flex;}
 .scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;}
 
 /* ---------- 共通パーツ ---------- */
-.top{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:56px;}
-.top .ttl{flex:1;text-align:center;font-weight:700;font-size:18px;letter-spacing:.08em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.iconBtn{width:42px;height:42px;border-radius:50%;background:var(--panel);font-size:18px;display:flex;align-items:center;justify-content:center;flex:none;}
-.card{background:var(--panel);border-radius:16px;padding:14px;margin:0 14px 12px;}
-.card h3{margin:0 0 10px;font-size:13px;color:var(--sub);font-weight:600;letter-spacing:.08em;}
-.btn{display:flex;align-items:center;justify-content:center;gap:6px;height:48px;border-radius:12px;background:var(--panel2);font-weight:700;font-size:16px;}
-.btn.primary{background:var(--accent);color:#fff;}
-.btn:active,.iconBtn:active,.seg button:active{filter:brightness(1.25);}
-.seg{display:flex;background:var(--panel2);border-radius:10px;padding:3px;gap:3px;}
-.seg button{flex:1;height:38px;border-radius:8px;font-size:15px;color:var(--sub);}
-.seg button.on{background:var(--ink);color:#111;font-weight:700;}
+.top{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:54px;border-bottom:1px solid var(--line);}
+.top .ttl{flex:1;text-align:center;font-family:var(--mincho);font-weight:600;font-size:18px;letter-spacing:.14em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.iconBtn{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;color:var(--ink);}
+.iconBtn svg.i{width:20px;height:20px;}
+.sec{margin:22px 20px 0;}
+.sec h3{margin:0 0 10px;font-size:11px;color:var(--sub);font-weight:500;letter-spacing:.2em;}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:6px;
+  border:1px solid var(--line2);background:var(--paper);font-size:15px;letter-spacing:.06em;transition:background .15s;}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--paper);}
+.btn:active,.iconBtn:active,.seg button:active{opacity:.6;}
+.seg{display:flex;border:1px solid var(--line2);border-radius:6px;overflow:hidden;background:var(--paper);}
+.seg button{flex:1;height:40px;font-size:14px;color:var(--sub);letter-spacing:.04em;}
+.seg button+button{border-left:1px solid var(--line2);}
+.seg button.on{background:var(--ink);color:var(--paper);}
 .row{display:flex;align-items:center;gap:10px;}
-.hint{font-size:12px;color:var(--sub);line-height:1.6;margin:8px 0 0;}
+.hint{font-size:12px;color:var(--sub);line-height:1.8;margin:10px 0 0;}
 input[type=text]{
-  width:100%;height:56px;border-radius:12px;border:2px solid var(--panel2);background:#0e1015;color:var(--ink);
-  font-size:26px;padding:0 14px;letter-spacing:.1em;outline:none;-webkit-user-select:text;user-select:text;
+  width:100%;height:58px;border-radius:6px;border:1px solid var(--line2);background:var(--paper);color:var(--ink);
+  font-family:var(--mincho);font-size:26px;padding:0 14px;letter-spacing:.14em;outline:none;-webkit-user-select:text;user-select:text;
+  -webkit-appearance:none;appearance:none;
 }
-input[type=text]:focus{border-color:var(--accent);}
-input[type=range]{flex:1;accent-color:var(--accent);height:30px;}
-.val{min-width:64px;text-align:right;font-variant-numeric:tabular-nums;font-weight:700;}
-.toggle{display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:15px;}
-.sw{position:relative;width:50px;height:30px;border-radius:15px;background:var(--panel2);transition:background .2s;flex:none;}
-.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s;}
-.sw.on{background:var(--ok);}
-.sw.on::after{transform:translateX(20px);}
+input[type=text]::placeholder{color:#b9b3a6;letter-spacing:.06em;}
+input[type=text]:focus{border-color:var(--ink);}
+input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
+.val{min-width:56px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px;}
+.toggle{display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-size:14px;border-top:1px solid var(--line);}
+.toggle:last-child{border-bottom:1px solid var(--line);}
+.sw{position:relative;width:46px;height:28px;border-radius:14px;background:#d9d3c6;transition:background .2s;flex:none;}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0002;transition:transform .2s;}
+.sw.on{background:var(--ink);}
+.sw.on::after{transform:translateX(18px);}
 
 /* ---------- ホーム ---------- */
-.logo{text-align:center;margin:34px 0 22px;}
-.logo h1{margin:0;font-size:34px;letter-spacing:.15em;}
-.logo p{margin:6px 0 0;color:var(--sub);font-size:13px;letter-spacing:.1em;}
-.gameCard{display:flex;align-items:center;gap:14px;width:calc(100% - 28px);margin:0 14px 12px;padding:14px;border-radius:16px;background:var(--panel);text-align:left;}
-.gameCard .ic{width:60px;height:60px;border-radius:14px;flex:none;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;}
-.gameCard b{display:block;font-size:19px;}
-.gameCard small{display:block;color:var(--sub);font-size:12px;margin-top:3px;line-height:1.5;}
-.gameCard.soon{opacity:.4;pointer-events:none;}
-.foot{text-align:center;color:var(--sub);font-size:11px;margin:20px 0 30px;}
-.credit{color:var(--sub);font-size:11px;line-height:1.6;margin:14px 2px 0;}
+.logo{text-align:center;margin:56px 0 40px;}
+.logo h1{margin:0;font-family:var(--mincho);font-weight:600;font-size:34px;letter-spacing:.28em;padding-left:.28em;}
+.logo .rule{width:28px;height:1px;background:var(--shu);margin:16px auto 12px;}
+.logo p{margin:0;color:var(--sub);font-size:12px;letter-spacing:.3em;padding-left:.3em;}
+.list{margin:0 20px;border-top:1px solid var(--line);}
+.gameRow{display:flex;align-items:center;gap:16px;width:100%;padding:16px 2px;border-bottom:1px solid var(--line);text-align:left;}
+.gameRow .ic{width:56px;height:56px;flex:none;border:1px solid var(--line2);background:var(--paper);display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.gameRow .tx{flex:1;}
+.gameRow b{display:block;font-family:var(--mincho);font-weight:600;font-size:18px;letter-spacing:.1em;}
+.gameRow small{display:block;color:var(--sub);font-size:12px;margin-top:4px;line-height:1.6;}
+.gameRow .chev{color:var(--line2);}
+.gameRow.soon{pointer-events:none;}
+.gameRow.soon b,.gameRow.soon small{color:#b9b3a6;}
+.foot{text-align:center;color:#b0aa9d;font-size:10px;letter-spacing:.2em;margin:36px 0 30px;}
+.credit{color:var(--sub);font-size:11px;line-height:1.8;margin:18px 0 0;}
 .credit a{color:var(--sub);}
 
 /* ---------- もじMRI プレイ ---------- */
-#play .top{padding-bottom:4px;}
-.modeBadge{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--panel2);color:var(--sub);margin-left:6px;vertical-align:middle;letter-spacing:0;}
-.modeBadge.ans{background:var(--accent);color:#fff;}
-#boardWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 10px;}
+.modeBadge{font-family:-apple-system,"Hiragino Sans",sans-serif;font-size:11px;font-weight:400;padding:2px 8px;border:1px solid var(--line2);border-radius:3px;color:var(--sub);margin-left:10px;vertical-align:3px;letter-spacing:.1em;}
+.modeBadge.ans{border-color:var(--shu);color:var(--shu);}
+#boardWrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px 10px;}
 #board{display:block;touch-action:none;}
-.ctrl{padding:6px 14px 10px;}
-.prog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums;}
-.prog span{min-width:44px;}
-.btns{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:6px;}
-.btns .btn{height:52px;}
-.guess{display:flex;gap:8px;margin-top:8px;}
-.guess input[type=text]{height:48px;font-size:20px;}
-.guess .btn{flex:none;width:84px;height:48px;}
-.speedRow{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px;color:var(--sub);}
-#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.8);opacity:0;pointer-events:none;
-  font-size:44px;font-weight:800;padding:18px 34px;border-radius:22px;background:#000c;transition:all .25s;z-index:20;white-space:nowrap;}
-#toast.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.ctrl{padding:8px 20px 12px;border-top:1px solid var(--line);}
+.prog{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;letter-spacing:.04em;}
+.prog span{min-width:40px;}
+.btns{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px;margin-top:6px;}
+.btns .btn{height:48px;font-size:14px;}
+.guess{display:flex;gap:8px;margin-top:10px;}
+.guess input[type=text]{height:46px;font-size:19px;}
+.guess .btn{flex:none;width:76px;height:46px;}
+.speedRow{display:flex;align-items:center;gap:12px;margin-top:6px;font-size:12px;color:var(--sub);letter-spacing:.06em;}
+#toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);opacity:0;pointer-events:none;
+  min-width:180px;text-align:center;padding:20px 30px 18px;background:var(--paper);border:1px solid var(--line2);
+  box-shadow:0 10px 30px #3a32221f;transition:opacity .3s;z-index:20;white-space:nowrap;}
+#toast b{display:block;font-family:var(--mincho);font-weight:600;font-size:30px;letter-spacing:.2em;padding-left:.2em;}
+#toast small{display:block;color:var(--sub);font-size:12px;margin-top:6px;letter-spacing:.1em;}
+#toast.show{opacity:1;}
 .shake{animation:shake .4s;}
-@keyframes shake{0%,100%{transform:none}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+@keyframes shake{0%,100%{transform:none}25%,75%{transform:translateX(-4px)}50%{transform:translateX(4px)}}
 
 /* 横向き：盤面の横に操作パネル */
 @media (orientation:landscape) and (max-height:520px){
-  #play{flex-direction:row;flex-wrap:wrap;}
-  #play .top{width:100%;min-height:46px;padding-top:4px;}
-  #boardWrap{flex:1;height:calc(100% - 50px);}
-  .ctrl{width:360px;height:calc(100% - 50px);overflow-y:auto;}
-  .btns .btn{font-size:14px;white-space:nowrap;height:46px;}
+  #play.on{display:grid;grid-template-columns:1fr 360px;grid-template-rows:auto minmax(0,1fr);}
+  #play .top{grid-column:1 / -1;min-height:44px;padding-top:2px;padding-bottom:2px;}
+  #boardWrap{min-height:0;}
+  .ctrl{min-height:0;overflow-y:auto;border-top:0;border-left:1px solid var(--line);display:flex;flex-direction:column;justify-content:center;}
+  .btns .btn{font-size:13px;white-space:nowrap;height:44px;}
 }
 </style>
 </head>
 <body>
+
+<!-- SVG アイコン -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><path d="M4 20L20 4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c4.5 0 6.5 10 11 10H21M3 17h3.5c1.7 0 3-1.4 4-3M13.5 10c1-1.6 2.3-3 4-3H21M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
+</svg>
 
 <!-- ================= ホーム ================= -->
 <section class="screen on" id="home">
   <div class="scroll">
     <div class="logo">
       <h1>漢字etc</h1>
-      <p>もじで あそぶ ゲームあつめ</p>
+      <div class="rule"></div>
+      <p>もじあそびの小部屋</p>
     </div>
-    <button class="gameCard" data-go="setup">
-      <div class="ic"><canvas id="mriIcon" width="120" height="120" style="width:60px;height:60px"></canvas></div>
-      <div><b>もじMRI</b><small>もじを上から輪切りにして順に表示。<br>断面だけを見て、元の言葉を当てよう！</small></div>
-    </button>
-    <button class="gameCard soon">
-      <div class="ic" style="background:var(--panel2);color:var(--sub);font-size:26px">？</div>
-      <div><b>じゅんびちゅう</b><small>ほかのゲームも追加予定</small></div>
-    </button>
-    <div class="foot">漢字etcゲーム R0.3</div>
+    <div class="list">
+      <button class="gameRow" data-go="setup">
+        <div class="ic"><canvas id="mriIcon" width="112" height="112" style="width:56px;height:56px"></canvas></div>
+        <div class="tx"><b>もじMRI</b><small>もじを上から輪切りにして順に映す。<br>断面を手がかりに言葉を当てる。</small></div>
+        <svg class="i chev"><use href="#i-chev"/></svg>
+      </button>
+      <button class="gameRow soon">
+        <div class="ic" style="color:#c9c2b4;font-family:var(--mincho);font-size:22px">…</div>
+        <div class="tx"><b>準備中</b><small>ほかのあそびも追加予定</small></div>
+      </button>
+    </div>
+    <div class="foot">漢字etcゲーム　R0.4</div>
   </div>
 </section>
 
 <!-- ================= もじMRI 設定 ================= -->
 <section class="screen" id="setup">
   <div class="top">
-    <button class="iconBtn" data-go="home" aria-label="もどる">◀</button>
+    <button class="iconBtn" data-go="home" aria-label="もどる"><svg class="i"><use href="#i-back"/></svg></button>
     <div class="ttl">もじMRI</div>
     <div style="width:42px"></div>
   </div>
   <div class="scroll">
-    <div class="card">
-      <h3>お題（輪切りにするもじ）</h3>
+    <div class="sec">
+      <h3>お題</h3>
       <input type="text" id="word" maxlength="12" placeholder="例：巡回" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
       <div class="row" style="margin-top:10px">
-        <button class="btn" id="randBtn" style="flex:1">🎲 おまかせ出題</button>
-        <button class="btn" id="clearBtn" style="width:96px">クリア</button>
+        <button class="btn" id="randBtn" style="flex:1"><svg class="i"><use href="#i-shuffle"/></svg>おまかせで出題</button>
+        <button class="btn" id="clearBtn" style="width:90px">クリア</button>
       </div>
-      <p class="hint" id="wordHint">出題者が入力して、スマホを相手に渡してね。<br>「おまかせ」なら自分ひとりでも遊べます（お題は表示されません）。</p>
+      <p class="hint" id="wordHint"></p>
     </div>
 
-    <div class="card">
+    <div class="sec">
       <h3>上から下まで通過する時間</h3>
       <div class="row"><input type="range" id="dur" min="3" max="60" step="1" value="15"><div class="val" id="durVal">15秒</div></div>
-      <h3 style="margin-top:14px">はじめのモード</h3>
+    </div>
+
+    <div class="sec">
+      <h3>はじめのモード</h3>
       <div class="seg" id="modeSeg">
-        <button data-v="q">問題（断面のみ）</button>
-        <button data-v="a">答え（文字も表示）</button>
-      </div>
-      <div style="margin-top:10px">
-        <div class="toggle">文字の区切り線を表示 <button class="sw" id="swSep"></button></div>
-        <div class="toggle">最後まで行ったらくり返す <button class="sw" id="swLoop"></button></div>
+        <button data-v="q">問題　断面のみ</button>
+        <button data-v="a">答え　文字も表示</button>
       </div>
     </div>
 
-    <div style="padding:0 14px 30px">
-      <button class="btn primary" id="startBtn" style="width:100%;height:56px;font-size:18px">▶ スキャン開始</button>
+    <div class="sec">
+      <h3>表示</h3>
+      <div class="toggle">文字の区切り線を表示 <button class="sw" id="swSep" aria-label="区切り線"></button></div>
+      <div class="toggle">最後まで行ったらくり返す <button class="sw" id="swLoop" aria-label="くり返し"></button></div>
+    </div>
+
+    <div class="sec" style="margin-top:28px;margin-bottom:34px">
+      <button class="btn primary" id="startBtn" style="width:100%;height:54px;font-size:16px;letter-spacing:.2em">スキャン開始</button>
       <p class="credit">元ネタ：QuizKnock の動画「【なぜわかる】文字を輪切りにして順に出してみた【なぜかわかる】」（<a href="https://youtu.be/08iPkX_g7i8" target="_blank" rel="noopener">youtu.be/08iPkX_g7i8</a>）を参考にした非公式のファンメイドです。</p>
     </div>
   </div>
@@ -165,9 +207,9 @@ input[type=range]{flex:1;accent-color:var(--accent);height:30px;}
 <!-- ================= もじMRI プレイ ================= -->
 <section class="screen" id="play">
   <div class="top">
-    <button class="iconBtn" id="backSetup" aria-label="設定にもどる">◀</button>
+    <button class="iconBtn" id="backSetup" aria-label="設定にもどる"><svg class="i"><use href="#i-back"/></svg></button>
     <div class="ttl" id="playTtl">もじMRI</div>
-    <button class="iconBtn" id="modeBtn" aria-label="問題/答え切替">👁</button>
+    <button class="iconBtn" id="modeBtn" aria-label="問題/答え切替"><svg class="i"><use href="#i-eye"/></svg></button>
   </div>
   <div id="boardWrap"><canvas id="board"></canvas></div>
   <div class="ctrl">
@@ -177,8 +219,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:30px;}
       <span id="timeTxt" style="text-align:right">0.0s</span>
     </div>
     <div class="btns">
-      <button class="btn" id="restartBtn">⏮ 最初から</button>
-      <button class="btn primary" id="playBtn">⏸ 一時停止</button>
+      <button class="btn" id="restartBtn"><svg class="i"><use href="#i-restart"/></svg>最初から</button>
+      <button class="btn primary" id="playBtn"></button>
       <button class="btn" id="ansBtn">答え</button>
     </div>
     <div class="speedRow">通過時間 <input type="range" id="dur2" min="3" max="60" step="1" value="15"><div class="val" id="dur2Val">15秒</div></div>
@@ -189,7 +231,7 @@ input[type=range]{flex:1;accent-color:var(--accent);height:30px;}
   </div>
 </section>
 
-<div id="toast"></div>
+<div id="toast"><b></b><small></small></div>
 
 <script>
 'use strict';
@@ -209,11 +251,14 @@ function go(id){
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 
 let toastTimer=0;
-function toast(msg, color){
-  const t=$('toast'); t.textContent=msg; t.style.color=color||'#fff';
+function toast(msg, sub, color, ms){
+  const t=$('toast');
+  t.querySelector('b').textContent=msg; t.querySelector('b').style.color=color||'var(--ink)';
+  t.querySelector('small').textContent=sub||''; t.querySelector('small').style.display=sub?'block':'none';
   t.classList.add('show'); clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>t.classList.remove('show'), 1100);
+  toastTimer=setTimeout(()=>t.classList.remove('show'), ms||1300);
 }
+const icon = id => `<svg class="i"><use href="#i-${id}"/></svg>`;
 
 /* =========================================================
    もじMRI
@@ -266,17 +311,19 @@ $('dur').addEventListener('input',e=>setDur(e.target.value));
 $('dur2').addEventListener('input',e=>setDur(e.target.value));
 setDur(save.dur);
 
+const HINT_DEFAULT='出題者がお題を入力してから、相手に端末を渡してください。<br>「おまかせ」を選ぶと、お題を伏せたままひとりでも遊べます。';
+$('wordHint').innerHTML=HINT_DEFAULT;
 let randWord='';
 $('randBtn').addEventListener('click',()=>{
   let w; do{ w=WORDS[Math.floor(Math.random()*WORDS.length)]; }while(w===randWord && WORDS.length>1);
   randWord=w;
   $('word').value='';
-  $('word').placeholder=`🎲 おまかせ（${Array.from(w).length}文字）`;
-  $('wordHint').innerHTML='おまかせのお題をセットしました（ここには表示しません）。<br>入力欄に文字を入れると、そちらが優先されます。';
+  $('word').placeholder=`おまかせ（${Array.from(w).length}文字）`;
+  $('wordHint').innerHTML='おまかせのお題を伏せたまま用意しました。<br>入力欄に文字を入れた場合は、そちらが優先されます。';
 });
 $('clearBtn').addEventListener('click',()=>{
   randWord=''; $('word').value=''; $('word').placeholder='例：巡回';
-  $('wordHint').innerHTML='出題者が入力して、スマホを相手に渡してね。<br>「おまかせ」なら自分ひとりでも遊べます（お題は表示されません）。';
+  $('wordHint').innerHTML=HINT_DEFAULT;
 });
 $('word').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.target.blur(); } });
 
@@ -284,7 +331,7 @@ $('startBtn').addEventListener('click',()=>{
   const typed=$('word').value.trim().replace(/\s+/g,'');
   let w=typed, secret=false;
   if(!w && randWord){ w=randWord; secret=true; }
-  if(!w){ $('word').classList.add('shake'); setTimeout(()=>$('word').classList.remove('shake'),400); toast('お題を入れてね'); return; }
+  if(!w){ $('word').classList.add('shake'); setTimeout(()=>$('word').classList.remove('shake'),400); toast('お題を入力', 'または「おまかせで出題」'); return; }
   $('word').blur();
   startGame(w, secret);
 });
@@ -298,7 +345,7 @@ function buildMasks(word){
   let top=R, bottom=0;
   for(const ch of chars){
     cx.clearRect(0,0,R,R);
-    cx.fillStyle='#000'; cx.textAlign='center'; cx.textBaseline='middle';
+    cx.fillStyle='#2a2824'; cx.textAlign='center'; cx.textBaseline='middle';
     cx.font=`${FONT_WEIGHT} ${Math.round(R*0.88)}px ${FONT}`;
     cx.fillText(ch, R/2, R/2+R*0.02);
     const d=cx.getImageData(0,0,R,R).data;
@@ -342,6 +389,7 @@ function updateTitle(){
     `<span class="modeBadge ${ans?'ans':''}">${ans?'答え':'問題'}</span>`;
   $('ansBtn').textContent = ans ? '問題に戻す' : '答えを見る';
   $('guessRow').style.display = ans ? 'none' : 'flex';
+  $('modeBtn').innerHTML = icon(ans ? 'eyeoff' : 'eye');
 }
 function escapeHtml(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -349,11 +397,11 @@ function restart(){ st.pos=0; st.endWait=0; play(); }
 function play(){
   if(st.pos>=1) st.pos=0;
   st.playing=true; st.last=performance.now();
-  $('playBtn').textContent='⏸ 一時停止';
+  $('playBtn').innerHTML=icon('pause')+'一時停止';
   if(!st.raf) st.raf=requestAnimationFrame(tick);
 }
 function pause(){
-  st.playing=false; $('playBtn').textContent='▶ 再生';
+  st.playing=false; $('playBtn').innerHTML=icon('play')+'再生';
 }
 function stopLoop(){ pause(); cancelAnimationFrame(st.raf); st.raf=0; }
 
@@ -425,12 +473,12 @@ function submitGuess(){
   $('guessIn').blur();
   const ok = norm(g)===norm(st.word);
   if(ok){
-    toast('⭕ 正解！', '#6ff0a8');
     const pct=Math.round(st.pos*100);
-    setTimeout(()=>{ st.mode='a'; st.revealed=true; updateTitle(); resize(); toast(pct+'% で正解', '#fff'); }, 900);
+    toast('正解', `${pct}% の位置で正解`, 'var(--shu)', 1600);
+    setTimeout(()=>{ st.mode='a'; st.revealed=true; updateTitle(); resize(); }, 700);
   }else{
     const close = kataToHira(norm(g))===kataToHira(norm(st.word));
-    toast(close?'🔺 おしい！':'❌ ちがう…', close?'#ffd36b':'#ff8a80');
+    toast(close?'おしい':'ちがう', close?'ひらがな・カタカナの違いです':'', 'var(--ink)');
     $('guessRow').classList.add('shake'); setTimeout(()=>$('guessRow').classList.remove('shake'),400);
   }
 }
@@ -439,11 +487,12 @@ $('guessIn').addEventListener('keydown',e=>{ if(e.key==='Enter') submitGuess(); 
 
 /* ---------- 描画 ---------- */
 const board=$('board'); const bx=board.getContext('2d');
+const C={paper:'#fbfaf6', ink:'#2a2824', sub:'#8b867b', line:'#e2dcd0', line2:'#c9c2b4', shu:'#a8432f', shuA:'rgba(168,67,47,.75)'};
 let L={};   // レイアウト
 function resize(){
   if(!$('play').classList.contains('on')) return;
   const wrap=$('boardWrap');
-  const W=wrap.clientWidth-20, H=wrap.clientHeight-8;
+  const W=wrap.clientWidth-20, H=wrap.clientHeight-20;
   if(W<=0||H<=0) return;
   const n=Math.max(1,st.chars.length);
   const ans=st.mode==='a';
@@ -481,12 +530,10 @@ function draw(){
   if(!L.cell || !st.masks.length) return;
   const {bw,bh,frame,gap,cell,stripH,glyphH,n,ans,x0,stripY,glyphY}=L;
   bx.clearRect(0,0,bw,bh);
-  // 額縁（赤＋金）
-  const g=bx.createLinearGradient(0,0,0,bh);
-  g.addColorStop(0,'#d8b45a'); g.addColorStop(.5,'#8c6a22'); g.addColorStop(1,'#d8b45a');
-  bx.fillStyle=g; roundRect(0,0,bw,bh,8); bx.fill();
-  bx.fillStyle='#b3262a'; roundRect(3,3,bw-6,bh-6,6); bx.fill();
-  bx.fillStyle='#fbfaf7'; bx.fillRect(frame,frame,bw-frame*2,bh-frame*2);
+  // 台紙：紙色＋細い二重罫
+  bx.fillStyle=C.paper; bx.fillRect(0,0,bw,bh);
+  bx.strokeStyle=C.ink; bx.lineWidth=1; bx.strokeRect(0.5,0.5,bw-1,bh-1);
+  bx.strokeStyle=C.line; bx.strokeRect(4.5,4.5,bw-9,bh-9);
 
   // 現在の走査行
   const span=st.bottom-st.top;
@@ -495,17 +542,17 @@ function draw(){
 
   // 断面ストリップ
   const midY=stripY+stripH/2;
-  const barH=Math.max(6, Math.round(stripH*0.42));
+  const barH=Math.max(6, Math.round(stripH*0.34));
   for(let i=0;i<n;i++){
     const cx0=x0+i*(cell+gap);
     // 区切り線
     if(save.sep && i>0){
-      bx.fillStyle='#55555580';
+      bx.fillStyle=C.line2;
       bx.fillRect(Math.round(cx0-gap/2)-0.5, stripY+stripH*0.1, 1, stripH*0.8);
     }
     if(!onScreen) continue;
     const segs=rowSegs(st.masks[i], yRow);
-    bx.fillStyle='#111';
+    bx.fillStyle=C.ink;
     for(const [a,b] of segs){
       const xa=cx0+a/R*cell, xb=cx0+b/R*cell;
       bx.fillRect(xa, midY-barH/2, Math.max(1.5,xb-xa), barH);
@@ -515,9 +562,10 @@ function draw(){
   if(!ans){
     // 問題モード：進行ゲージ（上→下）を下部に
     const gy=stripY+stripH+12, gw=bw-frame*2-L.inPad*2;
-    bx.fillStyle='#e4e1da'; roundRect(x0,gy,gw,6,3); bx.fill();
-    bx.fillStyle='#d23a30'; roundRect(x0,gy,Math.max(6,gw*st.pos),6,3); bx.fill();
-    bx.fillStyle='#8a857a'; bx.font='11px -apple-system,sans-serif'; bx.textBaseline='top';
+    bx.fillStyle=C.line; bx.fillRect(x0,gy+2,gw,1);
+    bx.fillStyle=C.shu; bx.fillRect(x0,gy+1.5,gw*st.pos,2);
+    bx.beginPath(); bx.arc(x0+gw*st.pos, gy+2.5, 3.5, 0, Math.PI*2); bx.fill();
+    bx.fillStyle=C.sub; bx.font='10px -apple-system,"Hiragino Sans",sans-serif'; bx.textBaseline='top';
     bx.textAlign='left'; bx.fillText('上', x0, gy+10);
     bx.textAlign='right'; bx.fillText('下', x0+gw, gy+10);
     return;
@@ -532,11 +580,11 @@ function draw(){
   if(onScreen){
     const ly=glyphY + (yRow-st.top+0.5)/sh*glyphH;
     // 赤線
-    bx.fillStyle='#e0302ab0';
-    bx.fillRect(x0-6, ly-1, n*cell+(n-1)*gap+12, 2);
+    bx.fillStyle=C.shuA;
+    bx.fillRect(x0-6, ly-0.75, n*cell+(n-1)*gap+12, 1.5);
     // 断面箇所（文字と交わる部分）を太い赤で
-    bx.fillStyle='#e0201a';
-    const th=Math.max(3, cell*0.035);
+    bx.fillStyle=C.shu;
+    const th=Math.max(3, cell*0.03);
     for(let i=0;i<n;i++){
       const cx0=x0+i*(cell+gap);
       for(const [a,b] of rowSegs(st.masks[i], yRow)){
@@ -545,7 +593,7 @@ function draw(){
       }
     }
     // ストリップと文字のつながりガイド
-    bx.fillStyle='#e0302a';
+    bx.fillStyle=C.shu;
     bx.beginPath(); bx.moveTo(x0-9,ly-5); bx.lineTo(x0-3,ly); bx.lineTo(x0-9,ly+5); bx.fill();
   }
 }
@@ -557,10 +605,10 @@ function roundRect(x,y,w,h,r){
 /* ---------- ホームのアイコン ---------- */
 (()=>{
   const c=$('mriIcon').getContext('2d');
-  c.fillStyle='#fbfaf7'; c.fillRect(0,0,120,120);
-  c.fillStyle='#111'; c.font=`600 92px ${FONT}`; c.textAlign='center'; c.textBaseline='middle';
-  c.fillText('字',60,66);
-  c.fillStyle='#e0302a'; c.fillRect(0,52,120,4);
+  c.fillStyle='#fbfaf6'; c.fillRect(0,0,112,112);
+  c.fillStyle='#2a2824'; c.font=`600 80px ${FONT}`; c.textAlign='center'; c.textBaseline='middle';
+  c.fillText('字',56,60);
+  c.fillStyle='#a8432f'; c.fillRect(8,49,96,2.5);
 })();
 
 /* ---------- 画面が隠れたら一時停止 ---------- */
