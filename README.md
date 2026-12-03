@@ -24,7 +24,8 @@
 │           └── scripts/                データ生成スクリプト
 └── games/
     └── ios/                    iPhone 向けゲーム
-        └── iphone-kokeniwa/    こけにわ（一筆書きパズル、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
+        ├── iphone-kokeniwa/    こけにわ（一筆書きパズル、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
+        └── iphone-kanjietcgames/  漢字etcゲーム（もじMRI ほか、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
 ```
 
 ## 原神素材データの自動更新
