@@ -257,8 +257,12 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.3.4';
+const APP_VERSION='0.3.5';
 const CHANGELOG=[
+  {v:'0.3.5',d:'2026-12-04',items:[
+    '手順を順に見るアニメーションで、最後の手順のボタンを「最初から」に変更し、自動再生は最後の手順で止まるように変更',
+    '第6章「全体の流れ」は繰り返しの流れのため、最後の手順で「3に戻る」を押すと、伸びた文章で実際に③〜⑥を繰り返し、「。」が出たら完成するように改善'
+  ]},
   {v:'0.3.4',d:'2026-12-04',items:[
     '用語集の検索欄に虫めがねと、入力した文字を消すボタン（×）を追加'
   ]},
@@ -901,27 +905,42 @@ D.query=el=>mapDemo(el,'query');
 
 /* --- 第6章: 全体の流れ --- */
 D.pipe=el=>{
-  const toks=tokenize('今日は天気が');
-  const C=cands('天気が');
+  /* 繰り返しのフロー：⑥まで来たら「3に戻る」で、伸びた文章で③〜⑥を繰り返す。「。」が出たら完成 */
+  const START=['今日は','天気が'],BACK=2,MAXT=8;
+  let gen,picked,k,timer=null;
+  const reset=()=>{gen=[...START];picked=null;k=0};
+  const lastTok=()=>gen[gen.length-1];
+  const curC=()=>gen.length>=MAXT?[['。',1]]:cands(lastTok());
+  const sentence=(extra='')=>`<div class="sent" style="margin:0">${esc(gen.join(''))}${extra}</div>`;
+  const done=()=>picked==='。'||(picked||'').endsWith('。');
   const ST=[
-    ['文章を入力する',()=>`<div class="sent" style="margin:0">今日は天気が</div>`],
-    ['トークンに区切る',()=>`<div class="toks">${tokChips(toks,false,'anim-in')}</div>`],
-    ['番号からベクトルに変換',()=>toks.map(t=>`<div class="rl anim-in"><span>${esc(t)}</span><span class="mono">[${vecOf({t,x:(hash(t)%100)/100,y:(hash(t+'y')%100)/100}).slice(0,4).map(x=>x.toFixed(2)).join(', ')}, …]</span></div>`).join('')],
+    ['文章を入力する',()=>sentence()],
+    ['トークンに区切る',()=>`<div class="toks">${tokChips(gen,false,'anim-in')}</div>`],
+    ['番号からベクトルに変換',()=>gen.map(t=>`<div class="rl anim-in"><span>${esc(t)}</span><span class="mono">[${vecOf({t,x:(hash(t)%100)/100,y:(hash(t+'y')%100)/100}).slice(0,4).map(x=>x.toFixed(2)).join(', ')}, …]</span></div>`).join('')],
     ['モデルが文脈全体を計算',()=>`<p class="small" style="margin:0 0 10px">何十層もの計算で、言葉どうしの関係（どの言葉がどの言葉に関係するか）を読み取ります。</p><div class="dots" style="text-align:center"><span></span><span></span><span></span><span></span><span></span></div>`],
-    ['次のトークンの確率を出す',()=>bars(C,{max:1})],
-    ['1つ選んで、つなげる',()=>`<div class="sent" style="margin:0 0 8px">今日は天気が<span class="new">いい</span></div><p class="small" style="margin:0">→ ③に戻って繰り返し、「。」が出たら完成</p>`],
+    ['次のトークンの確率を出す',()=>`<p class="small" style="margin:0 0 6px">「${esc(gen.join(''))}」に続く候補</p>${bars(curC(),{max:1})}`],
+    ['1つ選んで、つなげる',()=>{if(!picked)picked=pick(curC());
+      return `<div class="sent" style="margin:0 0 8px">${esc(gen.join(''))}<span class="new">${esc(picked)}</span></div><p class="small" style="margin:0">${done()?'「。」が出たので完成です。':'→ ③に戻り、伸びた文章でもう一度計算して、次のトークンを選びます。'}</p>`}],
   ];
-  let k=0,timer=null;
+  const last=ST.length-1;
   el.innerHTML=`<ol class="steps">${ST.map(s=>`<li>${s[0]}</li>`).join('')}</ol><div class="panel" id="pn"></div>
     <div class="row fill" style="margin-top:10px"><button class="btn pri" id="pp">一時停止</button><button class="btn" id="nx">次へ</button></div>`;
-  const show=()=>{$$('.steps li',el).forEach((li,j)=>li.classList.toggle('on',j===k));$('#pn',el).innerHTML=ST[k][1]()};
-  const play=()=>{timer=setInterval(()=>{k=(k+1)%ST.length;show()},2600);$('#pp',el).textContent='一時停止'};
+  const show=()=>{$$('.steps li',el).forEach((li,j)=>li.classList.toggle('on',j===k));$('#pn',el).innerHTML=ST[k][1]();
+    $('#nx',el).textContent=k<last?'次へ':done()?'最初から':`${BACK+1}に戻る`};
+  /* 次へ進む。⑥の後は、完成なら最初から、まだなら選んだトークンをつなげて③へ */
+  const advance=()=>{
+    if(k<last){k++;return}
+    if(done()){reset();return}
+    gen.push(picked);picked=null;k=BACK;
+  };
   const stop=()=>{clearInterval(timer);timer=null;$('#pp',el).textContent='自動再生'};
+  const play=()=>{if(k===last&&done()){reset();show()}
+    timer=setInterval(()=>{advance();show();if(k===last&&done())stop()},2600);$('#pp',el).textContent='一時停止'};
   $('#pp',el).onclick=()=>timer?stop():play();
-  $('#nx',el).onclick=()=>{stop();k=(k+1)%ST.length;show()};
+  $('#nx',el).onclick=()=>{stop();advance();show()};
   $$('.steps li',el).forEach((li,j)=>li.onclick=()=>{stop();k=j;show()});
   onLeave(()=>clearInterval(timer));
-  show();play();
+  reset();show();play();
 };
 
 /* --- 第6章: ハルシネーション --- */
@@ -954,11 +973,13 @@ function stepper(el,ST,ms=2800){
   let k=0,timer=null;
   el.innerHTML=`<ol class="steps">${ST.map(s=>`<li>${s[0]}</li>`).join('')}</ol><div class="panel" id="pn"></div>
     <div class="row fill" style="margin-top:10px"><button class="btn pri" id="pp">一時停止</button><button class="btn" id="nx">次へ</button></div>`;
-  const show=()=>{$$('.steps li',el).forEach((li,j)=>li.classList.toggle('on',j===k));$('#pn',el).innerHTML=ST[k][1]()};
-  const play=()=>{timer=setInterval(()=>{k=(k+1)%ST.length;show()},ms);$('#pp',el).textContent='一時停止'};
+  const last=ST.length-1;
+  const show=()=>{$$('.steps li',el).forEach((li,j)=>li.classList.toggle('on',j===k));$('#pn',el).innerHTML=ST[k][1]();$('#nx',el).textContent=k===last?'最初から':'次へ'};
   const stop=()=>{clearInterval(timer);timer=null;$('#pp',el).textContent='自動再生'};
+  /* 自動再生は最後の手順で止める（結果を読めるように）。最後から再生すると最初から */
+  const play=()=>{if(k===last){k=0;show()}timer=setInterval(()=>{k++;show();if(k===last)stop()},ms);$('#pp',el).textContent='一時停止'};
   $('#pp',el).onclick=()=>timer?stop():play();
-  $('#nx',el).onclick=()=>{stop();k=(k+1)%ST.length;show()};
+  $('#nx',el).onclick=()=>{stop();k=k===last?0:k+1;show()};
   $$('.steps li',el).forEach((li,j)=>li.onclick=()=>{stop();k=j;show()});
   onLeave(()=>clearInterval(timer));
   show();play();
