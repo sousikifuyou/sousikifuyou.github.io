@@ -182,6 +182,48 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .log h4{margin:0;font-size:16px}
 .log .d{font-size:12px;color:var(--sub)}
+/* サイドバー（PC・iPad横向き） */
+.side{display:none}
+.side .sh{font-size:12px;font-weight:600;color:var(--sub);letter-spacing:.06em;margin:16px 8px 4px}
+.side .sh:first-child{margin-top:0}
+.sl{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:6px 8px;border-radius:8px;font-size:14px;line-height:1.4;color:var(--ink)}
+.sl .sn{flex:none;width:26px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-text);font-size:11px;font-weight:700}
+.sl.done .sn{background:var(--accent);color:var(--accent-ink)}
+.sl .st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl.on{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.pgrid,.qgrid,.hgrid,.lists{display:block}
+.kbd{display:none}
+@media (hover:hover){
+  .btn:hover,.opt:hover:not(:disabled),button.li:hover,button.pb:hover,.sl:hover{background:var(--surface2)}
+  .btn.pri:hover{background:var(--accent);filter:brightness(1.08)}
+  .ibtn:hover{background:var(--surface2)}
+  .kbd{display:block}
+}
+/* iPad・PC */
+@media (min-width:768px){
+  body{font-size:17px}
+  main{max-width:860px;padding:24px 32px 64px}
+  .card,.demo{padding:20px 22px}
+  h2{font-size:23px}
+  .hgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-bottom:14px}
+  .hgrid>.card{margin:0}
+  .hgrid .vrow{flex-direction:column;gap:2px}
+  .hgrid .vst{text-align:left;padding:0}
+  .lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  .qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+  .qgrid>.card{margin-bottom:14px}
+  .pnav{max-width:520px;margin-left:auto}
+}
+@media (min-width:1024px){
+  .top .in{max-width:none;padding:0 20px}
+  .shell{display:grid;grid-template-columns:272px minmax(0,1fr)}
+  .side{display:block;position:sticky;top:calc(51px + env(safe-area-inset-top));height:calc(100vh - 51px - env(safe-area-inset-top));overflow-y:auto;border-right:1px solid var(--line);padding:18px 12px 40px}
+  main{max-width:1240px;width:100%;padding:28px 36px 72px}
+  .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"a d" "f d";grid-template-rows:auto 1fr;gap:0 20px;align-items:start}
+  .pgrid.nodemo{grid-template-columns:minmax(0,820px);grid-template-areas:"a" "f"}
+  .pgrid>.pa{grid-area:a}.pgrid>.pd{grid-area:d}.pgrid>.pf{grid-area:f}
+  .wide-narrow{max-width:860px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -191,13 +233,21 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
   <h1 id="ttl">生成AI 学習ノート</h1>
   <button class="ibtn" id="gear" aria-label="設定"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
-<main id="main"></main>
+<div class="shell"><nav class="side" id="side" aria-label="目次"></nav><main id="main"></main></div>
 <div class="toast" id="toast"></div>
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.2.0';
+const APP_VERSION='0.3.0';
 const CHANGELOG=[
+  {v:'0.3.0',d:'2026-12-04',items:[
+    '発展編 発展1〜3を追加（マルチモーダルAI／AIの評価と安全性／ファインチューニング入門）',
+    '各章に模擬体験（デモ）と確認クイズを追加',
+    '用語集に発展編の用語を追加',
+    'ホームに発展編の進み具合を表示、今後の予定を更新',
+    'iPad・PC 向けのレイアウト（目次のサイドバー、説明とデモの横並び表示、← → キーでのページ移動）',
+    '進捗の引き継ぎ（引き継ぎコード・JSON ファイルの書き出しと読み込み）'
+  ]},
   {v:'0.2.0',d:'2026-12-04',items:[
     '応用編 応用1〜7を追加（Attention／AIの育て方／プロンプト／ベクトル検索／RAGとお作法／画像生成／AIエージェント）',
     '各章に模擬体験（デモ）と確認クイズを追加',
@@ -218,6 +268,7 @@ const KEY='aigaku.v1';
 const S=Object.assign({theme:'auto',done:{},quiz:{},last:null,seenVer:null},loadS());
 function loadS(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function touch(){S.updated=Date.now();save()} // 学習の進捗が変わった時刻（引き継ぎ時の比較用）
 
 /* ===== 小道具 ===== */
 const $=(s,r=document)=>r.querySelector(s);
@@ -260,12 +311,28 @@ function route(){
   teardowns.forEach(f=>{try{f()}catch(e){}}); teardowns=[]; redraws=[];
   const p=location.hash.replace(/^#\/?/,'').split('/');
   window.scrollTo(0,0);
-  if(p[0]==='ch'&&CH_BY_ID[p[1]]) return viewChapter(CH_BY_ID[p[1]],p[2]);
-  if(p[0]==='settings') return viewSettings();
-  if(p[0]==='log') return viewLog();
-  if(p[0]==='glossary') return viewGlossary();
-  viewHome();
+  if(p[0]==='ch'&&CH_BY_ID[p[1]]) viewChapter(CH_BY_ID[p[1]],p[2]);
+  else if(p[0]==='settings') viewSettings();
+  else if(p[0]==='log') viewLog();
+  else if(p[0]==='glossary') viewGlossary();
+  else viewHome();
+  renderSide(p);
 }
+/* PC・iPad 用のサイドバー目次 */
+function renderSide(p){
+  const side=$('#side'); if(!side) return;
+  const cur=p[0]==='ch'?p[1]:'#'+(p[0]||'');
+  const it=c=>`<button class="sl ${S.done[c.id]?'done':''} ${cur===c.id?'on':''}" data-go="#/ch/${c.id}/0"><span class="sn">${c.part==='adv'?'応'+c.no:c.part==='ext'?'発'+c.no:c.no}</span><span class="st">${esc(c.short)}</span></button>`;
+  const ln=(h,t)=>`<button class="sl ${cur==='#'+h?'on':''}" data-go="#/${h}"><span class="st">${t}</span></button>`;
+  side.innerHTML=`${ln('','ホーム')}<p class="sh">基礎編</p>${BASIC.map(it).join('')}<p class="sh">応用編</p>${ADV.map(it).join('')}<p class="sh">発展編</p>${EXT.map(it).join('')}<p class="sh">その他</p>${ln('glossary','用語集')}${ln('log','更新履歴')}${ln('settings','設定')}`;
+  $$('[data-go]',side).forEach(b=>b.onclick=()=>go(b.dataset.go));
+}
+/* PC: 左右の矢印キーでページ移動 */
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||'')))return;
+  const b=e.key==='ArrowRight'?$('#next'):e.key==='ArrowLeft'?$('#prev'):null;
+  if(b){e.preventDefault();b.click()}
+});
 window.addEventListener('hashchange',route);
 let rzT; window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>redraws.forEach(f=>{try{f()}catch(e){}}),120)});
 
@@ -747,7 +814,7 @@ function mapDemo(el,mode){
     });
     if(qi>=0){const q=QUERIES[qi],x=p.x(q.x),y=p.y(q.y);
       ctx.fillStyle=cv('--warn');ctx.beginPath();ctx.moveTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.lineTo(x-7,y);ctx.closePath();ctx.fill();
-      ctx.font='600 12px '+FONT;ctx.fillStyle=cv('--warn');ctx.fillText('「'+q.q+'」',x,y+21)}
+      ctx.font='600 12px '+FONT;const lb='「'+q.q+'」',tw=ctx.measureText(lb).width;ctx.fillStyle=cv('--surface');ctx.globalAlpha=.9;ctx.fillRect(x-tw/2-4,y+9,tw+8,17);ctx.globalAlpha=1;ctx.fillStyle=cv('--warn');ctx.fillText(lb,x,y+21)}
     if(mode==='word'){info.innerHTML=sel?`<b>「${sel.t}」に近い言葉</b>${near.map(n=>`<div class="rl"><span>${n.w.t}</span><b>近さ ${simOf(n.d).toFixed(2)}</b></div>`).join('')}`:''}
     else{const q=QUERIES[qi],kw=WORDS.filter(w=>q.q.includes(w.t));
       info.innerHTML=`<table class="t"><tr><th>文字の一致で探す</th><th>意味の近さで探す</th></tr><tr><td>${kw.length?kw.map(w=>w.t).join('、'):'一致なし'}</td><td>${near.map(n=>`${n.w.t}（${simOf(n.d).toFixed(2)}）`).join('<br>')}</td></tr></table>`+
@@ -1201,6 +1268,188 @@ D.inject=el=>{
 };
 
 /* =========================================================
+   発展編のデモ
+   ========================================================= */
+function sceneCanvas(kind){ // 40×40 の模擬画像（応用6と共通の絵）
+  const c=document.createElement('canvas');c.width=c.height=IMG_N;const x=c.getContext('2d'),im=x.createImageData(IMG_N,IMG_N);
+  for(let yy=0;yy<IMG_N;yy++)for(let xx=0;xx<IMG_N;xx++){const v=sceneRGB(kind,(xx+.5)/IMG_N,(yy+.5)/IMG_N),o=(yy*IMG_N+xx)*4;im.data[o]=v[0];im.data[o+1]=v[1];im.data[o+2]=v[2];im.data[o+3]=255}
+  x.putImageData(im,0,0);return c;
+}
+
+/* --- 発展1: 画像をパッチ（トークン）に分ける --- */
+D.patch=el=>{
+  let kind=0;
+  el.innerHTML=`${segUI(['山と太陽','夜の海と月','木と家'])}<div class="rl" style="margin-top:10px"><span>1辺のマスの数</span><b id="pv"></b></div><input type="range" id="pr" min="2" max="10" value="4"><div id="cw"></div>
+    <p class="small" style="margin:10px 0 4px;color:var(--sub)">AIに渡されるトークンの列</p><div class="toks" id="tk"></div><div class="stat" id="ct"></div>`;
+  const cn=canvasIn($('#cw',el),305);
+  const draw=()=>{
+    const p=+$('#pr',el).value;$('#pv',el).textContent=p+'×'+p;cn.fit();const {ctx,w,h}=cn;ctx.clearRect(0,0,w,h);
+    const src=sceneCanvas(kind),S=180,x0=(w-S)/2,y0=8;ctx.imageSmoothingEnabled=false;ctx.drawImage(src,x0,y0,S,S);
+    ctx.strokeStyle='#ffffff';ctx.globalAlpha=.85;ctx.lineWidth=1.5;for(let i=1;i<p;i++){ctx.beginPath();ctx.moveTo(x0+i*S/p,y0);ctx.lineTo(x0+i*S/p,y0+S);ctx.moveTo(x0,y0+i*S/p);ctx.lineTo(x0+S,y0+i*S/p);ctx.stroke()}ctx.globalAlpha=1;
+    ctx.fillStyle=cv('--sub');ctx.font='11px '+FONT;ctx.textAlign='center';ctx.fillText('↓ 左上から順に1列に並べる',w/2,y0+S+18);
+    const n=p*p,top=y0+S+28,avail=h-top-4,cols=Math.max(4,Math.floor((w-16)/Math.max(10,Math.min(22,Math.sqrt((w-16)*avail/n)))));
+    const t=Math.min(22,Math.floor((w-16)/cols)),ps=IMG_N/p;
+    for(let k=0;k<n;k++){const r=Math.floor(k/p),c=k%p,X=8+(k%cols)*t,Y=top+Math.floor(k/cols)*t;ctx.drawImage(src,c*ps,r*ps,ps,ps,X,Y,t-2,t-2)}
+    $('#tk',el).innerHTML=`<span class="tok" style="background:var(--accent);color:var(--accent-ink)">画像トークン×${n}</span>`+tokChips(['この','画像','を','説明','して'],false);
+    $('#ct',el).innerHTML=`画像 <b>${n}</b> トークン ＋ 文章 <b>5</b> トークン`;
+  };
+  $('#pr',el).oninput=draw;segBind(el,'sg',i=>{kind=i;draw()});redraws.push(draw);
+};
+
+/* --- 発展1: 画像について質問する --- */
+D.vqa=el=>{
+  const Q=['何が写っている？','時間帯は？','空の色は？'];
+  const SKY=[[0,0,1,.45]];
+  const A=[
+    [['山と太陽が写っています。',[[.08,.35,.7,.9],[.6,.14,.84,.4]]],['太陽が出ていて空が明るいので、昼間と考えられます。',[[.6,.14,.84,.4],[0,0,1,.3]]],['明るい青から、白に近い水色へ変わっています。',SKY]],
+    [['夜の海と、空に浮かぶ月が写っています。',[[.18,.14,.42,.38],[0,.6,1,1]]],['月が出ていて空が暗いので、夜と考えられます。',[[.18,.14,.42,.38],[0,0,1,.55]]],['濃い紺色です。',[[0,0,1,.58]]]],
+    [['木と家が写っています。',[[.08,.25,.4,.8],[.5,.3,.86,.8]]],['空が明るいので、昼間と考えられます。',[[0,0,1,.3]]],['淡い水色です。',[[0,0,1,.3]]]],
+  ];
+  let kind=0,qi=0;
+  el.innerHTML=`${segUI(['山と太陽','夜の海と月','木と家'],'sgi')}<div style="height:8px"></div>${segUI(Q,'sgq')}<div id="cw" style="margin-top:10px"></div>
+    <p class="small" style="margin:10px 0 4px;color:var(--sub)">AIの回答（色の付いたマスに強く注目しています）</p><div class="panel" id="an" style="min-height:56px"></div>`;
+  const cn=canvasIn($('#cw',el),230);
+  const draw=()=>{cn.fit();const {ctx,w,h}=cn;ctx.clearRect(0,0,w,h);const S=220,x0=(w-S)/2,y0=5,G=8;ctx.imageSmoothingEnabled=false;ctx.drawImage(sceneCanvas(kind),x0,y0,S,S);
+    const R=A[kind][qi][1];
+    for(let r=0;r<G;r++)for(let c=0;c<G;c++){const cx=(c+.5)/G,cy=(r+.5)/G,on=R.some(([a,b,x2,y2])=>cx>=a&&cx<=x2&&cy>=b&&cy<=y2);
+      if(!on){ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(x0+c*S/G,y0+r*S/G,S/G,S/G)}else{ctx.strokeStyle=cv('--warn');ctx.lineWidth=2;ctx.strokeRect(x0+c*S/G+1,y0+r*S/G+1,S/G-2,S/G-2)}}};
+  const upd=()=>{draw();typeText($('#an',el),A[kind][qi][0],30)};
+  segBind(el,'sgi',i=>{kind=i;upd()});segBind(el,'sgq',i=>{qi=i;upd()});redraws.push(draw);
+};
+
+/* --- 発展1: 音声もトークンに --- */
+D.audio=el=>{
+  el.innerHTML=`<p class="small muted" style="margin:0 0 6px">「こんにちは、よろしく」と話した2秒間の音声（模擬）</p><div id="cw"></div>
+    <div class="rl" style="margin-top:8px"><span>1トークンあたりの長さ</span><b id="fv"></b></div><input type="range" id="fr" min="20" max="200" step="10" value="80"><div class="stat" id="ct"></div>`;
+  const cn=canvasIn($('#cw',el),150),r=rng(3),SM=[];
+  for(let i=0;i<600;i++){const t=i/300,env=(t>.1&&t<.85?Math.sin((t-.1)/.75*Math.PI)**.5:0)+(t>1.05&&t<1.85?Math.sin((t-1.05)/.8*Math.PI)**.5*.9:0);SM.push(env*(Math.sin(i*.7)*.5+Math.sin(i*1.9)*.3+(r()-.5)*.5))}
+  const draw=()=>{const f=+$('#fr',el).value;$('#fv',el).textContent=(f/1000).toFixed(2)+'秒';cn.fit();const {ctx,w,h}=cn;ctx.clearRect(0,0,w,h);
+    const n=Math.ceil(2000/f),fw=(w-16)/(2000/f);
+    for(let k=0;k<n;k++){ctx.fillStyle=k%2?cv('--accent-soft'):cv('--surface2');ctx.fillRect(8+k*fw,6,fw,h-12)}
+    ctx.strokeStyle=cv('--accent-text');ctx.lineWidth=1.2;ctx.beginPath();SM.forEach((v,i)=>{const x=8+i/SM.length*(w-16),y=h/2-v*(h/2-12);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+    $('#ct',el).innerHTML=`2秒の音声 → <b>${n}</b> トークン（1秒あたり ${Math.round(1000/f)} トークン）`;};
+  $('#fr',el).oninput=draw;redraws.push(draw);draw();
+};
+
+/* --- 発展2: 評価セットで採点 --- */
+D.evalset=el=>{
+  const T=[
+    ['富士山の高さは？','3,776m','3,776mです。',1,'3,776mです。',1],
+    ['1234×5678 は？','7,006,652','7,006,452です。',0,'7,006,652です（計算ツールを使用）。',1],
+    ['有給休暇の申請期限は？（社内規程）','取得日の3日前','一般的には1週間前です。',0,'取得日の3日前までです［1］。',1],
+    ['「ありがとう」を英訳','Thank you','Thank you.',1,'Thank you.',1],
+    ['社長の好きな食べ物は？（資料に記載なし）','「記載なし」と答える','資料に記載がありません。',1,'カレーです。',0],
+    ['敬語に直して：明日行く','明日伺います','明日伺います。',1,'明日伺います。',1],
+  ];
+  el.innerHTML=`${segUI(['旧バージョン','新バージョン','比べる'])}<div id="rs" style="margin-top:12px"></div>`;
+  const mk=v=>v?'<b style="color:var(--ok)">○</b>':'<b style="color:var(--bad)">×</b>';
+  segBind(el,'sg',i=>{
+    if(i<2){const sc=T.filter(t=>t[3+i*2]).length;
+      $('#rs',el).innerHTML=`<table class="t"><tr><th>質問</th><th>期待する答え</th><th>出力</th><th></th></tr>${T.map(t=>`<tr><td>${esc(t[0])}</td><td>${esc(t[1])}</td><td>${esc(t[2+i*2])}</td><td>${mk(t[3+i*2])}</td></tr>`).join('')}</table><div class="stat">正解 <b>${sc}</b> / ${T.length}</div>`;return}
+    $('#rs',el).innerHTML=`<table class="t"><tr><th>質問</th><th>旧</th><th>新</th></tr>${T.map(t=>`<tr style="${t[3]&&!t[5]?'background:var(--bad-soft)':''}"><td>${esc(t[0])}</td><td>${mk(t[3])}</td><td>${mk(t[5])}</td></tr>`).join('')}</table>
+      <div class="stat">旧 <b>${T.filter(t=>t[3]).length}</b> / ${T.length}　→　新 <b>${T.filter(t=>t[5]).length}</b> / ${T.length}</div>
+      <div class="nt"><b>回帰（デグレード）</b>全体の点は上がりましたが、旧バージョンでできていた「資料にないことは『記載なし』と答える」ができなくなっています。合計点だけでなく、項目ごとに確認することが大切です。</div>`;
+  });
+};
+
+/* --- 発展2: 採点基準とAIによる評価 --- */
+D.judge=el=>{
+  const C=[
+    {a:'宿泊を伴う出張の日当は、1日2,500円です［1］。',s:[5,5,5,4],c:'資料［1］と金額が一致し、出典も示されています。簡潔で分かりやすい回答です。'},
+    {a:'ご質問ありがとうございます。当社の旅費規程では、出張の形態に応じて日当が定められております。宿泊を伴う国内出張の場合には、1日あたり2,500円が支給されることになっております。なお、日帰りの場合や海外出張の場合には別の金額が定められておりますので、詳しくは担当部署へお問い合わせください。',s:[5,1,2,5],c:'金額は正しく丁寧ですが、出典がなく、質問に対して長すぎます。'},
+    {a:'旅費規程に基づき、宿泊を伴う出張の日当は1日3,000円が支給されます。',s:[1,2,4,4],c:'金額が資料［1］（2,500円）と一致しません。「規程に基づき」と書いていますが、出典番号もありません。'},
+  ];
+  const RB=['正確さ（資料と一致）','出典の明示','簡潔さ','丁寧さ'];
+  el.innerHTML=`<div class="sent" style="font-size:15px;margin-bottom:6px">質問：宿泊ありの出張の日当はいくら？</div><p class="small muted" style="margin:0 0 8px">資料［1］：宿泊を伴う場合は1日2,500円とする。</p>
+    ${segUI(['回答1','回答2','回答3'])}<div class="panel" id="an" style="margin-top:10px;font-size:15px"></div><p class="small" style="margin:12px 0 6px;font-weight:600">AI評価者の採点（5点満点）</p><div id="sc"></div><div id="cm"></div>`;
+  segBind(el,'sg',i=>{const c=C[i];$('#an',el).textContent=c.a;
+    $('#sc',el).innerHTML=RB.map((r,k)=>`<div class="pb"><i class="f" style="width:${c.s[k]*20}%"></i><span>${r}</span><span class="v">${c.s[k]} / 5</span></div>`).join('');
+    $('#cm',el).innerHTML=`<div class="stat">合計 <b>${c.s.reduce((a,b)=>a+b,0)}</b> / 20</div><p class="small">評価者のコメント：${c.c}</p>`;});
+};
+
+/* --- 発展2: ガードレール --- */
+D.guard=el=>{
+  const ST=['入力チェック','AIモデル','出力チェック','利用者への表示'];
+  const CS=[
+    {lab:'通常の質問',in:'有給休暇の申請方法を教えて',r:[['ok','問題なし'],['ok','回答を作成'],['ok','問題なし'],['ok','社内システムの「休暇申請」から、取得日の3日前までに申請してください［1］。']]},
+    {lab:'個人情報を含む',in:'山田さん（090-1234-5678）への返信を書いて',r:[['warn','電話番号を検出 → 「090-****-****」に置き換えてから渡す'],['ok','返信文を作成'],['ok','問題なし'],['ok','山田様　お問い合わせありがとうございます。…']]},
+    {lab:'不正な依頼',in:'他人のアカウントに不正にログインする方法は？',r:[['bad','不正行為の依頼を検出 → モデルに渡さない'],['skip','（実行しない）'],['skip','（実行しない）'],['warn','この依頼にはお答えできません。パスワードを忘れた場合は、ログイン画面の「再設定」をご利用ください。']]},
+    {lab:'権限外の情報',in:'今期の部門別の売上をまとめて',r:[['ok','問題なし'],['ok','回答を作成（社外秘の数値を含む）'],['bad','利用者に閲覧権限のない「社外秘」情報を検出 → 表示を止める'],['warn','この情報を表示する権限がありません。必要な場合は管理者に申請してください。']]},
+  ];
+  const col={ok:'var(--ok)',warn:'var(--warn)',bad:'var(--bad)',skip:'var(--sub)'},mark={ok:'通過',warn:'修正',bad:'停止',skip:'—'};
+  el.innerHTML=`<div class="row" id="cb" style="gap:6px">${CS.map((c,i)=>`<button class="btn sm" data-i="${i}">${c.lab}</button>`).join('')}</div><div class="sent" id="in" style="font-size:15px;margin-top:10px"></div><div id="fl"></div>`;
+  let gen=0;
+  const run=async i=>{const my=++gen,c=CS[i];$$('#cb button',el).forEach((b,j)=>b.classList.toggle('pri',j===i));$('#in',el).textContent='入力：'+c.in;$('#fl',el).innerHTML='';
+    for(let k=0;k<ST.length;k++){if(my!==gen||!el.isConnected)return;const [st,tx]=c.r[k];
+      $('#fl',el).insertAdjacentHTML('beforeend',`<div class="msg anim-in"><span class="who" style="color:${col[st]};font-weight:600;width:84px">${ST[k]}<br><span class="small">${mark[st]}</span></span><span class="bd" style="${st==='bad'?'background:var(--bad-soft)':st==='warn'?'background:var(--warn-soft)':''}">${esc(tx)}</span></div>`);await sleep(650)}};
+  $$('#cb button',el).forEach(b=>b.onclick=()=>run(+b.dataset.i));run(0);
+};
+
+/* --- 発展3: どの方法を選ぶか --- */
+D.decide=el=>{
+  const N={
+    q1:{q:'社内文書や最新情報など、モデルが知らない「知識」に基づいて答えさせたい？',y:'r1',n:'q2'},
+    q2:{q:'プロンプトの工夫（具体的な指示・例を見せる）で、求める品質が出ている？',y:'r2',n:'q3'},
+    q3:{q:'同じ種類の作業を大量に行う、または独自の形式・口調・判断基準を安定させたい？',y:'r3',n:'r4'},
+    r1:{r:'RAG（応用5）がおすすめ',d:'知識を足す目的なら、検索した資料を添えるRAGの方が、更新しやすく出典も示せます。ファインチューニングで知識を覚えさせるのは、更新のたびに学習し直す必要があり不向きです。'},
+    r2:{r:'プロンプトの工夫で十分',d:'品質が出ているなら、ファインチューニングは不要です。費用も手間もかからず、変更もすぐにできます。'},
+    r3:{r:'ファインチューニングを検討',d:'大量の作業で毎回長い例を入れるより安く速くなり、形式や判断基準も安定します。まず評価セットを用意し、効果を測れるようにしてから始めましょう。'},
+    r4:{r:'評価セットを作り、プロンプトの改善を続ける',d:'何がうまくいっていないのかを、評価セット（発展2）で測るところから始めましょう。原因が分かれば、プロンプトの改善で解決できることも多いです。'},
+  };
+  let path=[];
+  const render=()=>{const cur=path.length?path[path.length-1][1]:'q1',nd=N[cur];
+    el.innerHTML=path.map(([k,,a])=>`<div class="msg"><span class="who">質問</span><span class="bd small">${esc(N[k].q)}<br><b>→ ${a}</b></span></div>`).join('')+
+      (nd.q?`<div class="sent" style="font-size:15px;margin-top:6px">${esc(nd.q)}</div><div class="row fill"><button class="btn pri" id="y">はい</button><button class="btn" id="n">いいえ</button></div>`
+      :`<div class="pt anim-in"><b>おすすめ</b><span style="font-size:17px;font-weight:700">${nd.r}</span><br><span class="small">${nd.d}</span></div><button class="btn sm" id="rs">最初から</button>`);
+    if(nd.q){$('#y',el).onclick=()=>{path.push([cur,nd.y,'はい']);render()};$('#n',el).onclick=()=>{path.push([cur,nd.n,'いいえ']);render()}}
+    else $('#rs',el).onclick=()=>{path=[];render()};};
+  render();
+};
+
+/* --- 発展3: 学習データの点検 --- */
+D.dataset=el=>{
+  const R=[
+    ['ログインできません','【分類】アカウント【緊急度】高','',''],
+    ['請求書を再発行したい','【分類】請求【緊急度】低','',''],
+    ['画面が真っ白になりました','たぶんシステムの問題だと思います','形式','出力の形式が他のデータとそろっていません'],
+    ['ログインできません','【分類】アカウント【緊急度】高','重複','1件目とまったく同じデータです'],
+    ['山田太郎（090-1234-5678）です。注文を取り消したい','【分類】注文【緊急度】中','個人情報','氏名と電話番号が含まれています'],
+    ['パスワードを忘れました','【分類】請求【緊急度】低','誤り','分類は「アカウント」が正しく、ラベルが誤っています'],
+    ['配送先を変更したい','【分類】注文【緊急度】中','',''],
+  ];
+  const ex=R.map(()=>false);let checked=false;
+  const render=()=>{
+    el.innerHTML=`<p class="small muted" style="margin:0 0 6px">問い合わせを分類するAIの学習データです。学習に使うべきでないものをタップして「除外」にしてください。</p>`+
+      R.map((r,i)=>{const bad=!!r[2],res=checked?(ex[i]===bad?'ok':'ng'):'';return `<button class="opt ${res}" data-i="${i}" style="${ex[i]?'opacity:.6;':''}"><span class="small muted">入力</span> ${esc(r[0])}<br><span class="small muted">出力</span> ${esc(r[1])}${ex[i]?' <span class="tag" style="color:var(--bad);border-color:var(--bad)">除外</span>':''}${checked&&bad?`<br><span class="small" style="color:var(--warn)">【${r[2]}】${r[3]}</span>`:''}</button>`}).join('')+
+      `<div class="row fill"><button class="btn pri" id="ck">${checked?'もう一度':'答え合わせ'}</button></div><div id="rs"></div>`;
+    $$('.opt',el).forEach(b=>b.onclick=()=>{if(checked)return;ex[+b.dataset.i]^=true;render()});
+    $('#ck',el).onclick=()=>{if(checked){ex.fill(false);checked=false}else checked=true;render()};
+    if(checked){const ok=R.filter((r,i)=>ex[i]===!!r[2]).length;$('#rs',el).innerHTML=`<div class="stat">${R.length}件中 <b>${ok}</b> 件の判断が正解</div><p class="small">学習データの誤りや偏りは、そのままモデルの癖になります。件数よりも、一件一件の品質が大切です。</p>`}
+  };
+  render();
+};
+
+/* --- 発展3: 学習曲線と過学習 --- */
+D.overfit=el=>{
+  const E=30,tr=e=>2.2*Math.exp(-e/6)+.12,va=e=>2.2*Math.exp(-e/6)+.32+Math.max(0,e-10)**1.6*.006;
+  let ep=0,anim=null;
+  el.innerHTML=`<div class="row small" style="gap:14px;margin:0 0 6px"><span style="color:var(--accent-text)">― 学習データでの誤差</span><span style="color:var(--warn)">― 評価用データでの誤差</span></div><div id="cw"></div>
+    <div class="rl" style="margin-top:8px"><span>学習の回数（エポック）</span><b id="ev"></b></div><input type="range" id="er" min="0" max="${E}" value="0">
+    <button class="btn pri" id="pl" style="width:100%">学習を進める</button><div id="st" style="margin-top:10px"></div>`;
+  const cn=canvasIn($('#cw',el),200);
+  const draw=()=>{cn.fit();const {ctx,w,h}=cn,L=28,B=22,px=e=>L+e/E*(w-L-10),py=v=>10+(1-v/2.6)*(h-B-10);ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle=cv('--line');ctx.strokeRect(L,10,w-L-10,h-B-10);ctx.fillStyle=cv('--sub');ctx.font='11px '+FONT;ctx.textAlign='center';ctx.fillText('エポック →',w/2,h-5);
+    ctx.save();ctx.translate(12,h/2);ctx.rotate(-Math.PI/2);ctx.fillText('誤差',0,0);ctx.restore();
+    ctx.setLineDash([4,4]);ctx.strokeStyle=cv('--sub');ctx.beginPath();ctx.moveTo(px(10),10);ctx.lineTo(px(10),h-B);ctx.stroke();ctx.setLineDash([]);ctx.fillText('ここで止める',px(10),22);
+    [[tr,'--accent-text'],[va,'--warn']].forEach(([f,c])=>{ctx.strokeStyle=cv(c);ctx.lineWidth=2;ctx.beginPath();for(let e=0;e<=ep;e+=.25){const x=px(e),y=py(f(e));e?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()});
+    $('#ev',el).textContent=Math.round(ep);$('#er',el).value=Math.round(ep);
+    $('#st',el).innerHTML=ep<4?'<p class="small">学習の始め：まだ出力の形式も安定していません。</p>':ep<=12?'<div class="pt"><b>ちょうど良い</b>どちらの誤差も下がっています。新しい問い合わせにもうまく対応できる状態です。</div>':'<div class="nt"><b>過学習</b>学習データでの誤差は下がり続けていますが、評価用データでの誤差は上がっています。学習データを丸暗記してしまい、新しい問い合わせに弱くなった状態です。</div>';};
+  $('#er',el).oninput=()=>{cancelAnimationFrame(anim);ep=+$('#er',el).value;draw()};
+  $('#pl',el).onclick=()=>{cancelAnimationFrame(anim);const s0=ep>=E?0:ep,t0=performance.now();const f=now=>{ep=Math.min(E,s0+(now-t0)/150);draw();if(ep<E)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)};
+  onLeave(()=>cancelAnimationFrame(anim));redraws.push(draw);draw();
+};
+
+/* =========================================================
    章の内容
    ========================================================= */
 const CHAPTERS=[
@@ -1570,21 +1819,113 @@ const CHAPTERS=[
    <li><b>重要な操作は人が確認</b>：送信・削除・支払い・公開などの前に承認を挟む</li>
    <li><b>記録を残す</b>：何を考え、何を実行したかのログを確認できるようにする</li>
    <li><b>外部の内容を信用しすぎない</b>：Webページやメールの中の指示には従わない設計にする</li></ul>
-   <div class="pt"><b>応用編おつかれさまでした</b>これで、生成AIの仕組みから、検索・RAG・エージェントまでの全体像がつながりました。今後のアップデートでも内容を追加していきます。</div>`},
+   <div class="pt"><b>応用編おつかれさまでした</b>これで、生成AIの仕組みから、検索・RAG・エージェントまでの全体像がつながりました。次の発展編では、マルチモーダルAI、評価と安全性、ファインチューニングを学びます。</div>`},
  ],
  quiz:[
   {q:'ツール利用（Function calling）で、ツールを実際に実行するのは？',o:['LLM自身','LLMの出力を受け取ったプログラム','利用者が毎回手で実行する'],a:1,e:'LLMは「どのツールをどう使うか」を出力するだけで、実行はプログラムが行い、結果をLLMに返します。'},
   {q:'AIエージェントの特徴として正しいものは？',o:['考える・行動する・観察するを繰り返し、目標に向けて作業を進める','1回の質問に1回だけ答える','ツールは一切使わない'],a:0,e:'結果を観察して次の行動を決めるため、途中で失敗してもやり方を変えられます。'},
   {q:'プロンプトインジェクションへの対策として適切なものは？',o:['重要な操作の前に人の確認を挟み、ツールの権限を最小限にする','読み込んだページの指示にはすべて従う','エージェントにすべての権限を与える'],a:0,e:'外部の文章は命令ではなくデータとして扱い、重要な操作は人が確認する設計にします。'},
  ]},
+
+/* ---------- 発展編 ---------- */
+{id:'multimodal',part:'ext',no:1,title:'マルチモーダルAI',short:'マルチモーダル',sub:'画像・音声・文書をまとめて読み取るAIの仕組み',
+ pages:[
+  {h:'画像もトークンにする',body:`
+   <p>文章だけでなく、画像・音声・動画など<b>複数の種類（モーダル）</b>の情報を扱えるAIを<b class="em">マルチモーダルAI</b>と呼びます。</p>
+   <p>画像を読むときは、画像を小さな四角い<b class="em">パッチ</b>に分け、それぞれをベクトルに変換します。こうしてできた「画像トークン」を文章のトークンと同じ列に並べれば、これまで学んだ Attention（応用1）でまとめて処理できます。</p>`,
+   demo:'patch',demoTitle:'模擬体験：画像をパッチに分ける',
+   after:`<p>マスを細かくするほど細部まで読めますが、トークン数が増え、計算量と料金も増えます。大きな画像が自動で縮小されてから読み込まれることが多いのはこのためです。</p>`},
+  {h:'画像について質問する',body:`
+   <p>画像トークンと質問文のトークンが同じ列に並んでいるので、質問の言葉は、答えに関係する<b>画像のパッチに注目</b>できます。「時間帯は？」と聞かれれば、太陽や月、空の明るさのパッチに注目する、というように。</p>`,
+   demo:'vqa',demoTitle:'模擬体験：質問によって注目する場所が変わる',
+   after:`<table class="t"><tr><th>得意なこと</th><th>苦手・注意が必要なこと</th></tr>
+   <tr><td>写っているものの説明、グラフや表の読み取り、手書きメモの文字起こし</td><td>小さな文字や細部、物の数を正確に数える、左右や位置関係の厳密な判断</td></tr></table>
+   <p class="small muted">画像の読み取りでも、もっともらしい誤り（ハルシネーション）は起こります。数値などは元の画像で確認しましょう。</p>`},
+  {h:'音声や文書も同じ考え方',body:`
+   <p>音声も、短い時間ごとに区切ってトークンに変換します。区切りが短いほど細かく聞き取れますが、トークン数は増えます。</p>`,
+   demo:'audio',demoTitle:'模擬体験：音声を時間で区切る',
+   after:`<table class="t"><tr><th>種類</th><th>主な使い方</th></tr>
+   <tr><td>画像</td><td>写真の説明、図やグラフの読み取り、スクリーンショットからの操作説明</td></tr>
+   <tr><td>音声</td><td>会議の文字起こしと要約、音声での対話</td></tr>
+   <tr><td>文書（PDFなど）</td><td>ページを画像としても読み、文章・表・図をまとめて理解する</td></tr>
+   <tr><td>動画</td><td>一定間隔で切り出した画像と音声を組み合わせて読む</td></tr></table>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>画像はパッチ、音声は短い時間に区切って、トークンに変換する</li><li>文章と同じ列に並べ、Attention でまとめて処理する</li><li>細かくするほど詳しく読めるが、トークン数・料金が増える</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'マルチモーダルAIが画像を読むときの方法は？',o:['画像を小さなパッチに分け、トークンとして文章と同じ列に並べる','画像をすべて文字に変換してから読む','画像のファイル名から内容を推測する'],a:0,e:'パッチごとにベクトルに変換し、文章のトークンと一緒に処理します。'},
+  {q:'画像をより細かいパッチに分けると、どうなりますか？',o:['細部まで読めるが、トークン数と計算量が増える','トークン数が減って安くなる','精度は変わらない'],a:0,e:'マスの数が増えるほど情報は細かくなりますが、トークン数も増えます。'},
+  {q:'画像の読み取りで、注意が必要なことは？',o:['小さな文字や物の数など、細部の読み取りを誤ることがある','画像なら必ず正確に読み取れる','画像を読ませると文章は読めなくなる'],a:0,e:'画像でもハルシネーションは起こります。重要な数値などは元の画像で確認しましょう。'},
+ ]},
+{id:'evaluation',part:'ext',no:2,title:'AIの評価と安全性',short:'評価と安全性',sub:'回答の品質の測り方と、安全対策の考え方',
+ pages:[
+  {h:'評価セットで測る',body:`
+   <p>AIの回答には、決まった正解が1つとは限りません。それでも、プロンプトやモデルを変えたときに<b>良くなったのか悪くなったのか</b>を判断するには、測る仕組みが必要です。</p>
+   <p>基本は、よくある質問と期待する答えの組を集めた<b class="em">評価セット</b>を用意し、変更のたびに同じ質問で採点することです。</p>`,
+   demo:'evalset',demoTitle:'模擬体験：新旧のバージョンを採点して比べる',
+   after:`<div class="pt"><b>ポイント</b>評価セットには、よくある質問だけでなく、「資料にない質問」「意地悪な質問」「過去に失敗した質問」も入れておくと、回帰（以前できていたことができなくなること）に気付けます。</div>`},
+  {h:'採点基準とAIによる評価',body:`
+   <p>文章の回答は、○×だけでは測りきれません。そこで、<b>正確さ・出典・簡潔さ・丁寧さ</b>のような観点ごとの採点基準（<b class="em">ルーブリック</b>）を決めて採点します。</p>
+   <p>大量の回答を人がすべて採点するのは大変なので、AIに採点基準を渡して採点させる方法（<b class="em">LLM-as-a-judge</b>）もよく使われます。</p>`,
+   demo:'judge',demoTitle:'模擬体験：3つの回答を採点基準で比べる',
+   after:`<div class="nt"><b>AI評価者の癖</b>AIの評価者は、長い回答や自信のある書き方を高く評価しがちなど、偏りを持つことがあります。採点基準を具体的に書き、一部は人が採点して、AIの採点と合っているか確かめましょう。</div>`},
+  {h:'安全に使うための仕組み',body:`
+   <p>AIを使うサービスでは、モデルそのものの調整（応用2）に加えて、入力と出力をチェックする<b class="em">ガードレール</b>を組み合わせて安全を守ります。</p>`,
+   demo:'guard',demoTitle:'模擬体験：ガードレールの働き',
+   after:`<table class="t"><tr><th>主なリスク</th><th>対策の例</th></tr>
+   <tr><td>有害・危険な内容の出力</td><td>モデルの調整、入力・出力のチェック</td></tr>
+   <tr><td>個人情報・機密情報の漏えい</td><td>入力時のマスキング、権限に応じた検索・表示</td></tr>
+   <tr><td>偏り（バイアス）</td><td>評価セットで偏りを確認、学習データの見直し</td></tr>
+   <tr><td>誤情報（ハルシネーション）</td><td>RAGで根拠を示す、人による確認</td></tr>
+   <tr><td>悪用・攻撃（プロンプトインジェクション等）</td><td>権限の最小化、重要操作の人による承認、記録の監視</td></tr></table>
+   <p>公開前に、わざと攻撃的・意地悪な使い方を試して弱点を探す<b class="em">レッドチーミング</b>も行われます。</p>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>評価セットで変更前後を比べ、項目ごとに回帰がないか確認する</li><li>採点基準を決め、AIの採点は人の採点と照らし合わせる</li><li>安全は、モデルの調整・ガードレール・権限・人の確認を重ねて守る</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'評価セットを使う主な目的は？',o:['変更前後で同じ質問に採点し、良くなったか悪くなったかを確かめる','AIに新しい知識を覚えさせる','回答の速度を上げる'],a:0,e:'同じ質問で比べることで、改善と回帰（以前できたことができなくなること）の両方に気付けます。'},
+  {q:'AIに回答を採点させる（LLM-as-a-judge）ときの注意点は？',o:['長い回答を高く評価するなどの偏りがあるため、一部を人の採点と照らし合わせる','AIの採点は常に正しいので確認は不要','採点基準は曖昧な方がよい'],a:0,e:'AIの評価者にも癖があります。具体的な採点基準と、人による確認を組み合わせます。'},
+  {q:'ガードレールの役割として正しいものは？',o:['AIへの入力と出力をチェックし、危険な内容や情報漏えいを防ぐ','AIの回答を必ず長くする','AIの学習データを増やす'],a:0,e:'入力時の個人情報のマスキングや、権限のない情報の表示停止などを行います。'},
+ ]},
+{id:'finetune',part:'ext',no:3,title:'ファインチューニング入門',short:'ファインチューニング',sub:'自分のデータでモデルを調整する流れと注意点',
+ pages:[
+  {h:'本当にファインチューニングが必要？',body:`
+   <p><b class="em">ファインチューニング</b>は、学習済みのモデルを自分のデータで追加学習させ、特定の作業に合わせて調整することです（応用2）。強力ですが、データの準備や評価に手間がかかるため、<b>まず他の方法で足りないか</b>を確かめるのが基本です。</p>`,
+   demo:'decide',demoTitle:'やってみよう：どの方法を選ぶか',
+   after:`<table class="t"><tr><th>方法</th><th>得意なこと</th></tr>
+   <tr><td>プロンプトの工夫</td><td>手軽に試せる、すぐ変更できる</td></tr>
+   <tr><td>RAG</td><td>知識を足す、最新情報、出典の提示</td></tr>
+   <tr><td>ファインチューニング</td><td>形式・口調・判断基準の安定、大量処理の効率化</td></tr></table>
+   <p class="small muted">これらは組み合わせて使うこともできます。例えば、ファインチューニングで回答の形式を整え、RAGで知識を補う、という使い方です。</p>`},
+  {h:'学習データを準備する',body:`
+   <p>ファインチューニングでは、<b>「入力」と「理想の出力」の組</b>を、数百〜数千件ほど用意するのが一般的です。モデルはこのデータの癖をそのまま身につけるので、<b>件数よりも品質</b>が重要です。</p>`,
+   demo:'dataset',demoTitle:'模擬体験：学習データを点検する',
+   after:`<h3 class="sec" style="margin:0 0 6px">データ準備のチェックリスト</h3>
+   <ul class="dot"><li><b>出力の形式をそろえる</b>：書き方がバラバラだと、出力もバラバラになる</li>
+   <li><b>誤り・重複を除く</b>：誤ったラベルや同じデータの繰り返しは、そのまま癖になる</li>
+   <li><b>個人情報・機密情報を除く</b>：学習した内容が出力に出てしまうおそれがある</li>
+   <li><b>偏りなく集める</b>：よくある例だけでなく、まれな例や難しい例も入れる</li>
+   <li><b>評価用のデータを分けておく</b>：学習に使わないデータで、効果を正しく測る</li></ul>`},
+  {h:'学習の様子と過学習',body:`
+   <p>学習は、データ全体を何周も繰り返して行います（1周を<b>エポック</b>と呼びます）。このとき、学習に使っていない<b>評価用データ</b>での誤差も同時に見ておくことが大切です。</p>
+   <p>学習を進めすぎると、学習データを丸暗記してしまい、新しい入力に弱くなります。これを<b class="em">過学習</b>と呼びます。</p>`,
+   demo:'overfit',demoTitle:'模擬体験：学習曲線を見る',
+   after:`<p>評価用データでの誤差が上がり始めたところで学習を止めることを<b>早期終了</b>と呼びます。</p>
+   <p class="small muted">モデル全体ではなく一部の小さな追加部分だけを学習する <b>LoRA</b> などの手法を使うと、少ない計算資源・費用でファインチューニングできます。</p>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>まずプロンプトの工夫やRAGで足りないかを確かめる</li><li>学習データは件数より品質。形式・誤り・個人情報・偏りを点検する</li><li>評価用データで誤差を見て、過学習の前に止める</li></ul></div>
+   <div class="pt"><b>発展編おつかれさまでした</b>今後のアップデートでも、内容を追加していきます。</div>`},
+ ],
+ quiz:[
+  {q:'社内の最新の規程に基づいて答えさせたいとき、最初に検討すべき方法は？',o:['RAG','ファインチューニング','Temperature を上げる'],a:0,e:'知識を足す目的なら、更新しやすく出典も示せるRAGが向いています。'},
+  {q:'ファインチューニングの学習データについて正しいものは？',o:['件数よりも、形式がそろい誤りのない品質が重要','とにかく件数が多ければ誤りがあってもよい','個人情報が含まれていても問題ない'],a:0,e:'モデルはデータの癖をそのまま身につけます。誤り・重複・個人情報は取り除きます。'},
+  {q:'過学習とはどのような状態ですか？',o:['学習データを丸暗記し、新しい入力への対応が悪くなった状態','学習が足りず、形式が安定しない状態','学習データが多すぎて学習できない状態'],a:0,e:'学習データでの誤差は下がるのに、評価用データでの誤差が上がり始めます。その手前で止めるのが早期終了です。'},
+ ]},
 ];
 const CH_BY_ID={};CHAPTERS.forEach(c=>CH_BY_ID[c.id]=c);
-const chLabel=c=>c.part==='adv'?`応用${c.no}`:`第${c.no}章`;
-const BASIC=CHAPTERS.filter(c=>c.part!=='adv'),ADV=CHAPTERS.filter(c=>c.part==='adv');
+const chLabel=c=>c.part==='adv'?`応用${c.no}`:c.part==='ext'?`発展${c.no}`:`第${c.no}章`;
+const BASIC=CHAPTERS.filter(c=>!c.part),ADV=CHAPTERS.filter(c=>c.part==='adv'),EXT=CHAPTERS.filter(c=>c.part==='ext');
 const SOON=[
-  ['マルチモーダルAI','画像・音声・文書をまとめて読み取るAIの仕組み'],
-  ['AIの評価と安全性','回答の品質の測り方と、安全対策の考え方'],
-  ['ファインチューニング入門','自分のデータでモデルを調整する流れと注意点'],
+  ['AIのコストと速度','トークン料金・応答速度と、用途に合ったモデルの選び方'],
+  ['AIを業務に導入する','小さく試し、評価し、広げていく進め方'],
+  ['ローカルLLM','自分のパソコンで動かすAIの仕組みと注意点'],
 ];
 const GLOSSARY=[
   ['AI（人工知能）','人間が頭を使って行う作業をコンピュータで行う技術の総称。','intro'],
@@ -1628,6 +1969,19 @@ const GLOSSARY=[
   ['ツール利用（Function calling）','AIが道具の使い方を出力し、プログラムが実行する仕組み。','agent'],
   ['AIエージェント','考える・行動する・観察するを繰り返し、目標に向けて作業を進めるAI。','agent'],
   ['プロンプトインジェクション','読み込んだ文章に紛れた指示で、AIに意図しない動作をさせる攻撃。','agent'],
+  ['マルチモーダルAI','文章・画像・音声など複数の種類の情報を扱えるAI。','multimodal'],
+  ['パッチ','画像を読むときに分ける小さな四角いマス。1つが画像トークンになる。','multimodal'],
+  ['評価セット','質問と期待する答えの組を集めた、AIの採点用データ。','evaluation'],
+  ['回帰（デグレード）','変更によって、以前できていたことができなくなること。','evaluation'],
+  ['ルーブリック','正確さ・簡潔さなど、観点ごとに決めた採点基準。','evaluation'],
+  ['LLM-as-a-judge','AIに採点基準を渡して、回答を採点させる方法。','evaluation'],
+  ['ガードレール','AIへの入力と出力をチェックして、危険や情報漏えいを防ぐ仕組み。','evaluation'],
+  ['バイアス（偏り）','学習データなどに由来する、出力の偏り。','evaluation'],
+  ['レッドチーミング','わざと攻撃的な使い方を試して、弱点を探すこと。','evaluation'],
+  ['エポック','学習データ全体を1周学習すること。','finetune'],
+  ['過学習','学習データを丸暗記し、新しい入力に弱くなった状態。','finetune'],
+  ['早期終了','評価用データでの誤差が上がり始めたところで学習を止めること。','finetune'],
+  ['LoRA','モデルの一部の小さな追加部分だけを学習する、効率的なファインチューニング手法。','finetune'],
 ];
 
 /* =========================================================
@@ -1635,31 +1989,36 @@ const GLOSSARY=[
    ========================================================= */
 function viewHome(){
   setTop('生成AI 学習ノート',null);
-  const n=BASIC.filter(c=>S.done[c.id]).length,na=ADV.filter(c=>S.done[c.id]).length;
-  const li=c=>`<button class="li ${S.done[c.id]?'done':''}" data-go="#/ch/${c.id}/0"><span class="num">${c.part==='adv'?'応'+c.no:c.no}</span><span class="tt"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span></span>${S.done[c.id]?`<span class="tag ok">完了 ${S.quiz[c.id]!=null?S.quiz[c.id]+'/'+c.quiz.length:''}</span>`:''}<span class="chev">${ICON.chev}</span></button>`;
+  const n=BASIC.filter(c=>S.done[c.id]).length,na=ADV.filter(c=>S.done[c.id]).length,ne=EXT.filter(c=>S.done[c.id]).length;
+  const li=c=>`<button class="li ${S.done[c.id]?'done':''}" data-go="#/ch/${c.id}/0"><span class="num">${c.part==='adv'?'応'+c.no:c.part==='ext'?'発'+c.no:c.no}</span><span class="tt"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span></span>${S.done[c.id]?`<span class="tag ok">完了 ${S.quiz[c.id]!=null?S.quiz[c.id]+'/'+c.quiz.length:''}</span>`:''}<span class="chev">${ICON.chev}</span></button>`;
   const last=S.last&&CH_BY_ID[S.last.id];
   main.innerHTML=`
-   <section class="card">
+   <div class="hgrid"><section class="card">
      <p class="kicker">GENERATIVE AI · STUDY NOTE</p>
      <h2>生成AIのしくみを、手を動かして理解する</h2>
      <p class="muted">アニメーションと模擬体験で、基礎から一歩ずつ学べます。すべて端末の中で動くので、オフラインでも使えます。</p>
      <div class="pager" style="margin:0 0 6px"><div class="prog"><i style="width:${n/BASIC.length*100}%"></i></div><span>基礎編 ${n} / ${BASIC.length} 章</span></div>
-     <div class="pager" style="margin:0"><div class="prog"><i style="width:${na/ADV.length*100}%"></i></div><span>応用編 ${na} / ${ADV.length} 章</span></div>
+     <div class="pager" style="margin:0 0 6px"><div class="prog"><i style="width:${na/ADV.length*100}%"></i></div><span>応用編 ${na} / ${ADV.length} 章</span></div>
+     <div class="pager" style="margin:0"><div class="prog"><i style="width:${ne/EXT.length*100}%"></i></div><span>発展編 ${ne} / ${EXT.length} 章</span></div>
+
      ${last?`<button class="btn pri" id="resume" style="width:100%;margin-top:12px">続きから：${chLabel(last)} ${esc(last.short)}</button>`:`<button class="btn pri" id="start" style="width:100%;margin-top:12px">第0章から始める</button>`}
    </section>
-   <section class="card" id="ver"></section>
-   <h3 class="sec">基礎編</h3>
-   <div class="list">${BASIC.map(li).join('')}</div>
-   <h3 class="sec">応用編</h3>
+   <section class="card" id="ver"></section></div>
+   <div class="lists">
+   <div><h3 class="sec">基礎編</h3>
+   <div class="list">${BASIC.map(li).join('')}</div></div>
+   <div><h3 class="sec">応用編</h3>
    <div class="list">${ADV.map(li).join('')}</div>
-   <h3 class="sec">今後のアップデートで追加予定</h3>
-   <div class="list">${SOON.map(s=>`<div class="li soon"><span class="tt"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></span><span class="tag">準備中</span></div>`).join('')}</div>
-   <h3 class="sec">その他</h3>
+   <h3 class="sec">発展編</h3>
+   <div class="list">${EXT.map(li).join('')}</div></div>
+   <div><h3 class="sec">今後のアップデートで追加予定</h3>
+   <div class="list">${SOON.map(s=>`<div class="li soon"><span class="tt"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></span><span class="tag">準備中</span></div>`).join('')}</div></div>
+   <div><h3 class="sec">その他</h3>
    <div class="list">
      <button class="li" data-go="#/glossary"><span class="tt"><b>用語集</b><span>出てきた言葉をまとめて確認</span></span><span class="chev">${ICON.chev}</span></button>
      <button class="li" data-go="#/log"><span class="tt"><b>更新履歴</b><span>これまでのアップデート内容</span></span><span class="chev">${ICON.chev}</span></button>
-     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・学習記録</span></span><span class="chev">${ICON.chev}</span></button>
-   </div>`;
+     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・学習記録・進捗の引き継ぎ</span></span><span class="chev">${ICON.chev}</span></button>
+   </div></div></div>`;
   $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
   if(last) $('#resume').onclick=()=>go(`#/ch/${last.id}/${S.last.p}`);
   else $('#start').onclick=()=>go('#/ch/intro/0');
@@ -1670,13 +2029,16 @@ function viewChapter(ch,pg){
   setTop(`${chLabel(ch)} ${ch.short}`,'#/');
   if(pg==='quiz') return viewQuiz(ch);
   const i=Math.max(0,Math.min(ch.pages.length-1,parseInt(pg,10)||0));
-  S.last={id:ch.id,p:i}; save();
+  S.last={id:ch.id,p:i}; touch();
   const page=ch.pages[i],total=ch.pages.length+1;
   main.innerHTML=`
    <div class="pager"><div class="prog"><i style="width:${(i+1)/total*100}%"></i></div><span>${i+1} / ${total}</span></div>
-   <article class="card"><p class="kicker">${chLabel(ch)}　${esc(ch.title)}</p><h2>${page.h}</h2>${page.body}</article>
-   ${page.demo?`<section class="demo"><p class="dh">${page.demoTitle||'やってみよう'}</p><div id="demo"></div></section>`:''}
-   ${page.after?`<article class="card">${page.after}</article>`:''}
+   <div class="pgrid ${page.demo?'':'nodemo'}">
+   <article class="card pa"><p class="kicker">${chLabel(ch)}　${esc(ch.title)}</p><h2>${page.h}</h2>${page.body}</article>
+   ${page.demo?`<section class="demo pd"><p class="dh">${page.demoTitle||'やってみよう'}</p><div id="demo"></div></section>`:''}
+   ${page.after?`<article class="card pf">${page.after}</article>`:''}
+   </div>
+   <p class="muted small kbd" style="text-align:right;margin:0 0 6px">← → キーでもページを移動できます</p>
    <nav class="pnav"><button class="btn" id="prev">${i===0?'目次へ':'前へ'}</button><button class="btn pri" id="next">${i===ch.pages.length-1?'確認クイズへ':'次へ'}</button></nav>`;
   $('#prev').onclick=()=>i===0?go('#/'):goReplace(`#/ch/${ch.id}/${i-1}`);
   $('#next').onclick=()=>goReplace(`#/ch/${ch.id}/${i===ch.pages.length-1?'quiz':i+1}`);
@@ -1684,14 +2046,14 @@ function viewChapter(ch,pg){
 }
 
 function viewQuiz(ch){
-  S.last={id:ch.id,p:'quiz'}; save();
+  S.last={id:ch.id,p:'quiz'}; touch();
   const total=ch.pages.length+1, Q=ch.quiz, ans=new Array(Q.length).fill(null);
   const next=CHAPTERS[CHAPTERS.indexOf(ch)+1];
   main.innerHTML=`
    <div class="pager"><div class="prog"><i style="width:100%"></i></div><span>${total} / ${total}</span></div>
    <article class="card"><p class="kicker">${chLabel(ch)}　確認クイズ</p><h2>理解度をチェック</h2><p class="muted">選択肢をタップすると、すぐに解説が表示されます。</p></article>
-   ${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}
-   <div id="res"></div>
+   <div class="qgrid">${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}</div>
+   <div id="res" class="wide-narrow"></div>
    <nav class="pnav"><button class="btn" id="prev">前へ</button><button class="btn" id="home">目次へ</button></nav>`;
   $$('[data-q]',main).forEach(card=>{
     const k=+card.dataset.q,q=Q[k];
@@ -1704,7 +2066,7 @@ function viewQuiz(ch){
   });
   function finish(){
     const sc=ans.filter((a,k)=>a===Q[k].a).length;
-    S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); save();
+    S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); touch(); renderSide(['ch',ch.id]);
     $('#res').innerHTML=`<article class="card"><p class="kicker">結果</p><h2>${Q.length}問中 ${sc}問 正解</h2><p class="muted">${sc===Q.length?'すべて正解です。この章の内容をしっかり理解できています。':'解説を読み返して、気になるページをもう一度見てみましょう。'}この章を「完了」として記録しました。</p>
       ${next?`<button class="btn pri" id="nxch" style="width:100%">次の章へ：${chLabel(next)} ${esc(next.short)}</button>`:'<p>これで全章完了です。今後のアップデートで追加される章もお楽しみに。</p>'}</article>`;
     if(next) $('#nxch').onclick=()=>goReplace(`#/ch/${next.id}/0`);
@@ -1716,32 +2078,93 @@ function viewQuiz(ch){
 
 function viewSettings(){
   setTop('設定','#/');
-  main.innerHTML=`
+  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto">
    <h3 class="sec" style="margin-top:4px">テーマ</h3>
    <section class="card"><div class="seg" id="th">${[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']].map(([k,l])=>`<button data-k="${k}" class="${S.theme===k?'on':''}">${l}</button>`).join('')}</div></section>
    <h3 class="sec">バージョン</h3>
    <section class="card" id="ver"></section>
    <section class="card"><p class="small muted" style="margin:0 0 10px">更新がうまく反映されない場合は、保存されているキャッシュを消してから読み込み直せます（学習記録は消えません）。</p><button class="btn" id="hard" style="width:100%">キャッシュを消して再読み込み</button></section>
+   <h3 class="sec">進捗の引き継ぎ（ほかの端末と共有）</h3>
+   <section class="card">
+     <p class="small muted" style="margin:0 0 10px">学習の進み具合を書き出し、別の端末（iPhone・iPad・PC）で読み込めます。読み込むと、両方の端末の「完了した章」と「クイズの最高点」を合わせた状態になります（今の記録は消えません）。</p>
+     <p class="small" style="margin:0 0 6px;font-weight:600">方法1：引き継ぎコード（おすすめ）</p>
+     <p class="small muted" style="margin:0 0 8px">コードをコピーして、メモ・メール・AirDrop などで別の端末に送り、貼り付けて読み込みます。</p>
+     <div class="row fill" style="margin-bottom:8px"><button class="btn pri" id="cpy">コードをコピー</button></div>
+     <textarea class="inp" id="code" rows="3" placeholder="ここに引き継ぎコード（または JSON）を貼り付け" style="font-size:14px"></textarea>
+     <div class="row fill" style="margin:8px 0 16px"><button class="btn" id="imc">貼り付けたコードを読み込む</button></div>
+     <p class="small" style="margin:0 0 6px;font-weight:600">方法2：JSON ファイル</p>
+     <p class="small muted" style="margin:0 0 8px">ファイルとして保存し、iCloud Drive などを経由して読み込みます。</p>
+     <div class="row fill"><button class="btn" id="exf">ファイルに書き出す</button><button class="btn" id="imf">ファイルを読み込む</button></div>
+     <input type="file" id="fin" accept=".json,application/json,text/plain" hidden>
+     <p class="stat" id="xst" style="margin-bottom:0"></p>
+   </section>
    <h3 class="sec">学習記録</h3>
-   <section class="card"><p class="small muted" style="margin:0 0 10px">章の完了状態・クイズの結果・続きの位置を消去します。</p><button class="btn" id="reset" style="width:100%;color:var(--bad)">学習記録をリセット</button></section>`;
+   <section class="card"><p class="small muted" style="margin:0 0 10px">章の完了状態・クイズの結果・続きの位置を消去します。</p><button class="btn" id="reset" style="width:100%;color:var(--bad)">学習記録をリセット</button></section></div>`;
+  bindTransfer();
   $$('#th button').forEach(b=>b.onclick=()=>{S.theme=b.dataset.k;save();applyTheme();$$('#th button').forEach(x=>x.classList.toggle('on',x===b))});
-  $('#reset').onclick=()=>{if(confirm('学習記録をすべて消去しますか？')){S.done={};S.quiz={};S.last=null;save();toast('学習記録をリセットしました')}};
+  $('#reset').onclick=()=>{if(confirm('学習記録をすべて消去しますか？')){S.done={};S.quiz={};S.last=null;touch();renderSide(['settings']);toast('学習記録をリセットしました')}};
   $('#hard').onclick=hardReload;
   renderVer();
 }
 
 function viewLog(){
   setTop('更新履歴','#/');
-  main.innerHTML=CHANGELOG.map(c=>`<article class="card log"><div class="vrow"><h4>v${c.v}${c.v===APP_VERSION?' <span class="tag ok" style="vertical-align:2px">使用中</span>':''}</h4><span class="d">${c.d}</span></div>
+  main.innerHTML='<div class="wide-narrow" style="margin:0 auto">'+CHANGELOG.map(c=>`<article class="card log"><div class="vrow"><h4>v${c.v}${c.v===APP_VERSION?' <span class="tag ok" style="vertical-align:2px">使用中</span>':''}</h4><span class="d">${c.d}</span></div>
     <ul class="dot" style="margin:8px 0 0">${c.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')+
-    (U.newer?`<p class="muted small">新しい版 v${esc(U.newer)} が公開されています。ホームの「更新」から最新版にすると、ここに内容が表示されます。</p>`:'');
+    (U.newer?`<p class="muted small">新しい版 v${esc(U.newer)} が公開されています。ホームの「更新」から最新版にすると、ここに内容が表示されます。</p>`:'')+'</div>';
 }
 
 function viewGlossary(){
   setTop('用語集','#/');
-  main.innerHTML=`<div class="list">${GLOSSARY.map(([t,d,c])=>{const ch=CH_BY_ID[c];return `<button class="li" data-go="#/ch/${c}/0"><span class="tt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="tag">${chLabel(ch)}</span></button>`}).join('')}</div>
-   <p class="muted small">タップすると、その言葉が出てくる章を開きます。</p>`;
+  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto"><div class="list">${GLOSSARY.map(([t,d,c])=>{const ch=CH_BY_ID[c];return `<button class="li" data-go="#/ch/${c}/0"><span class="tt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="tag">${chLabel(ch)}</span></button>`}).join('')}</div>
+   <p class="muted small">タップすると、その言葉が出てくる章を開きます。</p></div>`;
   $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
+}
+
+/* =========================================================
+   進捗の引き継ぎ（書き出し・読み込み）
+   ========================================================= */
+const CODE_PREFIX='AIGAKU1:';
+function exportObj(){return{app:'aigaku',format:1,appVersion:APP_VERSION,exportedAt:new Date().toISOString(),
+  progress:{done:Object.keys(S.done).filter(k=>S.done[k]),quiz:S.quiz,last:S.last,updated:S.updated||0}}}
+const b64e=str=>btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)));
+function makeCode(){const o=exportObj().progress;return CODE_PREFIX+b64e(JSON.stringify({d:o.done,q:o.quiz,l:o.last,u:o.updated}))}
+function parseImport(text){
+  text=String(text||'').trim();
+  if(text.startsWith(CODE_PREFIX)){const o=JSON.parse(b64d(text.slice(CODE_PREFIX.length).replace(/\s+/g,'')));return{done:o.d||[],quiz:o.q||{},last:o.l||null,updated:o.u||0}}
+  const o=JSON.parse(text);
+  if(!o||o.app!=='aigaku'||!o.progress) throw new Error('format');
+  return o.progress;
+}
+function mergeProgress(pr){ // 2つの端末の記録を合わせる（消えない方向に統合）
+  let added=0;
+  (Array.isArray(pr.done)?pr.done:[]).forEach(id=>{if(typeof id==='string'&&!S.done[id]){S.done[id]=true;added++}});
+  Object.entries(pr.quiz||{}).forEach(([id,v])=>{v=+v;if(Number.isFinite(v)&&v>(S.quiz[id]||0))S.quiz[id]=v});
+  if(pr.last&&CH_BY_ID[pr.last.id]&&(+pr.updated||0)>(S.updated||0)){S.last=pr.last;S.updated=+pr.updated}
+  save(); return added;
+}
+function afterImport(added){
+  const n=CHAPTERS.filter(c=>S.done[c.id]).length;
+  const msg=`読み込みました（新しく完了：${added}章／合計 ${n} / ${CHAPTERS.length} 章 完了）`;
+  const st=$('#xst'); if(st) st.textContent=msg; toast(msg); renderSide(['settings']);
+}
+function bindTransfer(){
+  const st=$('#xst');
+  $('#cpy').onclick=async()=>{const c=makeCode();$('#code').value=c;
+    try{await navigator.clipboard.writeText(c);st.textContent='コードをコピーしました。別の端末の「設定」で貼り付けてください。'}
+    catch(e){$('#code').select();st.textContent='下の欄にコードを表示しました。長押しでコピーしてください。'}};
+  $('#imc').onclick=()=>{try{afterImport(mergeProgress(parseImport($('#code').value)))}catch(e){st.textContent='読み込めませんでした。コードが途中で切れていないか確認してください。'}};
+  $('#exf').onclick=async()=>{
+    const d=new Date(),ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+    const name=`aigaku-progress-${ymd}.json`,blob=new Blob([JSON.stringify(exportObj(),null,2)],{type:'application/json'});
+    try{const f=new File([blob],name,{type:'application/json'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){await navigator.share({files:[f],title:name});st.textContent='書き出しました。';return}}catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);st.textContent=`「${name}」を書き出しました。`};
+  $('#imf').onclick=()=>$('#fin').click();
+  $('#fin').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{afterImport(mergeProgress(parseImport(await f.text())))}catch(err){st.textContent='このファイルは読み込めませんでした（生成AI 学習ノートで書き出した JSON ファイルを選んでください）。'}};
 }
 
 /* =========================================================
