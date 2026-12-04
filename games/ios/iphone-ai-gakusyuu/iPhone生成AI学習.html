@@ -257,8 +257,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.3.5';
+const APP_VERSION='0.3.6';
 const CHANGELOG=[
+  {v:'0.3.6',d:'2026-12-04',items:[
+    '手順を順に見るアニメーションは、開いた時に自動で進まず、「自動再生」を押した時だけ再生するように変更'
+  ]},
   {v:'0.3.5',d:'2026-12-04',items:[
     '手順を順に見るアニメーションで、最後の手順のボタンを「最初から」に変更し、自動再生は最後の手順で止まるように変更',
     '第6章「全体の流れ」は繰り返しの流れのため、最後の手順で「3に戻る」を押すと、伸びた文章で実際に③〜⑥を繰り返し、「。」が出たら完成するように改善'
@@ -924,7 +927,7 @@ D.pipe=el=>{
   ];
   const last=ST.length-1;
   el.innerHTML=`<ol class="steps">${ST.map(s=>`<li>${s[0]}</li>`).join('')}</ol><div class="panel" id="pn"></div>
-    <div class="row fill" style="margin-top:10px"><button class="btn pri" id="pp">一時停止</button><button class="btn" id="nx">次へ</button></div>`;
+    <div class="row fill" style="margin-top:10px"><button class="btn pri" id="pp">自動再生</button><button class="btn" id="nx">次へ</button></div>`;
   const show=()=>{$$('.steps li',el).forEach((li,j)=>li.classList.toggle('on',j===k));$('#pn',el).innerHTML=ST[k][1]();
     $('#nx',el).textContent=k<last?'次へ':done()?'最初から':`${BACK+1}に戻る`};
   /* 次へ進む。⑥の後は、完成なら最初から、まだなら選んだトークンをつなげて③へ */
@@ -940,7 +943,7 @@ D.pipe=el=>{
   $('#nx',el).onclick=()=>{stop();advance();show()};
   $$('.steps li',el).forEach((li,j)=>li.onclick=()=>{stop();k=j;show()});
   onLeave(()=>clearInterval(timer));
-  reset();show();play();
+  reset();show(); /* 自動再生はボタンを押した時だけ */
 };
 
 /* --- 第6章: ハルシネーション --- */
@@ -972,7 +975,7 @@ D.hallu=el=>{
 function stepper(el,ST,ms=2800){
   let k=0,timer=null;
   el.innerHTML=`<ol class="steps">${ST.map(s=>`<li>${s[0]}</li>`).join('')}</ol><div class="panel" id="pn"></div>
-    <div class="row fill" style="margin-top:10px"><button class="btn pri" id="pp">一時停止</button><button class="btn" id="nx">次へ</button></div>`;
+    <div class="row fill" style="margin-top:10px"><button class="btn pri" id="pp">自動再生</button><button class="btn" id="nx">次へ</button></div>`;
   const last=ST.length-1;
   const show=()=>{$$('.steps li',el).forEach((li,j)=>li.classList.toggle('on',j===k));$('#pn',el).innerHTML=ST[k][1]();$('#nx',el).textContent=k===last?'最初から':'次へ'};
   const stop=()=>{clearInterval(timer);timer=null;$('#pp',el).textContent='自動再生'};
@@ -982,7 +985,7 @@ function stepper(el,ST,ms=2800){
   $('#nx',el).onclick=()=>{stop();k=k===last?0:k+1;show()};
   $$('.steps li',el).forEach((li,j)=>li.onclick=()=>{stop();k=j;show()});
   onLeave(()=>clearInterval(timer));
-  show();play();
+  show(); /* 自動再生はボタンを押した時だけ */
 }
 function segUI(labels,id='sg'){return `<div class="seg" id="${id}">${labels.map((l,i)=>`<button data-i="${i}">${l}</button>`).join('')}</div>`}
 function segBind(el,id,fn){const bs=$$('#'+id+' button',el);const set=i=>{bs.forEach((b,j)=>b.classList.toggle('on',j===i));fn(i)};bs.forEach(b=>b.onclick=()=>set(+b.dataset.i));set(0)}
