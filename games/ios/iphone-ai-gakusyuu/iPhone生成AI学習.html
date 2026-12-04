@@ -182,6 +182,48 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 .toast.on{opacity:1;transform:translateX(-50%)}
 .log h4{margin:0;font-size:16px}
 .log .d{font-size:12px;color:var(--sub)}
+/* サイドバー（PC・iPad横向き） */
+.side{display:none}
+.side .sh{font-size:12px;font-weight:600;color:var(--sub);letter-spacing:.06em;margin:16px 8px 4px}
+.side .sh:first-child{margin-top:0}
+.sl{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:6px 8px;border-radius:8px;font-size:14px;line-height:1.4;color:var(--ink)}
+.sl .sn{flex:none;width:26px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-text);font-size:11px;font-weight:700}
+.sl.done .sn{background:var(--accent);color:var(--accent-ink)}
+.sl .st{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl.on{background:var(--accent-soft);color:var(--accent-text);font-weight:600}
+.pgrid,.qgrid,.hgrid,.lists{display:block}
+.kbd{display:none}
+@media (hover:hover){
+  .btn:hover,.opt:hover:not(:disabled),button.li:hover,button.pb:hover,.sl:hover{background:var(--surface2)}
+  .btn.pri:hover{background:var(--accent);filter:brightness(1.08)}
+  .ibtn:hover{background:var(--surface2)}
+  .kbd{display:block}
+}
+/* iPad・PC */
+@media (min-width:768px){
+  body{font-size:17px}
+  main{max-width:860px;padding:24px 32px 64px}
+  .card,.demo{padding:20px 22px}
+  h2{font-size:23px}
+  .hgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;margin-bottom:14px}
+  .hgrid>.card{margin:0}
+  .hgrid .vrow{flex-direction:column;gap:2px}
+  .hgrid .vst{text-align:left;padding:0}
+  .lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+  .qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+  .qgrid>.card{margin-bottom:14px}
+  .pnav{max-width:520px;margin-left:auto}
+}
+@media (min-width:1024px){
+  .top .in{max-width:none;padding:0 20px}
+  .shell{display:grid;grid-template-columns:272px minmax(0,1fr)}
+  .side{display:block;position:sticky;top:calc(51px + env(safe-area-inset-top));height:calc(100vh - 51px - env(safe-area-inset-top));overflow-y:auto;border-right:1px solid var(--line);padding:18px 12px 40px}
+  main{max-width:1240px;width:100%;padding:28px 36px 72px}
+  .pgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"a d" "f d";grid-template-rows:auto 1fr;gap:0 20px;align-items:start}
+  .pgrid.nodemo{grid-template-columns:minmax(0,820px);grid-template-areas:"a" "f"}
+  .pgrid>.pa{grid-area:a}.pgrid>.pd{grid-area:d}.pgrid>.pf{grid-area:f}
+  .wide-narrow{max-width:860px}
+}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -191,7 +233,7 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
   <h1 id="ttl">生成AI 学習ノート</h1>
   <button class="ibtn" id="gear" aria-label="設定"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
-<main id="main"></main>
+<div class="shell"><nav class="side" id="side" aria-label="目次"></nav><main id="main"></main></div>
 <div class="toast" id="toast"></div>
 <script>
 'use strict';
@@ -202,7 +244,9 @@ const CHANGELOG=[
     '発展編 発展1〜3を追加（マルチモーダルAI／AIの評価と安全性／ファインチューニング入門）',
     '各章に模擬体験（デモ）と確認クイズを追加',
     '用語集に発展編の用語を追加',
-    'ホームに発展編の進み具合を表示、今後の予定を更新'
+    'ホームに発展編の進み具合を表示、今後の予定を更新',
+    'iPad・PC 向けのレイアウト（目次のサイドバー、説明とデモの横並び表示、← → キーでのページ移動）',
+    '進捗の引き継ぎ（引き継ぎコード・JSON ファイルの書き出しと読み込み）'
   ]},
   {v:'0.2.0',d:'2026-12-04',items:[
     '応用編 応用1〜7を追加（Attention／AIの育て方／プロンプト／ベクトル検索／RAGとお作法／画像生成／AIエージェント）',
@@ -224,6 +268,7 @@ const KEY='aigaku.v1';
 const S=Object.assign({theme:'auto',done:{},quiz:{},last:null,seenVer:null},loadS());
 function loadS(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function touch(){S.updated=Date.now();save()} // 学習の進捗が変わった時刻（引き継ぎ時の比較用）
 
 /* ===== 小道具 ===== */
 const $=(s,r=document)=>r.querySelector(s);
@@ -266,12 +311,28 @@ function route(){
   teardowns.forEach(f=>{try{f()}catch(e){}}); teardowns=[]; redraws=[];
   const p=location.hash.replace(/^#\/?/,'').split('/');
   window.scrollTo(0,0);
-  if(p[0]==='ch'&&CH_BY_ID[p[1]]) return viewChapter(CH_BY_ID[p[1]],p[2]);
-  if(p[0]==='settings') return viewSettings();
-  if(p[0]==='log') return viewLog();
-  if(p[0]==='glossary') return viewGlossary();
-  viewHome();
+  if(p[0]==='ch'&&CH_BY_ID[p[1]]) viewChapter(CH_BY_ID[p[1]],p[2]);
+  else if(p[0]==='settings') viewSettings();
+  else if(p[0]==='log') viewLog();
+  else if(p[0]==='glossary') viewGlossary();
+  else viewHome();
+  renderSide(p);
 }
+/* PC・iPad 用のサイドバー目次 */
+function renderSide(p){
+  const side=$('#side'); if(!side) return;
+  const cur=p[0]==='ch'?p[1]:'#'+(p[0]||'');
+  const it=c=>`<button class="sl ${S.done[c.id]?'done':''} ${cur===c.id?'on':''}" data-go="#/ch/${c.id}/0"><span class="sn">${c.part==='adv'?'応'+c.no:c.part==='ext'?'発'+c.no:c.no}</span><span class="st">${esc(c.short)}</span></button>`;
+  const ln=(h,t)=>`<button class="sl ${cur==='#'+h?'on':''}" data-go="#/${h}"><span class="st">${t}</span></button>`;
+  side.innerHTML=`${ln('','ホーム')}<p class="sh">基礎編</p>${BASIC.map(it).join('')}<p class="sh">応用編</p>${ADV.map(it).join('')}<p class="sh">発展編</p>${EXT.map(it).join('')}<p class="sh">その他</p>${ln('glossary','用語集')}${ln('log','更新履歴')}${ln('settings','設定')}`;
+  $$('[data-go]',side).forEach(b=>b.onclick=()=>go(b.dataset.go));
+}
+/* PC: 左右の矢印キーでページ移動 */
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||/INPUT|TEXTAREA|SELECT/.test((e.target.tagName||'')))return;
+  const b=e.key==='ArrowRight'?$('#next'):e.key==='ArrowLeft'?$('#prev'):null;
+  if(b){e.preventDefault();b.click()}
+});
 window.addEventListener('hashchange',route);
 let rzT; window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>redraws.forEach(f=>{try{f()}catch(e){}}),120)});
 
@@ -753,7 +814,7 @@ function mapDemo(el,mode){
     });
     if(qi>=0){const q=QUERIES[qi],x=p.x(q.x),y=p.y(q.y);
       ctx.fillStyle=cv('--warn');ctx.beginPath();ctx.moveTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.lineTo(x-7,y);ctx.closePath();ctx.fill();
-      ctx.font='600 12px '+FONT;ctx.fillStyle=cv('--warn');ctx.fillText('「'+q.q+'」',x,y+21)}
+      ctx.font='600 12px '+FONT;const lb='「'+q.q+'」',tw=ctx.measureText(lb).width;ctx.fillStyle=cv('--surface');ctx.globalAlpha=.9;ctx.fillRect(x-tw/2-4,y+9,tw+8,17);ctx.globalAlpha=1;ctx.fillStyle=cv('--warn');ctx.fillText(lb,x,y+21)}
     if(mode==='word'){info.innerHTML=sel?`<b>「${sel.t}」に近い言葉</b>${near.map(n=>`<div class="rl"><span>${n.w.t}</span><b>近さ ${simOf(n.d).toFixed(2)}</b></div>`).join('')}`:''}
     else{const q=QUERIES[qi],kw=WORDS.filter(w=>q.q.includes(w.t));
       info.innerHTML=`<table class="t"><tr><th>文字の一致で探す</th><th>意味の近さで探す</th></tr><tr><td>${kw.length?kw.map(w=>w.t).join('、'):'一致なし'}</td><td>${near.map(n=>`${n.w.t}（${simOf(n.d).toFixed(2)}）`).join('<br>')}</td></tr></table>`+
@@ -1932,7 +1993,7 @@ function viewHome(){
   const li=c=>`<button class="li ${S.done[c.id]?'done':''}" data-go="#/ch/${c.id}/0"><span class="num">${c.part==='adv'?'応'+c.no:c.part==='ext'?'発'+c.no:c.no}</span><span class="tt"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span></span>${S.done[c.id]?`<span class="tag ok">完了 ${S.quiz[c.id]!=null?S.quiz[c.id]+'/'+c.quiz.length:''}</span>`:''}<span class="chev">${ICON.chev}</span></button>`;
   const last=S.last&&CH_BY_ID[S.last.id];
   main.innerHTML=`
-   <section class="card">
+   <div class="hgrid"><section class="card">
      <p class="kicker">GENERATIVE AI · STUDY NOTE</p>
      <h2>生成AIのしくみを、手を動かして理解する</h2>
      <p class="muted">アニメーションと模擬体験で、基礎から一歩ずつ学べます。すべて端末の中で動くので、オフラインでも使えます。</p>
@@ -1942,21 +2003,22 @@ function viewHome(){
 
      ${last?`<button class="btn pri" id="resume" style="width:100%;margin-top:12px">続きから：${chLabel(last)} ${esc(last.short)}</button>`:`<button class="btn pri" id="start" style="width:100%;margin-top:12px">第0章から始める</button>`}
    </section>
-   <section class="card" id="ver"></section>
-   <h3 class="sec">基礎編</h3>
-   <div class="list">${BASIC.map(li).join('')}</div>
-   <h3 class="sec">応用編</h3>
+   <section class="card" id="ver"></section></div>
+   <div class="lists">
+   <div><h3 class="sec">基礎編</h3>
+   <div class="list">${BASIC.map(li).join('')}</div></div>
+   <div><h3 class="sec">応用編</h3>
    <div class="list">${ADV.map(li).join('')}</div>
    <h3 class="sec">発展編</h3>
-   <div class="list">${EXT.map(li).join('')}</div>
-   <h3 class="sec">今後のアップデートで追加予定</h3>
-   <div class="list">${SOON.map(s=>`<div class="li soon"><span class="tt"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></span><span class="tag">準備中</span></div>`).join('')}</div>
-   <h3 class="sec">その他</h3>
+   <div class="list">${EXT.map(li).join('')}</div></div>
+   <div><h3 class="sec">今後のアップデートで追加予定</h3>
+   <div class="list">${SOON.map(s=>`<div class="li soon"><span class="tt"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></span><span class="tag">準備中</span></div>`).join('')}</div></div>
+   <div><h3 class="sec">その他</h3>
    <div class="list">
      <button class="li" data-go="#/glossary"><span class="tt"><b>用語集</b><span>出てきた言葉をまとめて確認</span></span><span class="chev">${ICON.chev}</span></button>
      <button class="li" data-go="#/log"><span class="tt"><b>更新履歴</b><span>これまでのアップデート内容</span></span><span class="chev">${ICON.chev}</span></button>
-     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・学習記録</span></span><span class="chev">${ICON.chev}</span></button>
-   </div>`;
+     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・学習記録・進捗の引き継ぎ</span></span><span class="chev">${ICON.chev}</span></button>
+   </div></div></div>`;
   $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
   if(last) $('#resume').onclick=()=>go(`#/ch/${last.id}/${S.last.p}`);
   else $('#start').onclick=()=>go('#/ch/intro/0');
@@ -1967,13 +2029,16 @@ function viewChapter(ch,pg){
   setTop(`${chLabel(ch)} ${ch.short}`,'#/');
   if(pg==='quiz') return viewQuiz(ch);
   const i=Math.max(0,Math.min(ch.pages.length-1,parseInt(pg,10)||0));
-  S.last={id:ch.id,p:i}; save();
+  S.last={id:ch.id,p:i}; touch();
   const page=ch.pages[i],total=ch.pages.length+1;
   main.innerHTML=`
    <div class="pager"><div class="prog"><i style="width:${(i+1)/total*100}%"></i></div><span>${i+1} / ${total}</span></div>
-   <article class="card"><p class="kicker">${chLabel(ch)}　${esc(ch.title)}</p><h2>${page.h}</h2>${page.body}</article>
-   ${page.demo?`<section class="demo"><p class="dh">${page.demoTitle||'やってみよう'}</p><div id="demo"></div></section>`:''}
-   ${page.after?`<article class="card">${page.after}</article>`:''}
+   <div class="pgrid ${page.demo?'':'nodemo'}">
+   <article class="card pa"><p class="kicker">${chLabel(ch)}　${esc(ch.title)}</p><h2>${page.h}</h2>${page.body}</article>
+   ${page.demo?`<section class="demo pd"><p class="dh">${page.demoTitle||'やってみよう'}</p><div id="demo"></div></section>`:''}
+   ${page.after?`<article class="card pf">${page.after}</article>`:''}
+   </div>
+   <p class="muted small kbd" style="text-align:right;margin:0 0 6px">← → キーでもページを移動できます</p>
    <nav class="pnav"><button class="btn" id="prev">${i===0?'目次へ':'前へ'}</button><button class="btn pri" id="next">${i===ch.pages.length-1?'確認クイズへ':'次へ'}</button></nav>`;
   $('#prev').onclick=()=>i===0?go('#/'):goReplace(`#/ch/${ch.id}/${i-1}`);
   $('#next').onclick=()=>goReplace(`#/ch/${ch.id}/${i===ch.pages.length-1?'quiz':i+1}`);
@@ -1981,14 +2046,14 @@ function viewChapter(ch,pg){
 }
 
 function viewQuiz(ch){
-  S.last={id:ch.id,p:'quiz'}; save();
+  S.last={id:ch.id,p:'quiz'}; touch();
   const total=ch.pages.length+1, Q=ch.quiz, ans=new Array(Q.length).fill(null);
   const next=CHAPTERS[CHAPTERS.indexOf(ch)+1];
   main.innerHTML=`
    <div class="pager"><div class="prog"><i style="width:100%"></i></div><span>${total} / ${total}</span></div>
    <article class="card"><p class="kicker">${chLabel(ch)}　確認クイズ</p><h2>理解度をチェック</h2><p class="muted">選択肢をタップすると、すぐに解説が表示されます。</p></article>
-   ${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}
-   <div id="res"></div>
+   <div class="qgrid">${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}</div>
+   <div id="res" class="wide-narrow"></div>
    <nav class="pnav"><button class="btn" id="prev">前へ</button><button class="btn" id="home">目次へ</button></nav>`;
   $$('[data-q]',main).forEach(card=>{
     const k=+card.dataset.q,q=Q[k];
@@ -2001,7 +2066,7 @@ function viewQuiz(ch){
   });
   function finish(){
     const sc=ans.filter((a,k)=>a===Q[k].a).length;
-    S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); save();
+    S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); touch(); renderSide(['ch',ch.id]);
     $('#res').innerHTML=`<article class="card"><p class="kicker">結果</p><h2>${Q.length}問中 ${sc}問 正解</h2><p class="muted">${sc===Q.length?'すべて正解です。この章の内容をしっかり理解できています。':'解説を読み返して、気になるページをもう一度見てみましょう。'}この章を「完了」として記録しました。</p>
       ${next?`<button class="btn pri" id="nxch" style="width:100%">次の章へ：${chLabel(next)} ${esc(next.short)}</button>`:'<p>これで全章完了です。今後のアップデートで追加される章もお楽しみに。</p>'}</article>`;
     if(next) $('#nxch').onclick=()=>goReplace(`#/ch/${next.id}/0`);
@@ -2013,32 +2078,93 @@ function viewQuiz(ch){
 
 function viewSettings(){
   setTop('設定','#/');
-  main.innerHTML=`
+  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto">
    <h3 class="sec" style="margin-top:4px">テーマ</h3>
    <section class="card"><div class="seg" id="th">${[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']].map(([k,l])=>`<button data-k="${k}" class="${S.theme===k?'on':''}">${l}</button>`).join('')}</div></section>
    <h3 class="sec">バージョン</h3>
    <section class="card" id="ver"></section>
    <section class="card"><p class="small muted" style="margin:0 0 10px">更新がうまく反映されない場合は、保存されているキャッシュを消してから読み込み直せます（学習記録は消えません）。</p><button class="btn" id="hard" style="width:100%">キャッシュを消して再読み込み</button></section>
+   <h3 class="sec">進捗の引き継ぎ（ほかの端末と共有）</h3>
+   <section class="card">
+     <p class="small muted" style="margin:0 0 10px">学習の進み具合を書き出し、別の端末（iPhone・iPad・PC）で読み込めます。読み込むと、両方の端末の「完了した章」と「クイズの最高点」を合わせた状態になります（今の記録は消えません）。</p>
+     <p class="small" style="margin:0 0 6px;font-weight:600">方法1：引き継ぎコード（おすすめ）</p>
+     <p class="small muted" style="margin:0 0 8px">コードをコピーして、メモ・メール・AirDrop などで別の端末に送り、貼り付けて読み込みます。</p>
+     <div class="row fill" style="margin-bottom:8px"><button class="btn pri" id="cpy">コードをコピー</button></div>
+     <textarea class="inp" id="code" rows="3" placeholder="ここに引き継ぎコード（または JSON）を貼り付け" style="font-size:14px"></textarea>
+     <div class="row fill" style="margin:8px 0 16px"><button class="btn" id="imc">貼り付けたコードを読み込む</button></div>
+     <p class="small" style="margin:0 0 6px;font-weight:600">方法2：JSON ファイル</p>
+     <p class="small muted" style="margin:0 0 8px">ファイルとして保存し、iCloud Drive などを経由して読み込みます。</p>
+     <div class="row fill"><button class="btn" id="exf">ファイルに書き出す</button><button class="btn" id="imf">ファイルを読み込む</button></div>
+     <input type="file" id="fin" accept=".json,application/json,text/plain" hidden>
+     <p class="stat" id="xst" style="margin-bottom:0"></p>
+   </section>
    <h3 class="sec">学習記録</h3>
-   <section class="card"><p class="small muted" style="margin:0 0 10px">章の完了状態・クイズの結果・続きの位置を消去します。</p><button class="btn" id="reset" style="width:100%;color:var(--bad)">学習記録をリセット</button></section>`;
+   <section class="card"><p class="small muted" style="margin:0 0 10px">章の完了状態・クイズの結果・続きの位置を消去します。</p><button class="btn" id="reset" style="width:100%;color:var(--bad)">学習記録をリセット</button></section></div>`;
+  bindTransfer();
   $$('#th button').forEach(b=>b.onclick=()=>{S.theme=b.dataset.k;save();applyTheme();$$('#th button').forEach(x=>x.classList.toggle('on',x===b))});
-  $('#reset').onclick=()=>{if(confirm('学習記録をすべて消去しますか？')){S.done={};S.quiz={};S.last=null;save();toast('学習記録をリセットしました')}};
+  $('#reset').onclick=()=>{if(confirm('学習記録をすべて消去しますか？')){S.done={};S.quiz={};S.last=null;touch();renderSide(['settings']);toast('学習記録をリセットしました')}};
   $('#hard').onclick=hardReload;
   renderVer();
 }
 
 function viewLog(){
   setTop('更新履歴','#/');
-  main.innerHTML=CHANGELOG.map(c=>`<article class="card log"><div class="vrow"><h4>v${c.v}${c.v===APP_VERSION?' <span class="tag ok" style="vertical-align:2px">使用中</span>':''}</h4><span class="d">${c.d}</span></div>
+  main.innerHTML='<div class="wide-narrow" style="margin:0 auto">'+CHANGELOG.map(c=>`<article class="card log"><div class="vrow"><h4>v${c.v}${c.v===APP_VERSION?' <span class="tag ok" style="vertical-align:2px">使用中</span>':''}</h4><span class="d">${c.d}</span></div>
     <ul class="dot" style="margin:8px 0 0">${c.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')+
-    (U.newer?`<p class="muted small">新しい版 v${esc(U.newer)} が公開されています。ホームの「更新」から最新版にすると、ここに内容が表示されます。</p>`:'');
+    (U.newer?`<p class="muted small">新しい版 v${esc(U.newer)} が公開されています。ホームの「更新」から最新版にすると、ここに内容が表示されます。</p>`:'')+'</div>';
 }
 
 function viewGlossary(){
   setTop('用語集','#/');
-  main.innerHTML=`<div class="list">${GLOSSARY.map(([t,d,c])=>{const ch=CH_BY_ID[c];return `<button class="li" data-go="#/ch/${c}/0"><span class="tt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="tag">${chLabel(ch)}</span></button>`}).join('')}</div>
-   <p class="muted small">タップすると、その言葉が出てくる章を開きます。</p>`;
+  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto"><div class="list">${GLOSSARY.map(([t,d,c])=>{const ch=CH_BY_ID[c];return `<button class="li" data-go="#/ch/${c}/0"><span class="tt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="tag">${chLabel(ch)}</span></button>`}).join('')}</div>
+   <p class="muted small">タップすると、その言葉が出てくる章を開きます。</p></div>`;
   $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
+}
+
+/* =========================================================
+   進捗の引き継ぎ（書き出し・読み込み）
+   ========================================================= */
+const CODE_PREFIX='AIGAKU1:';
+function exportObj(){return{app:'aigaku',format:1,appVersion:APP_VERSION,exportedAt:new Date().toISOString(),
+  progress:{done:Object.keys(S.done).filter(k=>S.done[k]),quiz:S.quiz,last:S.last,updated:S.updated||0}}}
+const b64e=str=>btoa(String.fromCharCode(...new TextEncoder().encode(str)));
+const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)));
+function makeCode(){const o=exportObj().progress;return CODE_PREFIX+b64e(JSON.stringify({d:o.done,q:o.quiz,l:o.last,u:o.updated}))}
+function parseImport(text){
+  text=String(text||'').trim();
+  if(text.startsWith(CODE_PREFIX)){const o=JSON.parse(b64d(text.slice(CODE_PREFIX.length).replace(/\s+/g,'')));return{done:o.d||[],quiz:o.q||{},last:o.l||null,updated:o.u||0}}
+  const o=JSON.parse(text);
+  if(!o||o.app!=='aigaku'||!o.progress) throw new Error('format');
+  return o.progress;
+}
+function mergeProgress(pr){ // 2つの端末の記録を合わせる（消えない方向に統合）
+  let added=0;
+  (Array.isArray(pr.done)?pr.done:[]).forEach(id=>{if(typeof id==='string'&&!S.done[id]){S.done[id]=true;added++}});
+  Object.entries(pr.quiz||{}).forEach(([id,v])=>{v=+v;if(Number.isFinite(v)&&v>(S.quiz[id]||0))S.quiz[id]=v});
+  if(pr.last&&CH_BY_ID[pr.last.id]&&(+pr.updated||0)>(S.updated||0)){S.last=pr.last;S.updated=+pr.updated}
+  save(); return added;
+}
+function afterImport(added){
+  const n=CHAPTERS.filter(c=>S.done[c.id]).length;
+  const msg=`読み込みました（新しく完了：${added}章／合計 ${n} / ${CHAPTERS.length} 章 完了）`;
+  const st=$('#xst'); if(st) st.textContent=msg; toast(msg); renderSide(['settings']);
+}
+function bindTransfer(){
+  const st=$('#xst');
+  $('#cpy').onclick=async()=>{const c=makeCode();$('#code').value=c;
+    try{await navigator.clipboard.writeText(c);st.textContent='コードをコピーしました。別の端末の「設定」で貼り付けてください。'}
+    catch(e){$('#code').select();st.textContent='下の欄にコードを表示しました。長押しでコピーしてください。'}};
+  $('#imc').onclick=()=>{try{afterImport(mergeProgress(parseImport($('#code').value)))}catch(e){st.textContent='読み込めませんでした。コードが途中で切れていないか確認してください。'}};
+  $('#exf').onclick=async()=>{
+    const d=new Date(),ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+    const name=`aigaku-progress-${ymd}.json`,blob=new Blob([JSON.stringify(exportObj(),null,2)],{type:'application/json'});
+    try{const f=new File([blob],name,{type:'application/json'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})&&/iPhone|iPad|Macintosh/.test(navigator.userAgent)&&'ontouchend' in document){await navigator.share({files:[f],title:name});st.textContent='書き出しました。';return}}catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);st.textContent=`「${name}」を書き出しました。`};
+  $('#imf').onclick=()=>$('#fin').click();
+  $('#fin').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{afterImport(mergeProgress(parseImport(await f.text())))}catch(err){st.textContent='このファイルは読み込めませんでした（生成AI 学習ノートで書き出した JSON ファイルを選んでください）。'}};
 }
 
 /* =========================================================
