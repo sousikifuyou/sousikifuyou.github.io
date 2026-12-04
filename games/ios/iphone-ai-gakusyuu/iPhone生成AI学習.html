@@ -132,6 +132,17 @@ button.li:active{background:var(--surface2)}
 @keyframes fin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
 .mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all;color:var(--sub)}
 textarea.inp,input.inp{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.5;resize:vertical}
+/* 検索欄 */
+.sbox{position:relative}
+.sbox .sic{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--sub);pointer-events:none;display:flex}
+.sbox .sic svg.i{width:19px;height:19px}
+.sbox input.inp{padding-left:40px;padding-right:46px;border-radius:12px}
+.sbox input::-webkit-search-cancel-button,.sbox input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.sbox .sclr{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;border:0;background:none;padding:0;display:grid;place-items:center;-webkit-tap-highlight-color:transparent}
+.sbox .sclr i{width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;opacity:.75}
+.sbox .sclr svg{width:12px;height:12px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none}
+.sbox .sclr[hidden]{display:none}
+.sbox input.inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
 /* 確率バー */
 .pb{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;margin:0 0 6px;text-align:left;font-size:15px;position:relative;overflow:hidden;line-height:1.3;min-height:38px}
 .pb .f{position:absolute;left:0;top:0;bottom:0;background:var(--accent-soft);transition:width .35s ease;z-index:0}
@@ -246,8 +257,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.3.3';
+const APP_VERSION='0.3.4';
 const CHANGELOG=[
+  {v:'0.3.4',d:'2026-12-04',items:[
+    '用語集の検索欄に虫めがねと、入力した文字を消すボタン（×）を追加'
+  ]},
   {v:'0.3.3',d:'2026-12-04',items:[
     'スライダーの当たり判定を広げ、つまみ以外の場所（バーの上下を含む）を触っても、その位置へ動かせるように改善'
   ]},
@@ -2290,7 +2304,7 @@ function viewGlossary(){
   const MODE_NOTE=['文字の一致と関連語の両方の順位を合わせて並べます（ハイブリッド検索）。','用語名・読み・説明文に、入力した文字がそのまま含まれるものだけを探します。','あらかじめ登録した言い換え・関連語から、意味の近い用語を探します。'];
   main.innerHTML=`<div class="wide-narrow" style="margin:0 auto">
    <section class="card" style="padding-bottom:12px">
-     <input class="inp" type="search" id="gq" placeholder="用語を検索（例：嘘をつく、らぐ、画像）" value="${esc(query)}" autocomplete="off" enterkeyhint="search">
+     <div class="sbox"><span class="sic"><svg class="i" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></span><input class="inp" type="search" id="gq" placeholder="用語を検索（例：嘘をつく、らぐ、画像）" value="${esc(query)}" autocomplete="off" enterkeyhint="search"><button class="sclr" id="gqc" aria-label="検索語を消す" ${query?'':'hidden'}><i><svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6"/></svg></i></button></div>
      <div style="margin-top:10px">${segUI(['ハイブリッド','文字一致','関連語'],'gm')}</div>
      <p class="small muted" id="gmn" style="margin:8px 0 0"></p>
    </section>
@@ -2308,7 +2322,10 @@ function viewGlossary(){
       :`<div class="li"><span class="tt"><span>見つかりませんでした。${mode?'「ハイブリッド」に切り替えると見つかるかもしれません。':'別の言い方でも試してみてください。'}</span></span></div>`;
     $$('#gl [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
   };
-  $('#gq').oninput=e=>{query=e.target.value;render()};
+  const gq=$('#gq'),gqc=$('#gqc');
+  gq.oninput=()=>{query=gq.value;gqc.hidden=!query;render()};
+  gqc.onpointerdown=e=>e.preventDefault(); /* 入力中ならキーボードを閉じない */
+  gqc.onclick=()=>{gq.value='';gq.oninput();gq.focus()};
   const bs=$$('#gm button');const setM=i=>{mode=i;bs.forEach((b,j)=>b.classList.toggle('on',j===i));render()};bs.forEach(b=>b.onclick=()=>setM(+b.dataset.i));setM(mode);
 }
 
