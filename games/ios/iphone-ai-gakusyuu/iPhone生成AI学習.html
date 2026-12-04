@@ -238,8 +238,12 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.3.0';
+const APP_VERSION='0.3.1';
 const CHANGELOG=[
+  {v:'0.3.1',d:'2026-12-04',items:[
+    '用語集から章を開いた時は、ホームの「続きから」の位置を更新しないように修正',
+    '用語集から、その言葉が出てくるページを直接開くように改善'
+  ]},
   {v:'0.3.0',d:'2026-12-04',items:[
     '発展編 発展1〜3を追加（マルチモーダルAI／AIの評価と安全性／ファインチューニング入門）',
     '各章に模擬体験（デモ）と確認クイズを追加',
@@ -311,7 +315,7 @@ function route(){
   teardowns.forEach(f=>{try{f()}catch(e){}}); teardowns=[]; redraws=[];
   const p=location.hash.replace(/^#\/?/,'').split('/');
   window.scrollTo(0,0);
-  if(p[0]==='ch'&&CH_BY_ID[p[1]]) viewChapter(CH_BY_ID[p[1]],p[2]);
+  if(p[0]==='ch'&&CH_BY_ID[p[1]]) viewChapter(CH_BY_ID[p[1]],p[2],p[3]==='g');
   else if(p[0]==='settings') viewSettings();
   else if(p[0]==='log') viewLog();
   else if(p[0]==='glossary') viewGlossary();
@@ -2025,13 +2029,17 @@ function viewHome(){
   renderVer();
 }
 
-function viewChapter(ch,pg){
-  setTop(`${chLabel(ch)} ${ch.short}`,'#/');
-  if(pg==='quiz') return viewQuiz(ch);
+/* 用語集から開いた時（URL の末尾が /g）は「続きから」の位置を更新しない */
+const fromGlossaryNote=()=>`<div class="nt" style="margin:0 0 12px"><b>用語集から開いています</b>「続きから」の位置は変わりません。<button class="btn sm" id="bkg" style="margin-left:8px">用語集に戻る</button></div>`;
+function viewChapter(ch,pg,fromG){
+  const sfx=fromG?'/g':'';
+  setTop(`${chLabel(ch)} ${ch.short}`,fromG?'#/glossary':'#/');
+  if(pg==='quiz') return viewQuiz(ch,fromG);
   const i=Math.max(0,Math.min(ch.pages.length-1,parseInt(pg,10)||0));
-  S.last={id:ch.id,p:i}; touch();
+  if(!fromG){ S.last={id:ch.id,p:i}; touch(); }
   const page=ch.pages[i],total=ch.pages.length+1;
   main.innerHTML=`
+   ${fromG?fromGlossaryNote():''}
    <div class="pager"><div class="prog"><i style="width:${(i+1)/total*100}%"></i></div><span>${i+1} / ${total}</span></div>
    <div class="pgrid ${page.demo?'':'nodemo'}">
    <article class="card pa"><p class="kicker">${chLabel(ch)}　${esc(ch.title)}</p><h2>${page.h}</h2>${page.body}</article>
@@ -2039,22 +2047,26 @@ function viewChapter(ch,pg){
    ${page.after?`<article class="card pf">${page.after}</article>`:''}
    </div>
    <p class="muted small kbd" style="text-align:right;margin:0 0 6px">← → キーでもページを移動できます</p>
-   <nav class="pnav"><button class="btn" id="prev">${i===0?'目次へ':'前へ'}</button><button class="btn pri" id="next">${i===ch.pages.length-1?'確認クイズへ':'次へ'}</button></nav>`;
-  $('#prev').onclick=()=>i===0?go('#/'):goReplace(`#/ch/${ch.id}/${i-1}`);
-  $('#next').onclick=()=>goReplace(`#/ch/${ch.id}/${i===ch.pages.length-1?'quiz':i+1}`);
+   <nav class="pnav"><button class="btn" id="prev">${i===0?(fromG?'用語集へ':'目次へ'):'前へ'}</button><button class="btn pri" id="next">${i===ch.pages.length-1?'確認クイズへ':'次へ'}</button></nav>`;
+  $('#prev').onclick=()=>i===0?go(fromG?'#/glossary':'#/'):goReplace(`#/ch/${ch.id}/${i-1}${sfx}`);
+  $('#next').onclick=()=>goReplace(`#/ch/${ch.id}/${i===ch.pages.length-1?'quiz':i+1}${sfx}`);
+  if(fromG) $('#bkg').onclick=()=>go('#/glossary');
   if(page.demo) D[page.demo]($('#demo'));
 }
 
-function viewQuiz(ch){
-  S.last={id:ch.id,p:'quiz'}; touch();
+function viewQuiz(ch,fromG){
+  const sfx=fromG?'/g':'';
+  if(!fromG){ S.last={id:ch.id,p:'quiz'}; touch(); }
   const total=ch.pages.length+1, Q=ch.quiz, ans=new Array(Q.length).fill(null);
   const next=CHAPTERS[CHAPTERS.indexOf(ch)+1];
   main.innerHTML=`
+   ${fromG?fromGlossaryNote():''}
    <div class="pager"><div class="prog"><i style="width:100%"></i></div><span>${total} / ${total}</span></div>
    <article class="card"><p class="kicker">${chLabel(ch)}　確認クイズ</p><h2>理解度をチェック</h2><p class="muted">選択肢をタップすると、すぐに解説が表示されます。</p></article>
    <div class="qgrid">${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}</div>
    <div id="res" class="wide-narrow"></div>
-   <nav class="pnav"><button class="btn" id="prev">前へ</button><button class="btn" id="home">目次へ</button></nav>`;
+   <nav class="pnav"><button class="btn" id="prev">前へ</button><button class="btn" id="home">${fromG?'用語集へ':'目次へ'}</button></nav>`;
+  if(fromG) $('#bkg').onclick=()=>go('#/glossary');
   $$('[data-q]',main).forEach(card=>{
     const k=+card.dataset.q,q=Q[k];
     $$('.opt',card).forEach(b=>b.onclick=()=>{
@@ -2069,11 +2081,11 @@ function viewQuiz(ch){
     S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); touch(); renderSide(['ch',ch.id]);
     $('#res').innerHTML=`<article class="card"><p class="kicker">結果</p><h2>${Q.length}問中 ${sc}問 正解</h2><p class="muted">${sc===Q.length?'すべて正解です。この章の内容をしっかり理解できています。':'解説を読み返して、気になるページをもう一度見てみましょう。'}この章を「完了」として記録しました。</p>
       ${next?`<button class="btn pri" id="nxch" style="width:100%">次の章へ：${chLabel(next)} ${esc(next.short)}</button>`:'<p>これで全章完了です。今後のアップデートで追加される章もお楽しみに。</p>'}</article>`;
-    if(next) $('#nxch').onclick=()=>goReplace(`#/ch/${next.id}/0`);
+    if(next) $('#nxch').onclick=()=>goReplace(`#/ch/${next.id}/0${sfx}`);
     $('#res').scrollIntoView({behavior:'smooth',block:'start'});
   }
-  $('#prev').onclick=()=>goReplace(`#/ch/${ch.id}/${ch.pages.length-1}`);
-  $('#home').onclick=()=>go('#/');
+  $('#prev').onclick=()=>goReplace(`#/ch/${ch.id}/${ch.pages.length-1}${sfx}`);
+  $('#home').onclick=()=>go(fromG?'#/glossary':'#/');
 }
 
 function viewSettings(){
@@ -2114,10 +2126,15 @@ function viewLog(){
     (U.newer?`<p class="muted small">新しい版 v${esc(U.newer)} が公開されています。ホームの「更新」から最新版にすると、ここに内容が表示されます。</p>`:'')+'</div>';
 }
 
+function termPage(t,ch){ // 用語が最初に出てくるページを探す
+  const key=t.split(/[（(]/)[0].trim();
+  const i=ch.pages.findIndex(pg=>(pg.h+pg.body+(pg.after||'')).replace(/<[^>]+>/g,'').includes(key));
+  return i<0?0:i;
+}
 function viewGlossary(){
   setTop('用語集','#/');
-  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto"><div class="list">${GLOSSARY.map(([t,d,c])=>{const ch=CH_BY_ID[c];return `<button class="li" data-go="#/ch/${c}/0"><span class="tt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="tag">${chLabel(ch)}</span></button>`}).join('')}</div>
-   <p class="muted small">タップすると、その言葉が出てくる章を開きます。</p></div>`;
+  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto"><div class="list">${GLOSSARY.map(([t,d,c])=>{const ch=CH_BY_ID[c];return `<button class="li" data-go="#/ch/${c}/${termPage(t,ch)}/g"><span class="tt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="tag">${chLabel(ch)}</span></button>`}).join('')}</div>
+   <p class="muted small">タップすると、その言葉が出てくるページを開きます（「続きから」の位置は変わりません）。</p></div>`;
   $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
 }
 
