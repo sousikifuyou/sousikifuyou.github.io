@@ -94,6 +94,9 @@ button.li:active{background:var(--surface2)}
 .li .tt{flex:1;min-width:0}
 .li .tt b{display:block;font-weight:600;font-size:15px}
 .li .tt span{display:block;font-size:13px;color:var(--sub)}
+.li .tt span.tag{display:inline-block;font-size:11px;color:var(--sub)}
+.li .tt span.tag.ok{color:var(--accent-text)}
+.li .tt span.row{display:flex}
 .li.soon .num{background:var(--surface2);color:var(--sub)}
 .num{font-size:13px}
 .li.soon .tt b{color:var(--sub)}
@@ -151,6 +154,7 @@ input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0}
 .opt.ok{border-color:var(--ok);background:var(--accent-soft)}
 .opt.ng{border-color:var(--bad);background:var(--bad-soft)}
 .opt:disabled{opacity:1}
+mark{background:color-mix(in srgb,var(--warn) 30%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 .exp{font-size:14px;margin-top:4px;padding:10px 12px;border-radius:10px;background:var(--surface2)}
 .exp b.r{color:var(--ok)} .exp b.w{color:var(--bad)}
 /* 図 */
@@ -242,7 +246,9 @@ const APP_VERSION='0.3.1';
 const CHANGELOG=[
   {v:'0.3.1',d:'2026-12-04',items:[
     '用語集から章を開いた時は、ホームの「続きから」の位置を更新しないように修正',
-    '用語集から、その言葉が出てくるページを直接開くように改善'
+    '用語集から、その言葉が出てくるページを直接開くように改善',
+    '用語集から学習済みのページを開き、「次へ」で未学習のページに入った時は「続きから」を更新（元に戻すこともできます）',
+    '用語集に検索を追加（文字一致・関連語・その2つを合わせたハイブリッド検索を切り替え可能）'
   ]},
   {v:'0.3.0',d:'2026-12-04',items:[
     '発展編 発展1〜3を追加（マルチモーダルAI／AIの評価と安全性／ファインチューニング入門）',
@@ -2030,16 +2036,33 @@ function viewHome(){
 }
 
 /* 用語集から開いた時（URL の末尾が /g）は「続きから」の位置を更新しない */
-const fromGlossaryNote=()=>`<div class="nt" style="margin:0 0 12px"><b>用語集から開いています</b>「続きから」の位置は変わりません。<button class="btn sm" id="bkg" style="margin-left:8px">用語集に戻る</button></div>`;
+/* 位置の前後関係（章の順番・ページ番号、クイズは章の最後） */
+const posKey=(id,p)=>CHAPTERS.indexOf(CH_BY_ID[id])*1000+(p==='quiz'?999:(+p||0));
+/* 学習済み＝完了した章、または「続きから」の位置以前 */
+const isLearned=(id,p)=>!!S.done[id]||(!!S.last&&CH_BY_ID[S.last.id]&&posKey(id,p)<=posKey(S.last.id,S.last.p));
+let resumeUndo=null; // 用語集から読み進めて「続きから」を更新した直後の、元に戻す情報
+/* 用語集モードで「次へ」を押した時の移動先：学習済み→未学習に入るなら通常モードに切り替える */
+function goNextFromG(curId,curP,dstId,dstP){
+  if(isLearned(curId,curP)&&!isLearned(dstId,dstP)){resumeUndo={prev:S.last?{...S.last}:null,updated:S.updated};goReplace(`#/ch/${dstId}/${dstP}`)}
+  else goReplace(`#/ch/${dstId}/${dstP}/g`);
+}
+const resumeNote=()=>`<div class="pt" id="rnote" style="margin:0 0 12px"><b>「続きから」を更新しました</b>用語集から読み進めて未学習のページに入ったため、このページを「続きから」の位置にしました。<button class="btn sm" id="rundo" style="margin-left:8px">元に戻す</button></div>`;
+function bindResumeNote(ch,p){
+  const b=$('#rundo'); if(!b) return;
+  const u=resumeUndo; resumeUndo=null;
+  b.onclick=()=>{S.last=u.prev;S.updated=u.updated;save();goReplace(`#/ch/${ch.id}/${p}/g`);toast('「続きから」を元に戻しました')};
+}
+const fromGlossaryNote=()=>`<div class="nt" style="margin:0 0 12px"><b>用語集から開いています</b>学習済みのページを読んでいる間は「続きから」の位置は変わりません（「次へ」で未学習のページに入ると更新されます）。<button class="btn sm" id="bkg" style="margin-left:8px">用語集に戻る</button></div>`;
 function viewChapter(ch,pg,fromG){
   const sfx=fromG?'/g':'';
   setTop(`${chLabel(ch)} ${ch.short}`,fromG?'#/glossary':'#/');
   if(pg==='quiz') return viewQuiz(ch,fromG);
   const i=Math.max(0,Math.min(ch.pages.length-1,parseInt(pg,10)||0));
+  const showUndo=!fromG&&resumeUndo;
   if(!fromG){ S.last={id:ch.id,p:i}; touch(); }
   const page=ch.pages[i],total=ch.pages.length+1;
   main.innerHTML=`
-   ${fromG?fromGlossaryNote():''}
+   ${fromG?fromGlossaryNote():showUndo?resumeNote():''}
    <div class="pager"><div class="prog"><i style="width:${(i+1)/total*100}%"></i></div><span>${i+1} / ${total}</span></div>
    <div class="pgrid ${page.demo?'':'nodemo'}">
    <article class="card pa"><p class="kicker">${chLabel(ch)}　${esc(ch.title)}</p><h2>${page.h}</h2>${page.body}</article>
@@ -2049,24 +2072,28 @@ function viewChapter(ch,pg,fromG){
    <p class="muted small kbd" style="text-align:right;margin:0 0 6px">← → キーでもページを移動できます</p>
    <nav class="pnav"><button class="btn" id="prev">${i===0?(fromG?'用語集へ':'目次へ'):'前へ'}</button><button class="btn pri" id="next">${i===ch.pages.length-1?'確認クイズへ':'次へ'}</button></nav>`;
   $('#prev').onclick=()=>i===0?go(fromG?'#/glossary':'#/'):goReplace(`#/ch/${ch.id}/${i-1}${sfx}`);
-  $('#next').onclick=()=>goReplace(`#/ch/${ch.id}/${i===ch.pages.length-1?'quiz':i+1}${sfx}`);
+  const nx=i===ch.pages.length-1?'quiz':i+1;
+  $('#next').onclick=()=>fromG?goNextFromG(ch.id,i,ch.id,nx):goReplace(`#/ch/${ch.id}/${nx}`);
   if(fromG) $('#bkg').onclick=()=>go('#/glossary');
+  if(showUndo) bindResumeNote(ch,i); else resumeUndo=null;
   if(page.demo) D[page.demo]($('#demo'));
 }
 
 function viewQuiz(ch,fromG){
   const sfx=fromG?'/g':'';
+  const showUndo=!fromG&&resumeUndo;
   if(!fromG){ S.last={id:ch.id,p:'quiz'}; touch(); }
   const total=ch.pages.length+1, Q=ch.quiz, ans=new Array(Q.length).fill(null);
   const next=CHAPTERS[CHAPTERS.indexOf(ch)+1];
   main.innerHTML=`
-   ${fromG?fromGlossaryNote():''}
+   ${fromG?fromGlossaryNote():showUndo?resumeNote():''}
    <div class="pager"><div class="prog"><i style="width:100%"></i></div><span>${total} / ${total}</span></div>
    <article class="card"><p class="kicker">${chLabel(ch)}　確認クイズ</p><h2>理解度をチェック</h2><p class="muted">選択肢をタップすると、すぐに解説が表示されます。</p></article>
    <div class="qgrid">${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}</div>
    <div id="res" class="wide-narrow"></div>
    <nav class="pnav"><button class="btn" id="prev">前へ</button><button class="btn" id="home">${fromG?'用語集へ':'目次へ'}</button></nav>`;
   if(fromG) $('#bkg').onclick=()=>go('#/glossary');
+  if(showUndo) bindResumeNote(ch,'quiz'); else resumeUndo=null;
   $$('[data-q]',main).forEach(card=>{
     const k=+card.dataset.q,q=Q[k];
     $$('.opt',card).forEach(b=>b.onclick=()=>{
@@ -2081,7 +2108,7 @@ function viewQuiz(ch,fromG){
     S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); touch(); renderSide(['ch',ch.id]);
     $('#res').innerHTML=`<article class="card"><p class="kicker">結果</p><h2>${Q.length}問中 ${sc}問 正解</h2><p class="muted">${sc===Q.length?'すべて正解です。この章の内容をしっかり理解できています。':'解説を読み返して、気になるページをもう一度見てみましょう。'}この章を「完了」として記録しました。</p>
       ${next?`<button class="btn pri" id="nxch" style="width:100%">次の章へ：${chLabel(next)} ${esc(next.short)}</button>`:'<p>これで全章完了です。今後のアップデートで追加される章もお楽しみに。</p>'}</article>`;
-    if(next) $('#nxch').onclick=()=>goReplace(`#/ch/${next.id}/0${sfx}`);
+    if(next) $('#nxch').onclick=()=>fromG?goNextFromG(ch.id,'quiz',next.id,0):goReplace(`#/ch/${next.id}/0`);
     $('#res').scrollIntoView({behavior:'smooth',block:'start'});
   }
   $('#prev').onclick=()=>goReplace(`#/ch/${ch.id}/${ch.pages.length-1}${sfx}`);
@@ -2131,11 +2158,118 @@ function termPage(t,ch){ // 用語が最初に出てくるページを探す
   const i=ch.pages.findIndex(pg=>(pg.h+pg.body+(pg.after||'')).replace(/<[^>]+>/g,'').includes(key));
   return i<0?0:i;
 }
+/* 用語の読みと関連語（検索用）: '読み|関連語,関連語,…' */
+const TERM_REL={
+ 'AI（人工知能）':'えーあい|人工知能,じんこうちのう,コンピュータ,賢い,知能',
+ '機械学習':'きかいがくしゅう|データから学ぶ,学習,パターン,訓練,トレーニング,ML',
+ 'パラメータ':'ぱらめーた|つまみ,重み,ウェイト,調整,パラメーター,係数',
+ 'ニューラルネットワーク':'にゅーらるねっとわーく|脳,神経,ニューロン,層',
+ 'ディープラーニング':'でぃーぷらーにんぐ|深層学習,深い,多層,ニューラル',
+ '生成AI':'せいせいえーあい|作る,生成,創作,ジェネレーティブ,generative,新しく作る',
+ 'LLM（大規模言語モデル）':'えるえるえむ|大規模言語モデル,言語モデル,ChatGPT,Claude,Gemini,チャットボット,対話AI,GPT',
+ 'トークン':'とーくん|単位,区切り,文字数,分割,料金',
+ 'コンテキストウィンドウ':'こんてきすとういんどう|文脈,上限,長さ,忘れる,記憶,読める量,長文',
+ '確率分布':'かくりつぶんぷ|確率,候補,予測,次の言葉',
+ 'Temperature（温度）':'てんぱらちゃー|温度,おんど,ばらつき,ランダム,多様,創造性,ゆらぎ',
+ 'Top-p':'とっぷぴー|候補を絞る,サンプリング,ばらつき',
+ 'ベクトル':'べくとる|数字の並び,数値,座標,配列',
+ '埋め込み（エンベディング）':'うめこみ|エンベディング,embedding,意味,数値化,ベクトル化',
+ 'コサイン類似度':'こさいんるいじど|類似度,似ている,近さ,似た,角度',
+ 'ベクトル検索':'べくとるけんさく|意味検索,似たものを探す,あいまい検索,セマンティック,意味で探す,探す',
+ 'ハルシネーション':'はるしねーしょん|嘘,うそ,間違い,誤り,でたらめ,作り話,幻覚,デマ,誤情報',
+ '知識のカットオフ':'ちしきのかっとおふ|最新,古い,いつまで,期限,ニュース,知らない',
+ 'プロンプト':'ぷろんぷと|指示,質問,命令,入力,聞き方,頼み方',
+ 'Attention（注意機構）':'あてんしょん|注意,注目,文脈,関係,指示語',
+ 'Query・Key・Value':'くえりきーばりゅー|クエリ,キー,バリュー,QKV,注目,一致度',
+ 'Transformer':'とらんすふぉーまー|トランスフォーマー,構造,アーキテクチャ',
+ '事前学習':'じぜんがくしゅう|プレトレーニング,大量の文章,育て方,土台',
+ 'ファインチューニング':'ふぁいんちゅーにんぐ|追加学習,調整,カスタマイズ,微調整,自社データ',
+ 'RLHF':'あーるえるえいちえふ|人のフィードバック,評価,好み,比べる,強化学習,フィードバック,育て方',
+ '報酬モデル':'ほうしゅうもでる|点数,評価役,採点,スコア',
+ 'Few-shot':'ふゅーしょっと|例,例示,お手本,サンプル,見本',
+ 'チャンク':'ちゃんく|分割,区切る,かたまり,段落',
+ 'オーバーラップ':'おーばーらっぷ|重なり,重複,重ねる',
+ 'ベクトルデータベース':'べくとるでーたべーす|DB,保存,ベクトルDB,データベース',
+ 'Top-k':'とっぷけー|上位,件数,何件',
+ '近似最近傍探索':'きんじさいきんぼうたんさく|ANN,高速,速く探す,近似,最近傍',
+ 'ハイブリッド検索':'はいぶりっどけんさく|組み合わせ,キーワード検索,型番,併用,検索',
+ 'RAG（検索拡張生成）':'らぐ|ナレッジ,社内文書,社内,検索,資料,出典,根拠,マニュアル,規程',
+ 'メタデータ':'めたでーた|更新日,属性,タグ,絞り込み,付加情報',
+ 'リランキング':'りらんきんぐ|並べ替え,並べ直す,順位',
+ '拡散モデル':'かくさんもでる|画像生成,絵,イラスト,ノイズ,画像を作る,写真',
+ 'シード':'しーど|乱数,再現,同じ絵',
+ 'ツール利用（Function calling）':'つーるりよう|道具,関数,API,計算,外部,function',
+ 'AIエージェント':'えーあいえーじぇんと|自動,代わりに,作業,自律,タスク',
+ 'プロンプトインジェクション':'ぷろんぷといんじぇくしょん|攻撃,乗っ取り,セキュリティ,悪用,騙す',
+ 'マルチモーダルAI':'まるちもーだるえーあい|画像,音声,写真,動画,PDF,読み取り',
+ 'パッチ':'ぱっち|マス,画像トークン,分割',
+ '評価セット':'ひょうかせっと|テスト,採点,品質,正解',
+ '回帰（デグレード）':'かいき|デグレ,悪化,できなくなる,退行',
+ 'ルーブリック':'るーぶりっく|採点基準,観点,基準',
+ 'LLM-as-a-judge':'えるえるえむあずあじゃっじ|AIが採点,自動採点,評価者,審査',
+ 'ガードレール':'がーどれーる|安全,フィルタ,ブロック,個人情報,防ぐ',
+ 'バイアス（偏り）':'ばいあす|偏り,偏見,公平,差別',
+ 'レッドチーミング':'れっどちーみんぐ|攻撃テスト,弱点,安全性テスト',
+ 'エポック':'えぽっく|何周,回数,繰り返し',
+ '過学習':'かがくしゅう|丸暗記,覚えすぎ,オーバーフィット,やりすぎ',
+ '早期終了':'そうきしゅうりょう|止める,アーリーストッピング',
+ 'LoRA':'ろら|軽量,安く,効率,一部だけ',
+};
+/* 表記ゆれをそろえる：全角半角・大文字小文字・カタカナ→ひらがな、空白や記号を除く */
+const normC=c=>c.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,k=>String.fromCharCode(k.charCodeAt(0)-0x60)).replace(/[\s・\-_／/（）()「」、。]/g,'');
+const norm=t=>Array.from(String(t)).map(normC).join('');
+function markHit(text,q){ // 文字一致の箇所に印を付ける
+  if(!q) return esc(text);
+  const ch=Array.from(text),nm=ch.map(normC);let joined='',idx=[];nm.forEach((n,k)=>{for(const _ of n){idx.push(k)}joined+=n});
+  const at=joined.indexOf(q); if(at<0) return esc(text);
+  const a=idx[at],b=idx[at+q.length-1];
+  return esc(ch.slice(0,a).join(''))+'<mark>'+esc(ch.slice(a,b+1).join(''))+'</mark>'+esc(ch.slice(b+1).join(''));
+}
+function searchTerms(query,mode){
+  const q=norm(query); if(!q) return GLOSSARY.map(g=>({g,kw:0,rel:[]}));
+  const items=GLOSSARY.map(g=>{
+    const [t,d]=g,[yomi,rs]=(TERM_REL[t]||'|').split('|'),nt=norm(t),ny=norm(yomi),nd=norm(d);
+    const names=[t.split(/[（(]/)[0],(t.match(/[（(]([^）)]+)[）)]/)||[])[1]||''].map(norm).filter(Boolean);
+    let kw=0; if(names.includes(q))kw=10;else if(nt.startsWith(q))kw=6+1/nt.length;else if(nt.includes(q))kw=4+1/nt.length;
+    if(ny&&q.length>=2&&ny.includes(q))kw=Math.max(kw,4); if(nd.includes(q))kw+=2;
+    const rel=(rs?rs.split(','):[]).filter(r=>{const nr=norm(r);return nr&&(q.includes(nr)||(q.length>=2&&nr.includes(q)))});
+    return {g,kw,rel,rs:rel.reduce((a,r)=>a+Math.min(norm(r).length,4),0)};
+  });
+  // ハイブリッド：2つの順位を合わせる（RRF：順位の逆数の合計）
+  const rank=(key)=>{const L=items.filter(x=>x[key]>0).sort((a,b)=>b[key]-a[key]);const m=new Map();L.forEach((x,k)=>m.set(x,k+1));return m};
+  const rk=rank('kw'),rr=rank('rs'),K=10;
+  items.forEach(x=>{x.score=(mode!==2&&rk.has(x)?1/(K+rk.get(x)):0)+(mode!==1&&rr.has(x)?1/(K+rr.get(x)):0)+(mode!==2&&x.kw>=10?1:0)}); // 用語名と完全に一致したものは最上位に
+  return items.filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+}
 function viewGlossary(){
   setTop('用語集','#/');
-  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto"><div class="list">${GLOSSARY.map(([t,d,c])=>{const ch=CH_BY_ID[c];return `<button class="li" data-go="#/ch/${c}/${termPage(t,ch)}/g"><span class="tt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="tag">${chLabel(ch)}</span></button>`}).join('')}</div>
-   <p class="muted small">タップすると、その言葉が出てくるページを開きます（「続きから」の位置は変わりません）。</p></div>`;
-  $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
+  let query=sessionStorage.getItem('aigaku.gq')||'',mode=+(sessionStorage.getItem('aigaku.gm')||0);
+  const EX=['嘘をつく','社内文書を探す','らぐ','えーあい','画像','ぱらめーた'];
+  const MODE_NOTE=['文字の一致と関連語の両方の順位を合わせて並べます（ハイブリッド検索）。','用語名・読み・説明文に、入力した文字がそのまま含まれるものだけを探します。','あらかじめ登録した言い換え・関連語から、意味の近い用語を探します。'];
+  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto">
+   <section class="card" style="padding-bottom:12px">
+     <input class="inp" type="search" id="gq" placeholder="用語を検索（例：嘘をつく、らぐ、画像）" value="${esc(query)}" autocomplete="off" enterkeyhint="search">
+     <div class="row" style="gap:6px;margin:8px 0 10px">${EX.map(e=>`<button class="btn sm" data-ex="${esc(e)}">${esc(e)}</button>`).join('')}</div>
+     ${segUI(['ハイブリッド','文字一致','関連語'],'gm')}
+     <p class="small muted" id="gmn" style="margin:8px 0 0"></p>
+   </section>
+   <div class="stat" id="gct" style="margin:0 4px 8px"></div>
+   <div class="list" id="gl"></div>
+   <p class="muted small">タップすると、その言葉が出てくるページを開きます。</p></div>`;
+  const render=()=>{
+    sessionStorage.setItem('aigaku.gq',query);sessionStorage.setItem('aigaku.gm',mode);
+    const q=norm(query),R=searchTerms(query,mode);
+    $('#gmn').textContent=MODE_NOTE[mode];
+    $('#gct').innerHTML=q?`<b>${R.length}</b> 件（${['ハイブリッド','文字一致','関連語'][mode]}）`:`全 <b>${GLOSSARY.length}</b> 語`;
+    $('#gl').innerHTML=R.length?R.map(({g:[t,d,c],kw,rel})=>{const ch=CH_BY_ID[c];
+      const badges=q?[mode!==2&&kw>0?'<span class="tag ok">文字一致</span>':'',mode!==1&&rel.length?`<span class="tag">関連語「${esc(rel.slice(0,2).join('」「'))}」</span>`:''].join(' '):'';
+      return `<button class="li" data-go="#/ch/${c}/${termPage(t,ch)}/g"><span class="tt"><b>${mode!==2?markHit(t,q):esc(t)}</b><span>${mode!==2?markHit(d,q):esc(d)}</span>${badges?`<span class="row" style="gap:4px;margin-top:4px">${badges}</span>`:''}</span><span class="tag">${chLabel(ch)}</span></button>`}).join('')
+      :`<div class="li"><span class="tt"><span>見つかりませんでした。${mode?'「ハイブリッド」に切り替えると見つかるかもしれません。':'別の言い方でも試してみてください。'}</span></span></div>`;
+    $$('#gl [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+  };
+  $('#gq').oninput=e=>{query=e.target.value;render()};
+  $$('[data-ex]',main).forEach(b=>b.onclick=()=>{query=b.dataset.ex;$('#gq').value=query;render()});
+  const bs=$$('#gm button');const setM=i=>{mode=i;bs.forEach((b,j)=>b.classList.toggle('on',j===i));render()};bs.forEach(b=>b.onclick=()=>setM(+b.dataset.i));setM(mode);
 }
 
 /* =========================================================
