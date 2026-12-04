@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="生成AI学習">
+<meta name="theme-color" content="#f3f6f3">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./apple-touch-icon.png">
+<title>生成AI 学習ノート</title>
+<script>/* テーマを先に適用（ちらつき防止） */try{var t=JSON.parse(localStorage.getItem('aigaku.v1')||'{}').theme;if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<style>
+:root{
+  --bg:#f3f6f3; --surface:#ffffff; --surface2:#eaf0eb; --ink:#18241d; --sub:#5a6a60; --line:#d6dfd8;
+  --accent:#1e5a42; --accent-ink:#ffffff; --accent-soft:#e0ece4; --accent-text:#1e5a42;
+  --warn:#9a5a12; --warn-soft:#f5ebdc; --ok:#23704d; --bad:#a73a3a; --bad-soft:#f6e3e1;
+  --t1:#dceadf; --t2:#e9e5d6; --t3:#dbe4ea; --t4:#ece0e2;
+  color-scheme:light;
+}
+:root[data-theme=dark]{
+  --bg:#0d1310; --surface:#141d18; --surface2:#1a2620; --ink:#e1eae4; --sub:#90a398; --line:#26342c;
+  --accent:#2c7354; --accent-ink:#f1f7f3; --accent-soft:#1a2e24; --accent-text:#7fc4a2;
+  --warn:#dba862; --warn-soft:#2c2417; --ok:#7fc4a2; --bad:#e58f8f; --bad-soft:#2f1c1c;
+  --t1:#1f362b; --t2:#33301f; --t3:#1f2e38; --t4:#382529;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){
+  :root[data-theme=auto]{
+    --bg:#0d1310; --surface:#141d18; --surface2:#1a2620; --ink:#e1eae4; --sub:#90a398; --line:#26342c;
+    --accent:#2c7354; --accent-ink:#f1f7f3; --accent-soft:#1a2e24; --accent-text:#7fc4a2;
+    --warn:#dba862; --warn-soft:#2c2417; --ok:#7fc4a2; --bad:#e58f8f; --bad-soft:#2f1c1c;
+    --t1:#1f362b; --t2:#33301f; --t3:#1f2e38; --t4:#382529;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+button,input,select{font:inherit;color:inherit}
+button{touch-action:manipulation;cursor:pointer}
+a{color:var(--accent-text)}
+header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+  header.top{background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+}
+.top .in{display:flex;align-items:center;gap:6px;height:50px;max-width:720px;margin:0 auto;padding:0 max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
+.top h1{flex:1;min-width:0;margin:0;font-size:16px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ibtn{width:42px;height:42px;border:0;background:none;border-radius:10px;display:grid;place-items:center;color:var(--accent-text);flex:none}
+.ibtn:active{background:var(--surface2)}
+.ibtn.hide{visibility:hidden}
+svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{max-width:720px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+h2{font-size:20px;line-height:1.45;margin:0 0 12px;font-weight:700}
+h3.sec{font-size:13px;margin:22px 4px 8px;color:var(--sub);font-weight:600;letter-spacing:.06em}
+.kicker{font-size:12px;color:var(--accent-text);font-weight:600;letter-spacing:.08em;margin:0 0 4px}
+p{margin:0 0 12px}
+p:last-child{margin-bottom:0}
+.muted{color:var(--sub);font-size:14px}
+.small{font-size:13px}
+ul.dot{margin:0 0 12px;padding-left:1.2em}
+ul.dot li{margin:2px 0}
+b.em{color:var(--accent-text)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 14px;font-size:15px;min-height:44px;line-height:1.3}
+.btn:active{background:var(--surface2)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.pri:active{filter:brightness(.92)}
+.btn:disabled{opacity:.45}
+.btn.sm{min-height:36px;padding:6px 11px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.fill>.btn{flex:1}
+.pt{border-left:3px solid var(--accent);background:var(--accent-soft);padding:10px 12px;border-radius:0 10px 10px 0;margin:12px 0;font-size:15px}
+.pt>b:first-child{display:block;font-size:12px;color:var(--accent-text);letter-spacing:.06em}
+.nt{border-left:3px solid var(--warn);background:var(--warn-soft);padding:10px 12px;border-radius:0 10px 10px 0;margin:12px 0;font-size:15px}
+.nt>b:first-child{display:block;font-size:12px;color:var(--warn);letter-spacing:.06em}
+table.t{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0 12px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;vertical-align:top}
+table.t th{color:var(--sub);font-weight:600;font-size:12px}
+.demo{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
+.demo .dh{font-size:12px;font-weight:600;color:var(--accent-text);letter-spacing:.08em;margin:0 0 10px}
+canvas{display:block;width:100%;border-radius:10px;background:var(--surface2);touch-action:manipulation}
+.stat{font-size:14px;color:var(--sub);margin:8px 0;font-variant-numeric:tabular-nums}
+.stat b{color:var(--ink)}
+/* リスト */
+.list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:0 0 14px}
+.li{display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;border-top:1px solid var(--line);width:100%;background:none;text-align:left;line-height:1.5}
+.li:first-child{border-top:0}
+button.li:active{background:var(--surface2)}
+.num{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-text);font-weight:700;font-size:14px;flex:none}
+.li.done .num{background:var(--accent);color:var(--accent-ink)}
+.li .tt{flex:1;min-width:0}
+.li .tt b{display:block;font-weight:600;font-size:15px}
+.li .tt span{display:block;font-size:13px;color:var(--sub)}
+.li.soon .num{background:var(--surface2);color:var(--sub)}
+.li.soon .tt b{color:var(--sub)}
+.tag{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--sub);white-space:nowrap;flex:none}
+.tag.ok{border-color:var(--accent);color:var(--accent-text)}
+.chev{color:var(--sub);flex:none}
+.chev svg.i{width:18px;height:18px}
+/* 進捗 */
+.prog{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.pager{display:flex;align-items:center;gap:10px;margin:0 0 12px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.pager .prog{flex:1}
+.pnav{display:flex;gap:10px;margin-top:4px}
+.pnav .btn{flex:1}
+/* バージョン */
+.vrow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.vnum{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.vst{font-size:13px;color:var(--sub);text-align:right;padding-top:4px}
+.vst.ok{color:var(--ok)} .vst.new{color:var(--warn)} .vst.ng{color:var(--bad)}
+/* セグメント */
+.seg{display:flex;background:var(--surface2);border-radius:10px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:none;padding:8px 4px;border-radius:8px;font-size:14px;line-height:1.3;min-height:38px}
+.seg button.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.14);font-weight:600;color:var(--accent-text)}
+/* トークン */
+.toks{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start}
+.tok{display:inline-flex;flex-direction:column;align-items:center;padding:3px 6px;border-radius:6px;background:var(--t1);font-size:16px;line-height:1.35;min-width:22px;white-space:pre}
+.tok:nth-child(4n+2){background:var(--t2)} .tok:nth-child(4n+3){background:var(--t3)} .tok:nth-child(4n+4){background:var(--t4)}
+.tok small{font-size:10px;color:var(--sub);font-family:ui-monospace,Menlo,monospace;line-height:1.3}
+.tok.cur{outline:2px solid var(--accent)}
+.anim-in{animation:fin .35s ease both}
+@keyframes fin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;word-break:break-all;color:var(--sub)}
+textarea.inp,input.inp{width:100%;border:1px solid var(--line);background:var(--surface2);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.5;resize:vertical}
+/* 確率バー */
+.pb{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;margin:0 0 6px;text-align:left;font-size:15px;position:relative;overflow:hidden;line-height:1.3;min-height:38px}
+.pb .f{position:absolute;left:0;top:0;bottom:0;background:var(--accent-soft);transition:width .35s ease;z-index:0}
+.pb>span{position:relative;z-index:1}
+.pb .v{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--sub);font-size:13px}
+.pb.hl{border-color:var(--accent)}
+.pb.hl .f{background:color-mix(in srgb,var(--accent) 30%,var(--surface))}
+button.pb:active{background:var(--surface2)}
+.sent{font-size:18px;line-height:1.7;padding:10px 12px;background:var(--surface2);border-radius:10px;min-height:50px;margin:0 0 10px}
+.sent .new{color:var(--accent-text);font-weight:700;border-bottom:2px solid var(--accent)}
+.gl{list-style:none;padding:0;margin:8px 0 0;font-size:15px}
+.gl li{padding:6px 2px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
+.gl li:first-child{border-top:0}
+.gl .k{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:5px;padding:0 5px;flex:none}
+/* スライダー */
+input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0}
+.rl{display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
+.rl b{color:var(--ink);font-variant-numeric:tabular-nums}
+/* クイズ */
+.opt{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;margin:0 0 8px;font-size:15px;line-height:1.5}
+.opt:active{background:var(--surface2)}
+.opt.ok{border-color:var(--ok);background:var(--accent-soft)}
+.opt.ng{border-color:var(--bad);background:var(--bad-soft)}
+.opt:disabled{opacity:1}
+.exp{font-size:14px;margin-top:4px;padding:10px 12px;border-radius:10px;background:var(--surface2)}
+.exp b.r{color:var(--ok)} .exp b.w{color:var(--bad)}
+/* 図 */
+svg.fig{display:block;width:100%;height:auto;max-width:420px;margin:0 auto}
+svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
+.circ{cursor:pointer;transform-box:fill-box;transform-origin:center;animation:cin .6s ease both}
+@keyframes cin{from{opacity:0;transform:scale(.86)}to{opacity:1;transform:none}}
+.steps{list-style:none;padding:0;margin:0 0 10px;counter-reset:s}
+.steps li{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;font-size:14px;color:var(--sub);transition:background .3s,color .3s}
+.steps li::before{counter-increment:s;content:counter(s);width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:var(--surface2);font-size:12px;font-weight:700;flex:none}
+.steps li.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.steps li.on::before{background:var(--accent);color:var(--accent-ink)}
+.panel{background:var(--surface2);border-radius:10px;padding:12px;min-height:120px}
+.dots span{display:inline-block;width:8px;height:8px;margin:0 3px;border-radius:50%;background:var(--accent);animation:dt 1.2s infinite ease-in-out}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}.dots span:nth-child(4){animation-delay:.45s}.dots span:nth-child(5){animation-delay:.6s}
+@keyframes dt{0%,100%{opacity:.25}50%{opacity:1}}
+.msg{display:flex;gap:8px;margin:0 0 6px;font-size:14px;line-height:1.5;transition:opacity .4s}
+.msg .who{flex:none;width:52px;font-size:11px;color:var(--sub);padding-top:3px}
+.msg .bd{flex:1;padding:7px 10px;border-radius:10px;background:var(--surface2)}
+.msg.ai .bd{background:var(--accent-soft)}
+.msg .tc{flex:none;font-size:11px;color:var(--sub);padding-top:3px;font-variant-numeric:tabular-nums}
+.msg.out{opacity:.32}
+.msg.out .bd{text-decoration:line-through;text-decoration-color:var(--sub)}
+.vec{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;height:64px;align-items:center;margin:6px 0 2px}
+.vec i{display:block;position:relative;height:100%;background:var(--surface2);border-radius:3px}
+.vec i b{position:absolute;left:15%;right:15%;background:var(--accent);border-radius:2px}
+.vec i b.n{background:var(--warn)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s,transform .3s;z-index:50;max-width:calc(100% - 32px);pointer-events:none}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.log h4{margin:0;font-size:16px}
+.log .d{font-size:12px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <button class="ibtn hide" id="back" aria-label="戻る"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1 id="ttl">生成AI 学習ノート</h1>
+  <button class="ibtn" id="gear" aria-label="設定"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div></header>
+<main id="main"></main>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+/* ===== バージョン・更新履歴 ===== */
+const APP_VERSION='0.1.0';
+const CHANGELOG=[
+  {v:'0.1.0',d:'2026-12-04',items:[
+    '最初の版を公開',
+    '基礎編 第0〜6章（AIと機械学習／生成AIとは／トークン／次のトークン予測／Temperature／埋め込み／全体の流れと付き合い方）',
+    '各章に模擬体験（デモ）と確認クイズ',
+    'ライト・ダークテーマ（端末の設定に合わせる／ライト／ダーク）',
+    'バージョン確認と自動更新、更新履歴、用語集'
+  ]}
+];
+
+/* ===== 保存データ ===== */
+const KEY='aigaku.v1';
+const S=Object.assign({theme:'auto',done:{},quiz:{},last:null,seenVer:null},loadS());
+function loadS(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return{}}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ===== 小道具 ===== */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const FONT='-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const pct=p=>(p*100).toFixed(p<0.1?1:0)+'%';
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(s){let h=2166136261;for(const c of s){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const ICON={
+  chev:'<svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>'
+};
+function toast(msg,ms=2600){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.tm);toast.tm=setTimeout(()=>t.classList.remove('on'),ms)}
+
+/* ===== テーマ ===== */
+const mq=matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme',S.theme);
+  const m=$('meta[name=theme-color]'); if(m) m.content=cv('--bg');
+  redraws.forEach(f=>{try{f()}catch(e){}});
+}
+if(mq.addEventListener) mq.addEventListener('change',()=>{if(S.theme==='auto')applyTheme()});
+
+/* ===== 画面遷移 ===== */
+let teardowns=[],redraws=[],backTo=null;
+const onLeave=f=>teardowns.push(f);
+const main=$('#main');
+function setTop(title,back){
+  $('#ttl').textContent=title; backTo=back;
+  $('#back').classList.toggle('hide',!back);
+  $('#gear').classList.toggle('hide',location.hash==='#/settings');
+}
+$('#back').onclick=()=>{ if(backTo) go(backTo) };
+$('#gear').onclick=()=>go('#/settings');
+function go(h){ if(location.hash===h||(h==='#/'&&!location.hash)) route(); else location.hash=h; }
+function goReplace(h){ location.replace(h) }
+function route(){
+  teardowns.forEach(f=>{try{f()}catch(e){}}); teardowns=[]; redraws=[];
+  const p=location.hash.replace(/^#\/?/,'').split('/');
+  window.scrollTo(0,0);
+  if(p[0]==='ch'&&CH_BY_ID[p[1]]) return viewChapter(CH_BY_ID[p[1]],p[2]);
+  if(p[0]==='settings') return viewSettings();
+  if(p[0]==='log') return viewLog();
+  if(p[0]==='glossary') return viewGlossary();
+  viewHome();
+}
+window.addEventListener('hashchange',route);
+let rzT; window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>redraws.forEach(f=>{try{f()}catch(e){}}),120)});
+
+/* ===== キャンバス補助 ===== */
+function canvasIn(el,h){
+  const c=document.createElement('canvas'); c.style.height=h+'px'; el.appendChild(c);
+  const ctx=c.getContext('2d'); const o={c,ctx,w:0,h};
+  o.fit=()=>{const d=window.devicePixelRatio||1;o.w=c.clientWidth||300;c.width=Math.round(o.w*d);c.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0)};
+  o.fit(); return o;
+}
+function typeText(el,text,speed=28){
+  let alive=true,i=0; el.textContent='';
+  const chars=Array.from(text);
+  return new Promise(res=>{
+    (function step(){ if(!alive||!el.isConnected) return res();
+      el.textContent=chars.slice(0,++i).join(''); if(i<chars.length) setTimeout(step,speed); else res(); })();
+    onLeave(()=>{alive=false});
+  });
+}
+function bars(list,opt={}){ // list: [[label,p]]
+  const mx=opt.max||Math.max(...list.map(x=>x[1]),0.0001);
+  return list.map(([t,p],i)=>`<${opt.btn?'button':'div'} class="pb${opt.hl===i?' hl':''}" data-i="${i}"><i class="f" style="width:${(p/mx*100).toFixed(1)}%"></i><span>${esc(t)}</span><span class="v">${pct(p)}</span></${opt.btn?'button':'div'}>`).join('');
+}
+
+/* =========================================================
+   トークナイザー（学習用の簡易版）
+   ========================================================= */
+const JA_VOCAB=('今日,は,天気,が,いい,ので,散歩,に,行き,ます,。,、,生成,について,勉強,して,います,私,の,です,を,と,で,も,ありがとう,ございます,こんにちは,東京,大阪,明日,雨,人工,知能,学習,機械,言葉,文章,日本,語,英語,トークン,ベクトル,検索,する,した,しない,ない,これ,それ,ある,いる,こと,もの,ため,よう,から,まで,まし,た,な,か,ね,よ,好き,本,おすすめ,教え,て,ください,スイッチ,AI,推理,小説,作品,古典,一冊,分かり,じゃあ,もう,ところで,情報,予報,サイト,確認,できます,では,名探偵,活躍,短編,集,始める,どんな,ジャンル,お好み,最近,どちら,良い,がいい,私は,直接,見られ,ません,が,お好き,なんですね,ありますか,？,！,天気予報,お,あり,でき,ので').split(',');
+const JA=new Set(JA_VOCAB);
+const EN_WORDS=new Set('i,like,to,learn,about,ai,the,a,an,is,it,this,that,and,of,in,for,you,we,today,weather,nice,so,walk,go,hello,world,study,model,language,large,cat,dog,am,are,was,new,can,do'.split(','));
+const EN_SUB=['gener','ative','token','ization','un','believ','able','ing','ed','ly','tion','s','er','pre','dict'];
+function enWord(w){
+  if(EN_WORDS.has(w.toLowerCase())) return [w];
+  const out=[]; let rest=w;
+  while(rest){
+    let hit=EN_SUB.filter(s=>rest.toLowerCase().startsWith(s)).sort((a,b)=>b.length-a.length)[0];
+    if(!hit) hit=rest.slice(0,Math.min(3,rest.length)); else hit=rest.slice(0,hit.length);
+    out.push(hit); rest=rest.slice(hit.length);
+  }
+  return out;
+}
+function tokenize(text){
+  const out=[]; let i=0;
+  while(i<text.length){
+    const ch=text[i];
+    if(/[A-Za-z]/.test(ch)||(ch===' '&&/[A-Za-z]/.test(text[i+1]||''))){
+      const lead=ch===' '?' ':''; let j=i+lead.length,k=j;
+      while(k<text.length&&/[A-Za-z']/.test(text[k]))k++;
+      enWord(text.slice(j,k)).forEach((p,n)=>out.push(n===0?lead+p:p)); i=k; continue;
+    }
+    if(/\s/.test(ch)){let k=i;while(k<text.length&&/\s/.test(text[k]))k++;out.push(text.slice(i,k));i=k;continue}
+    if(/[0-9]/.test(ch)){let k=i;while(k<text.length&&k-i<3&&/[0-9]/.test(text[k]))k++;out.push(text.slice(i,k));i=k;continue}
+    let best=null;
+    for(let L=Math.min(8,text.length-i);L>=1;L--){const s=text.substr(i,L);if(JA.has(s)){best=s;break}}
+    if(!best){const cp=text.codePointAt(i);best=String.fromCodePoint(cp)}
+    out.push(best); i+=best.length;
+  }
+  return out;
+}
+const tokId=t=>100+hash(t)%99000;
+const showTok=t=>t.replace(/ /g,'␣').replace(/\n/g,'↵');
+function tokChips(toks,ids=true,cls=''){
+  return toks.map((t,i)=>`<span class="tok ${cls}" style="animation-delay:${cls?i*60:0}ms">${esc(showTok(t))}${ids?`<small>${tokId(t)}</small>`:''}</span>`).join('');
+}
+
+/* =========================================================
+   ミニ言語モデル（直前のトークンだけを見る、学習用の確率表）
+   ========================================================= */
+const END=[['。',.75],['よ。',.25]];
+const LM={
+  '今日は':[['天気が',.35],['朝から',.2],['仕事が',.18],['とても',.15],['猫が',.12]],
+  '天気が':[['いい',.5],['悪い',.25],['変わりやすい',.15],['不安定な',.10]],
+  '不安定な':[['ので',.6],['日だ。',.4]],
+  'いい':[['ので',.45],['。',.3],['から',.25]],
+  '悪い':[['ので',.5],['。',.3],['けど',.2]],
+  '変わりやすい':[['。',.6],['ので',.4]],
+  'ので':[['散歩に',.4],['家で',.3],['洗濯を',.3]],
+  'から':[['散歩に',.45],['洗濯を',.35],['家で',.2]],
+  'なので':[['家で',.5],['散歩に',.3],['洗濯を',.2]],
+  'けど':[['散歩に',.55],['家で',.45]],
+  '散歩に':[['行く',.6],['出かける',.4]],
+  '家で':[['本を',.4],['休む',.35],['映画を',.25]],
+  '洗濯を':[['する',.7],['干す',.3]],
+  '本を':[['読む',.8],['買う',.2]],
+  '映画を':[['見る',.9],['探す',.1]],
+  '朝から':[['雨が',.4],['忙しい',.35],['晴れて',.25]],
+  '雨が':[['降って',.75],['強い',.25]],
+  '降って':[['いる',.65],['きた',.35]],
+  '晴れて':[['いる',.6],['きた',.4]],
+  '忙しい':[['。',.5],['ので',.5]],
+  '仕事が':[['忙しい',.5],['休み',.3],['早く',.2]],
+  '休み':[['なので',.7],['。',.3]],
+  '早く':[['終わった',.7],['終わる',.3]],
+  'とても':[['眠い',.4],['寒い',.35],['楽しい',.25]],
+  '眠い':[['。',.5],['ので',.3],['けど',.2]],
+  '寒い':[['ので',.5],['。',.3],['けど',.2]],
+  '楽しい':[['。',.6],['けど',.4]],
+  '猫が':[['寝て',.5],['鳴いて',.3],['遊んで',.2]],
+};
+['寝て','鳴いて','遊んで'].forEach(k=>LM[k]=[['いる',.7],['いた',.3]]);
+['行く','出かける','休む','する','干す','読む','買う','見る','探す','いる','きた','いた','強い','終わった','終わる'].forEach(k=>LM[k]=END);
+const isEnd=t=>t.endsWith('。');
+function cands(tok,T=1){
+  const c=LM[tok]||[]; if(T===1) return c;
+  const ws=c.map(([,p])=>Math.pow(p,1/T)); const s=ws.reduce((a,b)=>a+b,0);
+  return c.map(([t],i)=>[t,ws[i]/s]);
+}
+function pick(c,r=Math.random()){let a=0;for(const [t,p] of c){a+=p;if(r<a)return t}return c[c.length-1][0]}
+const argmax=c=>c.reduce((a,b)=>b[1]>a[1]?b:a)[0];
+function genSentence(T,greedy){
+  const seq=['今日は'];
+  while(seq.length<14&&!isEnd(seq[seq.length-1])){const c=cands(seq[seq.length-1],T);if(!c.length)break;seq.push(greedy?argmax(c):pick(c))}
+  return seq;
+}
+
+/* =========================================================
+   意味の地図（埋め込みの模擬データ）
+   ========================================================= */
+const CLUSTERS=[
+  {name:'動物',c:[.23,.25],w:{'犬':[.12,.2],'猫':[.3,.15],'ウサギ':[.15,.35],'ハムスター':[.34,.3]}},
+  {name:'果物',c:[.78,.22],w:{'りんご':[.69,.19],'みかん':[.81,.27],'バナナ':[.73,.31],'ぶどう':[.88,.13]}},
+  {name:'乗り物',c:[.23,.78],w:{'車':[.18,.72],'電車':[.29,.83],'バス':[.15,.85],'自転車':[.31,.71]}},
+  {name:'天気',c:[.78,.77],w:{'晴れ':[.72,.7],'雨':[.83,.81],'雪':[.88,.7],'くもり':[.72,.85]}},
+  {name:'気持ち',c:[.5,.5],w:{'うれしい':[.44,.46],'楽しい':[.53,.41],'悲しい':[.49,.58],'さびしい':[.57,.53]}},
+];
+const WORDS=[]; CLUSTERS.forEach((cl,ci)=>Object.entries(cl.w).forEach(([t,p])=>WORDS.push({t,x:p[0],y:p[1],ci})));
+const QUERIES=[
+  {q:'ペットを飼いたい',x:.24,y:.24},
+  {q:'果物が食べたい',x:.78,y:.23},
+  {q:'通勤の手段',x:.22,y:.79},
+  {q:'明日の空模様',x:.79,y:.76},
+  {q:'気分が晴れない',x:.53,y:.57},
+];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const simOf=d=>Math.max(0,1-d/0.6);
+function nearest(p,n=3,skip){return WORDS.filter(w=>w!==skip).map(w=>({w,d:dist(p,w)})).sort((a,b)=>a.d-b.d).slice(0,n)}
+function vecOf(w){ // 8次元の模擬ベクトル（意味のまとまり5次元＋その他3次元）
+  const r=rng(hash(w.t)); const v=CLUSTERS.map(cl=>{const d=Math.hypot(w.x-cl.c[0],w.y-cl.c[1]);return Math.exp(-d*d/0.02)*0.85+(r()-.5)*0.16});
+  for(let k=0;k<3;k++) v.push((r()-.5)*0.5);
+  return v.map(x=>Math.max(-1,Math.min(1,x)));
+}
+const cosine=(a,b)=>{let s=0,na=0,nb=0;for(let i=0;i<a.length;i++){s+=a[i]*b[i];na+=a[i]*a[i];nb+=b[i]*b[i]}return s/Math.sqrt(na*nb)};
+
+/* =========================================================
+   デモ
+   ========================================================= */
+const D={};
+
+/* --- 第0章: AIの入れ子の図 --- */
+D.circles=el=>{
+  const items=[
+    {k:'AI（人工知能）',cy:132,r:122,op:.07,d:'人間が頭を使って行う作業（見分ける・予測する・文章を書くなど）を、コンピュータで行う技術全体のこと。人がルールを書く昔ながらの方式も含みます。'},
+    {k:'機械学習',cy:152,r:96,op:.13,d:'たくさんのデータ（例）から、見分け方や予測の仕方をコンピュータ自身が身につける方法。次のページで体験します。'},
+    {k:'ディープラーニング',cy:172,r:70,op:.22,d:'脳の神経のつながりをヒントにした「ニューラルネットワーク」を何層も深く重ねた機械学習。画像認識・翻訳・音声認識の精度を大きく引き上げました。'},
+    {k:'生成AI',cy:194,r:42,op:1,d:'ディープラーニングを使って、文章・画像・音声・プログラムなどを新しく作り出すAI。このアプリで学ぶ中心のテーマです。'},
+  ];
+  el.innerHTML=`<svg class="fig" viewBox="0 0 300 262" role="img" aria-label="AIの入れ子の関係">
+    ${items.map((it,i)=>`<g class="circ" data-i="${i}" style="animation-delay:${i*.25}s">
+      <circle cx="150" cy="${it.cy}" r="${it.r}" style="fill:var(--accent);fill-opacity:${it.op};stroke:var(--accent);stroke-opacity:.55;stroke-width:1.2"/>
+      <text x="150" y="${i===3?it.cy+5:it.cy-it.r+19}" text-anchor="middle" style="font-size:${i===3?13:12}px;font-weight:600;fill:${i===3?'var(--accent-ink)':'var(--ink)'}">${it.k}</text></g>`).join('')}
+  </svg><p class="muted small" style="text-align:center;margin:6px 0 10px">円をタップすると説明が表示されます</p><div class="panel" id="cd" style="min-height:96px"></div>`;
+  const show=i=>{$$('.circ circle',el).forEach((c,j)=>c.style.strokeWidth=j===i?2.6:1.2);$('#cd',el).innerHTML=`<b>${items[i].k}</b><br><span class="small">${items[i].d}</span>`};
+  $$('.circ',el).forEach(g=>g.addEventListener('click',e=>{e.stopPropagation();show(+g.dataset.i)}));
+  show(3);
+};
+
+/* --- 第0章: 学習（散布図） --- */
+function mailData(){
+  const r=rng(11),g=()=>{let u=0;for(let k=0;k<6;k++)u+=r();return(u-3)/1.6};
+  const P=[];
+  for(let k=0;k<14;k++)P.push({x:Math.min(.95,Math.max(.05,.3+g()*.11)),y:Math.min(.95,Math.max(.05,.32+g()*.11)),c:0});
+  for(let k=0;k<14;k++)P.push({x:Math.min(.95,Math.max(.05,.68+g()*.11)),y:Math.min(.95,Math.max(.05,.66+g()*.11)),c:1});
+  return P;
+}
+function scatter(el,mode){
+  const P=mailData();
+  el.insertAdjacentHTML('beforeend',`<div class="row small" style="gap:14px;margin:0 0 8px;color:var(--sub)"><span>○ 普通のメール</span><span style="color:var(--warn)">■ 迷惑メール</span><span>— 境界線</span></div>`);
+  const cn=canvasIn(el,270);
+  let W=[-2,1,0.3],steps=0,ang=20,off=0.15;
+  const weights=()=>{ if(mode==='auto') return W; const a=ang*Math.PI/180; return [Math.cos(a)*6,Math.sin(a)*6,-off*6]; };
+  const pred=(w,p)=>w[0]*(p.x-.5)+w[1]*(p.y-.5)+w[2]>0?1:0;
+  const errs=w=>P.filter(p=>pred(w,p)!==p.c);
+  function draw(){
+    cn.fit(); const {ctx,w:cw,h:ch}=cn, L=30,R=10,T=10,B=26;
+    const px=x=>L+x*(cw-L-R), py=y=>T+(1-y)*(ch-T-B);
+    const w=weights(); ctx.clearRect(0,0,cw,ch);
+    const a1=cv('--accent-soft'),a2=cv('--warn-soft');
+    for(let gx=L;gx<cw-R;gx+=6)for(let gy=T;gy<ch-B;gy+=6){
+      const x=(gx+3-L)/(cw-L-R),y=1-(gy+3-T)/(ch-T-B);
+      ctx.fillStyle=pred(w,{x,y})?a2:a1; ctx.fillRect(gx,gy,6,6);
+    }
+    ctx.strokeStyle=cv('--line');ctx.lineWidth=1;ctx.strokeRect(L+.5,T+.5,cw-L-R-1,ch-T-B-1);
+    ctx.fillStyle=cv('--sub');ctx.font='11px '+FONT;ctx.textAlign='center';
+    ctx.fillText('怪しい単語の数 →',L+(cw-L-R)/2,ch-8);
+    ctx.save();ctx.translate(13,T+(ch-T-B)/2);ctx.rotate(-Math.PI/2);ctx.fillText('リンクの数 →',0,0);ctx.restore();
+    // 境界線
+    ctx.save();ctx.beginPath();ctx.rect(L,T,cw-L-R,ch-T-B);ctx.clip();
+    ctx.strokeStyle=cv('--accent-text');ctx.lineWidth=2.2;ctx.beginPath();
+    if(Math.abs(w[1])>Math.abs(w[0])){const f=x=>.5-(w[0]*(x-.5)+w[2])/w[1];ctx.moveTo(px(-1),py(f(-1)));ctx.lineTo(px(2),py(f(2)))}
+    else{const f=y=>.5-(w[1]*(y-.5)+w[2])/w[0];ctx.moveTo(px(f(-1)),py(-1));ctx.lineTo(px(f(2)),py(2))}
+    ctx.stroke();ctx.restore();
+    const E=new Set(errs(w));
+    P.forEach(p=>{
+      const x=px(p.x),y=py(p.y);
+      if(E.has(p)){ctx.strokeStyle=cv('--bad');ctx.lineWidth=1.6;ctx.beginPath();ctx.arc(x,y,9.5,0,7);ctx.stroke()}
+      if(p.c){ctx.fillStyle=cv('--warn');ctx.fillRect(x-4.5,y-4.5,9,9)}
+      else{ctx.fillStyle=cv('--surface');ctx.strokeStyle=cv('--ink');ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,4.8,0,7);ctx.fill();ctx.stroke()}
+    });
+    const n=E.size;
+    $('.stat',el).innerHTML=(mode==='auto'?`学習回数 <b>${steps}</b>　`:'')+`まちがい <b>${n}</b> / ${P.length}`+(n===0?'　<span style="color:var(--ok)">すべて正しく分けられています</span>':'')+
+      (mode==='auto'?`<br><span class="mono">つまみ: w1=${W[0].toFixed(2)}, w2=${W[1].toFixed(2)}, b=${W[2].toFixed(2)}</span>`:'');
+  }
+  function step(){
+    const g=[0,0,0],lr=4;
+    P.forEach(p=>{const z=W[0]*(p.x-.5)+W[1]*(p.y-.5)+W[2],s=1/(1+Math.exp(-z)),e=s-p.c;g[0]+=e*(p.x-.5);g[1]+=e*(p.y-.5);g[2]+=e});
+    for(let k=0;k<3;k++)W[k]-=lr*g[k]/P.length*4; steps++;
+  }
+  el.insertAdjacentHTML('beforeend','<div class="stat"></div>');
+  if(mode==='auto'){
+    el.insertAdjacentHTML('beforeend',`<div class="row fill"><button class="btn" data-a="1">1回学習</button><button class="btn pri" data-a="run">自動学習</button><button class="btn" data-a="reset">リセット</button></div>`);
+    let timer=null;
+    const stop=()=>{clearInterval(timer);timer=null;$('[data-a=run]',el).textContent="自動学習"};
+    onLeave(stop);
+    el.addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
+      if(a==='1'){stop();step();draw()}
+      if(a==='reset'){stop();W=[-2,1,0.3];steps=0;draw()}
+      if(a==='run'){ if(timer){stop();return}
+        e.target.textContent='停止'; let k=0;
+        timer=setInterval(()=>{step();draw();if(++k>=60||(errs(W).length===0&&k>8))stop()},70);}
+    });
+  }else{
+    el.insertAdjacentHTML('beforeend',`
+      <div class="rl"><span>つまみ1：線の向き</span><b id="va"></b></div><input type="range" min="0" max="180" step="1" value="${ang}" id="ra">
+      <div class="rl"><span>つまみ2：線の位置</span><b id="vo"></b></div><input type="range" min="-0.5" max="0.5" step="0.01" value="${off}" id="ro">`);
+    const upd=()=>{ang=+$('#ra',el).value;off=+$('#ro',el).value;$('#va',el).textContent=ang+'°';$('#vo',el).textContent=off.toFixed(2);draw()};
+    $('#ra',el).oninput=upd;$('#ro',el).oninput=upd;upd();
+  }
+  redraws.push(draw); draw();
+}
+D.learn=el=>scatter(el,'auto');
+D.knobs=el=>scatter(el,'manual');
+
+/* --- 第1章: 識別AIと生成AI --- */
+D.compare=el=>{
+  const SETS=[
+    {lab:'映画の感想',in:'この映画、最後まで目が離せなかった。',task:'この感想を、友人へのメッセージにして',
+      cls:[['ポジティブ（好意的）',.91],['ネガティブ（否定的）',.09]],
+      gen:'昨日観た映画、最後まで目が離せなかったよ。展開がまったく読めなくて、気づいたらエンドロールだった。今度一緒にもう一回観に行かない？'},
+    {lab:'怪しいメール',in:'当選しました。本日中にリンクから受け取ってください。',task:'このメールが怪しい理由を説明して',
+      cls:[['迷惑メール',.96],['普通のメール',.04]],
+      gen:'突然「当選」を知らせ、「本日中」と期限を切ってリンクを押させようとする点が、典型的な詐欺の手口です。心当たりがなければ、リンクは開かずに削除しましょう。'},
+    {lab:'問い合わせ',in:'注文した商品がまだ届きません。',task:'この問い合わせへの返信を書いて',
+      cls:[['配送について',.88],['返品について',.07],['その他',.05]],
+      gen:'お問い合わせありがとうございます。ご注文の商品がまだ届いておらず、ご不便をおかけしております。すぐにお調べしますので、注文番号をお知らせいただけますでしょうか。'},
+  ];
+  let cur=0;
+  el.innerHTML=`<div class="seg" id="sg">${SETS.map((s,i)=>`<button data-i="${i}">${s.lab}</button>`).join('')}</div>
+    <p class="small" style="margin:12px 0 4px;color:var(--sub)">入力</p><div class="sent" id="in" style="font-size:16px"></div>
+    <button class="btn pri" id="run" style="width:100%;margin-bottom:12px">2種類のAIで処理する</button>
+    <p class="small" style="margin:0 0 4px;font-weight:600">識別AI：決められた選択肢から選ぶ</p><div id="cl" style="min-height:44px"></div>
+    <p class="small" style="margin:12px 0 4px;font-weight:600">生成AI：新しく作る <span class="muted" id="tk"></span></p><div class="panel" id="gn" style="min-height:90px;font-size:15px"></div>`;
+  const sel=i=>{cur=i;$$('#sg button',el).forEach((b,j)=>b.classList.toggle('on',j===i));$('#in',el).textContent=SETS[i].in;
+    $('#cl',el).innerHTML='<p class="muted small">（まだ処理していません）</p>';$('#gn',el).innerHTML='';$('#tk',el).textContent=''};
+  $$('#sg button',el).forEach(b=>b.onclick=()=>sel(+b.dataset.i));
+  $('#run',el).onclick=async()=>{
+    const s=SETS[cur];
+    $('#cl',el).innerHTML=bars(s.cls.map(([t])=>[t,0]),{max:1});
+    requestAnimationFrame(()=>requestAnimationFrame(()=>$$('#cl .pb',el).forEach((b,i)=>{$('.f',b).style.width=(s.cls[i][1]*100)+'%';$('.v',b).textContent=pct(s.cls[i][1])})));
+    $('#tk',el).textContent='（依頼：'+s.task+'）';
+    await typeText($('#gn',el),s.gen,30);
+  };
+  sel(0);
+};
+
+/* --- 第1章: 次の言葉を予想 --- */
+D.guess=el=>{
+  const Q=[
+    {s:'むかしむかし、あるところに',o:[['おじいさんと',.72],['一人の',.18],['大きな',.10]]},
+    {s:'雨が降ってきたので、傘を',o:[['さした',.80],['買った',.12],['忘れた',.08]]},
+    {s:'明けまして',o:[['おめでとう',.96],['早く',.02],['寒い',.02]]},
+  ];
+  let k=0;
+  const render=()=>{const q=Q[k];const order=q.o.map((_,j)=>q.o[(j+k+1)%q.o.length]);
+    el.innerHTML=`<p class="small muted" style="margin:0 0 4px">問題 ${k+1} / ${Q.length}　次に来そうな言葉を選んでください</p>
+    <div class="sent">${esc(q.s)}<span class="new">　？　</span></div>
+    <div id="op">${order.map(([t])=>`<button class="opt" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div><div id="rs"></div>`;
+    $$('#op .opt',el).forEach(b=>b.onclick=()=>{
+      const t=b.dataset.t;
+      $('#op',el).innerHTML='';
+      $('.sent .new',el).textContent=t;
+      $('#rs',el).innerHTML=`<p class="small" style="margin:0 0 6px">モデルが考える確率（イメージ）</p>${bars(q.o,{hl:q.o.findIndex(x=>x[0]===t)})}
+        <p class="small">${t===q.o[0][0]?'モデルと同じ予想でした。':'モデルの予想は「'+esc(q.o[0][0])+'」でした。'}私たちは経験から自然に「次に来そうな言葉」を予想しています。LLMが行っているのも、本質的にはこの予想です。</p>
+        <button class="btn sm" id="nx">${k<Q.length-1?'次の問題':'最初から'}</button>`;
+      $('#nx',el).onclick=()=>{k=(k+1)%Q.length;render()};
+    });
+  };
+  render();
+};
+
+/* --- 第2章: 分割アニメーション --- */
+D.tokanim=el=>{
+  const text='今日は天気がいいので散歩に行きます。';
+  const toks=tokenize(text);
+  el.innerHTML=`<div class="steps" style="margin:0 0 8px"></div>
+    <p class="small" style="margin:0 0 4px;color:var(--sub)" id="lb">① 元の文章</p>
+    <div class="sent" id="sv" style="min-height:64px"></div>
+    <div class="mono" id="ar" style="min-height:40px"></div>
+    <div class="row fill" style="margin-top:8px"><button class="btn pri" id="pl">再生</button><button class="btn" id="st">1ステップ進める</button></div>`;
+  let stage=0,alive=true; onLeave(()=>alive=false);
+  const sv=$('#sv',el),lb=$('#lb',el),ar=$('#ar',el);
+  const show=()=>{
+    if(stage===0){lb.textContent='① 元の文章（このままではコンピュータは計算できません）';sv.innerHTML=esc(text);ar.textContent=''}
+    if(stage===1){lb.textContent='② トークンに区切る（'+toks.length+'個）';sv.innerHTML=`<div class="toks">${tokChips(toks,false,'anim-in')}</div>`;ar.textContent=''}
+    if(stage===2){lb.textContent='③ それぞれに番号（トークンID）をつける';sv.innerHTML=`<div class="toks">${tokChips(toks,true)}</div>`;ar.textContent=''}
+    if(stage===3){lb.textContent='④ AIが受け取るのは、この「数字の列」です';sv.innerHTML=`<div class="toks">${tokChips(toks,true)}</div>`;ar.textContent='['+toks.map(tokId).join(', ')+']'}
+  };
+  $('#st',el).onclick=()=>{stage=(stage+1)%4;show()};
+  $('#pl',el).onclick=async()=>{for(stage=0;stage<4;stage++){if(!alive)return;show();await sleep(1500)}stage=3};
+  show();
+};
+
+/* --- 第2章: 自由入力トークナイザー --- */
+D.tokfree=el=>{
+  const PRE=[['日本語','生成AIについて勉強しています。'],['英語','I like to learn about generative AI.'],['珍しい言葉','ピタゴラスイッチ'],['英語の長い単語','unbelievable tokenization']];
+  el.innerHTML=`<div class="row" style="margin:0 0 8px">${PRE.map((p,i)=>`<button class="btn sm" data-i="${i}">${p[0]}</button>`).join('')}</div>
+    <textarea class="inp" rows="2" id="tx"></textarea>
+    <div class="stat" id="ct"></div><div class="toks" id="tv"></div>
+    <p class="muted small" style="margin-top:10px">※学習用に単純化した区切り方です。実際の区切り方はAIの種類ごとに異なります。</p>`;
+  const tx=$('#tx',el);
+  const upd=()=>{const t=tx.value;const k=tokenize(t);$('#tv',el).innerHTML=tokChips(k);
+    $('#ct',el).innerHTML=`文字数 <b>${Array.from(t).length}</b>　トークン数 <b>${k.length}</b>`};
+  tx.oninput=upd;
+  $$('[data-i]',el).forEach(b=>b.onclick=()=>{tx.value=PRE[+b.dataset.i][1];upd()});
+  tx.value=PRE[0][1];upd();
+};
+
+/* --- 第2章: コンテキストウィンドウ --- */
+D.ctx=el=>{
+  const M=[
+    ['あなた','推理小説が好きです。おすすめの本はありますか？'],
+    ['AI','推理小説がお好きなんですね。最近の作品と古典、どちらが良いですか？'],
+    ['あなた','古典がいいです。'],
+    ['AI','では、名探偵が活躍する短編集から始めるのがおすすめです。'],
+    ['あなた','ありがとう。ところで明日の天気は？'],
+    ['AI','私は天気の情報を直接見られませんが、天気予報サイトで確認できます。'],
+    ['あなた','分かりました。じゃあ、もう一冊おすすめを教えて。'],
+    ['AI','どんなジャンルの本がお好きですか？'],
+  ];
+  const tc=M.map(m=>tokenize(m[1]).length);
+  const CAP=tc.slice(1,7).reduce((a,b)=>a+b,0)+1;
+  let n=1;
+  el.innerHTML=`<div class="rl"><span>読める量（コンテキストウィンドウ）</span><b id="us"></b></div><div class="prog" style="height:8px;margin:2px 0 12px"><i id="ub"></i></div>
+    <div id="ms"></div><div id="ex"></div>
+    <div class="row fill" style="margin-top:10px"><button class="btn pri" id="nx">会話を進める</button><button class="btn" id="rs">最初から</button></div>`;
+  const render=()=>{
+    let used=0;const vis=[];
+    for(let i=n-1;i>=0;i--){ if(used+tc[i]<=CAP){used+=tc[i];vis[i]=true}else break; }
+    $('#us',el).textContent=`${used} / ${CAP} トークン`;$('#ub',el).style.width=(used/CAP*100)+'%';
+    $('#ms',el).innerHTML=M.slice(0,n).map((m,i)=>`<div class="msg ${m[0]==='AI'?'ai':''} ${vis[i]?'':'out'}"><span class="who">${m[0]}</span><span class="bd">${esc(m[1])}</span><span class="tc">${tc[i]}</span></div>`).join('');
+    $('#ex',el).innerHTML=n<M.length?(vis[0]?'':'<div class="nt"><b>上限を超えました</b>いちばん古いメッセージが、読める範囲の外に出ました。</div>')
+      :'<div class="nt"><b>前提を忘れた応答</b>最初に伝えた「推理小説が好き」が範囲の外に出たため、AIはそれを踏まえられず、好みを聞き直しています。</div>';
+    $('#nx',el).disabled=n>=M.length;
+  };
+  $('#nx',el).onclick=()=>{if(n<M.length){n++;render()}};
+  $('#rs',el).onclick=()=>{n=1;render()};
+  render();
+};
+
+/* --- 第3章: 次のトークンを選ぶ --- */
+D.lm=el=>{
+  let seq=['今日は'],busy=false,alive=true; onLeave(()=>alive=false);
+  el.innerHTML=`<div class="sent" id="sv"></div><p class="small" style="margin:0 0 6px;color:var(--sub)" id="hd"></p><div id="cd"></div>
+    <div class="row fill" style="margin-top:8px"><button class="btn pri" id="sm">確率で選ぶ</button><button class="btn" id="gr">最大を選ぶ</button></div>
+    <div class="row fill" style="margin-top:8px"><button class="btn sm" id="ud">1つ戻す</button><button class="btn sm" id="rs">最初から</button></div>`;
+  const render=()=>{
+    $('#sv',el).innerHTML=seq.map((t,i)=>i===seq.length-1&&seq.length>1?`<span class="new">${esc(t)}</span>`:esc(t)).join('');
+    const last=seq[seq.length-1];
+    if(isEnd(last)){$('#hd',el).textContent='「。」が出たので、文の完成です。';$('#cd',el).innerHTML='';}
+    else{const c=cands(last);$('#hd',el).textContent=`「${last}」の次に来るトークンの候補（タップでも選べます）`;
+      $('#cd',el).innerHTML=bars(c,{btn:true,max:1});
+      $$('#cd .pb',el).forEach(b=>b.onclick=()=>{if(busy)return;seq.push(c[+b.dataset.i][0]);render()});}
+    $('#sm',el).disabled=$('#gr',el).disabled=isEnd(last);
+  };
+  async function choose(greedy){
+    if(busy)return; const c=cands(seq[seq.length-1]); if(!c.length)return; busy=true;
+    const t=greedy?argmax(c):pick(c), ti=c.findIndex(x=>x[0]===t), bs=$$('#cd .pb',el);
+    if(!greedy){ // ルーレット風に候補を巡回
+      for(let k=0;k<10;k++){ if(!alive)return; const i=k===9?ti:pick(c.map(([x,p],j)=>[j,p]));bs.forEach((b,j)=>b.classList.toggle('hl',j===+i));await sleep(60+k*22) }
+    }else{bs[ti].classList.add('hl');await sleep(350)}
+    if(!alive)return; seq.push(t);busy=false;render();
+  }
+  $('#sm',el).onclick=()=>choose(false);
+  $('#gr',el).onclick=()=>choose(true);
+  $('#ud',el).onclick=()=>{if(!busy&&seq.length>1){seq.pop();render()}};
+  $('#rs',el).onclick=()=>{if(!busy){seq=['今日は'];render()}};
+  render();
+};
+
+/* --- 第3章: 選び方の比較 --- */
+D.gen=el=>{
+  const hist=[];
+  el.innerHTML=`<div class="row fill"><button class="btn" id="gg">最大だけで作る</button><button class="btn pri" id="gs">確率で作る</button></div>
+    <div id="hl" style="margin-top:12px"></div>`;
+  const render=()=>{$('#hl',el).innerHTML=hist.length?hist.map((h,i)=>`<div class="msg ${i===0?'anim-in':''}"><span class="who">${h.g?'最大のみ':'確率'}</span><span class="bd">${esc(h.s)}</span></div>`).join(''):'<p class="muted small">ボタンを何回か押して、出てくる文を比べてみましょう。</p>'};
+  const add=g=>{hist.unshift({g,s:genSentence(1,g).join('')});if(hist.length>8)hist.pop();render()};
+  $('#gg',el).onclick=()=>add(true); $('#gs',el).onclick=()=>add(false);
+  render();
+};
+
+/* --- 第4章: Temperature の確率分布 --- */
+function tempSlider(id,v){return `<div class="rl"><span>Temperature（温度）</span><b id="${id}v"></b></div><input type="range" id="${id}" min="0.1" max="2" step="0.1" value="${v}"><div class="rl small"><span>低い：安定・決まった答え</span><span>高い：多様・意外性</span></div>`}
+D.temp=el=>{
+  const ctxs=['今日は','天気が','家で'];let c0=0;
+  el.innerHTML=`<div class="seg" id="sg">${ctxs.map((c,i)=>`<button data-i="${i}">「${c}」の次</button>`).join('')}</div>
+    <div style="margin:12px 0 4px">${tempSlider('tr',1)}</div><div id="bs" style="margin-top:10px"></div><p class="small" id="cm"></p>`;
+  const upd=()=>{
+    const T=+$('#tr',el).value; $('#trv',el).textContent=T.toFixed(1);
+    $$('#sg button',el).forEach((b,j)=>b.classList.toggle('on',j===c0));
+    const c=cands(ctxs[c0],T);
+    if(!$('#bs .pb',el)||$('#bs',el).dataset.c!=c0){$('#bs',el).innerHTML=bars(c,{max:1});$('#bs',el).dataset.c=c0}
+    else $$('#bs .pb',el).forEach((b,i)=>{$('.f',b).style.width=(c[i][1]*100)+'%';$('.v',b).textContent=pct(c[i][1])});
+    $('#cm',el).textContent=T<0.5?'一番高い候補にほぼ集中しています。毎回ほぼ同じ言葉が選ばれます。':T<=1.2?'元の確率に近い状態です（1.0 がそのまま）。':'確率の差が縮まり、低かった候補も選ばれやすくなっています。';
+  };
+  $('#tr',el).oninput=upd; $$('#sg button',el).forEach(b=>b.onclick=()=>{c0=+b.dataset.i;upd()});
+  upd();
+};
+
+/* --- 第4章: Temperature で10回生成 --- */
+D.tgen=el=>{
+  el.innerHTML=`${tempSlider('tg',0.3)}<button class="btn pri" id="go" style="width:100%;margin:8px 0">この温度で10回生成する</button><div class="stat" id="ct"></div><div id="ls"></div>`;
+  const tv=()=>{$('#tgv',el).textContent=(+$('#tg',el).value).toFixed(1)};
+  $('#tg',el).oninput=tv; tv();
+  $('#go',el).onclick=()=>{
+    const T=+$('#tg',el).value; const L=[];for(let k=0;k<10;k++)L.push(genSentence(T,false).join(''));
+    const cnt={};L.forEach(s=>cnt[s]=(cnt[s]||0)+1);
+    $('#ct',el).innerHTML=`T=${T.toFixed(1)}：10回のうち <b>${Object.keys(cnt).length}</b> 種類の文ができました`;
+    $('#ls',el).innerHTML=L.map((s,i)=>`<div class="msg anim-in" style="animation-delay:${i*40}ms"><span class="who">${i+1}回目</span><span class="bd">${esc(s)}</span></div>`).join('');
+  };
+};
+
+/* --- 第5章: ベクトルを見る --- */
+D.vec=el=>{
+  let A=WORDS[0],B=WORDS[1],turn=1;
+  el.innerHTML=`<p class="small muted" style="margin:0 0 6px">2つの言葉を選ぶと、その「ベクトル（数字の並び）」を比べられます</p>
+    <div class="row" id="wb" style="gap:6px">${WORDS.map((w,i)=>`<button class="btn sm" data-i="${i}">${w.t}</button>`).join('')}</div>
+    <div id="vv" style="margin-top:12px"></div>`;
+  const vhtml=(w,lab)=>{const v=vecOf(w);return `<div style="margin-bottom:10px"><b>${lab}：${w.t}</b><div class="vec">${v.map(x=>`<i><b class="${x<0?'n':''}" style="${x>=0?`bottom:50%;height:${x*50}%`:`top:50%;height:${-x*50}%`}"></b></i>`).join('')}</div><div class="mono">[${v.map(x=>x.toFixed(2)).join(', ')}]</div></div>`};
+  const render=()=>{
+    $$('#wb button',el).forEach(b=>{const w=WORDS[+b.dataset.i];b.classList.toggle('pri',w===A||w===B)});
+    const s=cosine(vecOf(A),vecOf(B));
+    $('#vv',el).innerHTML=vhtml(A,'A')+vhtml(B,'B')+`<div class="pt"><b>似ている度合い（コサイン類似度）</b><span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums">${s.toFixed(2)}</span>　<span class="small">${s>.75?'とても似ている':s>.4?'少し似ている':'あまり似ていない'}（1に近いほど似ている）</span></div>`;
+  };
+  $$('#wb button',el).forEach(b=>b.onclick=()=>{const w=WORDS[+b.dataset.i];if(w===A||w===B)return;if(turn)B=w;else A=w;turn^=1;render()});
+  render();
+};
+
+/* --- 第5章: 意味の地図 / ベクトル検索の入口 --- */
+function mapDemo(el,mode){
+  const cn=canvasIn(el,300);
+  let sel=mode==='word'?WORDS[1]:null,qi=mode==='query'?0:-1;
+  const info=document.createElement('div');info.style.marginTop='10px';
+  if(mode==='query'){el.insertAdjacentHTML('afterbegin',`<p class="small muted" style="margin:0 0 6px">質問文を選ぶと、地図上に置いて近い言葉を探します</p><div class="row" id="qb" style="gap:6px;margin-bottom:10px">${QUERIES.map((q,i)=>`<button class="btn sm" data-i="${i}">${q.q}</button>`).join('')}</div>`)}
+  else el.insertAdjacentHTML('afterbegin','<p class="small muted" style="margin:0 0 6px">言葉をタップすると、近い言葉が線で結ばれます</p>');
+  el.appendChild(info);
+  const P=()=>{const {w,h}=cn,m=26;return{x:x=>m+x*(w-2*m),y:y=>30+y*(h-52)}};
+  function draw(){
+    cn.fit();const {ctx,w,h}=cn,p=P();ctx.clearRect(0,0,w,h);
+    ctx.font='11px '+FONT;ctx.textAlign='center';ctx.fillStyle=cv('--sub');ctx.globalAlpha=.55;
+    CLUSTERS.forEach(cl=>ctx.fillText('〔'+cl.name+'〕',p.x(cl.c[0]),cl.name==='気持ち'?p.y(cl.c[1])+52:cl.c[1]<.5?14:h-8));
+    ctx.globalAlpha=1;
+    const center=qi>=0?QUERIES[qi]:sel;
+    const near=center?nearest(center,3,sel):[];
+    if(center){ctx.strokeStyle=cv('--accent-text');ctx.lineWidth=1.6;near.forEach(n=>{ctx.beginPath();ctx.moveTo(p.x(center.x),p.y(center.y));ctx.lineTo(p.x(n.w.x),p.y(n.w.y));ctx.stroke()})}
+    const nearSet=new Set(near.map(n=>n.w));
+    WORDS.forEach(wd=>{
+      const x=p.x(wd.x),y=p.y(wd.y),on=wd===sel||nearSet.has(wd);
+      ctx.fillStyle=on?cv('--accent-text'):cv('--sub');ctx.beginPath();ctx.arc(x,y,on?5:3.5,0,7);ctx.fill();
+      ctx.font=(on?'600 ':'')+'13px '+FONT;ctx.fillStyle=on?cv('--ink'):cv('--sub');ctx.fillText(wd.t,x,y-9);
+    });
+    if(qi>=0){const q=QUERIES[qi],x=p.x(q.x),y=p.y(q.y);
+      ctx.fillStyle=cv('--warn');ctx.beginPath();ctx.moveTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.lineTo(x-7,y);ctx.closePath();ctx.fill();
+      ctx.font='600 12px '+FONT;ctx.fillStyle=cv('--warn');ctx.fillText('「'+q.q+'」',x,y+21)}
+    if(mode==='word'){info.innerHTML=sel?`<b>「${sel.t}」に近い言葉</b>${near.map(n=>`<div class="rl"><span>${n.w.t}</span><b>近さ ${simOf(n.d).toFixed(2)}</b></div>`).join('')}`:''}
+    else{const q=QUERIES[qi],kw=WORDS.filter(w=>q.q.includes(w.t));
+      info.innerHTML=`<table class="t"><tr><th>文字の一致で探す</th><th>意味の近さで探す</th></tr><tr><td>${kw.length?kw.map(w=>w.t).join('、'):'一致なし'}</td><td>${near.map(n=>`${n.w.t}（${simOf(n.d).toFixed(2)}）`).join('<br>')}</td></tr></table>`+
+      (q.q==='気分が晴れない'?'<div class="pt"><b>注目</b>文字の一致では「晴れ」が見つかりますが、意味が近いのは「悲しい」「さびしい」の方です。</div>':'<p class="small muted">質問に同じ言葉が入っていなくても、意味が近いものを見つけられます。</p>')}
+  }
+  cn.c.addEventListener('click',e=>{ if(mode!=='word')return;
+    const r=cn.c.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,p=P();
+    let best=null,bd=1e9;WORDS.forEach(w=>{const d=Math.hypot(p.x(w.x)-x,p.y(w.y)-y);if(d<bd){bd=d;best=w}});
+    if(bd<34){sel=best;draw()}
+  });
+  $$('#qb button',el).forEach(b=>b.onclick=()=>{qi=+b.dataset.i;$$('#qb button',el).forEach((x,j)=>x.classList.toggle('pri',j===qi));draw()});
+  if(mode==='query')$$('#qb button',el)[0].classList.add('pri');
+  redraws.push(draw);draw();
+}
+D.map=el=>mapDemo(el,'word');
+D.query=el=>mapDemo(el,'query');
+
+/* --- 第6章: 全体の流れ --- */
+D.pipe=el=>{
+  const toks=tokenize('今日は天気が');
+  const C=cands('天気が');
+  const ST=[
+    ['文章を入力する',()=>`<div class="sent" style="margin:0">今日は天気が</div>`],
+    ['トークンに区切る',()=>`<div class="toks">${tokChips(toks,false,'anim-in')}</div>`],
+    ['番号からベクトルに変換',()=>toks.map(t=>`<div class="rl anim-in"><span>${esc(t)}</span><span class="mono">[${vecOf({t,x:(hash(t)%100)/100,y:(hash(t+'y')%100)/100}).slice(0,4).map(x=>x.toFixed(2)).join(', ')}, …]</span></div>`).join('')],
+    ['モデルが文脈全体を計算',()=>`<p class="small" style="margin:0 0 10px">何十層もの計算で、言葉どうしの関係（どの言葉がどの言葉に関係するか）を読み取ります。</p><div class="dots" style="text-align:center"><span></span><span></span><span></span><span></span><span></span></div>`],
+    ['次のトークンの確率を出す',()=>bars(C,{max:1})],
+    ['1つ選んで、つなげる',()=>`<div class="sent" style="margin:0 0 8px">今日は天気が<span class="new">いい</span></div><p class="small" style="margin:0">→ ③に戻って繰り返し、「。」が出たら完成</p>`],
+  ];
+  let k=0,timer=null;
+  el.innerHTML=`<ol class="steps">${ST.map(s=>`<li>${s[0]}</li>`).join('')}</ol><div class="panel" id="pn"></div>
+    <div class="row fill" style="margin-top:10px"><button class="btn pri" id="pp">一時停止</button><button class="btn" id="nx">次へ</button></div>`;
+  const show=()=>{$$('.steps li',el).forEach((li,j)=>li.classList.toggle('on',j===k));$('#pn',el).innerHTML=ST[k][1]()};
+  const play=()=>{timer=setInterval(()=>{k=(k+1)%ST.length;show()},2600);$('#pp',el).textContent='一時停止'};
+  const stop=()=>{clearInterval(timer);timer=null;$('#pp',el).textContent='自動再生'};
+  $('#pp',el).onclick=()=>timer?stop():play();
+  $('#nx',el).onclick=()=>{stop();k=(k+1)%ST.length;show()};
+  $$('.steps li',el).forEach((li,j)=>li.onclick=()=>{stop();k=j;show()});
+  onLeave(()=>clearInterval(timer));
+  show();play();
+};
+
+/* --- 第6章: ハルシネーション --- */
+D.hallu=el=>{
+  const Q=[
+    {q:'日本で一番高い山は？',tok:'「日本で一番高い山は」の次',probs:[['富士山',.97],['北岳',.02],['奥穂高岳',.01]],
+      a:'日本で一番高い山は富士山で、標高は3,776mです。',ok:true,
+      e:'学習データの中で何度も出てくる事実は、正しい答えの確率が圧倒的に高くなります。こうした質問には正確に答えやすいです。'},
+    {q:'小説『緑の計算機』の作者は？',tok:'「作者は」の次',probs:[['山田',.22],['佐藤',.19],['田中',.17],['高橋',.15],['鈴木',.14]],
+      a:'『緑の計算機』は、山田誠一による1987年の長編小説です。地方の小さな計算機工場を舞台に、職人たちの葛藤を描いています。',ok:false,
+      e:'この小説は架空のもので、実在しません。それでもAIは「小説の紹介文らしい言葉」を確率でつなげ、それらしい答えを作ってしまいます。候補の確率がどれも低くばらけている＝本当は分かっていないサインですが、完成した文章からはそれが見えません。'},
+    {q:'昨日いちばん話題になったニュースは？',tok:'「話題になったのは」の次',probs:[['大雨',.18],['株価',.17],['選挙',.16],['新しい',.15],['人気',.13]],
+      a:'昨日は、各地で続いた大雨に関するニュースが大きく取り上げられました。',ok:false,
+      e:'AIの知識は、学習に使ったデータの時点（知識のカットオフ）で止まっています。検索などの機能を使わない限り最新の出来事は分からず、ありそうな話を作ってしまうことがあります。'},
+  ];
+  el.innerHTML=`<div id="qb">${Q.map((q,i)=>`<button class="opt" data-i="${i}">${esc(q.q)}</button>`).join('')}</div><div id="rs"></div>`;
+  $$('#qb .opt',el).forEach(b=>b.onclick=async()=>{
+    const q=Q[+b.dataset.i];$$('#qb .opt',el).forEach(x=>x.classList.toggle('ok',x===b));
+    $('#rs',el).innerHTML=`<p class="small" style="margin:8px 0 6px;color:var(--sub)">${q.tok}のトークンの確率</p>${bars(q.probs,{max:1,hl:0})}
+      <p class="small" style="margin:10px 0 4px;color:var(--sub)">AIの回答</p><div class="panel" id="an" style="min-height:60px"></div><div id="ex"></div>`;
+    const an=$('#an',el); await typeText(an,q.a,30); if(!an.isConnected)return;
+    $('#ex',el).innerHTML=q.ok?`<div class="pt"><b>事実に基づく回答</b>${q.e}</div>`:`<div class="nt"><b>もっともらしいが、根拠のない回答</b>${q.e}</div>`;
+  });
+};
+
+/* =========================================================
+   章の内容
+   ========================================================= */
+const CHAPTERS=[
+{id:'intro',no:0,title:'AIと機械学習の基本',short:'AIと機械学習',sub:'AIとは何か、「学習する」とはどういうことか',
+ pages:[
+  {h:'AIってなに？',body:`
+   <p><b class="em">AI（人工知能）</b>とは、人間が頭を使って行うような作業――たとえば「見分ける」「予測する」「文章を書く」――をコンピュータに行わせる技術の総称です。</p>
+   <p>AIという言葉の中には、いくつかの技術が<b>入れ子</b>のように含まれています。このアプリで学ぶ<b>生成AI</b>は、その一番内側にあります。</p>`,
+   demo:'circles',demoTitle:'図で見る：AIの入れ子の関係'},
+  {h:'ルールを書くか、データから学ぶか',body:`
+   <p>昔のAIは、人間が<b>ルール</b>を書いていました。たとえば迷惑メールの判定なら「“当選”という言葉があれば迷惑メール」のように。</p>
+   <p>しかし現実はルールで書ききれないほど複雑です。そこで生まれたのが<b class="em">機械学習</b>。たくさんの<b>例（データ）</b>を見せて、見分け方をコンピュータ自身に調整させる方法です。</p>
+   <p>下のデモでは、メールを「怪しい単語の数」と「リンクの数」で点として並べています。AIが<b>境界線</b>の位置を少しずつ動かして、2種類のメールを分けられるようになる様子を見てみましょう。</p>`,
+   demo:'learn',demoTitle:'模擬体験：AIが学習する様子',
+   after:`<div class="pt"><b>ポイント</b>「学習」とは、まちがいが減る方向へ<b>つまみ（パラメータ）</b>を少しずつ動かしていくことです。答えを丸暗記しているわけではありません。</div>`},
+  {h:'つまみ（パラメータ）を自分で回してみる',body:`
+   <p>今度はあなたがAIの代わりです。2つのつまみを回して、まちがいを 0 に近づけてみてください。</p>`,
+   demo:'knobs',demoTitle:'模擬体験：手動で調整',
+   after:`<p>つまみが2つでも、ちょうどいい位置を探すのは意外と手間がかかります。</p>
+   <p>文章を書く生成AIは、このつまみ（<b class="em">パラメータ</b>）を<b>数十億〜数兆個</b>も持っていて、膨大な文章を使って自動で調整されています。たくさんの層を重ねたこの仕組みを<b>ニューラルネットワーク</b>、それを深く重ねた機械学習を<b>ディープラーニング</b>と呼びます。</p>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>AI ⊃ 機械学習 ⊃ ディープラーニング ⊃ 生成AI</li><li>機械学習はデータから見分け方・予測の仕方を身につける</li><li>学習＝まちがいが減るようにパラメータを調整すること</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'機械学習の説明として正しいものは？',o:['人間がすべてのルールを書いて動かす方法','データから見分け方を自動で調整して身につける方法','インターネットを検索して答えを探す方法'],a:1,e:'機械学習は、たくさんの例からパラメータ（つまみ）を自動で調整し、見分け方や予測の仕方を身につけます。'},
+  {q:'AI・機械学習・ディープラーニング・生成AIの関係として正しいものは？',o:['生成AIは、AIとはまったく別の技術','生成AIは、ディープラーニングを使ったAIの一種','機械学習は、ディープラーニングの一部'],a:1,e:'外側から AI ⊃ 機械学習 ⊃ ディープラーニング ⊃ 生成AI という入れ子の関係です。'},
+  {q:'機械学習の「学習」で起きていることは？',o:['まちがいが減るようにパラメータを少しずつ調整している','答えを丸暗記して保存している','人間が毎回、正解を手で入力している'],a:0,e:'デモの境界線のように、まちがいが減る方向へパラメータを少しずつ動かしていきます。'},
+ ]},
+{id:'genai',no:1,title:'生成AIとは',short:'生成AIとは',sub:'「見分けるAI」と「作るAI」の違い',
+ pages:[
+  {h:'見分けるAIと、作るAI',body:`
+   <p>AIの使い方は、大きく2つに分けられます。</p>
+   <table class="t"><tr><th></th><th>識別（分類）AI</th><th>生成AI</th></tr>
+   <tr><td>すること</td><td>決められた選択肢から<b>選ぶ</b></td><td>新しいものを<b>作る</b></td></tr>
+   <tr><td>例</td><td>迷惑メール判定、顔認証</td><td>文章作成、画像生成、要約</td></tr>
+   <tr><td>出力</td><td>ラベルと確率</td><td>文章・画像・音声など</td></tr></table>
+   <p>同じ入力でも、2つのAIでは返ってくるものがまったく違います。比べてみましょう。</p>`,
+   demo:'compare',demoTitle:'模擬体験：識別AIと生成AIを比べる'},
+  {h:'生成AIが作れるもの',body:`
+   <p>生成AIは、作るものによって種類が分かれます。</p>
+   <table class="t"><tr><th>種類</th><th>入力 → 出力の例</th></tr>
+   <tr><td>文章</td><td>質問 → 回答、長文 → 要約、日本語 → 英語</td></tr>
+   <tr><td>画像</td><td>「夕暮れの港町の絵」→ 画像</td></tr>
+   <tr><td>音声・音楽</td><td>文章 → 読み上げ音声、雰囲気の指定 → 曲</td></tr>
+   <tr><td>プログラム</td><td>「〇〇する関数を書いて」→ コード</td></tr></table>
+   <p>このうち、文章を扱う生成AIの中心にあるのが<b class="em">LLM（大規模言語モデル）</b>です。ChatGPT・Claude・Gemini などの対話型AIは、LLMを土台にしています。</p>
+   <div class="pt"><b>ポイント</b>このアプリの基礎編では、主に<b>文章の生成AI（LLM）</b>の仕組みを学びます。画像生成は応用編で扱う予定です。</div>`},
+  {h:'LLMは「次の言葉」を予測している',body:`
+   <p>LLMは、インターネット上の文章や本など<b>膨大な文章</b>を使って、ひたすら<b>「次に来る言葉」を予測する</b>訓練をしたモデルです。</p>
+   <p>とてもシンプルな仕組みに聞こえますが、この予測を極めて上手に行えるようになった結果、質問に答えたり、文章を要約したり、プログラムを書いたりできるようになりました。</p>
+   <p>まずは、あなた自身で「次の言葉」を予想してみましょう。</p>`,
+   demo:'guess',demoTitle:'やってみよう：次の言葉を予想する',
+   after:`<div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>識別AIは「選ぶ」、生成AIは「作る」</li><li>文章の生成AIの中心はLLM（大規模言語モデル）</li><li>LLMは「次に来る言葉」を予測する訓練をしている</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'生成AIの特徴として正しいものは？',o:['あらかじめ決めた選択肢から1つ選ぶ','文章や画像などを新しく作り出す','どんな計算も必ず正確に行う'],a:1,e:'選択肢から選ぶのは識別（分類）AIです。生成AIは新しいものを作り出します。'},
+  {q:'LLM（大規模言語モデル）が訓練で主に行っていることは？',o:['次に来る言葉を予測する','辞書を丸ごと暗記する','文法のルールを人間から1つずつ教わる'],a:0,e:'膨大な文章で「次に来る言葉」を予測する訓練をしています。'},
+  {q:'「このメールが迷惑メールかどうか」を判定するのに向いているのは？',o:['識別（分類）AI','生成AI'],a:0,e:'「迷惑メール／普通のメール」の選択肢から選ぶので、識別（分類）AIの仕事です。'},
+ ]},
+{id:'token',no:2,title:'トークン：AIが読む単位',short:'トークン',sub:'文章を数字に変える最初のステップ',
+ pages:[
+  {h:'文章を「トークン」に区切る',body:`
+   <p>コンピュータは、文字をそのまま理解することはできず、<b>数字</b>しか計算できません。</p>
+   <p>そこでLLMは、まず文章を<b class="em">トークン</b>と呼ばれる小さな単位に区切り、それぞれに<b>番号（トークンID）</b>をつけます。AIが実際に受け取るのは、この数字の列です。</p>`,
+   demo:'tokanim',demoTitle:'アニメーション：文章が数字になるまで'},
+  {h:'区切り方のルール',body:`
+   <p>トークンは単語とは限りません。区切り方には次のような傾向があります。</p>
+   <ul class="dot"><li><b>よく出る言葉</b>は、まとまって1トークンになりやすい</li><li><b>珍しい言葉</b>は、細かく分割される</li><li>英語の長い単語は「部品」に分かれることがある</li><li>日本語は、同じ内容でも英語よりトークン数が<b>多め</b>になりやすい</li></ul>
+   <p>いろいろな文章を入れて試してみましょう。</p>`,
+   demo:'tokfree',demoTitle:'模擬体験：トークンに区切ってみる',
+   after:`<div class="pt"><b>なぜトークンが大事？</b>多くのAIサービスでは、<b>料金</b>や<b>一度に扱える量の上限</b>がトークン数で決まっています。</div>`},
+  {h:'一度に読める量には上限がある',body:`
+   <p>LLMが一度に読める量には上限があり、これを<b class="em">コンテキストウィンドウ</b>と呼びます。会話のやり取りも、毎回この範囲に入る分だけを読み直して返事を作っています。</p>
+   <p>会話が長くなり上限を超えると、古い部分から読めなくなります。下のデモでは、上限をとても小さくして再現しています。</p>`,
+   demo:'ctx',demoTitle:'模擬体験：コンテキストウィンドウ',
+   after:`<p class="small muted">実際のLLMのコンテキストウィンドウは数万〜数十万トークン以上と大きく、サービスによっては古い会話を要約して残すなどの工夫もあります。</p>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>文章はトークンに区切られ、番号（数字）に変換される</li><li>よく出る言葉は1トークン、珍しい言葉は細かく分割</li><li>一度に読める量（コンテキストウィンドウ）には上限がある</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'トークンとは何ですか？',o:['AIが文章を処理するときの小さな単位','AIを使うためのパスワード','文章の文字数のこと'],a:0,e:'文章はトークンという単位に区切られ、番号に変換されてからAIに渡されます。'},
+  {q:'トークンについて正しいものは？',o:['1トークンは必ず1文字','よく出る言葉はまとめて1トークンになりやすい','日本語は英語よりトークン数が少なくなりやすい'],a:1,e:'よく出る言葉はまとまり、珍しい言葉は細かく分かれます。日本語は同じ内容でもトークン数が多めになりやすい傾向があります。'},
+  {q:'会話が長くなり、コンテキストウィンドウを超えると起きやすいことは？',o:['古い部分が読めなくなり、前提を忘れたような応答になる','AIが会話の内容を永久に記憶する','必ずエラーになって会話が止まる'],a:0,e:'範囲の外に出た部分は読めないため、最初に伝えた条件などを踏まえられなくなることがあります。'},
+ ]},
+{id:'predict',no:3,title:'次のトークンを予測する',short:'次のトークン予測',sub:'文章が1トークンずつ作られる仕組み',
+ pages:[
+  {h:'文章は1トークンずつ作られる',body:`
+   <p>LLMは、文章全体を一度に書いているわけではありません。</p>
+   <ol class="dot" style="padding-left:1.4em"><li>それまでの文章から、<b>次のトークンの候補と確率</b>を計算する</li><li>候補から<b>1つ選ぶ</b></li><li>選んだトークンを文章の最後に<b>つなげる</b></li><li>1に戻って繰り返す</li></ol>
+   <p>下は、学習用に作った小さな「言語モデル」です。確率を見ながら、文章を1トークンずつ作ってみましょう。</p>`,
+   demo:'lm',demoTitle:'模擬体験：1トークンずつ文章を作る'},
+  {h:'どうやって1つを選ぶ？',body:`
+   <p>候補の選び方には、大きく2つの方法があります。</p>
+   <ul class="dot"><li><b>一番確率の高いものだけを選ぶ</b>：同じ入力なら毎回同じ文章になる。安定するが単調になりやすい</li><li><b>確率に従ってランダムに選ぶ</b>：確率が高いものほど選ばれやすいが、毎回違う文章になる</li></ul>
+   <p>実際の対話型AIで、同じ質問をしても毎回少し違う答えが返ってくるのは、このためです。</p>`,
+   demo:'gen',demoTitle:'模擬体験：選び方で文章を比べる'},
+  {h:'本物のLLMとの違い',body:`
+   <p>このデモのモデルは、とても単純化したものです。本物のLLMとは次のような違いがあります。</p>
+   <table class="t"><tr><th></th><th>このデモ</th><th>本物のLLM</th></tr>
+   <tr><td>見ている範囲</td><td>直前の1トークンだけ</td><td>それまでの文章<b>全体</b>（文脈）</td></tr>
+   <tr><td>候補の数</td><td>2〜5個</td><td>語彙すべて（数万〜十数万個）</td></tr>
+   <tr><td>確率の決め方</td><td>人が書いた表</td><td>学習で調整された膨大なパラメータで計算</td></tr></table>
+   <p>本物のLLMは、文章全体の中で「どの言葉がどの言葉と関係しているか」を読み取って確率を計算します。この仕組み（<b>Attention</b>）は応用編で学ぶ予定です。</p>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>LLMは「確率を計算 → 1つ選ぶ → つなげる」を繰り返して文章を作る</li><li>一番高い確率だけを選ぶと毎回同じ、確率に従うと毎回変わる</li><li>本物は文脈全体を見て、すべての語彙の確率を計算している</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'LLMが文章を作る方法として正しいものは？',o:['文章全体を一度に完成させる','次のトークンを1つずつ選んでつなげていく','あらかじめ用意された文章から選ぶ'],a:1,e:'「確率を計算 → 1つ選ぶ → つなげる」を繰り返して文章を作ります。'},
+  {q:'毎回「一番確率の高い候補」だけを選ぶとどうなりますか？',o:['毎回まったく違う文章になる','同じ入力なら毎回同じ文章になる','文章が作れなくなる'],a:1,e:'選び方にランダムな要素がないため、同じ入力なら同じ文章になります。'},
+  {q:'本物のLLMが次のトークンを予測するときに見ているのは？',o:['直前の1語だけ','それまでの文章全体（文脈）','ランダムに選んだ単語'],a:1,e:'本物のLLMは文脈全体を見ています。デモは直前1トークンだけを見る単純化したモデルです。'},
+ ]},
+{id:'temp',no:4,title:'Temperature：出力のゆらぎ',short:'Temperature',sub:'確率の「とがり具合」を調整するつまみ',
+ pages:[
+  {h:'Temperature（温度）とは',body:`
+   <p>前の章で、確率に従って選ぶと毎回違う文章になることを見ました。この<b>ばらつき具合</b>を調整するのが<b class="em">Temperature（温度）</b>です。</p>
+   <ul class="dot"><li><b>低くする</b>：高い確率の候補がより強調され、ほぼ毎回同じものが選ばれる</li><li><b>高くする</b>：確率の差が縮まり、低い候補も選ばれやすくなる</li></ul>
+   <p>スライダーを動かして、確率の形が変わる様子を見てみましょう。</p>`,
+   demo:'temp',demoTitle:'模擬体験：温度で確率の形が変わる'},
+  {h:'温度を変えて生成してみる',body:`
+   <p>同じ温度で10回文章を作り、何種類の文ができるか比べてみましょう。低い温度（0.1〜0.3）と高い温度（1.5〜2.0）を試してみてください。</p>`,
+   demo:'tgen',demoTitle:'模擬体験：10回生成して比べる',
+   after:`<table class="t"><tr><th>温度</th><th>向いている使い方</th></tr>
+   <tr><td>低め</td><td>事実の確認、要約、翻訳、決まった形式の出力</td></tr>
+   <tr><td>高め</td><td>アイデア出し、物語や文章表現のバリエーション</td></tr></table>
+   <div class="nt"><b>注意</b>温度を高くしすぎると、不自然な文や的外れな内容が混ざりやすくなります。</div>
+   <p class="small muted">候補を確率の高い順に一定の範囲までに絞る「Top-p」という設定もあり、温度と組み合わせて使われます。対話型AIのアプリでは、これらは通常自動で設定されています。</p>`},
+ ],
+ quiz:[
+  {q:'Temperatureを低くするとどうなりますか？',o:['確率の高い候補に集中し、出力が安定する','出力がばらつき、意外な言葉が増える','文章が長くなる'],a:0,e:'温度を下げると確率分布がとがり、一番高い候補がほぼ毎回選ばれます。'},
+  {q:'アイデアをたくさん出したいときに向いている設定は？',o:['0に近い低い温度','やや高めの温度','温度は関係ない'],a:1,e:'やや高めにすると多様な候補が選ばれやすくなり、バリエーションが増えます。'},
+  {q:'Temperatureを高くしすぎると起きやすいことは？',o:['不自然・的外れな文が混ざりやすくなる','必ず正確な答えになる','処理が止まる'],a:0,e:'確率の低い候補まで選ばれやすくなるため、不自然な文が混ざりやすくなります。'},
+ ]},
+{id:'embed',no:5,title:'埋め込み：意味を数字の位置で表す',short:'埋め込み（ベクトル）',sub:'言葉の意味を「近さ」で扱う仕組み',
+ pages:[
+  {h:'言葉をベクトルに変える',body:`
+   <p>第2章で、トークンには番号がつくことを学びました。ただ、番号だけでは「犬」と「猫」が似ていることは分かりません。</p>
+   <p>そこでLLMは、各トークンを<b>数百〜数千個の数字の並び</b>に変換します。この数字の並びを<b class="em">ベクトル</b>、変換することを<b class="em">埋め込み（エンベディング）</b>と呼びます。</p>
+   <p>意味が似ている言葉ほど、数字の並び方も似てきます。下では8個の数字に縮めた模擬ベクトルで比べています。</p>`,
+   demo:'vec',demoTitle:'模擬体験：ベクトルを比べる',
+   after:`<p class="small muted">「コサイン類似度」は、2つのベクトルの向きがどれだけ揃っているかを表す値です。1に近いほど似ていて、0に近いほど関係が薄いことを表します。</p>`},
+  {h:'意味の地図',body:`
+   <p>ベクトルは、<b>意味の空間の中の位置</b>と考えることができます。本当は数百次元以上の空間ですが、ここでは2次元の地図に描いています。</p>
+   <p>似た意味の言葉が、地図上で近くに集まっていることを確かめてみましょう。</p>`,
+   demo:'map',demoTitle:'模擬体験：意味の地図'},
+  {h:'意味の近さで探す',body:`
+   <p>文章もベクトルに変換できます。すると、<b>質問文のベクトルに近いもの</b>を探すことで、言い方が違っても<b>意味が近い情報</b>を見つけられます。</p>
+   <p>これが<b class="em">ベクトル検索</b>の基本的な考え方です。文字の一致で探す方法と比べてみましょう。</p>`,
+   demo:'query',demoTitle:'模擬体験：ベクトル検索の入口',
+   after:`<div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>トークンや文章は、ベクトル（数字の並び）に変換される</li><li>意味が近いものは、ベクトル空間でも近い位置にある</li><li>近さで探すと、言い方が違っても意味の近い情報を見つけられる（ベクトル検索）</li></ul></div>
+   <p class="small muted">ベクトル検索の詳しい仕組みと、それを使ったナレッジ検索（RAG）とその作法は、応用編で扱う予定です。</p>`},
+ ],
+ quiz:[
+  {q:'埋め込み（エンベディング）とは何ですか？',o:['言葉の意味を数字の並び（ベクトル）で表すこと','文章に画像を埋め込むこと','文章を暗号化すること'],a:0,e:'トークンや文章を、意味を反映したベクトルに変換することです。'},
+  {q:'意味の近い言葉の埋め込みは、どうなっていますか？',o:['空間の中で近い位置にある','必ずまったく同じ数字になる','わざと遠い位置に置かれる'],a:0,e:'意味が近いほどベクトルも近く（似た向きに）なります。'},
+  {q:'「気分が晴れない」に意味で近いものを探すと、見つかりやすいのは？',o:['晴れ','悲しい','電車'],a:1,e:'文字の一致なら「晴れ」ですが、意味が近いのは「悲しい」です。これがベクトル検索の強みです。'},
+ ]},
+{id:'summary',no:6,title:'全体の流れと付き合い方',short:'全体の流れと付き合い方',sub:'仕組みのまとめと、使うときの注意',
+ pages:[
+  {h:'生成の全体像',body:`
+   <p>ここまで学んだことをつなげると、LLMが文章を作る流れは次のようになります。各ステップをタップすると、その段階を表示します。</p>`,
+   demo:'pipe',demoTitle:'アニメーション：LLMが文章を作る流れ'},
+  {h:'もっともらしい誤り（ハルシネーション）',body:`
+   <p>LLMは「次に来そうな言葉」を選んでいるだけで、<b>事実かどうかを確かめているわけではありません</b>。そのため、もっともらしいけれど誤った内容を、自信ありげに書いてしまうことがあります。これを<b class="em">ハルシネーション</b>と呼びます。</p>
+   <p>質問を選んで、回答と、その裏側の確率を見比べてみましょう。</p>`,
+   demo:'hallu',demoTitle:'模擬体験：回答の裏側を見る'},
+  {h:'生成AIとの上手な付き合い方',body:`
+   <table class="t"><tr><th>得意なこと</th><th>苦手・注意が必要なこと</th></tr>
+   <tr><td>文章の下書き・言い換え・要約</td><td>正確な事実や数字（誤りが混ざることがある）</td></tr>
+   <tr><td>アイデア出し、たたき台づくり</td><td>最新の出来事（知識に期限がある）</td></tr>
+   <tr><td>翻訳、説明の書き分け</td><td>厳密な計算（ツールを使わない場合）</td></tr>
+   <tr><td>プログラムの作成・解説</td><td>根拠・出典の提示（作り話になることも）</td></tr></table>
+   <h3 class="sec" style="margin:16px 0 6px">使うときの基本</h3>
+   <ul class="dot"><li><b>重要な事実は元の情報源で確認する</b>（流暢な文章＝正しい、ではない）</li>
+   <li><b>個人情報や社外秘の情報</b>は、所属先のルールを確認してから入力する</li>
+   <li><b>指示は具体的に</b>：目的・条件・出力の形を伝えると精度が上がる</li>
+   <li><b>最終判断は人が行う</b></li></ul>
+   <div class="pt"><b>基礎編おつかれさまでした</b>応用編では、文脈の読み取り（Attention）、AIの育て方、プロンプトの工夫、ベクトル検索とナレッジ検索（RAG）の仕組みと作法などを、順次追加していく予定です。</div>`},
+ ],
+ quiz:[
+  {q:'ハルシネーションとは何ですか？',o:['AIがもっともらしい誤情報を作ってしまうこと','AIが回答を拒否すること','AIの動作が遅くなること'],a:0,e:'LLMは事実を確かめずに「ありそうな言葉」をつなげるため、もっともらしい誤りが生じることがあります。'},
+  {q:'生成AIの回答の扱い方として適切なものは？',o:['流暢な文章なら正しいと考えてよい','重要な事実は元の情報源で確認する','同じ質問を何度もすれば必ず正しくなる'],a:1,e:'文章の流暢さと正しさは別物です。重要な情報は必ず確認しましょう。'},
+  {q:'生成AIに情報を入力するときに注意すべきことは？',o:['個人情報や社外秘の情報は、ルールを確認してから扱う','どんな情報でも自由に入力してよい','指示はできるだけ短く曖昧にする'],a:0,e:'入力した情報の扱いはサービスや所属先のルールによって異なります。確認してから使いましょう。'},
+ ]},
+];
+const CH_BY_ID={};CHAPTERS.forEach(c=>CH_BY_ID[c.id]=c);
+const SOON=[
+  ['Attention：文脈の読み取り方','どの言葉がどの言葉に注目しているか'],
+  ['AIの育て方','事前学習・ファインチューニング・人のフィードバックによる調整'],
+  ['プロンプトの基本と工夫','役割・条件・例の示し方、出力形式の指定'],
+  ['ベクトル検索のしくみ','チャンク分割・類似度・高速に探す工夫'],
+  ['RAG：ナレッジ検索の仕組みとお作法','社内文書などを検索して答える仕組みと、精度を上げる作法'],
+  ['画像生成のしくみ','ノイズから絵を作る「拡散モデル」'],
+  ['AIエージェントとツール利用','AIが検索や計算などの道具を使う仕組み'],
+];
+const GLOSSARY=[
+  ['AI（人工知能）','人間が頭を使って行う作業をコンピュータで行う技術の総称。','intro'],
+  ['機械学習','データから見分け方や予測の仕方を自動で身につける方法。','intro'],
+  ['パラメータ','学習で調整される「つまみ」。LLMは数十億〜数兆個を持つ。','intro'],
+  ['ニューラルネットワーク','脳の神経のつながりをヒントにした計算の仕組み。','intro'],
+  ['ディープラーニング','ニューラルネットワークを何層も深く重ねた機械学習。','intro'],
+  ['生成AI','文章・画像・音声などを新しく作り出すAI。','genai'],
+  ['LLM（大規模言語モデル）','膨大な文章で「次の言葉の予測」を学んだ、文章生成AIの中心となるモデル。','genai'],
+  ['トークン','AIが文章を処理するときの小さな単位。','token'],
+  ['コンテキストウィンドウ','AIが一度に読める量（トークン数）の上限。','token'],
+  ['確率分布','次のトークンの候補ごとの確率の一覧。','predict'],
+  ['Temperature（温度）','確率分布のとがり具合を変え、出力のばらつきを調整する設定。','temp'],
+  ['Top-p','確率の高い順に、合計が一定の割合になるまでの候補に絞る設定。','temp'],
+  ['ベクトル','数字の並び。言葉や文章の意味を表すのに使われる。','embed'],
+  ['埋め込み（エンベディング）','言葉や文章を、意味を反映したベクトルに変換すること。','embed'],
+  ['コサイン類似度','2つのベクトルの向きの近さ。1に近いほど似ている。','embed'],
+  ['ベクトル検索','質問をベクトルにして、意味の近い情報を探す方法。','embed'],
+  ['ハルシネーション','AIがもっともらしい誤情報を作ってしまう現象。','summary'],
+  ['知識のカットオフ','AIの学習データが含む情報の最終時点。','summary'],
+  ['プロンプト','AIへの指示や質問として入力する文章。','summary'],
+];
+
+/* =========================================================
+   画面
+   ========================================================= */
+function viewHome(){
+  setTop('生成AI 学習ノート',null);
+  const n=CHAPTERS.filter(c=>S.done[c.id]).length;
+  const last=S.last&&CH_BY_ID[S.last.id];
+  main.innerHTML=`
+   <section class="card">
+     <p class="kicker">GENERATIVE AI · STUDY NOTE</p>
+     <h2>生成AIのしくみを、手を動かして理解する</h2>
+     <p class="muted">アニメーションと模擬体験で、基礎から一歩ずつ学べます。すべて端末の中で動くので、オフラインでも使えます。</p>
+     <div class="pager" style="margin:0"><div class="prog"><i style="width:${n/CHAPTERS.length*100}%"></i></div><span>基礎編 ${n} / ${CHAPTERS.length} 章 完了</span></div>
+     ${last?`<button class="btn pri" id="resume" style="width:100%;margin-top:12px">続きから：第${last.no}章 ${esc(last.short)}</button>`:`<button class="btn pri" id="start" style="width:100%;margin-top:12px">第0章から始める</button>`}
+   </section>
+   <section class="card" id="ver"></section>
+   <h3 class="sec">基礎編</h3>
+   <div class="list">${CHAPTERS.map(c=>`<button class="li ${S.done[c.id]?'done':''}" data-go="#/ch/${c.id}/0"><span class="num">${c.no}</span><span class="tt"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span></span>${S.done[c.id]?`<span class="tag ok">完了 ${S.quiz[c.id]!=null?S.quiz[c.id]+'/'+c.quiz.length:''}</span>`:''}<span class="chev">${ICON.chev}</span></button>`).join('')}</div>
+   <h3 class="sec">応用編（今後のアップデートで追加予定）</h3>
+   <div class="list">${SOON.map((s,i)=>`<div class="li soon"><span class="num">${i+1}</span><span class="tt"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></span><span class="tag">準備中</span></div>`).join('')}</div>
+   <h3 class="sec">その他</h3>
+   <div class="list">
+     <button class="li" data-go="#/glossary"><span class="tt"><b>用語集</b><span>出てきた言葉をまとめて確認</span></span><span class="chev">${ICON.chev}</span></button>
+     <button class="li" data-go="#/log"><span class="tt"><b>更新履歴</b><span>これまでのアップデート内容</span></span><span class="chev">${ICON.chev}</span></button>
+     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・学習記録</span></span><span class="chev">${ICON.chev}</span></button>
+   </div>`;
+  $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
+  if(last) $('#resume').onclick=()=>go(`#/ch/${last.id}/${S.last.p}`);
+  else $('#start').onclick=()=>go('#/ch/intro/0');
+  renderVer();
+}
+
+function viewChapter(ch,pg){
+  setTop(`第${ch.no}章 ${ch.short}`,'#/');
+  if(pg==='quiz') return viewQuiz(ch);
+  const i=Math.max(0,Math.min(ch.pages.length-1,parseInt(pg,10)||0));
+  S.last={id:ch.id,p:i}; save();
+  const page=ch.pages[i],total=ch.pages.length+1;
+  main.innerHTML=`
+   <div class="pager"><div class="prog"><i style="width:${(i+1)/total*100}%"></i></div><span>${i+1} / ${total}</span></div>
+   <article class="card"><p class="kicker">第${ch.no}章　${esc(ch.title)}</p><h2>${page.h}</h2>${page.body}</article>
+   ${page.demo?`<section class="demo"><p class="dh">${page.demoTitle||'やってみよう'}</p><div id="demo"></div></section>`:''}
+   ${page.after?`<article class="card">${page.after}</article>`:''}
+   <nav class="pnav"><button class="btn" id="prev">${i===0?'目次へ':'前へ'}</button><button class="btn pri" id="next">${i===ch.pages.length-1?'確認クイズへ':'次へ'}</button></nav>`;
+  $('#prev').onclick=()=>i===0?go('#/'):goReplace(`#/ch/${ch.id}/${i-1}`);
+  $('#next').onclick=()=>goReplace(`#/ch/${ch.id}/${i===ch.pages.length-1?'quiz':i+1}`);
+  if(page.demo) D[page.demo]($('#demo'));
+}
+
+function viewQuiz(ch){
+  S.last={id:ch.id,p:'quiz'}; save();
+  const total=ch.pages.length+1, Q=ch.quiz, ans=new Array(Q.length).fill(null);
+  const next=CHAPTERS[CHAPTERS.indexOf(ch)+1];
+  main.innerHTML=`
+   <div class="pager"><div class="prog"><i style="width:100%"></i></div><span>${total} / ${total}</span></div>
+   <article class="card"><p class="kicker">第${ch.no}章　確認クイズ</p><h2>理解度をチェック</h2><p class="muted">選択肢をタップすると、すぐに解説が表示されます。</p></article>
+   ${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}
+   <div id="res"></div>
+   <nav class="pnav"><button class="btn" id="prev">前へ</button><button class="btn" id="home">目次へ</button></nav>`;
+  $$('[data-q]',main).forEach(card=>{
+    const k=+card.dataset.q,q=Q[k];
+    $$('.opt',card).forEach(b=>b.onclick=()=>{
+      if(ans[k]!=null)return; const j=+b.dataset.j; ans[k]=j;
+      $$('.opt',card).forEach((x,m)=>{x.disabled=true;if(m===q.a)x.classList.add('ok');else if(m===j)x.classList.add('ng')});
+      const ex=$('.exp',card);ex.hidden=false;ex.innerHTML=(j===q.a?'<b class="r">正解</b>　':'<b class="w">不正解</b>　')+esc(q.e);
+      if(ans.every(a=>a!=null)) finish();
+    });
+  });
+  function finish(){
+    const sc=ans.filter((a,k)=>a===Q[k].a).length;
+    S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); save();
+    $('#res').innerHTML=`<article class="card"><p class="kicker">結果</p><h2>${Q.length}問中 ${sc}問 正解</h2><p class="muted">${sc===Q.length?'すべて正解です。この章の内容をしっかり理解できています。':'解説を読み返して、気になるページをもう一度見てみましょう。'}この章を「完了」として記録しました。</p>
+      ${next?`<button class="btn pri" id="nxch" style="width:100%">次の章へ：第${next.no}章 ${esc(next.short)}</button>`:'<p>基礎編はこれで全章完了です。応用編の追加をお待ちください。</p>'}</article>`;
+    if(next) $('#nxch').onclick=()=>goReplace(`#/ch/${next.id}/0`);
+    $('#res').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  $('#prev').onclick=()=>goReplace(`#/ch/${ch.id}/${ch.pages.length-1}`);
+  $('#home').onclick=()=>go('#/');
+}
+
+function viewSettings(){
+  setTop('設定','#/');
+  main.innerHTML=`
+   <h3 class="sec" style="margin-top:4px">テーマ</h3>
+   <section class="card"><div class="seg" id="th">${[['auto','端末に合わせる'],['light','ライト'],['dark','ダーク']].map(([k,l])=>`<button data-k="${k}" class="${S.theme===k?'on':''}">${l}</button>`).join('')}</div></section>
+   <h3 class="sec">バージョン</h3>
+   <section class="card" id="ver"></section>
+   <section class="card"><p class="small muted" style="margin:0 0 10px">更新がうまく反映されない場合は、保存されているキャッシュを消してから読み込み直せます（学習記録は消えません）。</p><button class="btn" id="hard" style="width:100%">キャッシュを消して再読み込み</button></section>
+   <h3 class="sec">学習記録</h3>
+   <section class="card"><p class="small muted" style="margin:0 0 10px">章の完了状態・クイズの結果・続きの位置を消去します。</p><button class="btn" id="reset" style="width:100%;color:var(--bad)">学習記録をリセット</button></section>`;
+  $$('#th button').forEach(b=>b.onclick=()=>{S.theme=b.dataset.k;save();applyTheme();$$('#th button').forEach(x=>x.classList.toggle('on',x===b))});
+  $('#reset').onclick=()=>{if(confirm('学習記録をすべて消去しますか？')){S.done={};S.quiz={};S.last=null;save();toast('学習記録をリセットしました')}};
+  $('#hard').onclick=hardReload;
+  renderVer();
+}
+
+function viewLog(){
+  setTop('更新履歴','#/');
+  main.innerHTML=CHANGELOG.map(c=>`<article class="card log"><div class="vrow"><h4>v${c.v}${c.v===APP_VERSION?' <span class="tag ok" style="vertical-align:2px">使用中</span>':''}</h4><span class="d">${c.d}</span></div>
+    <ul class="dot" style="margin:8px 0 0">${c.items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')+
+    (U.newer?`<p class="muted small">新しい版 v${esc(U.newer)} が公開されています。ホームの「更新」から最新版にすると、ここに内容が表示されます。</p>`:'');
+}
+
+function viewGlossary(){
+  setTop('用語集','#/');
+  main.innerHTML=`<div class="list">${GLOSSARY.map(([t,d,c])=>{const ch=CH_BY_ID[c];return `<button class="li" data-go="#/ch/${c}/0"><span class="tt"><b>${esc(t)}</b><span>${esc(d)}</span></span><span class="tag">第${ch.no}章</span></button>`}).join('')}</div>
+   <p class="muted small">タップすると、その言葉が出てくる章を開きます。</p>`;
+  $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
+}
+
+/* =========================================================
+   バージョン確認・更新
+   ========================================================= */
+const U={msg:'起動時に自動で確認します',cls:'',busy:false,newer:null};
+const verN=v=>String(v).split('.').map(x=>parseInt(x,10)||0);
+function cmpVer(a,b){const A=verN(a),B=verN(b);for(let i=0;i<3;i++){if((A[i]||0)!==(B[i]||0))return (A[i]||0)>(B[i]||0)?1:-1}return 0}
+function setU(msg,cls){U.msg=msg;U.cls=cls;renderVer()}
+function renderVer(){
+  const el=$('#ver'); if(!el) return;
+  el.innerHTML=`<div class="vrow"><div><div class="muted small">現在のバージョン</div><div class="vnum">v${APP_VERSION}</div></div><div class="vst ${U.cls}">${esc(U.msg)}</div></div>
+   <div class="row fill" style="margin-top:12px"><button class="btn ${U.newer?'pri':''}" id="vchk" ${U.busy?'disabled':''}>${U.newer?`v${esc(U.newer)} に更新`:'更新を確認'}</button><button class="btn" id="vlog">更新履歴</button></div>`;
+  $('#vchk').onclick=()=>U.newer?doUpdate():checkUpdate(true);
+  $('#vlog').onclick=()=>go('#/log');
+}
+async function checkUpdate(byUser){
+  if(U.busy) return;
+  if(!/^https?:$/.test(location.protocol)){ setU('ローカルで開いているため確認できません',''); return; }
+  U.busy=true; setU('確認中…','');
+  try{
+    const url=location.href.split('#')[0].split('?')[0];
+    const r=await fetch(url,{cache:'reload'}); // HTTPキャッシュも新しくする
+    if(!r.ok) throw new Error(r.status);
+    const m=/const APP_VERSION='([^']+)'/.exec(await r.text()); if(!m) throw new Error('no version');
+    const t=new Date(),hm=t.getHours()+':'+String(t.getMinutes()).padStart(2,'0');
+    U.busy=false;
+    if(cmpVer(m[1],APP_VERSION)>0){
+      U.newer=m[1];
+      const k='aigaku.reloaded.'+m[1];
+      if(!sessionStorage.getItem(k)){ // 自動更新（同じ版で再読み込みを繰り返さないよう1回だけ）
+        sessionStorage.setItem(k,'1'); setU(`v${m[1]} に更新しています…`,'new'); setTimeout(doUpdate,500);
+      }else setU(`新しい版 v${m[1]} があります`,'new');
+    }else{ U.newer=null; setU(`最新版です（${hm} 確認）`,'ok'); if(byUser) toast('最新版を使用しています'); }
+  }catch(e){
+    U.busy=false; setU(navigator.onLine===false?'オフラインのため確認できません':'確認できませんでした（このまま使えます）','ng');
+  }
+}
+async function doUpdate(){
+  setU('更新しています…','new');
+  try{ const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){}
+  location.reload();
+}
+async function hardReload(){
+  try{ if('caches' in window){ const ks=await caches.keys(); await Promise.all(ks.filter(k=>k.startsWith('aigaku-')).map(k=>caches.delete(k))); } }catch(e){}
+  try{ const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(reg) await reg.unregister(); }catch(e){}
+  location.reload();
+}
+
+/* ===== 起動 ===== */
+applyTheme();
+route();
+if(S.seenVer&&cmpVer(APP_VERSION,S.seenVer)>0) setTimeout(()=>toast(`v${APP_VERSION} に更新しました（内容は「更新履歴」で確認できます）`,4200),400);
+S.seenVer=APP_VERSION; save();
+checkUpdate(false);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); });
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
