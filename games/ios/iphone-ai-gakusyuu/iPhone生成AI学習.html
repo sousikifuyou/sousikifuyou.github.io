@@ -246,8 +246,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.3.1';
+const APP_VERSION='0.3.2';
 const CHANGELOG=[
+  {v:'0.3.2',d:'2026-12-04',items:[
+    '用語集の検索から例の検索語ボタンを外し、検索結果を広く表示するように変更'
+  ]},
   {v:'0.3.1',d:'2026-12-04',items:[
     '用語集から章を開いた時は、ホームの「続きから」の位置を更新しないように修正',
     '用語集から、その言葉が出てくるページを直接開くように改善',
@@ -2249,13 +2252,11 @@ function searchTerms(query,mode){
 function viewGlossary(){
   setTop('用語集','#/');
   let query=sessionStorage.getItem('aigaku.gq')||'',mode=+(sessionStorage.getItem('aigaku.gm')||0);
-  const EX=['嘘をつく','社内文書を探す','らぐ','えーあい','画像','ぱらめーた'];
   const MODE_NOTE=['文字の一致と関連語の両方の順位を合わせて並べます（ハイブリッド検索）。','用語名・読み・説明文に、入力した文字がそのまま含まれるものだけを探します。','あらかじめ登録した言い換え・関連語から、意味の近い用語を探します。'];
   main.innerHTML=`<div class="wide-narrow" style="margin:0 auto">
    <section class="card" style="padding-bottom:12px">
      <input class="inp" type="search" id="gq" placeholder="用語を検索（例：嘘をつく、らぐ、画像）" value="${esc(query)}" autocomplete="off" enterkeyhint="search">
-     <div class="row" style="gap:6px;margin:8px 0 10px">${EX.map(e=>`<button class="btn sm" data-ex="${esc(e)}">${esc(e)}</button>`).join('')}</div>
-     ${segUI(['ハイブリッド','文字一致','関連語'],'gm')}
+     <div style="margin-top:10px">${segUI(['ハイブリッド','文字一致','関連語'],'gm')}</div>
      <p class="small muted" id="gmn" style="margin:8px 0 0"></p>
    </section>
    <div class="stat" id="gct" style="margin:0 4px 8px"></div>
@@ -2273,7 +2274,6 @@ function viewGlossary(){
     $$('#gl [data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
   };
   $('#gq').oninput=e=>{query=e.target.value;render()};
-  $$('[data-ex]',main).forEach(b=>b.onclick=()=>{query=b.dataset.ex;$('#gq').value=query;render()});
   const bs=$$('#gm button');const setM=i=>{mode=i;bs.forEach((b,j)=>b.classList.toggle('on',j===i));render()};bs.forEach(b=>b.onclick=()=>setM(+b.dataset.i));setM(mode);
 }
 
