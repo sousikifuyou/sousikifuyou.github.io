@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.13</title>
+<title>ローカルLLM_R0.10.14</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -577,7 +577,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.13</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.14</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1326,9 +1326,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>「WebGPU が使えません」と出る</td><td>GPUドライバが古いか、ブラウザでWebGPUが無効の可能性があります。Windows Update・GPUドライバの更新、ブラウザの更新を試してください。Chrome で内蔵AIが使えるならそちらも使えます</td></tr>
   <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ、コンテキスト長を小さくする、他のタブやアプリを閉じる、を試してください。何度も起きる場合は アプリ設定 の「GPUメモリの上限」を下げてください</td></tr>
   <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 の「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
-  <tr><td>Excel・Word・PDF を読み込めない</td><td>変換用のライブラリを <code>cdn.sheetjs.com</code>（Excel）、<code>cdn.jsdelivr.net</code>（Word・PDF）から読み込みます。会社のネットワークで遮断されている場合は、CSV やテキストで保存し直して登録してください</td></tr>
+  <tr><td>Excel・Word・PDF を読み込めない</td><td>Word・PDF の変換ライブラリはツールに同梱しています（外部から読み込みません）。Excel は同梱がまだのときだけ <code>cdn.sheetjs.com</code> から読み込みます。読み込めない場合は、CSV やテキストで保存し直して登録してください</td></tr>
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください</td></tr>
-  <tr><td>ダウンロードが失敗する</td><td>会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>esm.run</code>（ライブラリ）、<code>raw.githubusercontent.com</code>（実行ファイル）が遮断されている可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
+  <tr><td>ダウンロードが失敗する</td><td>会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリはツールに同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
   <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください。長い会話を続けたいときは「要約して圧縮」（<a href="#" data-goto="g-compress">9章</a>）を使ってください</td></tr>
   <tr><td>「DXGI_ERROR_DEVICE_REMOVED」「requestDevice」と出る</td><td>重い処理でWindowsがGPUを一時的に止め（リセットし）、このページからGPUを使えなくなった状態です。少し待って2回まで自動で読み込み直し、それでもだめなときはエラーの下の <span class="ui">ページを再読み込み</span> を押してください（今の会話と入力中の文章はそのまま戻ります）。続くときは、要約を始めるタイミングを早めにする、コンテキスト長を小さくする、他のタブやアプリを閉じる</td></tr>
   <tr><td>「Model not loaded …」と出る</td><td>GPUのメモリ不足などで、モデルがGPUから外れた状態です。R0.10.4 からは自動で読み込み直して1回やり直します。続くときは、コンテキスト長を小さくする、他のタブやアプリを閉じる、小さいモデルにする</td></tr>
@@ -1346,7 +1346,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h4>Q. 入力した内容はどこかに送られますか？</h4>
 <p>A. 送られません。AIの処理はすべてパソコンの中で行います。通信は、モデルやツール自体のダウンロードと更新確認のときだけです。</p>
 <h4>Q. オフラインでも使えますか？</h4>
-<p>A. 一度モデルをダウンロードしていれば、AIの処理自体はオフラインで動きます。ただし、ページやライブラリを開くために最初の読み込みではネットワークが必要です。</p>
+<p>A. 一度モデルをダウンロードしていれば、AIの処理自体はオフラインで動きます。ただし、ページを開くときと、モデルの初回ダウンロードのときはネットワークが必要です。</p>
+<h4>Q. 外部のライブラリを読み込んでいますか？</h4>
+<p>A. 読み込みません。WebLLM 本体・PDF 変換（pdf.js）・Word 変換（mammoth）は、このツールと同じ場所（<code>vendor</code> フォルダ）に同梱したものを使います。Excel 変換（SheetJS）だけは、同梱するまでの間、使うときに <code>cdn.sheetjs.com</code> から読み込みます。モデル本体（<code>huggingface.co</code>）とモデルの実行ファイル（<code>raw.githubusercontent.com</code>）は大きいため同梱できず、初回だけダウンロードしてブラウザのキャッシュに保存します（2回目以降はキャッシュから読み込み）。</p>
 <h4>Q. 登録したナレッジはどこに保存されますか？</h4>
 <p>A. このブラウザの中（IndexedDB）に、文字に変換した内容が保存されます。元のファイルは変更・削除しません。外部には送信されません。</p>
 <h4>Q. 会話は保存されますか？</h4>
@@ -1384,6 +1386,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.14", "date": "2026-12-05", "changes": [
+    "外部のCDN（esm.run・cdn.jsdelivr.net）から読み込んでいたライブラリ（WebLLM 本体・pdf.js・mammoth）を、ツールと同じ場所の vendor フォルダに同梱して読み込むようにした（Excel 用の SheetJS は同梱するまで cdn.sheetjs.com から読み込み）"
+  ] },
   { "version": "R0.10.13", "date": "2026-12-05", "changes": [
     "Web検索の参照元のリンクをクリックすると、右のパネルに本文を表示するようにした（Wikipedia・Stack Overflow は公開APIから本文を取得し、スクリプトを動かさない枠で表示。そのほかのサイトは別タブで開くボタンを表示）。パネル右上の「別タブ」、リンク横のアイコン、Ctrl+クリックで元のページを別タブに開ける"
   ] },
@@ -1516,7 +1521,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.13
+ *  ローカルLLM_R0.10.14
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1525,10 +1530,12 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.13', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.14', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
-const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
+// ライブラリは外部のCDNを使わず、このツールと同じ場所（vendor フォルダ）に同梱したものを読み込む
+const VENDOR = (p) => new URL('vendor/' + p, document.baseURI).href;
+const WEBLLM_URL = VENDOR('web-llm/web-llm.min.js'); // @mlc-ai/web-llm 0.2.85
 const PUBLIC_URL = 'https://sousikifuyou.github.io/tools/pc/local-llm-html/';
 
 // 参考資料を使うときに質問の前へ付ける指示文
@@ -2318,7 +2325,7 @@ const WebLLMEngine = {
     if (!this.libPromise) {
       this.libPromise = import(WEBLLM_URL)
         .then(m => { this.lib = m; try { this.onLibLoaded && this.onLibLoaded(); } catch (_) {} return m; })
-        .catch(e => { this.libPromise = null; throw new Error('WebLLM ライブラリの読み込みに失敗しました（esm.run）：' + (e && e.message || e)); });
+        .catch(e => { this.libPromise = null; throw new Error('WebLLM ライブラリ（同梱の vendor/web-llm）の読み込みに失敗しました：' + (e && e.message || e)); });
     }
     return this.libPromise;
   },
@@ -2920,15 +2927,16 @@ const Convs = {
 
 /* =====================================================================
  *  ファイルを文字に変換する（ナレッジ・添付で共通）
- *  Excel・Word・PDF は変換用ライブラリを必要になったときだけ CDN から読み込む
+ *  Excel・Word・PDF は変換用ライブラリ（同梱）を必要になったときだけ読み込む
  * ===================================================================== */
-const SHEETJS_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
-const SHEETJS_CP_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/cpexcel.full.mjs';
-const MAMMOTH_URL = 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';
-const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
-const PDFJS_WORKER_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
-const PDFJS_CMAP_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/cmaps/'; // 日本語フォントの文字対応表
-const PDFJS_FONT_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/standard_fonts/';
+// Excel（SheetJS 0.20.3）は vendor/sheetjs に置いたものを優先し、まだ置いていなければ配布元から読み込む
+const SHEETJS_URLS = [[VENDOR('sheetjs/xlsx.mjs'), VENDOR('sheetjs/cpexcel.full.mjs')],
+  ['https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs', 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/cpexcel.full.mjs']];
+const MAMMOTH_URL = VENDOR('mammoth/mammoth.browser.min.js'); // mammoth 1.8.0
+const PDFJS_URL = VENDOR('pdfjs/pdf.min.mjs'); // pdfjs-dist 4.10.38
+const PDFJS_WORKER_URL = VENDOR('pdfjs/pdf.worker.min.mjs');
+const PDFJS_CMAP_URL = VENDOR('pdfjs/cmaps/'); // 日本語フォントの文字対応表
+const PDFJS_FONT_URL = VENDOR('pdfjs/standard_fonts/');
 
 const FileText = {
   TEXT_EXT: ['txt', 'md', 'csv', 'tsv', 'json', 'log', 'xml', 'html', 'htm', 'ini', 'yaml', 'yml'],
@@ -2953,10 +2961,15 @@ const FileText = {
   async sheetjs() {
     if (!this.libs.xlsx) {
       this.libs.xlsx = (async () => {
-        const X = await import(SHEETJS_URL);
-        try { const cp = await import(SHEETJS_CP_URL); X.set_cptable(cp); } catch (_) { /* 古い xls の日本語用。なくても xlsx は読める */ }
-        return X;
-      })().catch(e => { this.libs.xlsx = null; throw new Error('Excel 変換ライブラリ（cdn.sheetjs.com）を読み込めません：' + e.message); });
+        let err = null;
+        for (const [main, cpUrl] of SHEETJS_URLS) {
+          let X;
+          try { X = await import(main); } catch (e) { err = e; continue; }
+          try { const cp = await import(cpUrl); X.set_cptable(cp); } catch (_) { /* 古い xls の日本語用。なくても xlsx は読める */ }
+          return X;
+        }
+        throw err;
+      })().catch(e => { this.libs.xlsx = null; throw new Error('Excel 変換ライブラリ（SheetJS）を読み込めません：' + e.message); });
     }
     return this.libs.xlsx;
   },
@@ -2967,7 +2980,7 @@ const FileText = {
         const sc = document.createElement('script');
         sc.src = MAMMOTH_URL;
         sc.onload = () => resolve(window.mammoth);
-        sc.onerror = () => { this.libs.mammoth = null; reject(new Error('Word 変換ライブラリ（cdn.jsdelivr.net）を読み込めません')); };
+        sc.onerror = () => { this.libs.mammoth = null; reject(new Error('Word 変換ライブラリ（同梱の vendor/mammoth）を読み込めません')); };
         document.head.append(sc);
       });
     }
@@ -2976,7 +2989,7 @@ const FileText = {
   async pdfjs() {
     if (!this.libs.pdf) {
       this.libs.pdf = import(PDFJS_URL).then(m => { m.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL; return m; })
-        .catch(e => { this.libs.pdf = null; throw new Error('PDF 変換ライブラリ（cdn.jsdelivr.net）を読み込めません：' + e.message); });
+        .catch(e => { this.libs.pdf = null; throw new Error('PDF 変換ライブラリ（同梱の vendor/pdfjs）を読み込めません：' + e.message); });
     }
     return this.libs.pdf;
   },
@@ -3847,7 +3860,7 @@ function errorHint(err) {
     return '入力が長すぎる可能性があります。参考資料を短くする、コンテキスト長を大きくする、または「新しい会話」を始めてください。';
   }
   if (/fetch|network|huggingface|cors|404|403|cache|esm\.run|dynamically imported|load failed|net::/.test(s)) {
-    return 'ダウンロードに失敗しました。会社のプロキシやフィルタで huggingface.co（モデル）や esm.run（ライブラリ）が遮断されている可能性があります。別のネットワークで試すか、管理者にご確認ください。';
+    return 'ダウンロードに失敗しました。会社のプロキシやフィルタで huggingface.co（モデル）や raw.githubusercontent.com（モデルの実行ファイル）が遮断されている可能性があります。別のネットワークで試すか、管理者にご確認ください。';
   }
   if (/webgpu|gpu/.test(s)) return 'WebGPU が使えない可能性があります。診断で状態を確認してください。';
   return '';
