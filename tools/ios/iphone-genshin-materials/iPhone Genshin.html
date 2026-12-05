@@ -10,7 +10,7 @@
   // 同じフォルダの sw.js や genshin-data.json を見つけられない。正しい形の URL に置き換えて開き直す。
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
 </script>
-<title>原神素材_R0.65</title>
+<title>原神素材_R0.66</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="原神素材">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -172,6 +172,18 @@
   .dlg-actions{display:flex;gap:10px}
   .dlg-actions button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;cursor:pointer}
   .dlg-actions .primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  /* バージョン履歴 */
+  .link-row{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:12px 14px}
+  .link-row .go{font-size:22px;line-height:1;color:var(--muted)}
+  .sheet .hist-row{padding:11px 0}
+  .hist-row{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;padding:11px 14px;border-bottom:1px solid var(--line);font-size:13px}
+  .hist-row:last-child{border-bottom:0}
+  .hist-v{font-weight:800;white-space:nowrap}
+  .hist-d{color:var(--muted);font-size:12px;text-align:right}
+  .hist-t{grid-column:1/-1;color:var(--text);line-height:1.5}
+  .hist-now{margin-left:6px;font-size:10px;font-weight:700;padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+  .dlg .notes{margin:-6px 0 16px;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:12px;line-height:1.6;max-height:180px;overflow:auto}
+  .dlg .notes b{display:block;font-size:12px}
   /* アプリのバージョン行 */
   .ver{display:inline-flex;align-items:center;gap:10px;justify-content:flex-end}
   .ver-btn{padding:5px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);font-size:12px;font-weight:700;color:var(--accent);cursor:pointer;white-space:nowrap}
@@ -395,6 +407,7 @@
       <div class="list-group" id="dataInfo"></div>
       <div class="note">曜日素材の切替：ゲーム内の日付が変わる時刻（アジアサーバーで毎日 5:00）。この時刻に曜日が変わり、開放される天賦本・武器素材の秘境が入れ替わります。<br>データの自動更新：GitHub Actions が1日1回、genshin-db の最新データから genshin-data.json を作り直します（新キャラ・新武器の追加など）。実行時刻は GitHub の混雑具合で前後します。genshin-db に変更が無い日はデータもそのままなので、「データ生成」の日時は変わりません。</div>
 
+
       <div class="group-label">ローカルJSON（手動上書き）</div>
       <div class="list-group">
         <button id="btnImport" class="btn">ローカルJSONを読み込み</button>
@@ -410,6 +423,8 @@
     <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
       <h2 id="updateTitle">新しいバージョンがあります</h2>
       <p id="updateText"></p>
+      <div class="notes" id="updateNotes"></div>
+      <p style="margin-top:-4px">更新しますか？（ページを読み込み直します）</p>
       <div class="dlg-actions"><button id="updateLater">あとで</button><button id="updateNow" class="primary">更新する</button></div>
     </div>
   </div>
@@ -468,7 +483,39 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R0.65";
+const APP_VERSION="R0.66";
+/* バージョン履歴（新しい順）。アプリを更新するときは先頭に1行追加する
+   ※ 1件1行・この書式で書く（更新確認ダイアログが新しい版の内容をここから読み取る） */
+const CHANGELOG=[
+{v:"R0.66",d:"2026-12-05",t:"情報画面の「バージョン履歴を表示」から履歴を見られるように。更新の確認ダイアログに新しい版の変更内容を表示"},
+{v:"R0.65",d:"2026-12-05",t:"情報画面に「更新を確認」ボタンを追加（最新なら「最新です」、新しい版があれば確認ダイアログ）"},
+{v:"R0.64",d:"2026-12-05",t:"情報画面に自動更新の最終実行（成功／失敗）を表示。自動更新の時刻の表記を「1日1回」に修正"},
+{v:"R0.63",d:"2026-12-01",t:"ホーム画面用のアプリアイコンを追加。ホーム画面での名前を「原神素材」に"},
+{v:"R0.62",d:"2026-11-29",t:"ヘッダーにゲーム内の日付切替までの残り時間を表示"},
+{v:"R0.61",d:"2026-11-29",t:"今日画面の武器素材カードを畳まない形に。日付切替・自動更新の説明を情報画面に追加"},
+{v:"R0.60",d:"2026-11-29",t:"アイコン非表示時は武器のアイコン枠も出さないように。武器検索に「読み検索不可」を表記"},
+{v:"R0.59",d:"2026-11-29",t:"武器タブを追加（検索・絞り込み・必要素材カード）。今日画面の武器名からも必要素材を表示"},
+{v:"R0.58",d:"2026-11-29",t:"Safari を再起動しても古いバージョンが表示されないように（ページを開くたびに最新版を確認）"},
+{v:"R0.57",d:"2026-11-29",t:"起動時にアプリの更新を確認し、新しい版があれば自動で読み込み直すように"},
+{v:"R0.56",d:"2026-11-28",t:"PNG で保存するアイコンをさらに縮小。保存形式の内訳を表示"},
+{v:"R0.55",d:"2026-11-28",t:"保存するアイコンを表示サイズに合わせて縮小・圧縮（保存サイズを削減）"},
+{v:"R0.54",d:"2026-11-28",t:"フォルダ区切りが「%2F」になったURLで開いたとき、正しいURLに移動するように"},
+{v:"R0.53",d:"2026-11-28",t:"保存した画像の合計サイズと、保存できないときの原因を表示"},
+{v:"R0.52",d:"2026-11-28",t:"「画像を保存：する／しない」設定を追加（初期値はスマホ=する、PC=しない）"},
+{v:"R0.51",d:"2026-11-28",t:"アイコン画像をブラウザに保存して再利用。キャラ検索をあいまい検索に（読み・カタカナ・ひらがな）"},
+{v:"R0.50",d:"2026-11-28",t:"必要素材カードを下スワイプで閉じられるように。閉じるアニメーションを統一"},
+{v:"R0.49",d:"2026-11-28",t:"キャラ画面でもキャラを押すと必要素材カードを表示。「キャラ一覧で開く」を削除"},
+{v:"R0.48",d:"2026-11-28",t:"キャラ・素材・武器のアイコンを表示（毎日の自動更新に対応）"},
+{v:"R0.47",d:"2026-11-28",t:"今日画面のキャラ名を押すと、そのキャラの必要素材カードを重ねて表示"},
+{v:"R0.45",d:"2026-11-28",t:"PC用のレイアウトを追加（画面幅で自動切替、情報画面で手動切替も可）"},
+{v:"R0.44",d:"2026-11-27",t:"天賦本・武器素材の並び順を「古い地域から／新しい地域から」で切替可能に"},
+{v:"R0.43",d:"2026-11-27",t:"下部タブと Safari のアドレスバーの間の隙間を目立たなくした"},
+{v:"R0.42",d:"2026-11-27",t:"下部タブを細くし、下スクロール時はさらに縮小"},
+{v:"R0.41",d:"2026-11-27",t:"旧版が保存した古いキャラデータを破棄（魈の天賦本などの誤りを修正）。アプリのバージョンを表示"},
+{v:"R0.40",d:"2026-11-27",t:"デザインを刷新（下部タブ・カード表示・セクションの折りたたみ）。日本語フォント、★5キャラの金色表示"},
+{v:"R0.30",d:"2026-11-27",t:"データを毎日自動更新する仕組みに変更（genshin-db から取得）。武器素材・キャラの必要素材を表示"},
+{v:"R0.21",d:"2026-11-26",t:"自動更新に対応する前の版"},
+];
 const K={ DATA:"genshin-data-v4", FETCHED_AT:"genshin-data-fetched-at-v4", FROM:"genshin-data-from-v4", LOCAL_OVERRIDES:"local-overrides-v2", THEME:"theme-pref-v1", FOLD:"fold-state-v1", ORDER:"region-order-v1", LAYOUT:"layout-pref-v1", ICONS:"icons-pref-v1", ICON_SAVE:"icon-save-pref-v1" };
 // 旧バージョンのキャッシュを掃除
 // local-overrides-v1 は旧版が同梱の characters.local.json を自動保存したもの（古い天賦本・旧キー名を含む）なので破棄する
@@ -1022,6 +1069,18 @@ document.querySelectorAll("#iconSeg button").forEach(b=>b.onclick=async()=>{
   else toast("アイコン: 表示する");
   showIconCacheInfo();
 });
+/* ===== バージョン履歴 ===== */
+function openHistorySheet(){
+  const sheet=document.querySelector("#charSheet .sheet");
+  sheet.className="sheet"; sheet.style.removeProperty("--el");
+  $("#sheetBody").innerHTML=`
+    <div class="card-head"><h3 class="card-title" id="sheetTitle">バージョン履歴</h3><span class="tag">${CHANGELOG.length}件</span>
+      <button class="icon-x" id="sheetClose" aria-label="閉じる">×</button></div>
+    <div>${CHANGELOG.map(h=>`<div class="hist-row"><span class="hist-v">${safe(h.v)}${h.v===APP_VERSION?'<span class="hist-now">使用中</span>':""}</span><span class="hist-d">${safe(h.d.replace(/-/g,"/"))}</span><span class="hist-t">${safe(h.t)}</span></div>`).join("")}</div>
+    <div class="sheet-actions"><button id="sheetOk" class="primary">閉じる</button></div>`;
+  showSheet();
+}
+
 /* ===== 自動更新（GitHub Actions）の最終実行 ===== */
 const RUNS_API="https://api.github.com/repos/sousikifuyou/sousikifuyou.github.io/actions/workflows/update-genshin-data.yml/runs?per_page=1";
 async function showLastRun(){
@@ -1044,12 +1103,13 @@ async function showLastRun(){
 }
 function renderAbout(){
   syncIconSeg(); syncIconSaveSeg(); showIconCacheInfo();
-  setTimeout(()=>{ showLastRun(); const b=$("#verCheck"); if(b) b.onclick=manualUpdateCheck; },0);
+  setTimeout(()=>{ showLastRun(); const b=$("#verCheck"); if(b) b.onclick=manualUpdateCheck; const h=$("#historyOpen"); if(h) h.onclick=openHistorySheet; },0);
   const d=appData, s=d.source||{};
   const ov=getOverrides();
   const r=(k,v)=>`<div class="row"><span>${k}</span><span>${v}</span></div>`;
   $("#dataInfo").innerHTML=
     r("アプリのバージョン",`<span class="ver"><span class="ver-msg" id="verMsg">${APP_VERSION}</span><button type="button" class="ver-btn" id="verCheck">更新を確認</button></span>`)+
+    `<button type="button" class="btn link-row" id="historyOpen"><span>バージョン履歴を表示</span><span class="go" aria-hidden="true">›</span></button>`+
     r("曜日素材の切替",`<span id="resetInfo">毎日 5:00（あと ${untilReset()}）</span>`)+
     r("データの自動更新","1日1回（時刻は前後します）")+
     r("自動更新の最終実行",`<span id="lastRunInfo">確認中…</span>`)+
@@ -1106,15 +1166,22 @@ $("#btnExport").onclick=()=>{
    起動時に「ページが更新されていないか」をサーバーに確認し（変更が無ければ本文は送られないので通信はわずか）、
    新しいバージョンがあればページを取り直して再読み込みする。 */
 // サーバー上の最新バージョンを調べる（未変更なら 304 で本文なし）。調べられなければ null
-async function fetchLatestVersion(){
+async function fetchLatestInfo(){
   if(!/^https?:$/.test(location.protocol)) return null;
   try{
     const res=await fetch(location.href.split("#")[0],{cache:"no-cache"});
     if(!res.ok) return null;
-    const m=(await res.text()).match(/const APP_VERSION="([^"]+)"/);
-    return m?m[1]:null;
+    const html=await res.text();
+    const m=html.match(/const APP_VERSION="([^"]+)"/);
+    if(!m) return null;
+    // 新しい版の CHANGELOG から、今の版より新しい分の変更内容を取り出す
+    const num=(v)=>{const x=String(v).match(/(\d+)\.(\d+)/);return x?(+x[1])*1000+(+x[2]):0;};
+    const notes=[...html.matchAll(/\{v:"([^"]+)",d:"([^"]+)",t:"([^"]*)"\}/g)]
+      .map(x=>({v:x[1],d:x[2],t:x[3]})).filter(h=>num(h.v)>num(APP_VERSION));
+    return {ver:m[1],notes};
   }catch{ return null; }
 }
+async function fetchLatestVersion(){ const i=await fetchLatestInfo(); return i?i.ver:null; }
 // ブラウザの保存済みページを最新に置き換えて再読み込み
 async function applyAppUpdate(ver){
   toast(`新しいバージョン（${ver}）に更新します…`);
@@ -1141,13 +1208,16 @@ function flashVerMsg(text,cls){
 async function manualUpdateCheck(){
   const btn=$("#verCheck"); if(!btn) return;
   btn.disabled=true; btn.textContent="確認中…";
-  const ver=await fetchLatestVersion();
+  const info=await fetchLatestInfo(); const ver=info&&info.ver;
   btn.disabled=false; btn.textContent="更新を確認";
   if(!ver){ flashVerMsg("✕ 確認失敗","ng"); return; }
   if(ver===APP_VERSION){ flashVerMsg("✓ 最新です","ok"); return; }
   // 新しい版がある → 確認ダイアログ
   const dlg=$("#updateDlg");
-  $("#updateText").textContent=`今のバージョン：${APP_VERSION}\n新しいバージョン：${ver}\n\n更新しますか？（ページを読み込み直します）`;
+  $("#updateText").textContent=`今のバージョン：${APP_VERSION}\n新しいバージョン：${ver}`;
+  const notes=$("#updateNotes");
+  notes.innerHTML=info.notes.length?info.notes.map(h=>`<b>${safe(h.v)}</b>${safe(h.t)}`).join("<br>"):"";
+  notes.style.display=info.notes.length?"":"none";
   dlg.classList.add("open"); dlg.setAttribute("aria-hidden","false");
   const onKey=(e)=>{ if(e.key==="Escape") close(); };
   const close=()=>{ dlg.classList.remove("open"); dlg.setAttribute("aria-hidden","true"); document.removeEventListener("keydown",onKey); };
