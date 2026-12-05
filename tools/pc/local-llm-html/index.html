@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#16181d">
-<title>ローカルLLM_R0.5.0</title>
+<title>ローカルLLM_R0.6.0</title>
 <style>
   :root {
     --bg: #16181d;
@@ -45,6 +45,40 @@
   a { color: var(--accent); }
 
   #app { display: flex; flex-direction: column; height: 100vh; }
+  #body { flex: 1; display: flex; min-height: 0; position: relative; }
+  #main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+
+  /* 会話履歴のサイドバー */
+  #sidebar {
+    width: 250px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0;
+    background: var(--panel); border-right: 1px solid var(--border); padding: 10px 8px;
+  }
+  #app.side-hidden #sidebar { display: none; }
+  .sideHead { display: flex; gap: 6px; }
+  .sideHead button { flex: 1; }
+  #convSearch { width: 100%; font-size: 12px; }
+  #convList { flex: 1; overflow-y: auto; min-height: 0; margin: 0 -4px; padding: 0 4px; }
+  .convGroup { font-size: 11px; color: var(--muted); margin: 10px 4px 3px; }
+  .convGroup:first-child { margin-top: 2px; }
+  .conv {
+    display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-radius: 6px; cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .conv:hover { background: var(--panel2); }
+  .conv.active { background: var(--panel2); border-color: var(--accent2); }
+  .conv .ct { flex: 1; min-width: 0; }
+  .conv .tt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .conv .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--muted); }
+  .conv .del { font-size: 11px; padding: 1px 6px; visibility: hidden; flex-shrink: 0; }
+  .conv:hover .del, .conv.active .del { visibility: visible; }
+  #convList.locked .conv { opacity: .5; cursor: default; }
+  .convEmpty { font-size: 12px; color: var(--muted); padding: 8px 4px; line-height: 1.6; }
+  #sideScrim { display: none; }
+  #btnSide.on { border-color: var(--accent2); }
+
+  /* 送信ボタン（生成中・読み込み中は「停止」になる） */
+  #btnSend { min-width: 76px; min-height: 64px; }
+  #btnSend.stop { background: var(--panel2); border-color: var(--err); color: #f0c2bf; }
 
   /* ヘッダー */
   header {
@@ -226,6 +260,13 @@
   /* やや狭いウィンドウ：ヘッダーのボタンを詰める */
   @media (max-width: 1250px) { header button { padding: 5px 8px; } }
 
+  /* 幅の狭いウィンドウ：サイドバーは重ねて表示（ふだんは隠す） */
+  @media (max-width: 760px) {
+    #sidebar { display: none; position: absolute; top: 0; bottom: 0; left: 0; z-index: 6; width: min(260px, 86%); box-shadow: 4px 0 16px #0008; }
+    #app.side-open #sidebar { display: flex; }
+    #app.side-open #sideScrim { display: block; position: absolute; inset: 0; background: #0006; z-index: 5; }
+  }
+
   /* 幅の狭いウィンドウ（フロート表示など） */
   @media (max-width: 560px) {
     header h1 { font-size: 13px; }
@@ -243,7 +284,8 @@
 
 <div id="app">
   <header>
-    <h1>ローカルLLM_R0.5.0</h1>
+    <button id="btnSide" title="会話履歴（サイドバー）の表示／非表示">履歴</button>
+    <h1>ローカルLLM_R0.6.0</h1>
     <span class="hgroup">
       <label class="hlabel" for="assistantSel">アシスタント</label>
       <select id="assistantSel" title="アシスタントを切り替え"></select>
@@ -258,6 +300,18 @@
     <button id="btnPip" title="小さな別ウィンドウで最前面に表示">フロート</button>
   </header>
 
+  <div id="body">
+  <!-- 左：会話履歴のサイドバー -->
+  <aside id="sidebar">
+    <div class="sideHead">
+      <button id="btnNew" class="primary" title="今の会話を履歴に残して、新しい会話を始めます">新しい会話</button>
+    </div>
+    <input type="text" id="convSearch" placeholder="履歴を検索" title="会話のタイトルと内容から探します">
+    <div id="convList"></div>
+  </aside>
+  <div id="sideScrim"></div>
+
+  <div id="main">
   <div id="progressWrap">
     <div id="progressBar"><div id="progressFill"></div></div>
     <div id="progressText"></div>
@@ -286,11 +340,11 @@
   <div id="inputArea">
     <textarea id="input" rows="3" placeholder="メッセージを入力（Enterで送信、Shift+Enterで改行）"></textarea>
     <div id="inputBtns">
-      <button id="btnSend" class="primary">送信</button>
-      <button id="btnStop" disabled>停止</button>
-      <button id="btnNew">新しい会話</button>
+      <button id="btnSend" class="primary" title="送信（Enter）">送信</button>
     </div>
   </div>
+  </div><!-- /#main -->
+  </div><!-- /#body -->
 
   <!-- 設定モーダル（診断・使い方もここに含める） -->
   <div class="overlay" id="settingsOverlay">
@@ -465,6 +519,14 @@
           <div class="note" id="gpuNote"></div>
         </div>
         <div class="field">
+          <label><input type="checkbox" id="fSaveHistory"> 会話履歴を保存する（左のサイドバーから過去の会話を開いて続きを話せます）</label>
+          <div class="row" style="margin-top:4px">
+            <span class="note" id="histInfo" style="margin:0"></span>
+            <button id="histClearAll" class="danger">会話履歴をすべて削除</button>
+          </div>
+          <div class="note">会話履歴はこのパソコンのブラウザの中（IndexedDB）だけに保存され、外部には送られません。</div>
+        </div>
+        <div class="field">
           <label><input type="checkbox" id="fCheckUpdate"> 起動時に新しいバージョンがないか確認する</label>
         </div>
         <div class="note">アプリの設定は変更するとすぐに保存されます。</div>
@@ -538,12 +600,14 @@
 
 <h3 id="g-screen">4. 画面の見かた</h3>
 <div class="mock">
+  <span class="n">0</span><span>履歴</span>
   <span class="n">1</span>アシスタント<span>汎用アシスタント ▼</span>
   <span class="n">2</span>モデル<span>Qwen3-1.7B（約2.0GB） ▼</span>
   <span class="n">3</span><span>状態バッジ</span>
   <span class="n">4</span><span>設定</span><span>フロート</span>
 </div>
-<ol>
+<ol start="0">
+  <li><b>履歴</b>：左の会話履歴（サイドバー）を表示／非表示にします（<a href="#" data-goto="g-history">5章</a>）。フロート表示など狭い画面では、押したときだけ重ねて表示します。</li>
   <li><b>アシスタント</b>：使うアシスタント（設定のまとまり）を切り替えます。</li>
   <li><b>モデル</b>：今のアシスタントで使うAI（エンジンとモデル）をその場で切り替えます。かっこ内はGPUメモリの目安です。</li>
   <li><b>状態バッジ</b>：エンジン・モデルと、その状態（未読み込み／読み込み中／準備完了／生成中 など）を表示します。<b>クリックすると、送信する前にモデルを読み込んでおけます。</b></li>
@@ -554,8 +618,9 @@
   <li><b>状態バー</b>：コンテキスト（会話の記憶）の使用量と、メモリ・保存領域の使用量（<a href="#" data-goto="g-status">11章</a>）。</li>
   <li><b>サンプルの質問ボタン</b></li>
   <li><span class="ui">ファイルを添付</span> と <b>思考モード</b>の切り替え（Qwen3系のモデルのときだけ表示）</li>
-  <li><b>入力欄</b>と <span class="ui">送信</span> <span class="ui">停止</span> <span class="ui">新しい会話</span> ボタン</li>
+  <li><b>入力欄</b>と <span class="ui">送信</span> ボタン（送信したあと回答が終わるまでは <span class="ui">停止</span> に変わります）</li>
 </ul>
+<p>左側の<b>サイドバー</b>には <span class="ui">新しい会話</span> ボタンと、これまでの会話の一覧があります。</p>
 
 <h3 id="g-chat">5. 会話する</h3>
 <table>
@@ -563,8 +628,8 @@
   <tr><td>送信</td><td><kbd>Enter</kbd> または <span class="ui">送信</span></td></tr>
   <tr><td>改行</td><td><kbd>Shift</kbd> + <kbd>Enter</kbd>（日本語の変換確定の <kbd>Enter</kbd> では送信されません）</td></tr>
   <tr><td>ファイルを添付</td><td>入力欄の上の <span class="ui">ファイルを添付</span>、または入力欄にファイルをドラッグ＆ドロップ。文字に変換して質問に付けます（<a href="#" data-goto="g-reference">8章</a>）</td></tr>
-  <tr><td>回答を途中で止める</td><td><span class="ui">停止</span></td></tr>
-  <tr><td>会話をやり直す</td><td><span class="ui">新しい会話</span>（それまでのやり取りを忘れます）</td></tr>
+  <tr><td>回答を途中で止める</td><td>送信後に <span class="ui">送信</span> ボタンが <span class="ui">停止</span> に変わるので、それを押す（または <kbd>Esc</kbd>）。モデルの読み込み中に押すと読み込みを中止し、入力した文章は入力欄に戻ります</td></tr>
+  <tr><td>会話をやり直す</td><td>サイドバーの <span class="ui">新しい会話</span>（それまでの会話は履歴に残ります）</td></tr>
 </table>
 <p>回答の下には小さな文字で<b>統計情報</b>が出ます。</p>
 <ul>
@@ -573,7 +638,17 @@
   <li><b>トークン</b>：回答の長さ（AIが文章を区切る単位。日本語ではおよそ1〜2文字で1トークン）。「約」が付くものは文字数からの概算です</li>
   <li><b>トークン/秒</b>：文章を出す速さ。10以上あれば快適です</li>
 </ul>
-<div class="box"><b>会話の記憶について</b>AIは同じ会話の中のやり取りを覚えています。話題を変えるときや回答がおかしくなってきたときは <span class="ui">新しい会話</span> を押してください。会話の内容は保存されないので、ページを閉じると消えます。</div>
+<div class="box"><b>会話の記憶について</b>AIは同じ会話の中のやり取りを覚えています。話題を変えるときや回答がおかしくなってきたときは <span class="ui">新しい会話</span> を押してください。</div>
+
+<h4 id="g-history">会話履歴（サイドバー）</h4>
+<ul>
+  <li>回答が終わるたびに、会話が自動で保存され、サイドバーに「今日」「昨日」などに分けて表示されます。タイトルは最初の質問です。</li>
+  <li>一覧の会話をクリックすると、その会話を開いて<b>続きから話せます</b>。別のアシスタントで話した会話なら、そのアシスタントに切り替わります。</li>
+  <li>上の検索欄に言葉を入れると、タイトルと内容から会話を探せます。</li>
+  <li>会話にマウスを乗せると出る <span class="ui">削除</span> で、1件ずつ削除できます。すべて消すときは 設定 → アプリ の <span class="ui">会話履歴をすべて削除</span>。</li>
+  <li>会話履歴はこのブラウザの中（IndexedDB）だけに保存され、外部には送られません。保存したくないときは 設定 → アプリ で「会話履歴を保存する」をオフにします。</li>
+  <li>回答中・読み込み中は、会話の切り替えや新しい会話はできません（先に <span class="ui">停止</span> してください）。</li>
+</ul>
 
 <h3 id="g-engine">6. エンジンとモデルの選び方</h3>
 <h4>エンジン（AIを動かす仕組み）</h4>
@@ -697,7 +772,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>常に読み込む</td><td>未ダウンロードでもダウンロードを始めます</td></tr>
 </table>
 <h4>しばらく使わないときにモデルを解放する</h4>
-<p>同じ <span class="ui">アプリ</span> タブで「5分〜60分使わなかったら解放する」を選ぶと、使っていない間はモデルをGPUから外して、他のアプリがGPUメモリを使えるようにします。次に送信したときに、ダウンロード済みのファイルから読み込み直します（数秒〜数十秒）。</p>
+<p>同じ <span class="ui">アプリ</span> タブで「5分〜60分使わなかったら解放する」を選ぶと、使っていない間はモデルをGPUから外して、他のアプリがGPUメモリを使えるようにします。次に送信したときに、ダウンロード済みのファイルから読み込み直します（数秒〜数十秒）。解放しても画面の会話は残り、読み込み直したあとも続きから話せます。</p>
 <p>アシスタントやモデルを切り替えたときも、同じ設定で自動読み込みします。ブラウザ内蔵AIは、ダウンロードにボタン操作が必要なため「利用可能」の状態のときだけ自動で準備します。</p>
 
 <h3 id="g-status">11. コンテキスト・メモリ・キャッシュ</h3>
@@ -754,7 +829,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li><span class="ui">設定</span> → <span class="ui">エクスポート</span>：すべてのアシスタントを JSON ファイルに保存します。</li>
   <li><span class="ui">インポート</span>：JSON ファイルから読み込みます。同じアシスタントは上書き、新しいものは追加されます。</li>
 </ul>
-<div class="box warn"><b>注意</b>エクスポートにはナレッジ（登録したファイル）は含まれません。Edge と Chrome では保存場所が別なので、設定・ナレッジ・ダウンロード済みモデルは共有されません。</div>
+<div class="box warn"><b>注意</b>エクスポートにはナレッジ（登録したファイル）と会話履歴は含まれません。Edge と Chrome では保存場所が別なので、設定・ナレッジ・ダウンロード済みモデルは共有されません。</div>
 
 <h3 id="g-trouble">16. 困ったとき</h3>
 <table>
@@ -772,6 +847,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>内蔵AIが選べない</td><td>Edge や古い Chrome では使えません。診断で状態を確認してください</td></tr>
   <tr><td>内蔵AIが「要ダウンロード」のまま</td><td>最初の送信時にダウンロードが始まります。完了まで数分〜数十分かかることがあります</td></tr>
   <tr><td>フロートが使えない</td><td>ブラウザを最新版にしてください</td></tr>
+  <tr><td>送信しても「…」のまま回答が出ない</td><td>R0.6.0 で、モデルを解放したあとに起きる原因を修正しました。それでも起きる場合は <span class="ui">停止</span> を押し、ページを再読み込みしてから送り直してください</td></tr>
   <tr><td>新しい機能が出てこない</td><td>設定 → 更新・履歴 → <span class="ui">更新を確認</span> → <span class="ui">更新する</span></td></tr>
 </table>
 
@@ -783,7 +859,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h4>Q. 登録したナレッジはどこに保存されますか？</h4>
 <p>A. このブラウザの中（IndexedDB）に、文字に変換した内容が保存されます。元のファイルは変更・削除しません。外部には送信されません。</p>
 <h4>Q. 会話は保存されますか？</h4>
-<p>A. 今のバージョンでは保存されません。ページを閉じると消えます（会話履歴の保存は今後追加予定です）。</p>
+<p>A. 初期設定では、このブラウザの中（IndexedDB）に保存され、左のサイドバーから開けます。外部には送られません。保存したくない場合は 設定 → アプリ でオフにできます。Edge と Chrome では別々に保存されます。</p>
 <h4>Q. ダウンロードしたモデルはどこにありますか？</h4>
 <p>A. ブラウザのキャッシュ（サイトデータ）に保存されています。設定 → キャッシュ・メモリで確認・削除できます。</p>
 <h4>Q. どのモデルが一番いいですか？</h4>
@@ -793,7 +869,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <ul>
   <li><b>フェーズ2</b>（R0.5.0 で対応）：ナレッジのファイル・フォルダ登録、キーワードでの検索、出典の表示</li>
   <li><b>フェーズ3</b>：意味の近さで探す検索（ベクトル検索）を追加し、言い回しが違っても関係する部分を見つけられるようにする</li>
-  <li><b>フェーズ4</b>：会話履歴の保存、Ollama（PCにインストールするAI）との連携</li>
+  <li><b>フェーズ4</b>：Ollama（PCにインストールするAI）との連携（会話履歴の保存は R0.6.0 で対応）</li>
 </ul>
         </div>
       </section>
@@ -820,6 +896,14 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.6.0", "date": "2026-12-05", "changes": [
+    "左側に会話履歴のサイドバーを追加：会話を自動で保存し、過去の会話を開いて続きを話せる。検索・削除も可能（ヘッダーの「履歴」で表示／非表示）",
+    "「新しい会話」ボタンをサイドバーに移動",
+    "送信ボタンと停止ボタンを1つにまとめた（送信後、モデルの読み込み中と回答の生成中は「停止」になる。Esc でも停止）",
+    "モデルの読み込み中に停止（中止）できるようにした",
+    "不具合修正：しばらく使わずにモデルを解放したあと、読み込み直して送信すると「…」のまま回答が出ないことがある問題",
+    "ブラウザ内蔵AIで、解放後や過去の会話を開いたときに、それまでの会話を引き継ぐようにした"
+  ]},
   { "version": "R0.5.0", "date": "2026-12-05", "changes": [
     "ナレッジ機能を追加：ファイル（CSV・Excel・Word・PDF・テキスト）やフォルダを登録すると、質問に関係する部分を自動で探して資料として使う。参照したファイル名を回答の下に表示",
     "登録フォルダは開くたびに変更を確認し、追加・変更・削除されたファイルだけを読み直す",
@@ -863,7 +947,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.5.0
+ *  ローカルLLM_R0.6.0
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -872,7 +956,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.5.0', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.6.0', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -1006,7 +1090,9 @@ function buildUserContent(assistant, userText, includeRef, chunks) {
  *    id, label, usesTemperature, hasModelChoice
  *    detect()                         … 環境チェック（起動時に1回）
  *    supported()                      … { ok, reason }
- *    prepare(assistant, onProgress)   … モデル／セッションの準備（準備済みなら何もしない）
+ *    prepare(assistant, onProgress, history) … モデル／セッションの準備（準備済みなら何もしない。
+ *                                       history は会話をエンジン側で持つ方式のときに最初に入れる会話）
+ *    cancelPrepare()                  … 準備（ダウンロード・読み込み）の中止
  *    stream(assistant, history, userText) … テキスト差分を yield する async generator
  *    stop()                           … 生成を止める
  *    resetConversation()              … 会話をリセット
@@ -1020,6 +1106,10 @@ function buildUserContent(assistant, userText, includeRef, chunks) {
  *  Ollama などを足すときは registerEngine() で登録するだけでよい。
  * ------------------------------------------------------------------- */
 const Engines = {};
+// 「停止」で準備・生成を中止したことを表すエラー（画面にはエラーとして出さない）
+function abortError() { const e = new Error('中止しました'); e.name = 'AbortError'; return e; }
+const isAbort = (e) => !!e && e.name === 'AbortError';
+
 function registerEngine(engine) { Engines[engine.id] = engine; }
 
 /* =====================================================================
@@ -1184,37 +1274,59 @@ const WebLLMEngine = {
     return { text: '未読み込み', cls: 'warn' };
   },
 
-  // モデルを準備する。準備済みなら何もしない。2回目以降のモデル変更は reload を使う
+  // モデルを準備する。準備済みなら何もしない。
+  // モデルを替えるとき・解放後に読み込み直すときも、エンジンは毎回作り直す。
+  // （同じエンジンで unload → reload すると、遅れて届く「GPU解放」の通知で
+  //   新しく読み込んだモデルまで解放され、生成が「…」のまま止まることがあるため）
   async prepare(a, onProgress) {
     if (!this.env.ok) throw new Error(this.env.reason);
     const modelId = this.adjustModelId(a.model || DEFAULT_WEBLLM_MODEL);
     if (this.isReady(a)) return;
-    if (this.preparing) { await this.preparing; if (this.isReady(a)) return; }
+    if (this.preparing) { try { await this.preparing; } catch (_) {} if (this.isReady(a)) return; }
     // コンテキスト長の指定（モデルやコンテキスト長が変わったときは読み込み直す）
     const ctx = a.contextWindow || 0;
     const chatOpts = ctx ? { context_window_size: ctx } : undefined;
+    this.cancelRequested = false;
 
     this.preparing = (async () => {
       onProgress && onProgress({ progress: 0, text: 'WebLLM ライブラリを読み込んでいます…' });
       const webllm = await this.loadLib();
+      if (this.cancelRequested) throw abortError();
       const cb = (r) => onProgress && onProgress({ progress: r.progress, text: r.text });
+      await this.discardEngine();
+      const eng = new webllm.MLCEngine({ initProgressCallback: cb });
+      this.loadingEngine = eng;
       try {
-        if (!this.engine) {
-          this.engine = await webllm.CreateMLCEngine(modelId, { initProgressCallback: cb }, chatOpts);
-        } else {
-          if (typeof this.engine.setInitProgressCallback === 'function') this.engine.setInitProgressCallback(cb);
-          this.loadedModel = null;
-          await this.engine.reload(modelId, chatOpts);
-        }
-        this.loadedModel = modelId;
-        this.loadedCtx = ctx;
-        this.ctxUsed = 0;
-      } catch (e) {
-        this.loadedModel = null;
-        throw e;
+        await eng.reload(modelId, chatOpts);
+      } finally {
+        this.loadingEngine = null;
       }
+      // 読み込み中に「停止」された（WebLLM は中断しても例外を出さないので、ここで判定する）
+      if (this.cancelRequested) {
+        try { await eng.unload(); } catch (_) {}
+        throw abortError();
+      }
+      this.engine = eng;
+      this.loadedModel = modelId;
+      this.loadedCtx = ctx;
+      this.ctxUsed = 0;
     })();
     try { await this.preparing; } finally { this.preparing = null; }
+  },
+
+  // 読み込みの中止（ダウンロード中なら通信も止める）
+  cancelPrepare() {
+    this.cancelRequested = true;
+    try { this.loadingEngine && this.loadingEngine.unload(); } catch (_) {}
+  },
+
+  // 今のエンジンを捨てる（GPUメモリを解放）
+  async discardEngine() {
+    const e = this.engine;
+    this.engine = null;
+    this.loadedModel = null;
+    this.ctxUsed = 0;
+    if (e) { try { await e.unload(); } catch (_) {} }
   },
 
   // 生成（ストリーミング）。UIが持つ会話履歴を毎回まとめて送る
@@ -1285,12 +1397,10 @@ const WebLLMEngine = {
     try { this.engine && this.engine.interruptGenerate(); } catch (_) {}
   },
 
-  // モデルをGPUから外す（エンジンは残すので、次は reload で読み込み直せる）
+  // モデルをGPUから外す。エンジンごと捨てて、次の送信時に新しく作り直す
   async release() {
-    if (!this.engine || !this.loadedModel) return false;
-    try { await this.engine.unload(); } catch (_) {}
-    this.loadedModel = null;
-    this.ctxUsed = 0;
+    if (!this.engine) return false;
+    await this.discardEngine();
     return true;
   },
 
@@ -1371,8 +1481,9 @@ const ChromeEngine = {
     return { text: this.availabilityLabel(s), cls };
   },
 
-  // セッションを作る。準備済みなら何もしない
-  async prepare(a, onProgress) {
+  // セッションを作る。準備済みなら何もしない。
+  // history を渡すと、これまでの会話を最初に入れてから始める（解放後の再作成・過去の会話を開いたとき）
+  async prepare(a, onProgress, history) {
     if (!('LanguageModel' in self)) throw new Error('このブラウザには Prompt API がありません');
     if (this.isReady(a)) return;
     this.destroySession();
@@ -1389,10 +1500,22 @@ const ChromeEngine = {
       },
     };
     const sys = (a.systemPrompt || '').trim();
-    if (sys) createOpts.initialPrompts = [{ role: 'system', content: sys }];
+    const init = [];
+    if (sys) init.push({ role: 'system', content: sys });
+    for (const m of (history || [])) init.push({ role: m.role, content: m.content });
+    if (init.length) createOpts.initialPrompts = init;
+    this.prepAc = new AbortController();
+    createOpts.signal = this.prepAc.signal;
     onProgress && onProgress({ progress: state === 'available' ? 1 : 0, text: 'セッションを作成しています…' });
 
-    this.session = await self.LanguageModel.create(createOpts);
+    try {
+      this.session = await self.LanguageModel.create(createOpts);
+    } catch (e) {
+      if (this.prepAc && this.prepAc.signal.aborted) throw abortError();
+      throw e;
+    } finally {
+      this.prepAc = null;
+    }
     this.sessionKey = this.keyOf(a);
     this.turns = 0;
     // コンテキストがあふれて古い会話が消されたときの通知
@@ -1462,6 +1585,8 @@ const ChromeEngine = {
 
   stop() { try { this.ac && this.ac.abort(); } catch (_) {} },
 
+  cancelPrepare() { try { this.prepAc && this.prepAc.abort(); } catch (_) {} },
+
   destroySession() {
     try { this.session && this.session.destroy(); } catch (_) {}
     this.session = null;
@@ -1520,7 +1645,7 @@ const Store = {
  * ===================================================================== */
 const KDB = {
   NAME: 'localLLM',
-  VERSION: 1,
+  VERSION: 2,   // 2：会話履歴（convs）を追加
   dbPromise: null,
 
   open() {
@@ -1531,8 +1656,15 @@ const KDB = {
           const d = r.result;
           if (!d.objectStoreNames.contains('docs')) d.createObjectStore('docs', { keyPath: 'id' }).createIndex('assistantId', 'assistantId');
           if (!d.objectStoreNames.contains('handles')) d.createObjectStore('handles', { keyPath: 'assistantId' });
+          if (!d.objectStoreNames.contains('convs')) d.createObjectStore('convs', { keyPath: 'id' });
         };
-        r.onsuccess = () => resolve(r.result);
+        // 別のタブで新しい版が開かれたときは、こちらの接続を閉じて邪魔しない
+        r.onblocked = () => console.warn('IndexedDB の更新が他のタブで保留されています');
+        r.onsuccess = () => {
+          const d = r.result;
+          d.onversionchange = () => { d.close(); this.dbPromise = null; };
+          resolve(d);
+        };
         r.onerror = () => { this.dbPromise = null; reject(r.error); };
       });
     }
@@ -1550,6 +1682,24 @@ const KDB = {
       t.onabort = () => reject(t.error || new Error('保存が中断されました（容量不足の可能性があります）'));
     });
   },
+};
+
+/* =====================================================================
+ *  会話履歴（IndexedDB の convs ストア）
+ *  1件 = { id, assistantId, title, createdAt, updatedAt, messages: [...] }
+ *  messages の要素：
+ *    { role:'user', content:AIに送った全文（添付込み）, text:画面に出す文, atts:[{name, chars}] }
+ *    { role:'assistant', content:回答, think:思考の過程, stats:統計の文, sources:参照したナレッジの文 }
+ * ===================================================================== */
+const Convs = {
+  async list() {
+    const all = (await KDB.run('convs', 'readonly', st => st.getAll())) || [];
+    return all.sort((x, y) => y.updatedAt - x.updatedAt);
+  },
+  get(id) { return KDB.run('convs', 'readonly', st => st.get(id)); },
+  put(c) { return KDB.run('convs', 'readwrite', st => st.put(c)); },
+  remove(id) { return KDB.run('convs', 'readwrite', st => st.delete(id)); },
+  clear() { return KDB.run('convs', 'readwrite', st => st.clear()); },
 };
 
 /* =====================================================================
@@ -1925,12 +2075,16 @@ const S = {
   assistants: [],
   currentId: null,
   history: [],       // 画面に出している会話（{role, content}）。思考部分は含めない
+  conv: null,        // 今の会話（会話履歴に保存する形。まだ保存していなければ id なし）
+  convs: [],         // サイドバーに出す会話の一覧
   busy: false,       // 生成中
   preparing: false,  // 準備中
+  sending: false,    // 送信の処理中（モデルの読み込み待ちを含む。送信ボタンが「停止」になる）
+  stopRequested: false,
   pipWin: null,      // フロートウィンドウ
   lastError: false,
   // アプリ全体の設定
-  settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0 },
+  settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true },
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
   attachments: [],     // 次の質問に添付するファイル（文字に変換済み）
@@ -1939,7 +2093,7 @@ const S = {
 const $ = {}; // 要素の参照（PiPでDOMを移動しても使えるよう、起動時に保持しておく）
 function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnPip', 'progressWrap', 'progressFill', 'progressText',
-    'notices', 'chat', 'samples', 'input', 'btnSend', 'btnStop', 'btnNew',
+    'notices', 'chat', 'samples', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile',
     'fName', 'fEngine', 'engineNote', 'modelField', 'fModel', 'modelNote',
     'fTemp', 'tempVal', 'tempNote', 'fSystem', 'fRef', 'refNote', 'setCancel', 'setSave',
@@ -1973,6 +2127,7 @@ function renderAssistantSelect() {
   $.assistantSel.value = S.currentId;
   renderModelQuick();
   renderThinkToggle();
+  renderConvList(); // 履歴に出しているアシスタント名を合わせる
 }
 
 /* ---------- 入力欄の上：思考モードの切り替え（Qwen3系のみ表示） ---------- */
@@ -2148,11 +2303,17 @@ function refreshBadge() {
 
 function setBusy(b) {
   S.busy = b;
-  $.btnSend.disabled = b || S.preparing;
-  $.btnStop.disabled = !b;
-  $.btnNew.disabled = b;
-  $.assistantSel.disabled = b || S.preparing;
-  $.modelQuick.disabled = b || S.preparing;
+  const lock = b || S.preparing || S.sending;
+  // 送信ボタン：送信してから回答が終わるまで（モデルの読み込み中を含む）は「停止」にする
+  const stopMode = b || S.sending;
+  $.btnSend.textContent = stopMode ? '停止' : '送信';
+  $.btnSend.classList.toggle('primary', !stopMode);
+  $.btnSend.classList.toggle('stop', stopMode);
+  $.btnSend.title = stopMode ? (b ? '回答の生成を止めます（Esc）' : 'モデルの読み込みを中止します（Esc）') : '送信（Enter）';
+  $.btnNew.disabled = b || S.sending;
+  $.convList.classList.toggle('locked', b || S.sending);
+  $.assistantSel.disabled = lock;
+  $.modelQuick.disabled = lock;
   refreshBadge();
 }
 
@@ -2202,12 +2363,15 @@ function scrollBottom(force) {
   if (force || nearBottom) c.scrollTop = c.scrollHeight;
 }
 
+// atts：[{ name, chars }]
 function addUserBubble(text, atts) {
   const empty = $.chat.querySelector('.empty');
   if (empty) empty.remove();
-  const note = atts && atts.length ? el('div', { class: 'attachNote', text: '添付：' + atts.map(x => `${x.name}（${fmtChars(x.text.length)}）`).join('、') }) : null;
-  $.chat.append(el('div', { class: 'msg user' }, el('div', { class: 'bubble' }, text, note)));
+  const note = atts && atts.length ? el('div', { class: 'attachNote', text: '添付：' + atts.map(x => `${x.name}（${fmtChars(x.chars)}）`).join('、') }) : null;
+  const wrap = el('div', { class: 'msg user' }, el('div', { class: 'bubble' }, text, note));
+  $.chat.append(wrap);
   scrollBottom(true);
+  return wrap;
 }
 
 function addAiBubble() {
@@ -2272,32 +2436,46 @@ function errorHint(err) {
 }
 
 /* ---------- 準備（モデル読み込み・セッション作成） ---------- */
+// AIに送る会話履歴（設定に合わせて直近 N 往復に絞る）
+function historyFor(a) {
+  return a.historyTurns === 0 ? [] : a.historyTurns > 0 ? S.history.slice(-a.historyTurns * 2) : S.history;
+}
+
 async function prepareCurrent() {
   const a = cur();
   const eng = curEngine();
   if (eng.isReady(a)) return true;
+  if (S.preparing) return false;
   if (!eng.supported().ok && eng.id !== 'chrome') { addErrorBubble(new Error(eng.supported().reason)); return false; }
   S.preparing = true;
-  setBusy(false);
+  setBusy(S.busy);
   showProgress(0, '準備しています…');
   try {
-    await eng.prepare(a, ({ progress, text }) => { showProgress(progress, text); refreshBadge(); });
+    // 会話をエンジン側で持つ方式（内蔵AI）では、表示中の会話を最初に入れておく
+    await eng.prepare(a, ({ progress, text }) => { showProgress(progress, text); refreshBadge(); }, historyFor(a));
     touchActivity();
     return true;
   } catch (e) {
+    if (isAbort(e)) { toast('モデルの読み込みを中止しました'); return false; }
     console.error(e);
     addErrorBubble(e);
     return false;
   } finally {
     S.preparing = false;
     hideProgress();
-    setBusy(false);
+    setBusy(S.busy);
   }
 }
 
 /* ---------- 送信 ---------- */
+// 送信ボタン：送信中は「停止」として働く
+function onSendButton() {
+  if (S.busy || S.sending) stop();
+  else send();
+}
+
 async function send() {
-  if (S.busy || S.preparing) return;
+  if (S.busy || S.sending) return;
   const text = $.input.value.trim();
   if (!text) { if (S.attachments.length) toast('添付ファイルについての質問を入力してください'); return; }
   const a = cur();
@@ -2308,55 +2486,76 @@ async function send() {
   renderAttachments();
   let full = text;
   for (const x of atts) full += `\n\n【添付ファイル：${x.name}】\n${x.text}`;
+  const attInfo = atts.map(x => ({ name: x.name, chars: x.text.length }));
 
+  S.sending = true;
+  S.stopRequested = false;
+  setBusy(false);
   $.input.value = '';
-  addUserBubble(text, atts);
-  // 会話履歴を送らない（1問1答）設定なら、エンジン側の会話もリセットしてから送る
-  if (a.historyTurns === 0 && S.history.length) await eng.resetConversation();
-  const ok = await prepareCurrent();
-  if (!ok) { $.input.value = text; S.attachments = atts; renderAttachments(); return; }
-
-  setBusy(true);
-  const ui = addAiBubble();
+  const userBubble = addUserBubble(text, attInfo);
+  let ui = null;
   let raw = '';
   try {
-    // 送る会話履歴を設定に合わせて絞る（直近 N 往復）
-    const hist = a.historyTurns === 0 ? [] : a.historyTurns > 0 ? S.history.slice(-a.historyTurns * 2) : S.history;
+    // 会話履歴を送らない（1問1答）設定なら、エンジン側の会話もリセットしてから送る
+    if (a.historyTurns === 0 && S.history.length) await eng.resetConversation();
+    // 自動読み込みなどで準備中なら、終わるのを待つ
+    while (S.preparing && !S.stopRequested) await sleep(150);
+    const ok = !S.stopRequested && await prepareCurrent();
+    if (!ok) {
+      // 読み込めなかった・中止したときは、入力を元に戻す（もう一度送れるように）
+      userBubble.remove();
+      if (!$.chat.querySelector('.msg')) renderConversation();
+      $.input.value = text;
+      S.attachments = atts.concat(S.attachments);
+      renderAttachments();
+      return;
+    }
+
+    setBusy(true);
+    ui = addAiBubble();
     Knowledge.lastUsed = [];
-    for await (const delta of eng.stream(a, hist, full)) {
+    for await (const delta of eng.stream(a, historyFor(a), full)) {
       raw += delta;
       const { think, answer } = splitThink(raw);
       ui.think.textContent = think;
       ui.answer.textContent = answer;
       scrollBottom(false);
     }
-    let { answer } = splitThink(raw);
+    let { think, answer } = splitThink(raw);
     // JSON出力のときは読みやすく整形する（解析できなければそのまま）
     if (a.jsonMode) {
       try { answer = JSON.stringify(JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/g, '')), null, 2); } catch (_) {}
     }
     ui.answer.textContent = answer || (raw ? '' : '（応答がありませんでした）');
+    const stats = statsText(eng.lastStats, a);
+    ui.stats.textContent = stats;
+    const sources = sourcesText(Knowledge.lastUsed);
+    if (sources) ui.wrap.append(el('div', { class: 'sources', text: sources }));
     // 会話履歴には思考部分を含めない
     S.history.push({ role: 'user', content: full });
     S.history.push({ role: 'assistant', content: answer });
-    ui.stats.textContent = statsText(eng.lastStats, a);
-    // 使ったナレッジ（出典）を表示
-    const used = Knowledge.lastUsed;
-    if (used.length) {
-      const count = new Map();
-      for (const u of used) count.set(u.source, (count.get(u.source) || 0) + 1);
-      ui.wrap.append(el('div', { class: 'sources', text: '参照したナレッジ：' + [...count].map(([n, c]) => c > 1 ? `${n}（${c}か所）` : n).join('、') }));
-    }
+    await saveConversationTurn(a,
+      { role: 'user', content: full, text, atts: attInfo },
+      { role: 'assistant', content: answer, think, stats, sources });
   } catch (e) {
     console.error(e);
-    if (!raw) ui.wrap.remove();
+    if (ui && !raw) ui.wrap.remove();
     addErrorBubble(e);
   } finally {
+    S.sending = false;
     setBusy(false);
     scrollBottom(false);
     $.input.focus();
     touchActivity();
   }
+}
+
+// 使ったナレッジ（出典）の表示文
+function sourcesText(used) {
+  if (!used || !used.length) return '';
+  const count = new Map();
+  for (const u of used) count.set(u.source, (count.get(u.source) || 0) + 1);
+  return '参照したナレッジ：' + [...count].map(([n, c]) => c > 1 ? `${n}（${c}か所）` : n).join('、');
 }
 
 /* ---------- しばらく使わないときのモデル解放 ---------- */
@@ -2367,7 +2566,7 @@ function touchActivity() {
 }
 
 async function releaseIdle() {
-  if (S.busy || S.preparing) { touchActivity(); return; }
+  if (S.busy || S.preparing || S.sending) { touchActivity(); return; }
   let released = false;
   for (const eng of Object.values(Engines)) {
     try { if (eng.release && await eng.release()) released = true; } catch (_) {}
@@ -2378,24 +2577,204 @@ async function releaseIdle() {
   }
 }
 
+// 停止：生成中なら生成を止め、モデルの読み込み中なら読み込みを中止する
 function stop() {
+  S.stopRequested = true;
   const eng = curEngine();
-  eng.stop();
+  if (S.busy) eng.stop();
+  else if (S.preparing && eng.cancelPrepare) { eng.cancelPrepare(); showProgress(0, '中止しています…'); }
 }
 
-// 新しい会話：画面と履歴を消し、エンジン側もリセットする
-async function newConversation() {
-  if (S.busy) return;
-  S.history = [];
+// エンジン側の会話（内部のキャッシュ・セッション）を消す
+async function resetEngines() {
   for (const eng of Object.values(Engines)) {
     try { await eng.resetConversation(); } catch (_) {}
   }
+}
+
+// 新しい会話：画面と履歴を消し、エンジン側もリセットする（前の会話は履歴に残る）
+async function newConversation() {
+  if (S.busy || S.sending) return;
+  S.history = [];
+  S.conv = null;
+  await resetEngines();
   renderEmpty();
+  renderConvList();
   refreshBadge();
+  closeSidebarIfOverlay();
+}
+
+/* =====================================================================
+ *  会話履歴（サイドバー）
+ * ===================================================================== */
+// 1往復ぶんを今の会話に足して保存する（初回の保存で一覧に出る）
+async function saveConversationTurn(a, userMsg, aiMsg) {
+  const now = Date.now();
+  if (!S.conv) {
+    const title = userMsg.text.replace(/\s+/g, ' ').slice(0, 40);
+    S.conv = { id: uid(), assistantId: a.id, title, createdAt: now, updatedAt: now, messages: [] };
+  }
+  S.conv.assistantId = a.id;
+  S.conv.messages.push(userMsg, aiMsg);
+  S.conv.updatedAt = now;
+  if (!S.settings.saveHistory) return;
+  try {
+    await Convs.put(S.conv);
+  } catch (e) {
+    console.warn(e);
+    toast('会話履歴を保存できませんでした：' + (e && e.message || e), 5000);
+  }
+  await loadConvList();
+}
+
+async function loadConvList() {
+  try { S.convs = S.settings.saveHistory ? await Convs.list() : []; }
+  catch (e) { console.warn(e); S.convs = []; }
+  renderConvList();
+}
+
+// 日付の見出し（今日・昨日・過去7日間…）
+function convGroupLabel(t) {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const day = 86400000;
+  if (t >= d0.getTime()) return '今日';
+  if (t >= d0.getTime() - day) return '昨日';
+  if (t >= d0.getTime() - 6 * day) return '過去7日間';
+  if (t >= d0.getTime() - 29 * day) return '過去30日間';
+  return 'それ以前';
+}
+
+function convTimeText(t) {
+  const d = new Date(t);
+  const today = new Date();
+  const hm = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (d.toDateString() === today.toDateString()) return hm;
+  return `${d.getMonth() + 1}/${d.getDate()} ${hm}`;
+}
+
+function renderConvList() {
+  if (!$.convList) return;
+  if (!S.settings.saveHistory) {
+    $.convList.replaceChildren(el('div', { class: 'convEmpty', text: '会話履歴を保存しない設定です（設定 → アプリ）。' }));
+    return;
+  }
+  const q = normalizeForSearch($.convSearch.value || '');
+  const list = q ? S.convs.filter(c => normalizeForSearch(c.title + '\n' + c.messages.map(m => m.text || m.content).join('\n')).includes(q)) : S.convs;
+  if (!list.length) {
+    $.convList.replaceChildren(el('div', { class: 'convEmpty', text: q ? '見つかりませんでした。' : 'まだ会話はありません。送信すると、ここに会話が残ります。' }));
+    return;
+  }
+  const items = [];
+  let lastGroup = '';
+  for (const c of list) {
+    const g = convGroupLabel(c.updatedAt);
+    if (g !== lastGroup) { items.push(el('div', { class: 'convGroup', text: g })); lastGroup = g; }
+    const as = S.assistants.find(x => x.id === c.assistantId);
+    const turns = Math.floor(c.messages.length / 2);
+    items.push(el('div', {
+      class: 'conv' + (S.conv && S.conv.id === c.id ? ' active' : ''),
+      title: c.title,
+      onclick: () => openConversation(c.id),
+    },
+      el('div', { class: 'ct' },
+        el('div', { class: 'tt', text: c.title || '（無題）' }),
+        el('div', { class: 'sub', text: `${convTimeText(c.updatedAt)} ・ ${as ? as.name : '（削除したアシスタント）'} ・ ${turns}往復` })),
+      el('button', { class: 'del', title: 'この会話を削除', onclick: (e) => { e.stopPropagation(); deleteConversation(c.id); } }, '削除')));
+  }
+  $.convList.replaceChildren(...items);
+}
+
+// 画面に会話を表示し直す
+function renderConversation() {
+  if (!S.conv || !S.conv.messages.length) { renderEmpty(); return; }
+  $.chat.replaceChildren();
+  for (const m of S.conv.messages) {
+    if (m.role === 'user') { addUserBubble(m.text != null ? m.text : m.content, m.atts); continue; }
+    const ui = addAiBubble();
+    ui.think.textContent = m.think || '';
+    ui.answer.textContent = m.content || '（応答がありませんでした）';
+    ui.stats.textContent = m.stats || '';
+    if (m.sources) ui.wrap.append(el('div', { class: 'sources', text: m.sources }));
+  }
+  scrollBottom(true);
+}
+
+// 過去の会話を開く（続きから話せる）
+async function openConversation(id) {
+  if (S.busy || S.sending) { toast('回答中は切り替えられません'); return; }
+  if (S.conv && S.conv.id === id) { closeSidebarIfOverlay(); return; }
+  let c;
+  try { c = await Convs.get(id); } catch (e) { console.warn(e); }
+  if (!c) { toast('会話が見つかりませんでした'); await loadConvList(); return; }
+  // 会話を作ったアシスタントに切り替える（削除済みなら今のアシスタントで続ける）
+  const switched = S.assistants.some(x => x.id === c.assistantId) && c.assistantId !== S.currentId;
+  if (switched) {
+    S.currentId = c.assistantId;
+    persist();
+    renderAssistantSelect();
+    renderNotices();
+  }
+  S.conv = c;
+  S.history = c.messages.map(m => ({ role: m.role, content: m.content }));
+  await resetEngines();
+  renderConversation();
+  renderConvList();
+  refreshBadge();
+  closeSidebarIfOverlay();
+  if (switched) { autoLoad(); kbRescan(false); }
+}
+
+async function deleteConversation(id) {
+  if (S.busy || S.sending) return;
+  const c = S.convs.find(x => x.id === id);
+  if (!appWin().confirm(`会話「${c ? c.title : ''}」を削除しますか？`)) return;
+  try { await Convs.remove(id); } catch (e) { toast('削除できませんでした：' + e.message); return; }
+  if (S.conv && S.conv.id === id) {
+    S.history = [];
+    S.conv = null;
+    await resetEngines();
+    renderEmpty();
+  }
+  await loadConvList();
+  toast('会話を削除しました');
+}
+
+async function clearAllConversations() {
+  if (!appWin().confirm('保存されている会話履歴をすべて削除しますか？（元に戻せません）')) return;
+  try { await Convs.clear(); } catch (e) { toast('削除できませんでした：' + e.message); return; }
+  if (S.conv) S.conv.id = uid(); // 表示中の会話は画面に残し、次の送信で新しく保存する
+  await loadConvList();
+  renderHistInfo();
+  toast('会話履歴をすべて削除しました');
+}
+
+function renderHistInfo() {
+  if (!$.histInfo) return;
+  $.histInfo.textContent = S.settings.saveHistory
+    ? `保存されている会話：${S.convs.length} 件（このブラウザの中だけに保存されます）`
+    : '保存しない設定です。表示中の会話はページを閉じると消えます。';
+}
+
+// サイドバーの表示・非表示。広い画面では横に並べ（状態を保存）、狭い画面では重ねて表示する
+function isNarrow() { return appWin().matchMedia('(max-width: 760px)').matches; }
+function applySidebar() {
+  $.app.classList.toggle('side-hidden', !S.settings.sidebar);
+  $.btnSide.classList.toggle('on', isNarrow() ? $.app.classList.contains('side-open') : !!S.settings.sidebar);
+}
+function toggleSidebar() {
+  if (isNarrow()) $.app.classList.toggle('side-open');
+  else { S.settings.sidebar = !S.settings.sidebar; persist(); }
+  applySidebar();
+}
+function closeSidebarIfOverlay() {
+  if (!$.app.classList.contains('side-open')) return;
+  $.app.classList.remove('side-open');
+  applySidebar();
 }
 
 /* ---------- アシスタント切り替え ---------- */
 async function selectAssistant(id) {
+  if (S.busy || S.sending) return;
   S.currentId = id;
   persist();
   renderAssistantSelect();
@@ -2418,6 +2797,8 @@ function showTab(name) {
     $.fCheckUpdate.checked = !!S.settings.checkUpdate;
     $.fGpuLimit.value = S.settings.gpuLimit;
     $.fIdle.value = String(S.settings.idleRelease || 0);
+    $.fSaveHistory.checked = !!S.settings.saveHistory;
+    renderHistInfo();
     const e = estimateGpuMB();
     $.fGpuLimit.options[0].text = WebLLMEngine.env.ok ? `自動（推定：約${(e.mb / 1024).toFixed(1)}GB）` : '自動（推定）';
     $.gpuNote.textContent = 'ブラウザからはGPUメモリの量を正確に取得できないため推定しています' + (WebLLMEngine.env.ok ? `（${e.basis}）` : '') +
@@ -3059,6 +3440,9 @@ async function togglePip() {
     pw.document.title = document.title;
     pw.document.documentElement.lang = 'ja';
     pw.document.body.append($.app);
+    $.app.classList.remove('side-open');
+    pw.addEventListener('resize', applySidebar);
+    applySidebar();
     $.pipPlaceholder.classList.add('show');
     $.btnPip.title = 'フロート表示を終了して元に戻す';
     // PiPを閉じたら元のページに戻す
@@ -3067,6 +3451,8 @@ async function togglePip() {
       $.pipPlaceholder.classList.remove('show');
       $.btnPip.title = '小さな別ウィンドウで最前面に表示';
       S.pipWin = null;
+      $.app.classList.remove('side-open');
+      applySidebar();
     });
   } catch (e) {
     toast('フロート表示を開けませんでした：' + e.message, 5000);
@@ -3099,10 +3485,24 @@ function initGuide() {
  *  イベントの登録と起動
  * ===================================================================== */
 function bindEvents() {
-  $.btnSend.addEventListener('click', send);
-  $.btnStop.addEventListener('click', stop);
+  $.btnSend.addEventListener('click', onSendButton);
   $.btnNew.addEventListener('click', newConversation);
-  $.badge.addEventListener('click', () => { if (!S.busy && !S.preparing) prepareCurrent(); });
+  $.badge.addEventListener('click', () => { if (!S.busy && !S.preparing && !S.sending) prepareCurrent(); });
+  // 会話履歴のサイドバー
+  $.btnSide.addEventListener('click', toggleSidebar);
+  $.sideScrim.addEventListener('click', closeSidebarIfOverlay);
+  $.convSearch.addEventListener('input', renderConvList);
+  window.addEventListener('resize', applySidebar);
+  $.fSaveHistory.addEventListener('change', async () => {
+    S.settings.saveHistory = $.fSaveHistory.checked;
+    persist();
+    // 保存をオンにしたら、表示中の会話もすぐ保存する
+    if (S.settings.saveHistory && S.conv && S.conv.messages.length) { try { await Convs.put(S.conv); } catch (e) { console.warn(e); } }
+    await loadConvList();
+    renderHistInfo();
+    toast('保存しました');
+  });
+  $.histClearAll.addEventListener('click', clearAllConversations);
   $.assistantSel.addEventListener('change', () => selectAssistant($.assistantSel.value));
   $.modelQuick.addEventListener('change', onQuickChange);
   // 入力欄の上：思考モード・ファイル添付
@@ -3192,7 +3592,10 @@ function bindEvents() {
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('show'); });
   }
   $.app.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') $.settingsOverlay.classList.remove('show');
+    if (e.key !== 'Escape') return;
+    if ($.settingsOverlay.classList.contains('show')) $.settingsOverlay.classList.remove('show');
+    else if ($.app.classList.contains('side-open')) closeSidebarIfOverlay();
+    else if (S.busy || S.sending) stop(); // 回答中・読み込み中は Esc で停止
   });
 
   $.btnPip.addEventListener('click', togglePip);
@@ -3232,14 +3635,18 @@ async function init() {
     if (typeof saved.settings.checkUpdate === 'boolean') S.settings.checkUpdate = saved.settings.checkUpdate;
     if (saved.settings.gpuLimit != null) S.settings.gpuLimit = String(saved.settings.gpuLimit);
     if ([0, 5, 10, 30, 60].includes(Number(saved.settings.idleRelease))) S.settings.idleRelease = Number(saved.settings.idleRelease);
+    if (typeof saved.settings.saveHistory === 'boolean') S.settings.saveHistory = saved.settings.saveHistory;
+    if (typeof saved.settings.sidebar === 'boolean') S.settings.sidebar = saved.settings.sidebar;
   }
   persist();
 
   renderAssistantSelect();
   renderNotices();
   renderEmpty();
+  applySidebar();
   setBusy(false);
   $.input.focus();
+  loadConvList();
 
   // 状態バーの定期更新（メモリ）と保存領域の取得
   refreshStorageEstimate().then(updateStatusBar);
