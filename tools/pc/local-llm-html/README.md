@@ -1,10 +1,17 @@
-# ローカルLLM_R0.10.16（PC 向け）
+# ローカルLLM_R0.10.17（PC 向け）
 
-ブラウザの中だけで動く LLM チャットツールです。`local-llm.html` 1 ファイルで完結します（使うライブラリもすべてファイル内に同梱。外部の CDN からは読み込みません）。
+ブラウザの中だけで動く LLM チャットツールです。外部の CDN からライブラリを読み込みません。中身が同じ2つの版があります。
+
+| 版 | ファイル | 向いている使い方 |
+|---|---|---|
+| 単体版 | `local-llm.html` 1ファイル（ライブラリもファイル内に同梱、約 6MB） | パソコンに保存して直接開く・配る |
+| フォルダ版 | `folder/local-llm.html` ＋ `folder/lib/`（ライブラリ） | Webサーバー（社内サーバー・公開ページ）に置く。ファイルを直接開く（file://）と lib を読み込めない |
+
+スマートフォン・タブレット、Edge／Chrome 以外のブラウザでは起動せず、「この環境では起動できません」と表示します（「それでも開く」で起動も可能）。
 詳しい使い方はツール内の左下「使い方」で表示されます（URL の末尾に `#guide` を付けて開くと最初から表示）。
 入力した文章は外部のサーバーに送信されません（モデルのダウンロードのみネットワークを使います）。例外として、入力欄の「Web検索」を自分でオンにしたときだけ、AIが作った検索キーワードが検索先（初期設定は Wikipedia 日本語版）に送られます。
 
-公開先：https://sousikifuyou.github.io/tools/pc/local-llm-html/local-llm.html
+公開先：https://sousikifuyou.github.io/tools/pc/local-llm-html/local-llm.html（単体版）／https://sousikifuyou.github.io/tools/pc/local-llm-html/folder/local-llm.html（フォルダ版）
 （フォルダの URL・`index.html` で開いた場合は `local-llm.html` に自動で移動します。`index.html` は移動用のページで、R0.10.14 以前の「更新を確認」もここを見て新しい版を知らせます）
 
 ## 使い方
@@ -53,22 +60,23 @@
 同じ `MLCEngine` で `unload()` → `reload()` すると、`unload()` で破棄した GPU デバイスの `device.lost` 通知が遅れて届き、新しく読み込んだモデルまで `unload()` されて生成が止まる（「…」のまま）ことがある。そのため R0.6.0 からは、解放・モデル変更のたびにエンジンを捨てて `new MLCEngine()` で作り直している。
 
 ## 更新するとき（開発メモ）
-- `local-llm.html` の `<title>`・`<h1>` の版数と、`versionHistory`（JSON）の先頭に新しいバージョンを追記する
+- **編集するのはフォルダ版の `folder/local-llm.html` だけ**。編集したら `python3 build.py` で単体版の `local-llm.html` を作り直す（単体版を直接編集しない）
+- `folder/local-llm.html` の `<title>`・`<h1>` の版数と、`versionHistory`（JSON）の先頭に新しいバージョンを追記する
 - 版数は `R(大).(中).(小)`
   - 末尾（例：R0.9.0 → R0.9.1）：不具合の修正、小さな機能追加や改善（設定項目の追加、表示の調整、ボタンやメニューの追加など）
   - 中央（例：R0.9.1 → R0.10.0）：大きな機能追加（画面の作り替え、ナレッジや会話履歴のような新しい仕組み、エンジンの追加など）
 - 更新確認は公開ページの `versionHistory` の先頭バージョンと比較する（旧形式 `R0.30` は 0.3.0 として扱う）
 
 ## 同梱ライブラリ
-外部の CDN は使わず、次のライブラリを `local-llm.html` の最後に gzip＋base64 で埋め込み、使うときだけ取り出して読み込みます（`<script type="application/octet-stream" data-lib="…">`）。各ライブラリのライセンス全文もファイル内（`id="thirdPartyLicenses"`）に入れています。
+外部の CDN は使わず、次のライブラリを同梱しています。フォルダ版は `folder/lib/` のファイルをそのまま読み込み、単体版は `build.py` がそれを gzip＋base64 にしてファイルの最後に埋め込みます（`<script type="application/octet-stream" data-lib="…">`。ライセンス全文は `id="thirdPartyLicenses"`）。
 
-| data-lib | ライブラリ | ライセンス |
-|---|---|---|
-| `webllm` | @mlc-ai/web-llm 0.2.85（npm の lib/index.js を minify） | Apache-2.0 |
-| `pdf`・`pdfworker`・`cmaps` | pdfjs-dist 4.10.38（pdf.min.mjs・pdf.worker.min.mjs・cmaps。standard_fonts は文字の取り出しに不要なので省略） | Apache-2.0 |
-| `mammoth` | mammoth 1.8.0（mammoth.browser.min.js） | BSD-2-Clause |
-| `xlsx`・`cpexcel` | SheetJS CE 0.20.3（xlsx.mjs・cpexcel.full.mjs） | Apache-2.0 |
+| data-lib | lib フォルダのファイル | ライブラリ | ライセンス |
+|---|---|---|---|
+| `webllm` | `web-llm/web-llm.min.js` | @mlc-ai/web-llm 0.2.85（npm の lib/index.js を minify） | Apache-2.0 |
+| `pdf`・`pdfworker`・`cmaps` | `pdfjs/pdf.min.mjs`・`pdf.worker.min.mjs`・`cmaps/` | pdfjs-dist 4.10.38（standard_fonts は文字の取り出しに不要なので省略） | Apache-2.0 |
+| `mammoth` | `mammoth/mammoth.browser.min.js` | mammoth 1.8.0 | BSD-2-Clause |
+| `xlsx`・`cpexcel` | `sheetjs/xlsx.mjs`・`cpexcel.full.mjs` | SheetJS CE 0.20.3 | Apache-2.0 |
 
-ライブラリを入れ替えるときは、埋め込み部分（`<!-- ===== 同梱ライブラリ` から `ここまで ===== -->`）を作り直す。
+ライブラリを入れ替えるときは `folder/lib/` のファイルを置き換えて `python3 build.py` を実行する。
 
 モデル本体（huggingface.co）とモデルの実行ファイル（raw.githubusercontent.com）は大きいため同梱していません。初回にダウンロードしてブラウザのキャッシュに保存し、2回目以降はキャッシュから読み込みます。

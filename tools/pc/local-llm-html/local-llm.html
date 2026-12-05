@@ -4,12 +4,32 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.16</title>
+<title>ローカルLLM_R0.10.17</title>
 <script>
+  // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
+  //  「それでも開く」を押したときだけ、そのタブでは起動する
+  (function () {
+    var ua = navigator.userAgent || '', d = navigator.userAgentData;
+    var mobile = /iPhone|iPad|iPod|Android|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || !!(d && d.mobile);
+    var chromium = d && d.brands ? d.brands.some(function (b) { return /Chromium|Google Chrome|Microsoft Edge/.test(b.brand); }) : /Chrome\/|Edg\//.test(ua);
+    var reason = mobile ? 'スマートフォン・タブレットには対応していません（メモリが足りず、ブラウザが落ちることがあります）。'
+      : !chromium ? 'このブラウザには対応していません（Microsoft Edge または Google Chrome が必要です）。' : '';
+    var force = false;
+    try { force = sessionStorage.getItem('localLLM.forceOpen') === '1'; } catch (_) {}
+    if (reason && !force) { window.__llmUnsupported = reason; document.documentElement.classList.add('unsupported'); }
+  })();
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
 </script>
 <style>
+  /* 対応していない環境のときは、本体の代わりに案内だけを出す */
+  #unsupported { display: none; }
+  .unsupported #unsupported { display: block; max-width: 560px; margin: 12vh auto 0; padding: 24px; font: 15px/1.8 "Segoe UI", "Yu Gothic UI", "Hiragino Sans", sans-serif; color: var(--text); }
+  .unsupported #unsupported h1 { font-size: 22px; margin: 0 0 12px; }
+  .unsupported #unsupported .reason { font-weight: 600; }
+  .unsupported #unsupported button { margin-top: 16px; font-size: 13px; }
+  .unsupported #unsupported small { display: block; color: var(--muted); margin-top: 6px; }
+  .unsupported #app, .unsupported #pipPlaceholder { display: none !important; }
   :root {
     /* 落ち着いたグレー基調（デスクトップのLLMアプリ風） */
     --bg: #151515;
@@ -573,11 +593,24 @@
 </style>
 </head>
 <body>
+<div id="unsupported" role="alert">
+  <h1>ローカルLLM は、この環境では起動できません</h1>
+  <p class="reason" id="unsupportedReason"></p>
+  <p>パソコン（Windows・Mac）の <b>Microsoft Edge</b> または <b>Google Chrome</b> で開いてください。</p>
+  <button type="button" id="unsupportedForce">それでも開く</button>
+  <small>動かなかったり、ブラウザが落ちたりすることがあります。このタブを閉じるまで有効です。</small>
+</div>
+<script>
+  if (window.__llmUnsupported) {
+    document.getElementById('unsupportedReason').textContent = window.__llmUnsupported;
+    document.getElementById('unsupportedForce').onclick = function () { try { sessionStorage.setItem('localLLM.forceOpen', '1'); } catch (_) {} location.reload(); };
+  }
+</script>
 
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.16</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.17</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1020,7 +1053,7 @@
   <tr><td>OS</td><td>Windows 11（推奨）</td></tr>
   <tr><td>ブラウザ</td><td><b>Microsoft Edge</b>（メイン）または <b>Google Chrome</b> の最新版</td></tr>
   <tr><td>GPU</td><td>WebGPU に対応したGPU（最近のノートPCの内蔵GPUでも動きます）。GPUメモリが多いほど大きなモデルを使えます</td></tr>
-  <tr><td>ファイル</td><td>このツールは <code>local-llm.html</code> 1つだけで動きます（この使い方と、使うライブラリもすべて同じファイルに入っています。外部からライブラリを読み込みません）</td></tr>
+  <tr><td>ファイル</td><td>2つの版があります。<b>単体版</b>は <code>local-llm.html</code> 1つだけで動きます（使い方と、使うライブラリもすべて同じファイルに入っています。パソコンに保存して直接開いても動きます）。<b>フォルダ版</b>は <code>local-llm.html</code> と <code>lib</code> フォルダ（ライブラリ）をセットで、Webサーバー（社内サーバーや公開ページ）に置いて使います。どちらも外部からライブラリを読み込みません</td></tr>
   <tr><td>空き容量</td><td>モデル1つあたり 約1〜5GB</td></tr>
   <tr><td>開き方</td><td><code>https://sousikifuyou.github.io/tools/pc/local-llm-html/</code> から開く（HTMLファイルを直接ダブルクリックして開くと、一部の機能が動かないことがあります）</td></tr>
 </table>
@@ -1343,9 +1376,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>「WebGPU が使えません」と出る</td><td>GPUドライバが古いか、ブラウザでWebGPUが無効の可能性があります。Windows Update・GPUドライバの更新、ブラウザの更新を試してください。Chrome で内蔵AIが使えるならそちらも使えます</td></tr>
   <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ、コンテキスト長を小さくする、他のタブやアプリを閉じる、を試してください。何度も起きる場合は アプリ設定 の「GPUメモリの上限」を下げてください</td></tr>
   <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 の「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
-  <tr><td>Excel・Word・PDF を読み込めない</td><td>変換ライブラリはこのファイルに同梱しています（外部から読み込みません）。ファイルを保存し直したときに途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。それでも読めない形式は、CSV やテキストで保存し直して登録してください</td></tr>
+  <tr><td>Excel・Word・PDF を読み込めない</td><td>変換ライブラリは同梱しています（外部から読み込みません）。単体版はファイルが途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。フォルダ版は <code>local-llm.html</code> と同じ場所に <code>lib</code> フォルダが必要で、パソコンのファイルを直接開く（file://）と読み込めません。それでも読めない形式は、CSV やテキストで保存し直して登録してください</td></tr>
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください</td></tr>
-  <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルをフォルダから読み込む</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリはこのファイルに同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
+  <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルをフォルダから読み込む</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリは同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
   <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください。長い会話を続けたいときは「要約して圧縮」（<a href="#" data-goto="g-compress">9章</a>）を使ってください</td></tr>
   <tr><td>「DXGI_ERROR_DEVICE_REMOVED」「requestDevice」と出る</td><td>重い処理でWindowsがGPUを一時的に止め（リセットし）、このページからGPUを使えなくなった状態です。少し待って2回まで自動で読み込み直し、それでもだめなときはエラーの下の <span class="ui">ページを再読み込み</span> を押してください（今の会話と入力中の文章はそのまま戻ります）。続くときは、要約を始めるタイミングを早めにする、コンテキスト長を小さくする、他のタブやアプリを閉じる</td></tr>
   <tr><td>「Model not loaded …」と出る</td><td>GPUのメモリ不足などで、モデルがGPUから外れた状態です。R0.10.4 からは自動で読み込み直して1回やり直します。続くときは、コンテキスト長を小さくする、他のタブやアプリを閉じる、小さいモデルにする</td></tr>
@@ -1363,9 +1396,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h4>Q. 入力した内容はどこかに送られますか？</h4>
 <p>A. 送られません。AIの処理はすべてパソコンの中で行います。通信は、モデルやツール自体のダウンロードと更新確認のときだけです。</p>
 <h4>Q. オフラインでも使えますか？</h4>
-<p>A. 一度モデルをダウンロードしていれば、AIの処理自体はオフラインで動きます。ただし、ページを開くときと、モデルの初回ダウンロードのときはネットワークが必要です。</p>
+<p>A. 一度モデルをダウンロード（またはフォルダから読み込み）していれば、AIの処理自体はオフラインで動きます。ただし、ページを開くときと、モデルの初回ダウンロードのときはネットワークが必要です。</p>
 <h4>Q. 外部のライブラリを読み込んでいますか？</h4>
-<p>A. 読み込みません。WebLLM 本体・PDF 変換（pdf.js）・Word 変換（mammoth）・Excel 変換（SheetJS）は、すべてこの HTML ファイルの中に同梱していて、使うときだけ取り出して読み込みます。モデル本体（<code>huggingface.co</code>）とモデルの実行ファイル（<code>raw.githubusercontent.com</code>）は大きいため同梱できず、初回だけダウンロードしてブラウザのキャッシュに保存します（2回目以降はキャッシュから読み込み）。</p>
+<p>A. 読み込みません。WebLLM 本体・PDF 変換（pdf.js）・Word 変換（mammoth）・Excel 変換（SheetJS）は、すべて同梱していて（単体版はこの HTML ファイルの中、フォルダ版は <code>lib</code> フォルダ）、使うときだけ読み込みます。モデル本体（<code>huggingface.co</code>）とモデルの実行ファイル（<code>raw.githubusercontent.com</code>）は大きいため同梱できず、初回だけダウンロードしてブラウザのキャッシュに保存します（2回目以降はキャッシュから読み込み）。</p>
 <h4>Q. 登録したナレッジはどこに保存されますか？</h4>
 <p>A. このブラウザの中（IndexedDB）に、文字に変換した内容が保存されます。元のファイルは変更・削除しません。外部には送信されません。</p>
 <h4>Q. 会話は保存されますか？</h4>
@@ -1403,6 +1436,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.17", "date": "2026-12-05", "changes": [
+    "スマートフォン・タブレットや、Edge／Chrome 以外のブラウザで開いたときは、起動せずに「この環境では起動できません」と表示するようにした（「それでも開く」で起動も可能）",
+    "単体版（local-llm.html 1ファイル）に加えて、ライブラリを lib フォルダに分けたフォルダ版（folder/local-llm.html）を用意した。内容は同じで、更新の確認はそれぞれの公開ページと比べる"
+  ] },
   { "version": "R0.10.16", "date": "2026-12-05", "changes": [
     "モデルと実行ファイル（.wasm）を、パソコンのフォルダから読み込めるようにした（アプリ設定 → キャッシュ・メモリ →「フォルダからモデルを読み込む」）。ダウンロードできないパソコンでも、ダウンロード済みと同じように使える",
     "ダウンロード済みのモデルを、別のパソコンに持っていくためにフォルダに書き出せるようにした（キャッシュ・メモリのモデルの行の「フォルダに書き出す」）"
@@ -1546,7 +1583,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.16
+ *  ローカルLLM_R0.10.17
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1555,17 +1592,26 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.16', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.17', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
- *  同梱ライブラリ：外部のCDNは使わず、このHTMLファイルの最後に埋め込んだもの（gzip＋base64）を
- *  必要になったときだけ取り出して読み込む（Blob の URL にして import する）
+ *  同梱ライブラリ（外部のCDNは使わない）
+ *    単体版（local-llm.html 1ファイル）：ファイルの最後に埋め込んだもの（gzip＋base64）を取り出して使う
+ *    フォルダ版（local-llm.html ＋ lib フォルダ）：同じ場所の lib フォルダのファイルを読み込む
+ *  どちらも、必要になったときだけ読み込む
  *    webllm   … @mlc-ai/web-llm 0.2.85（Apache-2.0）
  *    pdf / pdfworker / cmaps … pdfjs-dist 4.10.38（Apache-2.0）。cmaps は日本語などの文字対応表
  *    mammoth  … mammoth 1.8.0（BSD-2-Clause）
  *    xlsx / cpexcel … SheetJS CE 0.20.3（Apache-2.0）
+ *  このファイルはフォルダ版。単体版は build.py で作る（EDITION を書き換え、ライブラリを埋め込む）
  * ------------------------------------------------------------------- */
+const EDITION = 'single'; // build.py が単体版では 'single' に書き換える
+const LIB_FILES = {
+  webllm: 'web-llm/web-llm.min.js', pdf: 'pdfjs/pdf.min.mjs', pdfworker: 'pdfjs/pdf.worker.min.mjs',
+  mammoth: 'mammoth/mammoth.browser.min.js', xlsx: 'sheetjs/xlsx.mjs', cpexcel: 'sheetjs/cpexcel.full.mjs',
+};
+const libFileUrl = (path) => new URL('lib/' + path, document.baseURI).href;
 const domReady = new Promise(r => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', r, { once: true }) : r());
 function b64Bytes(b64) {
   const bin = atob(b64);
@@ -1575,31 +1621,54 @@ function b64Bytes(b64) {
 }
 const Bundled = {
   cache: {},
-  async bytes(name) {
+  // 単体版：埋め込んだライブラリを取り出す
+  async embedded(name) {
     await domReady;
     const node = document.querySelector(`script[data-lib="${name}"]`);
-    if (!node) throw new Error(`同梱ライブラリ（${name}）が見つかりません。ファイルが途中までしか保存されていない可能性があります`);
+    if (!node) throw new Error(`同梱ライブラリ（${name}）が見つかりません。ファイルが途中までしか保存されていない可能性があります。公開ページから保存し直してください`);
     const gz = b64Bytes(node.textContent);
     return new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
   },
-  // JavaScript のライブラリを Blob の URL にする（import や Worker に渡す）
+  // フォルダ版：lib フォルダのファイルが読めるか確かめてから、そのURLを使う
+  async fileUrl(path) {
+    const url = libFileUrl(path);
+    if (location.protocol === 'file:') throw new Error('フォルダ版は、パソコンのファイルを直接開く（file://）と lib フォルダを読み込めません。Webサーバー（社内サーバーや公開ページ）に置いて開くか、単体版（local-llm.html 1ファイル）を使ってください');
+    let ok = false;
+    try { ok = (await fetch(url, { method: 'HEAD' })).ok; } catch (_) {}
+    if (!ok) throw new Error(`lib フォルダのファイル（lib/${path}）が見つかりません。local-llm.html と同じ場所に lib フォルダを置いてください`);
+    return url;
+  },
+  // JavaScript のライブラリのURL（import や Worker に渡す）
   url(name) {
     if (!this.cache[name]) {
-      this.cache[name] = this.bytes(name).then(b => URL.createObjectURL(new Blob([b], { type: 'text/javascript' })));
+      this.cache[name] = EDITION === 'single'
+        ? this.embedded(name).then(b => URL.createObjectURL(new Blob([b], { type: 'text/javascript' })))
+        : this.fileUrl(LIB_FILES[name]);
       this.cache[name].catch(() => { delete this.cache[name]; });
     }
     return this.cache[name];
   },
-  json(name) {
-    if (!this.cache[name]) {
-      this.cache[name] = this.bytes(name).then(b => JSON.parse(new TextDecoder().decode(b)));
-      this.cache[name].catch(() => { delete this.cache[name]; });
+  // PDF の文字対応表（.bcmap）
+  async cmap(name) {
+    if (EDITION === 'single') {
+      if (!this.cache.cmaps) {
+        this.cache.cmaps = this.embedded('cmaps').then(b => JSON.parse(new TextDecoder().decode(b)));
+        this.cache.cmaps.catch(() => { delete this.cache.cmaps; });
+      }
+      const map = await this.cache.cmaps;
+      if (!map[name]) throw new Error('文字対応表が見つかりません：' + name);
+      return b64Bytes(map[name]);
     }
-    return this.cache[name];
+    const r = await fetch(libFileUrl('pdfjs/cmaps/' + encodeURIComponent(name) + '.bcmap'));
+    if (!r.ok) throw new Error('文字対応表が見つかりません：' + name);
+    return new Uint8Array(await r.arrayBuffer());
   },
   async import(name) { return import(await this.url(name)); },
 };
-const PUBLIC_URL = 'https://sousikifuyou.github.io/tools/pc/local-llm-html/local-llm.html';
+// 公開ページ（単体版とフォルダ版で別のURL）
+const PUBLIC_URL = EDITION === 'single'
+  ? 'https://sousikifuyou.github.io/tools/pc/local-llm-html/local-llm.html'
+  : 'https://sousikifuyou.github.io/tools/pc/local-llm-html/folder/local-llm.html';
 
 // 参考資料を使うときに質問の前へ付ける指示文
 const REF_INSTRUCTION = '以下の【資料】だけを根拠に質問に答えてください。資料に書かれていないことは「資料に記載がありません」と答えてください。';
@@ -2990,15 +3059,11 @@ const Convs = {
 
 /* =====================================================================
  *  ファイルを文字に変換する（ナレッジ・添付で共通）
- *  Excel・Word・PDF は変換用ライブラリ（このファイルに同梱）を必要になったときだけ読み込む
+ *  Excel・Word・PDF は変換用ライブラリ（同梱）を必要になったときだけ読み込む
  * ===================================================================== */
 // PDF の文字対応表（cmaps）を同梱のものから渡す
 class BundledCMapReader {
-  async fetch({ name }) {
-    const map = await Bundled.json('cmaps');
-    if (!map[name]) throw new Error('文字対応表が見つかりません：' + name);
-    return { cMapData: b64Bytes(map[name]), isCompressed: true };
-  }
+  async fetch({ name }) { return { cMapData: await Bundled.cmap(name), isCompressed: true }; }
 }
 
 const FileText = {
@@ -6055,10 +6120,10 @@ async function init() {
   if (S.settings.checkUpdate && location.protocol !== 'file:') checkUpdate(true);
 }
 
-init();
+if (!window.__llmUnsupported) init(); // 対応していない環境では起動しない（案内だけを出す）
 </script>
 
-<!-- ===== 同梱ライブラリ（gzip＋base64。必要なときだけ取り出して使う。各ライブラリのライセンスは README を参照） ===== -->
+<!-- ===== 同梱ライブラリ（gzip＋base64。必要なときだけ取り出して使う。build.py が作成） ===== -->
 <script type="application/octet-stream" data-lib="webllm">
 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
