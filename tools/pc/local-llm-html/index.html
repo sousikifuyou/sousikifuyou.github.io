@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.7.0</title>
+<title>ローカルLLM_R0.8.0</title>
 <style>
   :root {
     /* 落ち着いたグレー基調（デスクトップのLLMアプリ風） */
@@ -130,6 +130,15 @@
   .conv .del { font-size: 11px; padding: 1px 6px; visibility: hidden; flex-shrink: 0; }
   .conv:hover .del, .conv.active .del { visibility: visible; }
   #convList.locked .conv { opacity: .5; cursor: default; }
+  .conv .tt input { width: 100%; font-size: 13px; padding: 1px 4px; }
+  #convMenu {
+    position: fixed; z-index: 30; min-width: 150px; display: flex; flex-direction: column; padding: 4px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px #000a;
+  }
+  #convMenu[hidden] { display: none; }
+  #convMenu button { background: transparent; border: none; text-align: left; padding: 6px 10px; border-radius: 5px; }
+  #convMenu button:hover { background: var(--panel3); }
+  #convMenu button.danger { color: #f0a29d; }
   .convEmpty { font-size: 12px; color: var(--muted); padding: 8px 4px; line-height: 1.6; }
   #sideScrim { display: none; }
 
@@ -369,7 +378,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost" title="会話履歴（左のサイドバー）の表示／非表示">履歴</button>
-    <h1>ローカルLLM <span class="appver">R0.7.0</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.8.0</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -570,6 +579,12 @@
   <div id="panelScrim"></div>
   </div><!-- /#body -->
 
+  <!-- 会話履歴の右クリックメニュー -->
+  <div id="convMenu" hidden>
+    <button id="cmRename">タイトルを変更</button>
+    <button id="cmDelete" class="danger">削除</button>
+  </div>
+
   <!-- モデルの選択 -->
   <div class="overlay" id="pickerOverlay">
     <div class="modal picker">
@@ -590,9 +605,9 @@
         <div class="tabs" id="setTabs">
           <button data-tab="app" class="active">アプリ</button>
           <button data-tab="cache">キャッシュ・メモリ</button>
-          <button data-tab="update">更新・履歴</button>
           <button data-tab="diag">診断</button>
           <button data-tab="guide">使い方</button>
+          <button data-tab="update">更新・履歴</button>
         </div>
       </div>
       <div class="setBody" id="setBody">
@@ -633,6 +648,14 @@
             <option value="0">制限なし（すべて表示）</option>
           </select>
           <div class="note" id="gpuNote"></div>
+        </div>
+        <div class="field">
+          <label for="fSendKey">送信と改行のキー</label>
+          <select id="fSendKey">
+            <option value="enter">Enter で送信／Shift+Enter で改行（初期設定）</option>
+            <option value="shift">Shift+Enter で送信／Enter で改行</option>
+          </select>
+          <div class="note">どちらの設定でも Ctrl+Enter で送信できます。日本語入力の変換を確定する Enter では送信されません。</div>
         </div>
         <div class="field">
           <label><input type="checkbox" id="fSaveHistory"> 会話履歴を保存する（左のサイドバーから過去の会話を開いて続きを話せます）</label>
@@ -737,7 +760,7 @@
 </ol>
 <table>
   <tr><th>場所</th><th>あるもの</th></tr>
-  <tr><td>左：サイドバー</td><td><span class="ui">新しい会話</span>、会話履歴の一覧と検索。いちばん下に <span class="ui">アプリ設定</span>（アプリ・キャッシュ・更新・診断）と <span class="ui">使い方</span>（このページ）</td></tr>
+  <tr><td>左：サイドバー</td><td><span class="ui">新しい会話</span>、会話履歴の一覧と検索。いちばん下に <span class="ui">アプリ設定</span>（アプリ・キャッシュ・診断・更新）と <span class="ui">使い方</span>（このページ）</td></tr>
   <tr><td>中央：チャット</td><td>会話。下の入力欄の中に <span class="ui">ファイルを添付</span>、<b>思考モード</b>（Qwen3系のときだけ）、<span class="ui">送信</span>（回答中は <span class="ui">停止</span> に変わります）。入力欄の下にコンテキスト（会話の記憶）の使用量</td></tr>
   <tr><td>右：設定パネル</td><td>アシスタントの切り替え・作成と、システムプロンプト・生成の設定・コンテキスト・参考資料・ナレッジ。<b>変更はすぐに保存され、次の送信から使われます</b>（会話はそのまま続きます）。見出しをクリックすると折りたためます</td></tr>
 </table>
@@ -746,8 +769,9 @@
 <h3 id="g-chat">5. 会話する</h3>
 <table>
   <tr><th>操作</th><th>方法</th></tr>
-  <tr><td>送信</td><td><kbd>Enter</kbd> または <span class="ui">送信</span></td></tr>
-  <tr><td>改行</td><td><kbd>Shift</kbd> + <kbd>Enter</kbd>（日本語の変換確定の <kbd>Enter</kbd> では送信されません）</td></tr>
+  <tr><td>送信</td><td><kbd>Enter</kbd> または <span class="ui">送信</span>（<kbd>Ctrl</kbd> + <kbd>Enter</kbd> でも送信）</td></tr>
+  <tr><td>改行</td><td><kbd>Shift</kbd> + <kbd>Enter</kbd>（日本語の変換確定の <kbd>Enter</kbd> では送信されません）<br>
+    <small><span class="ui">アプリ設定</span> の「送信と改行のキー」で、<kbd>Shift</kbd> + <kbd>Enter</kbd> で送信・<kbd>Enter</kbd> で改行に入れ替えられます</small></td></tr>
   <tr><td>ファイルを添付</td><td>入力欄の中の <span class="ui">ファイルを添付</span>、または入力欄にファイルをドラッグ＆ドロップ。文字に変換して質問に付けます（<a href="#" data-goto="g-reference">8章</a>）</td></tr>
   <tr><td>回答を途中で止める</td><td>送信後に <span class="ui">送信</span> ボタンが <span class="ui">停止</span> に変わるので、それを押す（または <kbd>Esc</kbd>）。モデルの読み込み中に押すと読み込みを中止し、入力した文章は入力欄に戻ります</td></tr>
   <tr><td>会話をやり直す</td><td>サイドバーの <span class="ui">新しい会話</span>（それまでの会話は履歴に残ります）</td></tr>
@@ -766,6 +790,7 @@
   <li>回答が終わるたびに、会話が自動で保存され、サイドバーに「今日」「昨日」などに分けて表示されます。タイトルは最初の質問です。</li>
   <li>一覧の会話をクリックすると、その会話を開いて<b>続きから話せます</b>。別のアシスタントで話した会話なら、そのアシスタントに切り替わります。</li>
   <li>上の検索欄に言葉を入れると、タイトルと内容から会話を探せます。</li>
+  <li>会話を<b>右クリック</b>するとメニューが出て、<span class="ui">タイトルを変更</span> と <span class="ui">削除</span> ができます（ダブルクリックでもタイトルを変更できます）。タイトルを書き換えて <kbd>Enter</kbd> で決定、<kbd>Esc</kbd> で取り消しです。</li>
   <li>会話にマウスを乗せると出る <span class="ui">削除</span> で、1件ずつ削除できます。すべて消すときは アプリ設定 の <span class="ui">会話履歴をすべて削除</span>。</li>
   <li>会話履歴はこのブラウザの中（IndexedDB）だけに保存され、外部には送られません。保存したくないときは アプリ設定 で「会話履歴を保存する」をオフにします。</li>
   <li>回答中・読み込み中は、会話の切り替えや新しい会話はできません（先に <span class="ui">停止</span> してください）。</li>
@@ -1032,6 +1057,11 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.8.0", "date": "2026-12-05", "changes": [
+    "会話履歴を右クリックしたときのメニューを追加（タイトルの変更・削除）。ダブルクリックでもタイトルを変更できる",
+    "送信と改行のキーを入れ替える設定を追加（Shift+Enter で送信・Enter で改行）。どちらの設定でも Ctrl+Enter で送信",
+    "アプリ設定のタブで「更新・履歴」をいちばん右に移動"
+  ]},
   { "version": "R0.7.0", "date": "2026-12-05", "changes": [
     "デスクトップのLLMアプリ風のデザインに変更：左に会話履歴、中央にチャット、右にアシスタント設定パネル。グレー基調の配色",
     "上部中央にモデルの選択バーを追加：クリックでモデル一覧（検索・ダウンロード済み表示つき）を開き、選ぶとすぐに読み込む。「解放」ボタンも追加",
@@ -1092,7 +1122,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.7.0
+ *  ローカルLLM_R0.8.0
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1101,7 +1131,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.7.0', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.8.0', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -2275,7 +2305,7 @@ const S = {
   pipWin: null,      // フロートウィンドウ
   lastError: false,
   // アプリ全体の設定
-  settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true },
+  settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter' },
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
   attachments: [],     // 次の質問に添付するファイル（文字に変換済み）
@@ -2286,7 +2316,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
-    'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
+    'convMenu', 'cmRename', 'cmDelete', 'fSendKey', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile',
     'fName', 'modelNote',
@@ -2599,7 +2629,7 @@ function setBusy(b) {
   $.btnSend.textContent = stopMode ? '停止' : '送信';
   $.btnSend.classList.toggle('primary', !stopMode);
   $.btnSend.classList.toggle('stop', stopMode);
-  $.btnSend.title = stopMode ? (b ? '回答の生成を止めます（Esc）' : 'モデルの読み込みを中止します（Esc）') : '送信（Enter）';
+  $.btnSend.title = stopMode ? (b ? '回答の生成を止めます（Esc）' : 'モデルの読み込みを中止します（Esc）') : `送信（${sendKeyText()}）`;
   $.btnNew.disabled = b || S.sending;
   $.convList.classList.toggle('locked', b || S.sending);
   $.assistantSel.disabled = lock;
@@ -2918,6 +2948,16 @@ async function prepareCurrent() {
 }
 
 /* ---------- 送信 ---------- */
+// 送信キーの設定に合わせて、入力欄とボタンの説明を変える
+function sendKeyText() {
+  return S.settings.sendKey === 'shift' ? 'Shift+Enter' : 'Enter';
+}
+function applySendKey() {
+  const swap = S.settings.sendKey === 'shift';
+  $.input.placeholder = swap ? 'メッセージを入力（Shift+Enterで送信、Enterで改行）' : 'メッセージを入力（Enterで送信、Shift+Enterで改行）';
+  setBusy(S.busy);
+}
+
 // 送信ボタン：送信中は「停止」として働く
 function onSendButton() {
   if (S.busy || S.sending) stop();
@@ -3135,8 +3175,11 @@ function renderConvList() {
     const turns = Math.floor(c.messages.length / 2);
     items.push(el('div', {
       class: 'conv' + (S.conv && S.conv.id === c.id ? ' active' : ''),
-      title: c.title,
+      title: c.title + '\n（右クリックまたはダブルクリックでタイトルを変更）',
+      'data-id': c.id,
       onclick: () => openConversation(c.id),
+      oncontextmenu: (e) => { e.preventDefault(); showConvMenu(c.id, e.clientX, e.clientY); },
+      ondblclick: (e) => { e.preventDefault(); startRenameConversation(c.id); },
     },
       el('div', { class: 'ct' },
         el('div', { class: 'tt', text: c.title || '（無題）' }),
@@ -3204,6 +3247,64 @@ async function deleteConversation(id) {
   toast('会話を削除しました');
 }
 
+/* ---------- 会話履歴：右クリックメニューとタイトルの変更 ---------- */
+let convMenuId = null;
+function showConvMenu(id, x, y) {
+  convMenuId = id;
+  const m = $.convMenu;
+  m.hidden = false;
+  // 画面からはみ出さない位置に出す
+  const w = appWin();
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, w.innerWidth - r.width - 4) + 'px';
+  m.style.top = Math.min(y, w.innerHeight - r.height - 4) + 'px';
+  $.cmRename.focus();
+}
+function hideConvMenu() { if ($.convMenu) $.convMenu.hidden = true; }
+
+// 一覧の中でタイトルをその場で書き換える（Enter で決定、Esc で取り消し）
+function startRenameConversation(id) {
+  hideConvMenu();
+  if (S.busy || S.sending) { toast('回答中は変更できません'); return; }
+  const item = $.convList.querySelector(`.conv[data-id="${id}"]`);
+  const c = S.convs.find(x => x.id === id);
+  if (!item || !c) return;
+  const tt = item.querySelector('.tt');
+  const input = el('input', { type: 'text', value: c.title, maxlength: '80' });
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    const title = input.value.replace(/\s+/g, ' ').trim();
+    if (save && title && title !== c.title) await renameConversation(id, title);
+    else renderConvList();
+  };
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('dblclick', (e) => e.stopPropagation());
+  input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  });
+  input.addEventListener('blur', () => finish(true));
+  tt.replaceChildren(input);
+  input.focus();
+  input.select();
+}
+
+async function renameConversation(id, title) {
+  try {
+    const c = (S.conv && S.conv.id === id) ? S.conv : await Convs.get(id);
+    if (!c) return;
+    c.title = title; // 並び順が変わらないよう、更新日時は変えない
+    await Convs.put(c);
+    toast('タイトルを変更しました');
+  } catch (e) {
+    toast('変更できませんでした：' + (e && e.message || e));
+  }
+  await loadConvList();
+}
+
 async function clearAllConversations() {
   if (!appWin().confirm('保存されている会話履歴をすべて削除しますか？（元に戻せません）')) return;
   try { await Convs.clear(); } catch (e) { toast('削除できませんでした：' + e.message); return; }
@@ -3261,6 +3362,7 @@ function showTab(name) {
     $.fGpuLimit.value = S.settings.gpuLimit;
     $.fIdle.value = String(S.settings.idleRelease || 0);
     $.fSaveHistory.checked = !!S.settings.saveHistory;
+    $.fSendKey.value = S.settings.sendKey;
     renderHistInfo();
     const e = estimateGpuMB();
     $.fGpuLimit.options[0].text = WebLLMEngine.env.ok ? `自動（推定：約${(e.mb / 1024).toFixed(1)}GB）` : '自動（推定）';
@@ -3958,6 +4060,11 @@ function bindEvents() {
   $.btnSide.addEventListener('click', toggleSidebar);
   $.sideScrim.addEventListener('click', closeSidebarIfOverlay);
   $.convSearch.addEventListener('input', renderConvList);
+  $.cmRename.addEventListener('click', () => startRenameConversation(convMenuId));
+  $.cmDelete.addEventListener('click', () => { hideConvMenu(); deleteConversation(convMenuId); });
+  // メニューの外をクリック・スクロールしたら閉じる
+  $.app.addEventListener('mousedown', (e) => { if (!$.convMenu.hidden && !$.convMenu.contains(e.target)) hideConvMenu(); });
+  $.convList.addEventListener('scroll', hideConvMenu);
   window.addEventListener('resize', applySidebar);
   $.fSaveHistory.addEventListener('change', async () => {
     S.settings.saveHistory = $.fSaveHistory.checked;
@@ -4023,12 +4130,19 @@ function bindEvents() {
   $.updCheck.addEventListener('click', () => checkUpdate(false));
   $.updApply.addEventListener('click', applyUpdate);
 
-  // Enterで送信、Shift+Enterで改行。日本語入力中（変換確定のEnter）は無視
+  // 送信キー：初期設定は Enter で送信・Shift+Enter で改行。設定で入れ替えられる（Ctrl+Enter はどちらでも送信）
+  // 日本語入力中（変換確定のEnter）は無視
   $.input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
-      e.preventDefault();
-      send();
-    }
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+    const swap = S.settings.sendKey === 'shift';
+    const isSend = e.ctrlKey || e.metaKey || (swap ? e.shiftKey : !e.shiftKey);
+    if (isSend) { e.preventDefault(); send(); }
+  });
+  $.fSendKey.addEventListener('change', () => {
+    S.settings.sendKey = $.fSendKey.value;
+    persist();
+    applySendKey();
+    toast('保存しました');
   });
 
   $.btnSettings.addEventListener('click', () => { closeSidebarIfOverlay(); openSettings('app'); });
@@ -4053,7 +4167,8 @@ function bindEvents() {
   }
   $.app.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if ($.pickerOverlay.classList.contains('show')) closePicker();
+    if (!$.convMenu.hidden) hideConvMenu();
+    else if ($.pickerOverlay.classList.contains('show')) closePicker();
     else if ($.settingsOverlay.classList.contains('show')) $.settingsOverlay.classList.remove('show');
     else if ($.app.classList.contains('side-open')) closeSidebarIfOverlay();
     else if ($.app.classList.contains('panel-open')) closePanelIfOverlay();
@@ -4092,6 +4207,7 @@ async function init() {
     if (typeof saved.settings.saveHistory === 'boolean') S.settings.saveHistory = saved.settings.saveHistory;
     if (typeof saved.settings.sidebar === 'boolean') S.settings.sidebar = saved.settings.sidebar;
     if (typeof saved.settings.panel === 'boolean') S.settings.panel = saved.settings.panel;
+    if (['enter', 'shift'].includes(saved.settings.sendKey)) S.settings.sendKey = saved.settings.sendKey;
   }
   persist();
 
@@ -4100,6 +4216,7 @@ async function init() {
   renderEmpty();
   applySidebar();
   applyPanelVisibility();
+  applySendKey();
   setBusy(false);
   $.input.focus();
   loadConvList();
