@@ -110,6 +110,36 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
 .foot{text-align:center;color:var(--faint);font-size:10px;letter-spacing:.2em;margin:16px 0 30px;}
 .themeSec{margin:34px 20px 0;}
 .themeSec h3{margin:0 0 10px;font-size:11px;color:var(--sub);font-weight:500;letter-spacing:.2em;}
+
+/* ---------- バージョン・更新 ---------- */
+.verCard{margin:28px 20px 0;padding:16px 16px 14px;background:var(--paper);border:1px solid var(--line2);border-radius:8px;}
+.verHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
+.verHead h3{margin:0;font-size:11px;color:var(--sub);font-weight:500;letter-spacing:.2em;flex:none;}
+#verStatus{font-size:12px;color:var(--sub);text-align:right;line-height:1.5;}
+#verStatus.ok{color:var(--ink);}
+#verStatus.new{color:var(--shu);}
+#verNow{font-family:var(--mincho);font-weight:600;font-size:28px;letter-spacing:.06em;margin:6px 0 14px;}
+.verBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.verBtns .btn{height:44px;font-size:14px;}
+#updBtn.new{background:var(--shu);border-color:var(--shu);color:#fff;}
+
+/* 更新履歴（下から出るシート） */
+#histBg{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30;}
+#histBg.on{opacity:1;pointer-events:auto;}
+#hist{position:fixed;left:0;right:0;bottom:0;max-height:82%;display:flex;flex-direction:column;background:var(--bg);
+  border-top:1px solid var(--line2);border-radius:14px 14px 0 0;transform:translateY(102%);transition:transform .3s ease;z-index:31;
+  padding-bottom:env(safe-area-inset-bottom);}
+#hist.on{transform:none;}
+#hist .top{border-bottom:1px solid var(--line);}
+#histList{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 20px 24px;}
+.hItem{padding:16px 0 14px;border-bottom:1px solid var(--line);}
+.hItem:last-child{border-bottom:0;}
+.hItem .hv{display:flex;align-items:baseline;gap:10px;}
+.hItem .hv b{font-family:var(--mincho);font-weight:600;font-size:18px;letter-spacing:.06em;}
+.hItem .hv time{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;}
+.hItem .hv .cur{font-size:10px;padding:1px 6px;border:1px solid var(--shu);color:var(--shu);border-radius:3px;letter-spacing:.1em;}
+.hItem ul{margin:8px 0 0;padding-left:1.2em;font-size:13px;line-height:1.75;color:var(--ink);}
+.hItem li::marker{color:var(--sub);}
 .credit{color:var(--sub);font-size:11px;line-height:1.8;margin:18px 0 0;}
 .credit a{color:var(--sub);}
 
@@ -189,7 +219,15 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
       </div>
       <p class="hint">「自動」は iPhone のダークモード設定に合わせて切り替わります。</p>
     </div>
-    <div class="foot">漢字etcゲーム　R0.6</div>
+    <div class="verCard">
+      <div class="verHead"><h3>現在のバージョン</h3><div id="verStatus"></div></div>
+      <div id="verNow"></div>
+      <div class="verBtns">
+        <button class="btn" id="updBtn">更新を確認</button>
+        <button class="btn" id="histBtn">更新履歴</button>
+      </div>
+    </div>
+    <div class="foot">漢字etcゲーム</div>
   </div>
 </section>
 
@@ -271,6 +309,17 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
 </section>
 
 <div id="toast"><b></b><small></small></div>
+
+<!-- 更新履歴 -->
+<div id="histBg"></div>
+<div id="hist" role="dialog" aria-label="更新履歴">
+  <div class="top">
+    <div style="width:42px"></div>
+    <div class="ttl">更新履歴</div>
+    <button class="iconBtn" id="histClose" aria-label="閉じる"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+  <div id="histList"></div>
+</div>
 
 <script>
 'use strict';
@@ -688,6 +737,86 @@ applyTheme();
 
 /* ---------- 画面が隠れたら一時停止 ---------- */
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); });
+
+/* =========================================================
+   バージョン表示・更新確認・更新履歴
+   ========================================================= */
+// ※更新のたびに APP_VERSION と HISTORY の先頭を書き足す
+const APP_VERSION = 'R0.7';
+const HISTORY = [
+  {v:'R0.7', d:'2026-12-05', n:['ホーム画面にバージョン表示・更新の確認・更新履歴を追加']},
+  {v:'R0.6', d:'2026-12-05', n:['お題と答えの入力欄に×ボタンを追加（中身を一気に消せる）']},
+  {v:'R0.5', d:'2026-12-04', n:['画面の色（自動／ライト／ダーク）を追加。夜は墨色の背景に']},
+  {v:'R0.4', d:'2026-12-03', n:['落ち着いた和紙調のデザインに変更','横向きで盤面がはみ出す不具合を修正']},
+  {v:'R0.3', d:'2026-12-03', n:['設定画面に元ネタ（QuizKnock の動画）の出典を記載']},
+  {v:'R0.2', d:'2026-12-03', n:['書体をヒラギノ角ゴシック W6 に固定']},
+  {v:'R0.1', d:'2026-12-03', n:['「もじMRI」を公開']},
+];
+$('verNow').textContent = APP_VERSION;
+
+// 'R0.12' → [0,12] にして大小比較
+const verNum = v => (String(v).match(/\d+/g)||[]).map(Number);
+function verCmp(a,b){
+  const x=verNum(a), y=verNum(b);
+  for(let i=0;i<Math.max(x.length,y.length);i++){ const d=(x[i]||0)-(y[i]||0); if(d) return d; }
+  return 0;
+}
+const hhmm = () => { const t=new Date(); return t.getHours()+':'+String(t.getMinutes()).padStart(2,'0'); };
+function setVerStatus(text, cls){ const el=$('verStatus'); el.textContent=text; el.className=cls||''; }
+
+let newerVersion=null, checking=false;
+async function checkUpdate(manual){
+  if(checking) return;
+  if(!location.protocol.startsWith('http')){ if(manual) setVerStatus('ここでは確認できません'); return; }
+  checking=true;
+  if(manual) setVerStatus('確認中…');
+  try{
+    // 公開中の HTML を、キャッシュを通さずに取得してバージョンを読む
+    const url = location.pathname + '?check=' + Date.now();
+    const res = await fetch(url, {cache:'no-store'});
+    if(!res.ok) throw new Error(res.status);
+    const m = (await res.text()).match(/const APP_VERSION\s*=\s*'([^']+)'/);
+    if(!m) throw new Error('no version');
+    if(verCmp(m[1], APP_VERSION) > 0){
+      newerVersion = m[1];
+      setVerStatus(`新しい版があります（${m[1]}）`, 'new');
+      $('updBtn').textContent = '更新する'; $('updBtn').classList.add('new');
+    }else{
+      newerVersion = null;
+      setVerStatus(`最新版です（${hhmm()} 確認）`, 'ok');
+    }
+  }catch(e){
+    setVerStatus(navigator.onLine===false ? '確認できません（オフライン）' : '確認できませんでした');
+  }finally{ checking=false; }
+}
+async function applyUpdate(){
+  setVerStatus('更新中…');
+  try{
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if(reg) await reg.update();
+    // 古い保存データを消してから読み込み直す（次回もオフラインで開けるよう再保存される）
+    if(window.caches){ const keys=await caches.keys(); await Promise.all(keys.filter(k=>k.startsWith('kanjietc-')).map(k=>caches.delete(k))); }
+  }catch(e){}
+  location.reload();
+}
+$('updBtn').addEventListener('click',()=>{ newerVersion ? applyUpdate() : checkUpdate(true); });
+
+// 更新履歴
+function renderHistory(){
+  $('histList').innerHTML = HISTORY.map(h=>`
+    <div class="hItem">
+      <div class="hv"><b>${h.v}</b><time>${h.d.replace(/-/g,'.')}</time>${h.v===APP_VERSION?'<span class="cur">現在</span>':''}</div>
+      <ul>${h.n.map(t=>`<li>${escapeHtml(t)}</li>`).join('')}</ul>
+    </div>`).join('');
+}
+function openHistory(on){ $('hist').classList.toggle('on',on); $('histBg').classList.toggle('on',on); if(on) $('histList').scrollTop=0; }
+$('histBtn').addEventListener('click',()=>{ renderHistory(); openHistory(true); });
+$('histClose').addEventListener('click',()=>openHistory(false));
+$('histBg').addEventListener('click',()=>openHistory(false));
+
+// 起動時に一度だけ、そっと確認
+setVerStatus('');
+setTimeout(()=>checkUpdate(false), 800);
 
 /* ---------- オフライン対応 ---------- */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
