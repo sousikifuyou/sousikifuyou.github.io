@@ -257,8 +257,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.4.0';
+const APP_VERSION='0.4.1';
 const CHANGELOG=[
+  {v:'0.4.1',d:'2026-12-05',items:[
+    '発展1「音声を時間で区切る」の図で、トークンの境目に線を入れ、色分けを濃くし、下にトークン番号を表示して、区切りを分かりやすく改善'
+  ]},
   {v:'0.4.0',d:'2026-12-05',items:[
     '実践編を追加：実践1「AIのコストと速度」、実践2「AIを業務に導入する」、実践3「ローカルLLM」',
     '料金の計算、応答の速さの比較、モデルの使い分け、業務の向き・不向き、効果の見積もり、必要なメモリの計算、量子化などの模擬体験を追加',
@@ -1420,12 +1423,21 @@ D.vqa=el=>{
 D.audio=el=>{
   el.innerHTML=`<p class="small muted" style="margin:0 0 6px">「こんにちは、よろしく」と話した2秒間の音声（模擬）</p><div id="cw"></div>
     <div class="rl" style="margin-top:8px"><span>1トークンあたりの長さ</span><b id="fv"></b></div><input type="range" id="fr" min="20" max="200" step="10" value="80"><div class="stat" id="ct"></div>`;
-  const cn=canvasIn($('#cw',el),150),r=rng(3),SM=[];
+  const cn=canvasIn($('#cw',el),176),r=rng(3),SM=[];
   for(let i=0;i<600;i++){const t=i/300,env=(t>.1&&t<.85?Math.sin((t-.1)/.75*Math.PI)**.5:0)+(t>1.05&&t<1.85?Math.sin((t-1.05)/.8*Math.PI)**.5*.9:0);SM.push(env*(Math.sin(i*.7)*.5+Math.sin(i*1.9)*.3+(r()-.5)*.5))}
   const draw=()=>{const f=+$('#fr',el).value;$('#fv',el).textContent=(f/1000).toFixed(2)+'秒';cn.fit();const {ctx,w,h}=cn;ctx.clearRect(0,0,w,h);
-    const n=Math.ceil(2000/f),fw=(w-16)/(2000/f);
-    for(let k=0;k<n;k++){ctx.fillStyle=k%2?cv('--accent-soft'):cv('--surface2');ctx.fillRect(8+k*fw,6,fw,h-12)}
-    ctx.strokeStyle=cv('--accent-text');ctx.lineWidth=1.2;ctx.beginPath();SM.forEach((v,i)=>{const x=8+i/SM.length*(w-16),y=h/2-v*(h/2-12);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+    /* 区切り：交互の色分け＋境目の線＋下の目盛りで、1トークンの範囲を分かりやすく */
+    const n=Math.ceil(2000/f),fw=(w-16)/(2000/f),T=6,B=h-26,R=w-8,acc=cv('--accent');
+    for(let k=0;k<n;k++){const x0=8+k*fw,x1=Math.min(R,x0+fw);
+      ctx.save();ctx.fillStyle=acc;ctx.globalAlpha=k%2?.22:.07;ctx.fillRect(x0,T,x1-x0,B-T);ctx.restore();}
+    ctx.strokeStyle=cv('--accent-text');ctx.lineWidth=1.2;ctx.beginPath();SM.forEach((v,i)=>{const x=8+i/SM.length*(w-16),y=T+(B-T)/2-v*((B-T)/2-8);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+    ctx.strokeStyle=cv('--sub');ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.globalAlpha=fw<8?.45:1;
+    for(let k=0;k<=n;k++){const x=Math.min(R,8+k*fw);ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,B+4);ctx.stroke()}ctx.setLineDash([]);ctx.globalAlpha=1;
+    /* 下の目盛り：トークン番号（入る時だけ）と秒 */
+    ctx.fillStyle=cv('--sub');ctx.font='10px '+FONT;ctx.textAlign='center';
+    const every=fw>=18?1:fw>=9?2:fw>=6?3:5;
+    for(let k=0;k<n;k+=every){const cx=8+k*fw+Math.min(fw,R-8-k*fw)/2;if(cx<R)ctx.fillText(k+1,cx,B+15)}
+    ctx.textAlign='left';ctx.fillText('0秒',8,h-1);ctx.textAlign='right';ctx.fillText('2秒',R,h-1);ctx.textAlign='center';ctx.fillText('トークン番号',w/2,h-1);
     $('#ct',el).innerHTML=`2秒の音声 → <b>${n}</b> トークン（1秒あたり ${Math.round(1000/f)} トークン）`;};
   $('#fr',el).oninput=draw;redraws.push(draw);draw();
 };
