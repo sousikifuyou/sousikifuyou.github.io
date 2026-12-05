@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.8.0</title>
+<title>ローカルLLM_R0.9.0</title>
 <style>
   :root {
     /* 落ち着いたグレー基調（デスクトップのLLMアプリ風） */
@@ -75,7 +75,7 @@
   .panelHead button { font-size: 12px; padding: 2px 8px; }
   .panelBody { flex: 1; overflow-y: auto; padding: 4px 12px 12px; }
   .psec { border-bottom: 1px solid var(--border); padding: 10px 0; }
-  .psec > summary, .psecTitle { font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; margin-bottom: 6px; list-style: none; }
+  .psec > summary, .psecTitle { font-size: 14px; font-weight: 700; color: var(--accent); cursor: pointer; user-select: none; margin-bottom: 6px; list-style: none; }
   .psec > summary::-webkit-details-marker { display: none; }
   .psec > summary::before { content: "▼"; display: inline-block; font-size: 9px; margin-right: 6px; transition: transform .15s; }
   .psec:not([open]) > summary { margin-bottom: 0; }
@@ -84,7 +84,8 @@
   .psec select, .psec input[type=text], .psec textarea { width: 100%; }
   .psec textarea { resize: vertical; font-size: 13px; }
   .psec .field { margin: 8px 0 0; }
-  .psec .field > label { font-size: 12px; }
+  .psec .field > label { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+  .psec label.check { font-size: 13px; font-weight: 600; }
   .lrow { display: flex !important; justify-content: space-between; }
   .row.tight { gap: 4px; margin: 6px 0 0; }
   .row.tight button { font-size: 12px; padding: 3px 9px; }
@@ -291,13 +292,21 @@
   .ver ul { margin: 2px 0 6px; padding-left: 20px; }
   .ver .cur { color: var(--ok); font-size: 11px; margin-left: 6px; }
 
+  /* アプリ設定：項目をグループの枠にまとめ、項目名を太字で大きくする */
+  .setGroup { border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px 4px; margin-bottom: 12px; background: #1f1f22; }
+  .settings h3.gtitle { font-size: 15px; color: var(--accent); font-weight: 700; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .settings .field { margin-bottom: 12px; }
+  .settings .field > label { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
+  .settings .field > label.check { display: flex; align-items: center; gap: 6px; }
+  .settings .field select { max-width: 620px; }
+  .settings .note { font-size: 12px; line-height: 1.6; }
+
   /* 設定画面：横長・画面の高さに合わせ、中身だけをスクロールする */
   .modal.settings { width: min(1000px, 100%); height: calc(100vh - 32px); display: flex; flex-direction: column; padding: 12px 16px; }
   .setHead { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
   .setHead h2 { margin: 0 0 6px; }
   .setHead .tabs { border-bottom: none; margin-bottom: 0; }
   .setBody { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 2px 0; }
-  .settings .field { margin-bottom: 8px; }
   .settings h3 { margin: 8px 0 4px; }
   .settings .modalFoot { margin-top: 8px; align-items: center; }
   .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
@@ -378,7 +387,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost" title="会話履歴（左のサイドバー）の表示／非表示">履歴</button>
-    <h1>ローカルLLM <span class="appver">R0.8.0</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.9.0</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -582,6 +591,7 @@
   <!-- 会話履歴の右クリックメニュー -->
   <div id="convMenu" hidden>
     <button id="cmRename">タイトルを変更</button>
+    <button id="cmExport">テキストで保存</button>
     <button id="cmDelete" class="danger">削除</button>
   </div>
 
@@ -613,69 +623,96 @@
       <div class="setBody" id="setBody">
 
       <section class="tabpane active" data-pane="app">
-        <div class="field">
-          <label for="fAutoLoad">起動時のモデル自動読み込み（最後に使ったアシスタントのモデル）</label>
-          <select id="fAutoLoad">
-            <option value="off">しない（送信時またはバッジをクリックしたときに読み込む）</option>
-            <option value="cached">ダウンロード済み（キャッシュあり）のときだけ読み込む</option>
-            <option value="always">常に読み込む（未ダウンロードならダウンロードも行う）</option>
-          </select>
-          <div class="note">アシスタントやモデルを切り替えたときにも同じ設定で読み込みます。ブラウザ内蔵AIは「利用可能」状態のときだけ自動で準備します（ダウンロードにはボタン操作が必要なため）。</div>
-        </div>
-        <div class="field">
-          <label for="fIdle">しばらく使わないときにモデルを解放する（GPUメモリを空ける）</label>
-          <select id="fIdle">
-            <option value="0">しない</option>
-            <option value="5">5分使わなかったら</option>
-            <option value="10">10分使わなかったら</option>
-            <option value="30">30分使わなかったら</option>
-            <option value="60">60分使わなかったら</option>
-          </select>
-          <div class="note">解放すると他のアプリがGPUメモリを使えるようになります。次に送信したときにキャッシュから読み込み直します（数秒〜数十秒）。</div>
-        </div>
-        <div class="field">
-          <label for="fGpuLimit">GPUメモリの上限（これを超えるモデルは一覧に表示しません）</label>
-          <select id="fGpuLimit">
-            <option value="auto">自動（推定）</option>
-            <option value="2048">2GB</option>
-            <option value="3072">3GB</option>
-            <option value="4096">4GB</option>
-            <option value="6144">6GB</option>
-            <option value="8192">8GB</option>
-            <option value="12288">12GB</option>
-            <option value="16384">16GB</option>
-            <option value="24576">24GB</option>
-            <option value="0">制限なし（すべて表示）</option>
-          </select>
-          <div class="note" id="gpuNote"></div>
-        </div>
-        <div class="field">
-          <label for="fSendKey">送信と改行のキー</label>
-          <select id="fSendKey">
-            <option value="enter">Enter で送信／Shift+Enter で改行（初期設定）</option>
-            <option value="shift">Shift+Enter で送信／Enter で改行</option>
-          </select>
-          <div class="note">どちらの設定でも Ctrl+Enter で送信できます。日本語入力の変換を確定する Enter では送信されません。</div>
-        </div>
-        <div class="field">
-          <label><input type="checkbox" id="fSaveHistory"> 会話履歴を保存する（左のサイドバーから過去の会話を開いて続きを話せます）</label>
-          <div class="row" style="margin-top:4px">
-            <span class="note" id="histInfo" style="margin:0"></span>
-            <button id="histClearAll" class="danger">会話履歴をすべて削除</button>
+        <div class="setGroup">
+          <h3 class="gtitle">モデルの読み込み</h3>
+          <div class="field">
+            <label for="fAutoLoad">起動時のモデル自動読み込み</label>
+            <select id="fAutoLoad">
+              <option value="off">しない（送信時またはモデルを選んだときに読み込む）</option>
+              <option value="cached">ダウンロード済み（キャッシュあり）のときだけ読み込む</option>
+              <option value="always">常に読み込む（未ダウンロードならダウンロードも行う）</option>
+            </select>
+            <div class="note">ページを開いたとき、最後に使ったアシスタントのモデルを読み込みます。アシスタントやモデルを切り替えたときも同じ設定で読み込みます。ブラウザ内蔵AIは「利用可能」状態のときだけ自動で準備します。</div>
           </div>
-          <div class="note">会話履歴はこのパソコンのブラウザの中（IndexedDB）だけに保存され、外部には送られません。</div>
-        </div>
-        <div class="field">
-          <label>アシスタントのバックアップ（JSON）</label>
-          <div class="row" style="margin:0">
-            <button id="asExport" title="すべてのアシスタントの設定を JSON ファイルに保存します">エクスポート</button>
-            <button id="asImport" title="JSON ファイルからアシスタントを読み込みます（同じものは上書き）">インポート</button>
-            <input type="file" id="importFile" accept=".json,application/json" hidden>
+          <div class="field">
+            <label for="fIdle">使わないときのモデル解放</label>
+            <select id="fIdle">
+              <option value="0">しない</option>
+              <option value="5">5分使わなかったら解放する</option>
+              <option value="10">10分使わなかったら解放する</option>
+              <option value="30">30分使わなかったら解放する</option>
+              <option value="60">60分使わなかったら解放する</option>
+            </select>
+            <div class="note">解放すると他のアプリがGPUメモリを使えるようになります。次に送信したときにキャッシュから読み込み直します（数秒〜数十秒）。</div>
           </div>
-          <div class="note">ナレッジ（登録したファイル）と会話履歴は含まれません。</div>
+          <div class="field">
+            <label for="fGpuLimit">GPUメモリの上限</label>
+            <select id="fGpuLimit">
+              <option value="auto">自動（推定）</option>
+              <option value="2048">2GB</option>
+              <option value="3072">3GB</option>
+              <option value="4096">4GB</option>
+              <option value="6144">6GB</option>
+              <option value="8192">8GB</option>
+              <option value="12288">12GB</option>
+              <option value="16384">16GB</option>
+              <option value="24576">24GB</option>
+              <option value="0">制限なし（すべて表示）</option>
+            </select>
+            <div class="note">これを超えるモデルはモデル一覧に表示しません。<span id="gpuNote"></span></div>
+          </div>
         </div>
-        <div class="field">
-          <label><input type="checkbox" id="fCheckUpdate"> 起動時に新しいバージョンがないか確認する</label>
+
+        <div class="setGroup">
+          <h3 class="gtitle">入力</h3>
+          <div class="field">
+            <label for="fSendKey">送信と改行のキー</label>
+            <select id="fSendKey">
+              <option value="enter">Enter で送信／Shift+Enter で改行（初期設定）</option>
+              <option value="shift">Shift+Enter で送信／Enter で改行</option>
+            </select>
+            <div class="note">どちらの設定でも Ctrl+Enter で送信できます。日本語入力の変換を確定する Enter では送信されません。</div>
+          </div>
+        </div>
+
+        <div class="setGroup">
+          <h3 class="gtitle">会話履歴</h3>
+          <div class="field">
+            <label class="check"><input type="checkbox" id="fSaveHistory"> 会話履歴を保存する</label>
+            <div class="note">左のサイドバーから過去の会話を開いて続きを話せます。保存先はこのパソコンのブラウザの中（IndexedDB）だけで、外部には送られません。</div>
+            <div class="note" id="histInfo"></div>
+          </div>
+          <div class="field">
+            <label>会話履歴のバックアップ（JSON）</label>
+            <div class="row" style="margin:0">
+              <button id="histExport" title="保存されているすべての会話を JSON ファイルに書き出します">エクスポート</button>
+              <button id="histImport" title="書き出した JSON ファイルから会話を読み込みます（同じ会話は上書き）">インポート</button>
+              <input type="file" id="histImportFile" accept=".json,application/json" hidden>
+              <span class="spacer"></span>
+              <button id="histClearAll" class="danger">会話履歴をすべて削除</button>
+            </div>
+            <div class="note">1件だけを読みやすいテキストで保存したいときは、サイドバーの会話を右クリック →「テキストで保存」。</div>
+          </div>
+        </div>
+
+        <div class="setGroup">
+          <h3 class="gtitle">アシスタント</h3>
+          <div class="field">
+            <label>アシスタントのバックアップ（JSON）</label>
+            <div class="row" style="margin:0">
+              <button id="asExport" title="すべてのアシスタントの設定を JSON ファイルに保存します">エクスポート</button>
+              <button id="asImport" title="JSON ファイルからアシスタントを読み込みます（同じものは上書き）">インポート</button>
+              <input type="file" id="importFile" accept=".json,application/json" hidden>
+            </div>
+            <div class="note">名前・モデル・システムプロンプトなどの設定を保存します。ナレッジ（登録したファイル）は含まれません。</div>
+          </div>
+        </div>
+
+        <div class="setGroup">
+          <h3 class="gtitle">更新</h3>
+          <div class="field">
+            <label class="check"><input type="checkbox" id="fCheckUpdate"> 起動時に新しいバージョンがないか確認する</label>
+          </div>
         </div>
         <div class="note">アプリの設定は変更するとすぐに保存されます。</div>
       </section>
@@ -790,8 +827,9 @@
   <li>回答が終わるたびに、会話が自動で保存され、サイドバーに「今日」「昨日」などに分けて表示されます。タイトルは最初の質問です。</li>
   <li>一覧の会話をクリックすると、その会話を開いて<b>続きから話せます</b>。別のアシスタントで話した会話なら、そのアシスタントに切り替わります。</li>
   <li>上の検索欄に言葉を入れると、タイトルと内容から会話を探せます。</li>
-  <li>会話を<b>右クリック</b>するとメニューが出て、<span class="ui">タイトルを変更</span> と <span class="ui">削除</span> ができます（ダブルクリックでもタイトルを変更できます）。タイトルを書き換えて <kbd>Enter</kbd> で決定、<kbd>Esc</kbd> で取り消しです。</li>
+  <li>会話を<b>右クリック</b>するとメニューが出て、<span class="ui">タイトルを変更</span>・<span class="ui">テキストで保存</span>（1件を読みやすいテキストファイルで保存）・<span class="ui">削除</span> ができます（ダブルクリックでもタイトルを変更できます）。タイトルを書き換えて <kbd>Enter</kbd> で決定、<kbd>Esc</kbd> で取り消しです。</li>
   <li>会話にマウスを乗せると出る <span class="ui">削除</span> で、1件ずつ削除できます。すべて消すときは アプリ設定 の <span class="ui">会話履歴をすべて削除</span>。</li>
+  <li>アプリ設定の「会話履歴のバックアップ」で、すべての会話を JSON ファイルに<b>エクスポート</b>／<b>インポート</b>できます（別のブラウザやパソコンへの移動、バックアップに）。同じ会話は上書きされます。</li>
   <li>会話履歴はこのブラウザの中（IndexedDB）だけに保存され、外部には送られません。保存したくないときは アプリ設定 で「会話履歴を保存する」をオフにします。</li>
   <li>回答中・読み込み中は、会話の切り替えや新しい会話はできません（先に <span class="ui">停止</span> してください）。</li>
 </ul>
@@ -993,7 +1031,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li><span class="ui">アプリ設定</span> → <span class="ui">エクスポート</span>：すべてのアシスタントを JSON ファイルに保存します。</li>
   <li><span class="ui">インポート</span>：JSON ファイルから読み込みます。同じアシスタントは上書き、新しいものは追加されます。</li>
 </ul>
-<div class="box warn"><b>注意</b>エクスポートにはナレッジ（登録したファイル）と会話履歴は含まれません。Edge と Chrome では保存場所が別なので、設定・ナレッジ・ダウンロード済みモデルは共有されません。</div>
+<div class="box warn"><b>注意</b>アシスタントのエクスポートにはナレッジ（登録したファイル）と会話履歴は含まれません。会話履歴は アプリ設定 の「会話履歴のバックアップ」で別に書き出せます。Edge と Chrome では保存場所が別なので、設定・ナレッジ・ダウンロード済みモデルは共有されません。</div>
 
 <h3 id="g-trouble">16. 困ったとき</h3>
 <table>
@@ -1057,6 +1095,11 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.9.0", "date": "2026-12-05", "changes": [
+    "会話履歴のエクスポート・インポート（JSON）を追加。会話の右クリックメニューに「テキストで保存」（1件を読みやすいテキストで保存）を追加",
+    "アプリ設定を「モデルの読み込み」「入力」「会話履歴」「アシスタント」「更新」の枠に分け、項目名を太字・大きめの文字にして見やすくした",
+    "右の設定パネルの見出し・項目名も太字にして見やすくした"
+  ]},
   { "version": "R0.8.0", "date": "2026-12-05", "changes": [
     "会話履歴を右クリックしたときのメニューを追加（タイトルの変更・削除）。ダブルクリックでもタイトルを変更できる",
     "送信と改行のキーを入れ替える設定を追加（Shift+Enter で送信・Enter で改行）。どちらの設定でも Ctrl+Enter で送信",
@@ -1122,7 +1165,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.8.0
+ *  ローカルLLM_R0.9.0
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1131,7 +1174,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.8.0', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.9.0', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -2316,7 +2359,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
-    'convMenu', 'cmRename', 'cmDelete', 'fSendKey', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
+    'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile',
     'fName', 'modelNote',
@@ -3535,17 +3578,104 @@ async function deleteAssistant() {
 }
 
 /* ---------- エクスポート・インポート（JSON） ---------- */
-function exportAssistants() {
-  const data = { app: 'local-llm-html', version: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString(), assistants: S.assistants };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+// ファイルとしてダウンロードさせる
+function downloadFile(name, text, type) {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
-  const d = new Date();
-  const name = `local-llm-assistants_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
   const a = el('a', { href: url, download: name });
   $.app.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function dateStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function exportAssistants() {
+  const data = { app: 'local-llm-html', version: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString(), assistants: S.assistants };
+  downloadFile(`local-llm-assistants_${dateStamp()}.json`, JSON.stringify(data, null, 2), 'application/json');
+}
+
+/* ---------- 会話履歴のエクスポート・インポート ---------- */
+async function exportConversations() {
+  let list = [];
+  try { list = await Convs.list(); } catch (e) { toast('読み込めませんでした：' + e.message); return; }
+  if (!list.length) { toast('保存されている会話がありません'); return; }
+  const data = { app: 'local-llm-html', kind: 'conversations', version: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString(), conversations: list };
+  downloadFile(`local-llm-conversations_${dateStamp()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  toast(`${list.length} 件の会話を書き出しました`);
+}
+
+// 読み込んだ会話の形を整える（壊れたものは null）
+function normalizeConv(c) {
+  if (!c || typeof c !== 'object' || !Array.isArray(c.messages)) return null;
+  const messages = c.messages
+    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .map(m => ({ ...m }));
+  if (!messages.length) return null;
+  const t = Date.now();
+  const conv = {
+    id: (typeof c.id === 'string' && c.id) || uid(),
+    assistantId: typeof c.assistantId === 'string' ? c.assistantId : '',
+    title: String(c.title || (messages[0].text || messages[0].content)).replace(/\s+/g, ' ').slice(0, 80) || '（無題）',
+    createdAt: Number(c.createdAt) || t,
+    updatedAt: Number(c.updatedAt) || t,
+    messages,
+  };
+  if (c.summary && typeof c.summary.text === 'string' && Number(c.summary.upto) > 0 && Number(c.summary.upto) <= messages.length) {
+    conv.summary = { text: c.summary.text, upto: Number(c.summary.upto), turns: Number(c.summary.turns) || Math.floor(Number(c.summary.upto) / 2), at: Number(c.summary.at) || t };
+  }
+  return conv;
+}
+
+async function importConversations(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (data && Array.isArray(data.assistants) && !data.conversations) throw new Error('アシスタントのバックアップファイルです（「アシスタント」のインポートを使ってください）');
+    const raw = Array.isArray(data) ? data : data && data.conversations;
+    if (!Array.isArray(raw)) throw new Error('会話履歴のデータが見つかりません');
+    const items = raw.map(normalizeConv).filter(Boolean);
+    if (!items.length) throw new Error('読み込める会話がありません');
+    const existing = new Set((await Convs.list()).map(c => c.id));
+    let added = 0, replaced = 0;
+    for (const c of items) {
+      await Convs.put(c);
+      if (existing.has(c.id)) replaced++; else added++;
+    }
+    await loadConvList();
+    renderHistInfo();
+    toast(`会話履歴をインポートしました（追加 ${added} 件／上書き ${replaced} 件）` + (S.settings.saveHistory ? '' : '。表示するには「会話履歴を保存する」をオンにしてください'), 5000);
+  } catch (e) {
+    toast('インポートに失敗しました：' + e.message, 5000);
+  }
+}
+
+// 1件の会話を読みやすいテキスト（Markdown）で保存する
+async function exportConversationText(id) {
+  hideConvMenu();
+  let c;
+  try { c = (S.conv && S.conv.id === id) ? S.conv : await Convs.get(id); } catch (_) {}
+  if (!c) { toast('会話が見つかりませんでした'); return; }
+  const as = S.assistants.find(x => x.id === c.assistantId);
+  const lines = [`# ${c.title}`, '', `- 作成：${new Date(c.createdAt).toLocaleString('ja-JP')}`, `- 更新：${new Date(c.updatedAt).toLocaleString('ja-JP')}`, `- アシスタント：${as ? as.name : '（削除したアシスタント）'}`, ''];
+  c.messages.forEach((m, i) => {
+    if (c.summary && i === c.summary.upto) lines.push(`> ここまでの会話（${c.summary.turns}往復）を要約して圧縮しました`, '>', ...c.summary.text.split('\n').map(l => '> ' + l), '');
+    if (m.role === 'user') {
+      lines.push('## あなた', '', m.text != null ? m.text : m.content);
+      if (m.atts && m.atts.length) lines.push('', '（添付：' + m.atts.map(x => x.name).join('、') + '）');
+    } else {
+      lines.push(`## ${m.model || 'AI'}`, '', m.content || '（応答がありませんでした）');
+      if (m.sources) lines.push('', `（${m.sources}）`);
+    }
+    lines.push('');
+  });
+  // ファイル名は英数字だけにする（日本語のファイル名はブラウザによって「download」になることがあるため）。タイトルは1行目に入る
+  const d = new Date(c.updatedAt);
+  const hm = `${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  downloadFile(`local-llm-chat_${ymd}-${hm}.md`, lines.join('\n'), 'text/markdown');
 }
 
 async function importAssistants(file) {
@@ -4062,6 +4192,14 @@ function bindEvents() {
   $.convSearch.addEventListener('input', renderConvList);
   $.cmRename.addEventListener('click', () => startRenameConversation(convMenuId));
   $.cmDelete.addEventListener('click', () => { hideConvMenu(); deleteConversation(convMenuId); });
+  $.cmExport.addEventListener('click', () => exportConversationText(convMenuId));
+  $.histExport.addEventListener('click', exportConversations);
+  $.histImport.addEventListener('click', () => $.histImportFile.click());
+  $.histImportFile.addEventListener('change', () => {
+    const f = $.histImportFile.files && $.histImportFile.files[0];
+    if (f) importConversations(f);
+    $.histImportFile.value = '';
+  });
   // メニューの外をクリック・スクロールしたら閉じる
   $.app.addEventListener('mousedown', (e) => { if (!$.convMenu.hidden && !$.convMenu.contains(e.target)) hideConvMenu(); });
   $.convList.addEventListener('scroll', hideConvMenu);
