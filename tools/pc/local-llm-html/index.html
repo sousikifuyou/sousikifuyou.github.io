@@ -4,7 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.0</title>
+<title>ローカルLLM_R0.10.1</title>
+<script>
+  // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
+  try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
+</script>
 <style>
   :root {
     /* 落ち着いたグレー基調（デスクトップのLLMアプリ風） */
@@ -22,7 +26,81 @@
     --err: #e5534b;
     --user: #262628;
     --ai: transparent;
+    --errText: #f0c2bf;
+    --dangerBorder: #7a3431;
+    --noticeBg: #3a2f17; --noticeBorder: #7a6026;
+    --infoBg: #1c2a40; --infoBorder: #2f4f80;
+    --codeBg: #111318;
+    --sysBg: #2c1a1a; --sysBorder: #6b2f2c;
+    --groupBg: #1f1f22;
+    --dropBg: #211d33;
+    --okBorder: #2c6e4d;
+    --shadow: #0008;
+    --scrim: #0006;
+    --sbThumb: #4a4a50;
+    color-scheme: dark;
   }
+  /* ライトテーマ（アプリ設定で選択。「OSの設定に従う」ではOSがライトのとき） */
+  :root[data-theme="light"] {
+    --bg: #f6f6f7;
+    --panel: #ffffff;
+    --panel2: #f0f0f2;
+    --panel3: #e5e5e9;
+    --border: #d9d9de;
+    --text: #1d1d21;
+    --muted: #6a6a72;
+    --accent: #5a4bd1;
+    --accent2: #6b5ce7;
+    --ok: #1d8f55;
+    --warn: #a86d12;
+    --err: #cc3e36;
+    --user: #ececf0;
+    --errText: #b3261e;
+    --dangerBorder: #e0a09b;
+    --noticeBg: #fff6df; --noticeBorder: #e5c46b;
+    --infoBg: #e8f0fd; --infoBorder: #9fbbe8;
+    --codeBg: #f7f7f9;
+    --sysBg: #fdeceb; --sysBorder: #eab0ab;
+    --groupBg: #fafafb;
+    --dropBg: #eeebff;
+    --okBorder: #8fd1ad;
+    --shadow: #0003;
+    --scrim: #0004;
+    --sbThumb: #c4c4ca;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+    --bg: #f6f6f7;
+      --panel: #ffffff;
+      --panel2: #f0f0f2;
+      --panel3: #e5e5e9;
+      --border: #d9d9de;
+      --text: #1d1d21;
+      --muted: #6a6a72;
+      --accent: #5a4bd1;
+      --accent2: #6b5ce7;
+      --ok: #1d8f55;
+      --warn: #a86d12;
+      --err: #cc3e36;
+      --user: #ececf0;
+      --errText: #b3261e;
+      --dangerBorder: #e0a09b;
+      --noticeBg: #fff6df; --noticeBorder: #e5c46b;
+      --infoBg: #e8f0fd; --infoBorder: #9fbbe8;
+      --codeBg: #f7f7f9;
+      --sysBg: #fdeceb; --sysBorder: #eab0ab;
+      --groupBg: #fafafb;
+      --dropBg: #eeebff;
+      --okBorder: #8fd1ad;
+      --shadow: #0003;
+      --scrim: #0004;
+      --sbThumb: #c4c4ca;
+      color-scheme: light;
+    }
+  }
+  /* スクロールバーもテーマの色に合わせる */
+  :root { scrollbar-color: var(--sbThumb) transparent; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
@@ -41,7 +119,8 @@
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: .45; cursor: default; }
   button.primary { background: var(--accent2); border-color: var(--accent); }
-  button.danger { border-color: #7a3431; }
+  button.danger { border-color: var(--dangerBorder); }
+  button.primary { color: #fff; }
   select, input[type=text], textarea {
     background: var(--panel2); border: 1px solid var(--border); border-radius: 7px; padding: 5px 8px;
   }
@@ -110,7 +189,7 @@
   .pitem .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pitem .pm { font-size: 11px; color: var(--muted); white-space: nowrap; }
   .tag { font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; color: var(--muted); white-space: nowrap; }
-  .tag.ok { color: var(--ok); border-color: #2c6e4d; }
+  .tag.ok { color: var(--ok); border-color: var(--okBorder); }
   .tag.acc { color: var(--accent); border-color: var(--accent2); }
   #app.side-hidden #sidebar { display: none; }
   .sideHead { display: flex; gap: 6px; }
@@ -134,19 +213,19 @@
   .conv .tt input { width: 100%; font-size: 13px; padding: 1px 4px; }
   #convMenu {
     position: fixed; z-index: 30; min-width: 150px; display: flex; flex-direction: column; padding: 4px;
-    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px #000a;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px var(--shadow);
   }
   #convMenu[hidden] { display: none; }
   #convMenu button { background: transparent; border: none; text-align: left; padding: 6px 10px; border-radius: 5px; }
   #convMenu button:hover { background: var(--panel3); }
-  #convMenu button.danger { color: #f0a29d; }
+  #convMenu button.danger { color: var(--errText); }
   .convEmpty { font-size: 12px; color: var(--muted); padding: 8px 4px; line-height: 1.6; }
   #sideScrim { display: none; }
 
 
   /* 送信ボタン（生成中・読み込み中は「停止」になる） */
   #btnSend { min-width: 72px; padding: 5px 14px; }
-  #btnSend.stop { background: var(--panel2); border-color: var(--err); color: #f0c2bf; }
+  #btnSend.stop { background: var(--panel2); border-color: var(--err); color: var(--errText); }
 
   /* ヘッダー：中央にモデルの選択・読み込みバー */
   header {
@@ -185,8 +264,8 @@
   #progressText { font-size: 12px; color: var(--muted); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   #notices:empty { display: none; }
-  .notice { margin: 8px 12px 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; background: #3a2f17; border: 1px solid #7a6026; }
-  .notice.info { background: #1c2a40; border-color: #2f4f80; }
+  .notice { margin: 8px 12px 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; background: var(--noticeBg); border: 1px solid var(--noticeBorder); }
+  .notice.info { background: var(--infoBg); border-color: var(--infoBorder); }
 
   /* チャット：中央に読みやすい幅で並べる */
   #chat { flex: 1; overflow-y: auto; padding: 18px 16px 8px; display: flex; flex-direction: column; gap: 18px; }
@@ -221,10 +300,15 @@
   .md table { border-collapse: collapse; font-size: 13px; }
   .md th, .md td { border: 1px solid var(--border); padding: 4px 9px; vertical-align: top; }
   .md th { background: var(--panel2); font-weight: 600; }
-  .codeBlock { margin: 0 0 .8em; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #111318; }
+  .codeBlock { margin: 0 0 .8em; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--codeBg); }
   .codeHead { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 10px; background: var(--panel2); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); }
   .codeHead .lang { flex: 1; font-family: Consolas, monospace; }
   .codeHead button { font-size: 11px; padding: 1px 8px; }
+  .codeHead .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-right: 4px; }
+  .codeHead .seg button { border: none; border-radius: 0; background: transparent; color: var(--muted); }
+  .codeHead .seg button.on { background: var(--panel3); color: var(--text); }
+  .codeBlock[data-view="preview"] pre { display: none; }
+  .codeBlock[data-view="preview"] .codePreview { border-top: none; }
   .codeBlock pre { margin: 0; padding: 10px 12px; overflow-x: auto; max-height: 480px; }
   .codeBlock pre code { background: none; border: none; padding: 0; font-size: 12.5px; line-height: 1.55; white-space: pre; }
   .codePreview { display: block; width: 100%; height: 420px; border: none; border-top: 1px solid var(--border); background: #fff; resize: vertical; }
@@ -235,8 +319,8 @@
   .webSources li { margin: 1px 0; word-break: break-all; }
   .webSources a { color: var(--accent); }
   .webSources .wsHost { color: var(--muted); font-size: 11px; }
-  .webSources .wsErr { color: #f0c2bf; }
-  .msg.sys .bubble { background: #2c1a1a; border: 1px solid #6b2f2c; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+  .webSources .wsErr { color: var(--errText); }
+  .msg.sys .bubble { background: var(--sysBg); border: 1px solid var(--sysBorder); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
   .think { font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }
   .think:has(.thinkBody:empty) { display: none; }
   .think summary { cursor: pointer; padding: 5px 10px; user-select: none; }
@@ -244,8 +328,22 @@
   .answer:empty::after { content: "…"; color: var(--muted); }
   .stats { font-size: 11px; color: var(--muted); margin-top: 6px; padding: 0 2px; }
   .msgActions { display: flex; gap: 4px; margin-top: 4px; }
-  .msgActions button { font-size: 11px; padding: 1px 8px; }
-  .hint { margin-top: 6px; color: #f0c2bf; }
+  /* アイコンだけのボタン（コピー・パネルの切り替え） */
+  .iconBtn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; line-height: 0; }
+  .iconBtn svg { display: block; }
+  .codeHead .iconBtn { padding: 2px 5px; }
+  .iconBtn.done { color: var(--ok) !important; }
+  /* 右パネルのHTMLプレビュー */
+  #previewPane { display: none; flex: 1; flex-direction: column; min-height: 0; }
+  #app.preview-open #previewPane { display: flex; }
+  #app.preview-open #panel > .panelHead, #app.preview-open #panelBody { display: none; }
+  #app.preview-open #panel { display: flex; width: min(46vw, 640px); }
+  #app.preview-open.preview-wide #panel { width: min(70vw, 1100px); }
+  #pvFrameWrap { flex: 1; min-height: 0; background: #fff; }
+  #pvFrameWrap iframe { display: block; width: 100%; height: 100%; border: none; background: #fff; }
+  .webPick { font-size: 12px; padding: 1px 4px; width: 150px; min-width: 70px; flex: 0 1 auto; }
+  .webPick[hidden] { display: none; }  .msgActions button { font-size: 11px; padding: 1px 8px; }
+  .hint { margin-top: 6px; color: var(--errText); }
   /* 要約して圧縮した位置の区切り */
   .sumline { align-self: center; width: min(860px, 100%); font-size: 12px; color: var(--muted); }
   .sumline details { border: 1px dashed var(--border); border-radius: 8px; padding: 4px 10px; }
@@ -260,7 +358,8 @@
   }
   #inputArea:focus-within { border-color: var(--accent2); }
   #input { width: 100%; min-height: 44px; max-height: 40vh; background: transparent; border: none; padding: 4px 4px; resize: none; }
-  .inputRow { display: flex; align-items: center; gap: 8px; }
+  .inputRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; row-gap: 4px; }
+  .inputRow #btnSend { margin-left: auto; }
   .inputRow > button.ghost { font-size: 12px; padding: 3px 8px; }
   #attachList:empty { display: none; }
 
@@ -287,7 +386,7 @@
 
   #toast {
     position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%);
-    background: #000c; border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px;
+    background: #000d; color: #fff; border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px;
     font-size: 13px; display: none; z-index: 20; max-width: 90%;
   }
   #toast.show { display: block; }
@@ -329,7 +428,7 @@
   .ver .cur { color: var(--ok); font-size: 11px; margin-left: 6px; }
 
   /* アプリ設定：項目をグループの枠にまとめ、項目名を太字で大きくする */
-  .setGroup { border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px 4px; margin-bottom: 12px; background: #1f1f22; }
+  .setGroup { border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px 4px; margin-bottom: 12px; background: var(--groupBg); }
   .settings h3.gtitle { font-size: 15px; color: var(--accent); font-weight: 700; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
   .settings .field { margin-bottom: 12px; }
   .settings .field > label { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
@@ -348,7 +447,7 @@
   .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
   @media (max-width: 900px) { .cols2 { grid-template-columns: 1fr; } }
   .kbBox { border: 1px dashed var(--border); border-radius: 6px; padding: 6px 8px; min-height: 64px; max-height: 190px; overflow-y: auto; }
-  .kbBox.drag { border-color: var(--accent); background: #1c2a40; }
+  .kbBox.drag { border-color: var(--accent); background: var(--infoBg); }
   .kbBox table.list td, .kbBox table.list th { padding: 3px 6px; font-size: 12px; }
   .kbBox table.list th { min-width: 0; }
   .kbBox table.list button { font-size: 11px; padding: 0 8px; }
@@ -363,7 +462,7 @@
   #webQuick.on { color: var(--text); }
   .attachNote { font-size: 11px; opacity: .8; margin-top: 4px; }
   .sources { font-size: 11px; color: var(--muted); padding: 0 4px; }
-  #inputArea.drag { border-color: var(--accent); background: #211d33; }
+  #inputArea.drag { border-color: var(--accent); background: var(--dropBg); }
 
   /* 使い方（ガイド） */
   .guideToc { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; }
@@ -372,8 +471,8 @@
   .guide h3 { font-size: 17px; color: var(--text); margin: 30px 0 8px; padding-bottom: 3px; border-bottom: 1px solid var(--border); font-weight: 600; }
   .guide h4 { font-size: 15px; margin: 18px 0 4px; }
   .guide .box { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
-  .guide .box.tip { border-color: #2c6e4d; }
-  .guide .box.warn { border-color: #7a6026; }
+  .guide .box.tip { border-color: var(--okBorder); }
+  .guide .box.warn { border-color: var(--noticeBorder); }
   .guide .box > b:first-child { display: block; }
   .guide kbd { background: var(--panel2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; font-family: inherit; font-size: 12px; }
   .guide code { background: var(--panel2); border-radius: 4px; padding: 1px 5px; font-size: 12px; }
@@ -396,15 +495,16 @@
 
   /* 幅の狭いウィンドウ：サイドバーは重ねて表示（ふだんは隠す） */
   @media (max-width: 760px) {
-    #sidebar { display: none; position: absolute; top: 0; bottom: 0; left: 0; z-index: 6; width: min(260px, 86%); box-shadow: 4px 0 16px #0008; }
+    #sidebar { display: none; position: absolute; top: 0; bottom: 0; left: 0; z-index: 6; width: min(260px, 86%); box-shadow: 4px 0 16px var(--shadow); }
     #app.side-open #sidebar { display: flex; }
-    #app.side-open #sideScrim { display: block; position: absolute; inset: 0; background: #0006; z-index: 5; }
+    #app.side-open #sideScrim { display: block; position: absolute; inset: 0; background: var(--scrim); z-index: 5; }
   }
   /* 右パネルは、幅が足りないときは重ねて表示（ふだんは隠す） */
   @media (max-width: 1000px) {
-    #panel { display: none; position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; width: min(330px, 90%); box-shadow: -4px 0 16px #0008; }
+    #panel { display: none; position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; width: min(330px, 90%); box-shadow: -4px 0 16px var(--shadow); }
     #app.panel-open #panel { display: flex; }
-    #app.panel-open #panelScrim { display: block; position: absolute; inset: 0; background: #0006; z-index: 5; }
+    #app.preview-open #panel, #app.preview-open.preview-wide #panel { width: min(640px, 94%); }
+    #app.panel-open #panelScrim { display: block; position: absolute; inset: 0; background: var(--scrim); z-index: 5; }
   }
 
   /* 幅の狭いウィンドウ（フロート表示など） */
@@ -424,8 +524,8 @@
 
 <div id="app">
   <header>
-    <button id="btnSide" class="ghost" title="会話履歴（左のサイドバー）の表示／非表示">履歴</button>
-    <h1>ローカルLLM <span class="appver">R0.10.0</span></h1>
+    <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
+    <h1>ローカルLLM <span class="appver">R0.10.1</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -435,7 +535,7 @@
       <button id="btnEject" class="ghost" title="モデルを解放してGPUメモリを空けます（次の送信で読み込み直します）" hidden>解放</button>
     </div>
     <button id="btnPip" class="ghost" title="小さな別ウィンドウで最前面に表示">フロート</button>
-    <button id="btnPanel" class="ghost" title="右側のアシスタント設定パネルの表示／非表示">設定パネル</button>
+    <button id="btnPanel" class="ghost iconBtn" title="右側のアシスタント設定パネルの表示／非表示" aria-label="設定パネルの表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg></button>
   </header>
 
   <div id="body">
@@ -476,6 +576,7 @@
           <input type="file" id="attachInput" multiple hidden>
           <label id="thinkQuick" title="回答の前に考える過程を出力します（Qwen3系のみ）。正確になりやすい一方、遅くなります"><input type="checkbox" id="thinkToggle"> 思考モード</label>
           <label id="webQuick" title="質問に関係する情報をWeb（初期設定は Wikipedia 日本語版）で調べてから答えます。検索キーワードだけが外部に送られます"><input type="checkbox" id="webToggle"> Web検索</label>
+          <select id="webProvQuick" class="webPick" title="Web検索の検索先" hidden></select>
           <span class="spacer"></span>
           <button id="btnSend" class="primary" title="送信（Enter）">送信</button>
         </div>
@@ -492,6 +593,18 @@
 
   <!-- 右：アシスタント設定パネル（変更はすぐに保存される） -->
   <aside id="panel">
+    <!-- HTMLのプレビュー（回答のコードブロックの「右に表示」で開く。開いている間は設定の代わりに表示） -->
+    <div id="previewPane">
+      <div class="panelHead">
+        <b>HTMLのプレビュー</b>
+        <span class="spacer"></span>
+        <button id="pvWide" class="ghost" title="プレビューの幅を広げる／戻す">幅</button>
+        <button id="pvSave" class="ghost" title="このHTMLをファイルに保存します">保存</button>
+        <button id="pvOpen" class="ghost" title="このHTMLを別のタブで開きます">別タブ</button>
+        <button id="pvClose" class="ghost" title="プレビューを閉じて、アシスタント設定に戻ります">閉じる</button>
+      </div>
+      <div id="pvFrameWrap"></div>
+    </div>
     <div class="panelHead">
       <b>アシスタント設定</b>
       <span class="spacer"></span>
@@ -632,6 +745,7 @@
   <div id="convMenu" hidden>
     <button id="cmRename">タイトルを変更</button>
     <button id="cmExport">テキストで保存</button>
+    <button id="cmExportHtml">HTMLで保存</button>
     <button id="cmDelete" class="danger">削除</button>
   </div>
 
@@ -704,6 +818,18 @@
         </div>
 
         <div class="setGroup">
+          <h3 class="gtitle">表示</h3>
+          <div class="field">
+            <label for="fTheme">テーマ</label>
+            <select id="fTheme">
+              <option value="system">OSの設定に従う（初期設定）</option>
+              <option value="light">ライト</option>
+              <option value="dark">ダーク</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setGroup">
           <h3 class="gtitle">入力</h3>
           <div class="field">
             <label for="fSendKey">送信と改行のキー</label>
@@ -721,8 +847,11 @@
             <label for="fWebProvider">検索先</label>
             <select id="fWebProvider">
               <option value="wikipedia">Wikipedia 日本語版（初期設定・登録不要）</option>
+              <option value="wikipedia_en">Wikipedia 英語版（登録不要。専門用語・海外の情報に強い）</option>
+              <option value="stackoverflow">Stack Overflow（登録不要。プログラミングの質問と回答・英語）</option>
               <option value="searxng">SearXNG（自分で用意した検索サーバー）</option>
             </select>
+            <div class="note">入力欄の「Web検索」の横でも切り替えられます。英語の検索先では、AIが英語の検索キーワードを作ります。</div>
             <div class="note">入力欄の「Web検索」をオンにすると、AIが質問から検索キーワードを作り、検索結果を読んでから答えます。回答の下に参照元のリンクを一覧で表示します。<b>外部に送られるのは検索キーワードだけ</b>ですが、社外秘の固有名詞などが含まれることがあるので注意してください。</div>
           </div>
           <div class="field" id="searxField">
@@ -757,7 +886,7 @@
               <span class="spacer"></span>
               <button id="histClearAll" class="danger">会話履歴をすべて削除</button>
             </div>
-            <div class="note">1件だけを読みやすいテキストで保存したいときは、サイドバーの会話を右クリック →「テキストで保存」。</div>
+            <div class="note">1件だけを読みやすい形で保存したいときは、サイドバーの会話を右クリック →「テキストで保存」または「HTMLで保存」。</div>
           </div>
         </div>
 
@@ -853,14 +982,14 @@
 <h3 id="g-screen">4. 画面の見かた</h3>
 <p>画面は左・中央・右の3つに分かれています。</p>
 <div class="mock">
-  <span class="n">1</span><span>履歴</span>
+  <span class="n">1</span><span><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></span>
   <span class="n">2</span><span>● Qwen3-1.7B　準備完了</span><span>解放</span>
-  <span class="n">3</span><span>フロート</span><span>設定パネル</span>
+  <span class="n">3</span><span>フロート</span><span><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg></span>
 </div>
 <ol>
-  <li><b>履歴</b>：左の会話履歴（サイドバー）を表示／非表示にします（<a href="#" data-goto="g-history">5章</a>）。</li>
+  <li><b>左端のボタン</b>（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg>）：左の会話履歴（サイドバー）を表示／非表示にします（<a href="#" data-goto="g-history">5章</a>）。</li>
   <li><b>モデルの選択バー</b>（上の中央）：今のモデルと状態（未読み込み／読み込み中／準備完了／生成中）を表示します。<b>クリックするとモデルの一覧が開き、選ぶとすぐに読み込みます</b>（<a href="#" data-goto="g-engine">6章</a>）。読み込み済みのときは右に <span class="ui">解放</span> が出て、押すとGPUメモリを空けられます。</li>
-  <li><b>フロート</b>（小さな別ウィンドウで表示）と <b>設定パネル</b>（右側のアシスタント設定の表示／非表示）。</li>
+  <li><b>フロート</b>（小さな別ウィンドウで表示）と、右端のボタン（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg>：右側のアシスタント設定パネルの表示／非表示）。</li>
 </ol>
 <table>
   <tr><th>場所</th><th>あるもの</th></tr>
@@ -880,7 +1009,7 @@
   <tr><td>回答を途中で止める</td><td>送信後に <span class="ui">送信</span> ボタンが <span class="ui">停止</span> に変わるので、それを押す（または <kbd>Esc</kbd>）。モデルの読み込み中に押すと読み込みを中止し、入力した文章は入力欄に戻ります</td></tr>
   <tr><td>会話をやり直す</td><td>サイドバーの <span class="ui">新しい会話</span>（それまでの会話は履歴に残ります）</td></tr>
 </table>
-<p>自分が送った文章は右寄せで表示されます。回答の下の <span class="ui">コピー</span> で、その回答だけをコピーできます（Markdownの書式のまま）。回答の下には小さな文字で<b>統計情報</b>が出ます。</p>
+<p>自分が送った文章は右寄せで表示されます。回答の下のコピーボタン（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="7.25" y="7.25" width="9.5" height="9.5" rx="2"/><path d="M12.75 7.25V5.25a2 2 0 0 0-2-2h-5.5a2 2 0 0 0-2 2v5.5a2 2 0 0 0 2 2h2"/></svg>）で、その回答だけをコピーできます（Markdownの書式のまま）。回答の下には小さな文字で<b>統計情報</b>が出ます。</p>
 <ul>
   <li><b>最初の文字</b>：送信してから最初の文字が出るまでの秒数</li>
   <li><b>合計</b>：回答が終わるまでの秒数</li>
@@ -894,7 +1023,7 @@
   <li>回答が終わるたびに、会話が自動で保存され、サイドバーに「今日」「昨日」などに分けて表示されます。タイトルは最初の質問です。</li>
   <li>一覧の会話をクリックすると、その会話を開いて<b>続きから話せます</b>。別のアシスタントで話した会話なら、そのアシスタントに切り替わります。</li>
   <li>上の検索欄に言葉を入れると、タイトルと内容から会話を探せます。</li>
-  <li>会話を<b>右クリック</b>するとメニューが出て、<span class="ui">タイトルを変更</span>・<span class="ui">テキストで保存</span>（1件を読みやすいテキストファイルで保存）・<span class="ui">削除</span> ができます（ダブルクリックでもタイトルを変更できます）。タイトルを書き換えて <kbd>Enter</kbd> で決定、<kbd>Esc</kbd> で取り消しです。</li>
+  <li>会話を<b>右クリック</b>するとメニューが出て、<span class="ui">タイトルを変更</span>・<span class="ui">テキストで保存</span>（1件を読みやすいテキストファイルで保存）・<span class="ui">HTMLで保存</span>（見出し・表・コードを整えた形で保存。ブラウザで開いて読める）・<span class="ui">削除</span> ができます（ダブルクリックでもタイトルを変更できます）。タイトルを書き換えて <kbd>Enter</kbd> で決定、<kbd>Esc</kbd> で取り消しです。</li>
   <li>会話にマウスを乗せると出る <span class="ui">削除</span> で、1件ずつ削除できます。すべて消すときは アプリ設定 の <span class="ui">会話履歴をすべて削除</span>。</li>
   <li>アプリ設定の「会話履歴のバックアップ」で、すべての会話を JSON ファイルに<b>エクスポート</b>／<b>インポート</b>できます（別のブラウザやパソコンへの移動、バックアップに）。同じ会話は上書きされます。</li>
   <li>会話履歴はこのブラウザの中（IndexedDB）だけに保存され、外部には送られません。保存したくないときは アプリ設定 で「会話履歴を保存する」をオフにします。</li>
@@ -940,7 +1069,7 @@
 <p>例：「翻訳係」「議事録まとめ係」「社内手順書に答える係」など</p>
 <h4>作り方</h4>
 <ol>
-  <li>右の設定パネル（出ていなければ右上の <span class="ui">設定パネル</span>）で <span class="ui">新規</span> を押します（今のアシスタントを元にするなら <span class="ui">複製</span>）。</li>
+  <li>右の設定パネル（出ていなければ右上の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg> ボタン）で <span class="ui">新規</span> を押します（今のアシスタントを元にするなら <span class="ui">複製</span>）。</li>
   <li>名前・システムプロンプトなどを入力し、上の中央のモデル選択バーでモデルを選びます。</li>
   <li>変更はその場で保存されます（保存ボタンはありません）。</li>
 </ol>
@@ -1032,8 +1161,14 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h4>回答の表示（Markdown・コード・HTMLのプレビュー）</h4>
 <p>回答は Markdown として整えて表示します（見出し・太字・箇条書き・表・引用・リンク）。初期設定では、アシスタント設定の「Markdown形式で答えるよう指示する」がオンになっていて、AIに書式とコードの書き方を指示しています。</p>
 <ul>
-  <li><b>コード</b>は枠の中に表示され、右上の <span class="ui">コピー</span> でコードだけをコピーできます。</li>
-  <li><b>HTML</b>のコードには <span class="ui">プレビュー</span>（回答の中に表示）と <span class="ui">別タブで開く</span> が出ます。プレビューのスクリプトは隔離した枠の中で動き、このツールのデータ（会話履歴など）には触れません。</li>
+  <li><b>コード</b>は枠の中に表示され、右上のコピーボタン（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="7.25" y="7.25" width="9.5" height="9.5" rx="2"/><path d="M12.75 7.25V5.25a2 2 0 0 0-2-2h-5.5a2 2 0 0 0-2 2v5.5a2 2 0 0 0 2 2h2"/></svg>）でコードだけをコピーできます。</li>
+  <li><b>HTML</b>のコードには次のボタンが出ます。プレビューのスクリプトは隔離した枠の中で動き、このツールのデータ（会話履歴など）には触れません。
+    <ul>
+      <li><span class="ui">コード</span>／<span class="ui">プレビュー</span>：コードと表示結果のどちらか一方に切り替えます</li>
+      <li><span class="ui">右に表示</span>：右側のパネルに大きく表示します（アシスタント設定の代わりに表示。<span class="ui">幅</span> で広げる、<span class="ui">閉じる</span> で設定に戻る）</li>
+      <li><span class="ui">保存</span>：HTMLファイル（.html）としてダウンロードします。ダブルクリックでブラウザで開けます</li>
+      <li><span class="ui">別タブ</span>：別のタブで開きます</li>
+    </ul></li>
   <li>例：「東京タワーの紹介をHTMLのスライド3枚で作ってください。1つのHTMLファイルにまとめてください」</li>
 </ul>
 <div class="box tip"><b>ヒント</b>Qwen3-1.7B などの小さいモデルは、HTMLやプログラムをうまく書けないことがあります。コードを作らせたいときは Qwen3-4B 以上や Qwen2.5-Coder 系のモデルを選び、「1つのHTMLファイルで」「コードブロックで」のように具体的に頼むと成功しやすくなります。</div>
@@ -1041,10 +1176,17 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h4>Web検索</h4>
 <p>入力欄の中の <b>Web検索</b> をオンにすると、AIが質問から検索キーワードを作り、検索結果の本文を読んでから答えます。回答の中の [1] [2] は参照元の番号で、回答の下に <b>参照元</b> のリンクが一覧で出ます（クリックで別タブに開きます）。思考モードと一緒に使えます。</p>
 <ul>
-  <li>初期設定の検索先は <b>Wikipedia 日本語版</b>（登録不要）です。百科事典に載っている言葉・人物・地名・技術用語などに向いていて、最新ニュースや社内の情報は調べられません。</li>
-  <li>Google や Bing などの検索エンジンはブラウザから直接呼び出せないため使えません。自分で用意した <b>SearXNG</b>（検索サーバー）がある場合は、<span class="ui">アプリ設定</span> → Web検索 でURLを指定できます。</li>
+  <li>検索先は、Web検索をオンにすると横に出る一覧（またはアプリ設定 → Web検索）で切り替えます。どれも登録やAPIキーは不要です。
+    <table>
+      <tr><th>検索先</th><th>向いている質問</th></tr>
+      <tr><td>Wikipedia（日本語）<br><small>初期設定</small></td><td>言葉・人物・地名・歴史・技術用語などの一般的な知識</td></tr>
+      <tr><td>Wikipedia（英語）</td><td>専門用語・海外の製品や規格など、日本語版より詳しいことが多い（AIが英語のキーワードで検索し、日本語で答えます）</td></tr>
+      <tr><td>Stack Overflow</td><td>プログラミング・Excel VBA・エラーメッセージなど（英語の質問と採用された回答を読みます。1日300回まで）</td></tr>
+      <tr><td>SearXNG</td><td>自分（社内）で用意した検索サーバーがある場合だけ。URLをアプリ設定で指定</td></tr>
+    </table></li>
+  <li>最新ニュースや社内の情報は調べられません。Google や Bing などの一般の検索エンジンはブラウザから直接呼び出せない（またはAPIキーと有料契約が必要な）ため、入れていません。</li>
   <li><b>外部に送られるのは検索キーワードだけ</b>です（質問の全文・会話履歴・ナレッジは送りません）。初めてオンにするときに確認が出ます。社外秘の固有名詞を含む質問ではオフにしてください。</li>
-  <li>会社のネットワークで ja.wikipedia.org が遮断されていると「Web検索できませんでした」と表示され、検索なしで回答します。</li>
+  <li>会社のネットワークで検索先（ja.wikipedia.org・en.wikipedia.org・api.stackexchange.com）が遮断されていると「Web検索できませんでした」と表示され、検索なしで回答します。</li>
   <li>検索結果は今回の質問にだけ付け、会話の記憶には残しません（参照元のリンクは会話履歴に保存されます）。</li>
 </ul>
 
@@ -1181,6 +1323,13 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.1", "date": "2026-12-05", "changes": [
+    "表示テーマ（OSの設定に従う／ライト／ダーク）を追加（アプリ設定 → 表示）。スクロールバーの色もテーマに合わせた",
+    "HTMLのコードは「コード」と「プレビュー」のどちらか一方を表示するように変更。「右に表示」（右側のパネルに大きく表示）と「保存」（.html ファイル）を追加",
+    "会話の右クリックメニューに「HTMLで保存」を追加（見出し・表・コードを整えた形で保存）",
+    "Web検索の検索先に Wikipedia 英語版・Stack Overflow を追加。入力欄の「Web検索」の横で切り替え可能",
+    "回答・コードのコピーボタンをアイコンにした（コピーするとチェックの印に変わる）。左右のパネルの表示切り替えボタンもアイコンにした"
+  ] },
   { "version": "R0.10.0", "date": "2026-12-05", "changes": [
     "Web検索を追加（入力欄の「Web検索」。初期設定は Wikipedia 日本語版、SearXNG も指定可）。AIが検索キーワードを作り、検索結果を読んでから答え、回答の下に参照元のリンクを一覧で表示。外部に送るのは検索キーワードだけ",
     "回答を Markdown で表示（見出し・太字・箇条書き・表・引用・リンク）。コードは枠に表示してコピーボタン付き、HTML はページ内のプレビューと別タブ表示（隔離した枠の中で動作）",
@@ -1257,7 +1406,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.0
+ *  ローカルLLM_R0.10.1
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1266,7 +1415,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.0', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.1', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -1443,13 +1592,36 @@ const MD_RE = {
   tableSep: /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/,
 };
 
+// アイコン（線だけのシンプルなもの）
+const ICONS = {
+  copy: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="7.25" y="7.25" width="9.5" height="9.5" rx="2"/><path d="M12.75 7.25V5.25a2 2 0 0 0-2-2h-5.5a2 2 0 0 0-2 2v5.5a2 2 0 0 0 2 2h2"/></svg>',
+  check: '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>',
+};
+function iconButton(name, title, attrs = {}) {
+  const b = el('button', { class: 'ghost iconBtn', title, 'aria-label': title, ...attrs });
+  b.innerHTML = ICONS[name];
+  return b;
+}
+// コピーしたらチェックの印に少しの間だけ変える
+async function copyWithFeedback(btn, text, msg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.innerHTML = ICONS.check; btn.classList.add('done');
+    setTimeout(() => { btn.innerHTML = ICONS.copy; btn.classList.remove('done'); }, 1500);
+    if (msg) toast(msg, 1500);
+  } catch (_) { toast('コピーできませんでした'); }
+}
+
 function mdCodeBlock(lang, code) {
   const l = (lang || '').toLowerCase();
   const isHtml = /^(html?|xhtml|svg)$/.test(l) || (!l && /^\s*(<!doctype html|<html[\s>])/i.test(code));
-  return `<div class="codeBlock" data-lang="${escHtml(l)}"><div class="codeHead"><span class="lang">${escHtml(l || (isHtml ? 'html' : 'コード'))}</span>` +
-    (isHtml ? '<button data-code="preview" title="このHTMLをページ内に表示します（スクリプトは隔離した枠の中で動きます）">プレビュー</button>' +
-      '<button data-code="open" title="このHTMLを別のタブで開きます">別タブで開く</button>' : '') +
-    `<button data-code="copy" title="コードをコピー">コピー</button></div><pre><code>${escHtml(code)}</code></pre></div>`;
+  const copy = `<button class="ghost iconBtn" data-code="copy" title="コードをコピー" aria-label="コードをコピー">${ICONS.copy}</button>`;
+  return `<div class="codeBlock" data-lang="${escHtml(l)}"${isHtml ? ' data-html="1" data-view="code"' : ''}><div class="codeHead"><span class="lang">${escHtml(l || (isHtml ? 'html' : 'コード'))}</span>` +
+    (isHtml ? '<span class="seg"><button class="on" data-code="code" title="コードを表示">コード</button><button data-code="preview" title="このHTMLを表示します（スクリプトは隔離した枠の中で動きます）">プレビュー</button></span>' +
+      '<button data-code="side" title="右側のパネルに大きく表示します">右に表示</button>' +
+      '<button data-code="save" title="このHTMLをファイル（.html）に保存します">保存</button>' +
+      '<button data-code="open" title="このHTMLを別のタブで開きます">別タブ</button>' : '') +
+    `${copy}</div><pre><code>${escHtml(code)}</code></pre></div>`;
 }
 
 function mdSplitRow(line) {
@@ -1554,9 +1726,9 @@ function renderMarkdown(src) {
 }
 
 // HTMLのプレビュー：スクリプトは動かすが、このページ（会話履歴など）には触れない隔離した枠で表示する
-function htmlPreviewFrame(code) {
+function htmlPreviewFrame(code, cls = 'codePreview') {
   const f = document.createElement('iframe');
-  f.className = 'codePreview';
+  f.className = cls;
   f.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups');
   f.setAttribute('referrerpolicy', 'no-referrer');
   f.title = 'HTMLのプレビュー';
@@ -1574,6 +1746,35 @@ function openHtmlInNewTab(code) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+// HTMLをファイルに保存する（ファイル名は英数字。<title> があれば内容の確認用にトーストに出す）
+function saveHtmlFile(code) {
+  const d = new Date();
+  const hms = [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join('');
+  downloadFile(`page_${dateStamp()}-${hms}.html`, code, 'text/html');
+  const t = (code.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1];
+  toast('HTMLファイルを保存しました' + (t ? `（${t.trim().slice(0, 30)}）` : ''));
+}
+
+// 右パネルにHTMLを表示する（開いている間はアシスタント設定の代わりに表示）
+const Preview = {
+  code: '',
+  open(code) {
+    this.code = code;
+    $.pvFrameWrap.replaceChildren(htmlPreviewFrame(code, ''));
+    $.app.classList.add('preview-open');
+    if (isPanelNarrow()) $.app.classList.add('panel-open');
+    applyPanelVisibility();
+  },
+  close() {
+    $.app.classList.remove('preview-open', 'preview-wide');
+    $.pvFrameWrap.replaceChildren();
+    this.code = '';
+    if (isPanelNarrow()) $.app.classList.remove('panel-open');
+    applyPanelVisibility();
+  },
+  isOpen() { return $.app.classList.contains('preview-open'); },
+};
+
 // コードブロックのボタン（チャット全体で受け付ける）
 async function onCodeButton(e) {
   const b = e.target.closest('.codeHead button[data-code]');
@@ -1582,27 +1783,50 @@ async function onCodeButton(e) {
   const code = box.querySelector('pre code').textContent;
   const act = b.dataset.code;
   if (act === 'copy') {
-    try { await navigator.clipboard.writeText(code); toast('コードをコピーしました'); } catch (_) { toast('コピーできませんでした'); }
-  } else if (act === 'preview') {
-    const old = box.querySelector('.codePreview');
-    if (old) { old.remove(); b.textContent = 'プレビュー'; return; }
-    box.append(htmlPreviewFrame(code));
-    b.textContent = 'プレビューを閉じる';
+    copyWithFeedback(b, code, 'コードをコピーしました');
+  } else if (act === 'code' || act === 'preview') {
+    // コードとプレビューは、どちらか一方だけを表示する
+    box.dataset.view = act;
+    for (const x of box.querySelectorAll('.seg button')) x.classList.toggle('on', x.dataset.code === act);
+    let f = box.querySelector('.codePreview');
+    if (act === 'preview') {
+      if (!f || f.dataset.src !== code) { if (f) f.remove(); f = htmlPreviewFrame(code); f.dataset.src = code; box.append(f); }
+    } else if (f) f.remove();
+  } else if (act === 'side') {
+    Preview.open(code);
+  } else if (act === 'save') {
+    saveHtmlFile(code);
   } else if (act === 'open') {
     openHtmlInNewTab(code);
   }
 }
 
+/* ---------- 表示テーマ（OSの設定に従う／ライト／ダーク） ---------- */
+function applyTheme() {
+  const t = S.settings.theme;
+  const docs = [document];
+  if (S.pipWin) docs.push(S.pipWin.document);
+  for (const d of docs) {
+    if (t === 'light' || t === 'dark') d.documentElement.dataset.theme = t;
+    else delete d.documentElement.dataset.theme;
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#151515';
+}
+
 /* ---------------------------------------------------------------------
  *  Web検索（オンにしたときだけ。外部に送るのは検索キーワードだけ）
- *  ブラウザから直接呼び出せる（CORS対応の）検索先：Wikipedia 日本語版・SearXNG
+ *  ブラウザから直接呼び出せる（CORS対応・キー不要の）検索先：Wikipedia 日本語版・英語版、Stack Overflow、SearXNG
  * ------------------------------------------------------------------- */
 const WebSearch = {
   ac: null,
   providers: {
-    wikipedia: { label: 'Wikipedia 日本語版' },
-    searxng: { label: 'SearXNG' },
+    wikipedia: { label: 'Wikipedia 日本語版', short: 'Wikipedia（日本語）', lang: 'ja' },
+    wikipedia_en: { label: 'Wikipedia 英語版', short: 'Wikipedia（英語）', lang: 'en' },
+    stackoverflow: { label: 'Stack Overflow', short: 'Stack Overflow', lang: 'en' },
+    searxng: { label: 'SearXNG', short: 'SearXNG', lang: 'ja' },
   },
+  current() { return this.providers[S.settings.webProvider] || this.providers.wikipedia; },
 
   abort() { try { this.ac && this.ac.abort(); } catch (_) {} },
 
@@ -1631,8 +1855,9 @@ const WebSearch = {
     return out.length > maxChars ? out.slice(0, maxChars) + '…' : out;
   },
 
-  async wikipedia(query, question, count, maxChars) {
-    const api = 'https://ja.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&';
+  async wikipedia(query, question, count, maxChars, lang = 'ja') {
+    const host = lang === 'en' ? 'en.wikipedia.org' : 'ja.wikipedia.org';
+    const api = `https://${host}/w/api.php?format=json&formatversion=2&origin=*&`;
     const find = async (q) => {
       const d = await this.getJson(api + 'action=query&list=search&srlimit=' + count + '&srsearch=' + encodeURIComponent(q));
       return (d && d.query && d.query.search) || [];
@@ -1652,11 +1877,50 @@ const WebSearch = {
       } catch (e) { if (isAbort(e)) throw e; }
       if (!body) body = String(h.snippet || '').replace(/<[^>]+>/g, '');
       return {
-        title: h.title + '（Wikipedia）',
-        url: 'https://ja.wikipedia.org/wiki/' + encodeURIComponent(String(h.title).replace(/ /g, '_')),
+        title: h.title + (lang === 'en' ? '（Wikipedia 英語版）' : '（Wikipedia）'),
+        url: `https://${host}/wiki/` + encodeURIComponent(String(h.title).replace(/ /g, '_')),
         text: this.pickText(body, question + ' ' + query, per),
       };
     }));
+  },
+
+  // HTMLから文字だけを取り出す（スクリプトは動かない）
+  htmlText(html) {
+    const d = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    for (const pre of d.querySelectorAll('pre')) pre.textContent = '\n```\n' + pre.textContent.trim() + '\n```\n';
+    return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+  },
+
+  // Stack Overflow（Stack Exchange API。キー不要・1日300回まで）：質問と、採用された（なければ評価の高い）回答を読む
+  async stackoverflow(query, question, count, maxChars) {
+    const api = 'https://api.stackexchange.com/2.3/';
+    const find = async (q, accepted) => {
+      const d = await this.getJson(api + `search/advanced?order=desc&sort=relevance&site=stackoverflow&filter=withbody&pagesize=${count}` +
+        (accepted ? '&accepted=True' : '') + '&q=' + encodeURIComponent(q));
+      return (d && d.items) || [];
+    };
+    let items = await find(query, true);
+    if (!items.length) items = await find(query, false);
+    const words = query.split(/\s+/).filter(Boolean);
+    for (let n = words.length - 1; !items.length && n >= 1; n--) items = await find(words.slice(0, n).join(' '), false);
+    if (!items.length) return [];
+    let answers = [];
+    try {
+      const d = await this.getJson(api + `questions/${items.map(q => q.question_id).join(';')}/answers?order=desc&sort=votes&site=stackoverflow&filter=withbody&pagesize=50`);
+      answers = (d && d.items) || [];
+    } catch (e) { if (isAbort(e)) throw e; }
+    const per = Math.floor(maxChars / items.length);
+    return items.map(q => {
+      const list = answers.filter(x => x.question_id === q.question_id);
+      const best = list.find(x => x.is_accepted) || list[0];
+      const qText = this.htmlText(q.body).slice(0, Math.floor(per * 0.35));
+      const aText = best ? this.htmlText(best.body).slice(0, per - qText.length) : '';
+      return {
+        title: this.htmlText(q.title) + '（Stack Overflow）',
+        url: q.link,
+        text: `質問：${qText}` + (aText ? `\n回答${best.is_accepted ? '（採用）' : ''}：${aText}` : ''),
+      };
+    });
   },
 
   async searxng(query, question, count, maxChars) {
@@ -1670,11 +1934,13 @@ const WebSearch = {
 
   // 質問から検索キーワードを作る（モデルに作らせ、だめなら質問そのものを短くして使う）
   async makeQuery(a, eng, question, prevUser, prevAnswer) {
+    const en = this.current().lang === 'en';
     const fallback = question.replace(QUERY_NOISE, ' ').replace(/[\s　]+/g, ' ').trim().slice(0, 40);
     if (!eng.complete) return fallback;
     const ctx = prevUser ? `【直前の会話】\nユーザー：${prevUser.slice(0, 300)}\nAI：${(prevAnswer || '').slice(0, 300)}\n\n` : '';
     const prompt = `${ctx}【質問】\n${question.slice(0, 1000)}\n\n` +
-      '上の質問に答えるために百科事典やWebで調べる検索キーワードを、重要な語を2〜4個、スペース区切りで1行だけ出力してください。' +
+      (en ? '上の質問に答えるために英語のサイトで調べる検索キーワードを、重要な語を2〜4個、必ず英語に訳して、スペース区切りで1行だけ出力してください。'
+        : '上の質問に答えるために百科事典やWebで調べる検索キーワードを、重要な語を2〜4個、スペース区切りで1行だけ出力してください。') +
       '「直前の会話」の話題を指す言葉（それ、この件など）は具体的な語に置き換えてください。キーワード以外は何も書かないでください。';
     try {
       const r = await eng.complete(a, [{ role: 'system', content: 'あなたは検索キーワードを作るアシスタントです。' }, { role: 'user', content: prompt }], { maxTokens: 40 });
@@ -1692,8 +1958,11 @@ const WebSearch = {
     this.ac = new AbortController();
     const count = Number(S.settings.webCount) || 3;
     try {
-      const fn = S.settings.webProvider === 'searxng' ? this.searxng : this.wikipedia;
-      return (await fn.call(this, query, question, count, maxChars)).filter(r => r.url);
+      const pv = S.settings.webProvider;
+      const res = pv === 'searxng' ? await this.searxng(query, question, count, maxChars)
+        : pv === 'stackoverflow' ? await this.stackoverflow(query, question, count, maxChars)
+        : await this.wikipedia(query, question, count, maxChars, pv === 'wikipedia_en' ? 'en' : 'ja');
+      return res.filter(r => r.url);
     } catch (e) {
       if (S.stopRequested) throw abortError();
       if (e && e.name === 'AbortError') throw new Error('検索先から応答がありませんでした（時間切れ）');
@@ -2772,7 +3041,7 @@ const S = {
   lastError: false,
   // アプリ全体の設定
   settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter',
-    webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3 },
+    theme: 'system', webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3 },
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
   attachments: [],     // 次の質問に添付するファイル（文字に変換済み）
@@ -2783,6 +3052,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
+    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
     'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile',
@@ -2827,7 +3097,12 @@ function renderWebToggle() {
   const on = !!S.settings.webSearch;
   $.webToggle.checked = on;
   $.webQuick.className = on ? 'on' : '';
-  $.webQuick.title = `質問に関係する情報を ${WebSearch.providers[S.settings.webProvider].label} で調べてから答え、回答の下に参照元を表示します。` +
+  if (!$.webProvQuick.options.length) {
+    $.webProvQuick.replaceChildren(...Object.entries(WebSearch.providers).map(([k, v]) => el('option', { value: k, text: v.short })));
+  }
+  $.webProvQuick.value = S.settings.webProvider;
+  $.webProvQuick.hidden = !on;
+  $.webQuick.title = `質問に関係する情報を ${WebSearch.current().label} で調べてから答え、回答の下に参照元を表示します。` +
     '外部に送られるのは検索キーワードだけです（検索先はアプリ設定で変更）';
 }
 
@@ -3201,10 +3476,9 @@ function addAiBubble(role, streaming, idx) {
     if (opt.live) { if (!timer) timer = setTimeout(paint, 120); }
     else { clearTimeout(timer); paint(); }
   };
-  const copy = el('button', { class: 'ghost', title: 'この回答をコピー（Markdownの書式のまま）', onclick: async () => {
-    try { await navigator.clipboard.writeText(raw || answer.textContent); toast('回答をコピーしました'); }
-    catch (_) { toast('コピーできませんでした'); }
-  } }, 'コピー');
+  const copy = iconButton('copy', 'この回答をコピー（Markdownの書式のまま）', {
+    onclick: () => copyWithFeedback(copy, raw || answer.textContent, '回答をコピーしました'),
+  });
   const wrap = el('div', { class: 'msg ai' },
     el('div', { class: 'role', text: role || 'AI' }), thinkWrap, answer, stats, el('div', { class: 'msgActions' }, copy));
   if (idx != null) wrap.dataset.idx = idx;
@@ -3884,6 +4158,7 @@ function showTab(name) {
     $.fIdle.value = String(S.settings.idleRelease || 0);
     $.fSaveHistory.checked = !!S.settings.saveHistory;
     $.fSendKey.value = S.settings.sendKey;
+    $.fTheme.value = S.settings.theme;
     $.fWebProvider.value = S.settings.webProvider;
     $.fSearxUrl.value = S.settings.searxUrl;
     $.fWebCount.value = String(S.settings.webCount);
@@ -4137,6 +4412,50 @@ async function importConversations(file) {
 }
 
 // 1件の会話を読みやすいテキスト（Markdown）で保存する
+// 1件の会話を、回答の書式（見出し・表・コード）を整えたHTMLファイルで保存する
+async function exportConversationHtml(id) {
+  hideConvMenu();
+  let c;
+  try { c = (S.conv && S.conv.id === id) ? S.conv : await Convs.get(id); } catch (_) {}
+  if (!c) { toast('会話が見つかりませんでした'); return; }
+  const as = S.assistants.find(x => x.id === c.assistantId);
+  const body = [];
+  c.messages.forEach((m, i) => {
+    if (c.summary && i === c.summary.upto) body.push(`<div class="sum">ここまでの会話（${c.summary.turns}往復）を要約して圧縮しました</div>`);
+    if (m.role === 'user') {
+      const atts = m.atts && m.atts.length ? `<div class="att">添付：${escHtml(m.atts.map(x => x.name).join('、'))}</div>` : '';
+      body.push(`<div class="msg user"><div class="role">あなた</div><div class="bubble">${escHtml(m.text != null ? m.text : m.content)}${atts}</div></div>`);
+      return;
+    }
+    const box = document.createElement('div');
+    box.innerHTML = m.json && m.content ? mdCodeBlock('json', m.content) : renderMarkdown(m.content || '（応答がありませんでした）');
+    for (const x of box.querySelectorAll('.codeHead button, .codeHead .seg')) x.remove();
+    let extra = '';
+    if (m.sources) extra += `<div class="src">${escHtml(m.sources)}</div>`;
+    const ws = (m.webSources || []).filter(w => w && /^https?:\/\//.test(w.url));
+    if (ws.length) extra += `<div class="src">参照元（Web検索${m.webQuery ? '：' + escHtml(m.webQuery) : ''}）<ol>` +
+      ws.map(w => `<li><a href="${escHtml(w.url)}" target="_blank" rel="noopener noreferrer">${escHtml(w.title || w.url)}</a></li>`).join('') + '</ol></div>';
+    body.push(`<div class="msg ai"><div class="role">${escHtml(m.model || 'AI')}</div><div class="md">${box.innerHTML}</div>${extra}</div>`);
+  });
+  const css = 'body{font-family:"Segoe UI","Yu Gothic UI",Meiryo,sans-serif;font-size:14px;line-height:1.7;color:#1d1d21;background:#f6f6f7;margin:0;padding:24px 16px}' +
+    'main{max-width:860px;margin:0 auto}h1.t{font-size:20px;margin:0 0 4px}.meta{color:#6a6a72;font-size:12px;margin-bottom:20px}' +
+    '.msg{margin:0 0 20px;display:flex;flex-direction:column}.msg.user{align-items:flex-end}.role{font-size:12px;color:#6a6a72;font-weight:600;margin-bottom:4px}' +
+    '.bubble{background:#ececf0;border:1px solid #d9d9de;border-radius:10px;padding:9px 13px;white-space:pre-wrap;max-width:85%}.att{font-size:11px;color:#6a6a72;margin-top:4px}' +
+    '.md p{margin:0 0 .7em}.md h1,.md h2,.md h3,.md h4{margin:1.1em 0 .45em;line-height:1.4}.md h2{border-bottom:1px solid #d9d9de}' +
+    '.md table{border-collapse:collapse;margin:0 0 .7em}.md th,.md td{border:1px solid #d9d9de;padding:4px 9px}.md th{background:#f0f0f2}' +
+    '.md blockquote{margin:0 0 .7em;padding:2px 12px;border-left:3px solid #d9d9de;color:#6a6a72}.md code{font-family:Consolas,monospace;background:#f0f0f2;border-radius:4px;padding:0 4px}' +
+    '.codeBlock{border:1px solid #d9d9de;border-radius:8px;margin:0 0 .8em;overflow:hidden;background:#fff}.codeHead{font-size:11px;color:#6a6a72;background:#f0f0f2;padding:3px 10px;border-bottom:1px solid #d9d9de}' +
+    '.codeBlock pre{margin:0;padding:10px 12px;overflow-x:auto}.codeBlock pre code{background:none;padding:0}' +
+    '.src{font-size:12px;color:#6a6a72;margin-top:6px}.src ol{margin:2px 0;padding-left:1.8em}.sum{font-size:12px;color:#6a6a72;border:1px dashed #d9d9de;border-radius:8px;padding:4px 10px;margin:0 0 20px}a{color:#5a4bd1}';
+  const html = `<!DOCTYPE html>\n<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escHtml(c.title)}</title><style>${css}</style></head><body><main>` +
+    `<h1 class="t">${escHtml(c.title)}</h1><div class="meta">${escHtml(new Date(c.updatedAt).toLocaleString('ja-JP'))} ・ ${escHtml(as ? as.name : '（削除したアシスタント）')} ・ ローカルLLM ${APP_VERSION}</div>` +
+    body.join('\n') + '</main></body></html>';
+  const d = new Date(c.updatedAt);
+  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  const hm = `${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+  downloadFile(`local-llm-chat_${ymd}-${hm}.html`, html, 'text/html');
+}
+
 async function exportConversationText(id) {
   hideConvMenu();
   let c;
@@ -4605,6 +4924,7 @@ async function togglePip() {
     for (const s of document.querySelectorAll('style, link[rel="stylesheet"]')) pw.document.head.append(s.cloneNode(true));
     pw.document.title = document.title;
     pw.document.documentElement.lang = 'ja';
+    if (document.documentElement.dataset.theme) pw.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
     pw.document.body.append($.app);
     $.app.classList.remove('side-open', 'panel-open');
     pw.addEventListener('resize', () => { applySidebar(); applyPanelVisibility(); });
@@ -4680,6 +5000,7 @@ function bindEvents() {
   $.cmRename.addEventListener('click', () => startRenameConversation(convMenuId));
   $.cmDelete.addEventListener('click', () => { hideConvMenu(); deleteConversation(convMenuId); });
   $.cmExport.addEventListener('click', () => exportConversationText(convMenuId));
+  $.cmExportHtml.addEventListener('click', () => exportConversationHtml(convMenuId));
   $.histExport.addEventListener('click', exportConversations);
   $.histImport.addEventListener('click', () => $.histImportFile.click());
   $.histImportFile.addEventListener('change', () => {
@@ -4712,7 +5033,7 @@ function bindEvents() {
   // Web検索：初めてオンにするときは、外部に送る内容を確認する
   $.webToggle.addEventListener('change', () => {
     if ($.webToggle.checked && !S.settings.webAgreed) {
-      const name = WebSearch.providers[S.settings.webProvider].label;
+      const name = WebSearch.current().label;
       const ok = appWin().confirm(`Web検索をオンにします。\n\n質問からAIが作った検索キーワードが、外部の検索先（${name}）に送られます。` +
         '質問の全文や会話履歴、ナレッジは送られませんが、キーワードに社外秘の固有名詞などが含まれることがあります。\n\nよろしいですか？（検索先はアプリ設定で変更できます）');
       if (!ok) { $.webToggle.checked = false; return; }
@@ -4727,6 +5048,16 @@ function bindEvents() {
     $.searxField.hidden = S.settings.webProvider !== 'searxng';
     persist(); renderWebToggle(); toast('保存しました');
   });
+  $.webProvQuick.addEventListener('change', () => {
+    S.settings.webProvider = $.webProvQuick.value;
+    persist(); renderWebToggle();
+    if (S.settings.webProvider === 'searxng' && !S.settings.searxUrl) toast('SearXNG のURLをアプリ設定 → Web検索 で指定してください', 5000);
+  });
+  $.fTheme.addEventListener('change', () => { S.settings.theme = $.fTheme.value; persist(); applyTheme(); });
+  $.pvClose.addEventListener('click', () => Preview.close());
+  $.pvSave.addEventListener('click', () => Preview.code && saveHtmlFile(Preview.code));
+  $.pvOpen.addEventListener('click', () => Preview.code && openHtmlInNewTab(Preview.code));
+  $.pvWide.addEventListener('click', () => $.app.classList.toggle('preview-wide'));
   $.fSearxUrl.addEventListener('change', () => { S.settings.searxUrl = $.fSearxUrl.value.trim(); persist(); toast('保存しました'); });
   $.fWebCount.addEventListener('change', () => { S.settings.webCount = Number($.fWebCount.value); persist(); toast('保存しました'); });
   // 回答の中のコードブロック（コピー・プレビュー）
@@ -4857,7 +5188,8 @@ async function init() {
     if (['enter', 'shift'].includes(saved.settings.sendKey)) S.settings.sendKey = saved.settings.sendKey;
     if (typeof saved.settings.webSearch === 'boolean') S.settings.webSearch = saved.settings.webSearch;
     if (typeof saved.settings.webAgreed === 'boolean') S.settings.webAgreed = saved.settings.webAgreed;
-    if (['wikipedia', 'searxng'].includes(saved.settings.webProvider)) S.settings.webProvider = saved.settings.webProvider;
+    if (['system', 'light', 'dark'].includes(saved.settings.theme)) S.settings.theme = saved.settings.theme;
+    if (['wikipedia', 'wikipedia_en', 'stackoverflow', 'searxng'].includes(saved.settings.webProvider)) S.settings.webProvider = saved.settings.webProvider;
     if (typeof saved.settings.searxUrl === 'string') S.settings.searxUrl = saved.settings.searxUrl;
     if ([2, 3, 5].includes(Number(saved.settings.webCount))) S.settings.webCount = Number(saved.settings.webCount);
   }
@@ -4869,6 +5201,7 @@ async function init() {
   applySidebar();
   applyPanelVisibility();
   applySendKey();
+  applyTheme();
   renderWebToggle();
   setBusy(false);
   $.input.focus();
