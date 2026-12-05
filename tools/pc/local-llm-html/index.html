@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.5</title>
+<title>ローカルLLM_R0.10.6</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -356,6 +356,21 @@
   .sumline details { border: 1px dashed var(--border); border-radius: 8px; padding: 4px 10px; }
   .sumline summary { cursor: pointer; user-select: none; }
   .sumline .sumText { white-space: pre-wrap; padding: 6px 2px 2px; color: var(--text); line-height: 1.6; }
+  .sumline .sumGain { color: var(--ok); font-weight: 600; }
+  /* 要約中の表示（回るアイコン＋流れるバー＋経過秒数） */
+  .sumBox { border: 1px solid var(--accent2); border-radius: 8px; padding: 8px 12px 7px; background: var(--panel); color: var(--text); font-size: 13px; }
+  .sumBox .sumRow { display: flex; align-items: center; gap: 8px; }
+  .sumBox .sumSub { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; }
+  .spinner { width: 14px; height: 14px; flex-shrink: 0; border: 2px solid var(--panel3); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+  .sumBar { height: 3px; margin-top: 7px; background: var(--panel3); border-radius: 2px; overflow: hidden; }
+  .sumBar::after { content: ""; display: block; width: 35%; height: 100%; background: var(--accent); border-radius: 2px; animation: sumSlide 1.3s ease-in-out infinite; }
+  @keyframes sumSlide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  /* 要約が終わった直後は、区切りを少しの間だけ光らせる */
+  .sumline.done details { border-style: solid; border-color: var(--ok); animation: sumFlash 2.4s ease-out; }
+  @keyframes sumFlash { from { background: color-mix(in srgb, var(--ok) 22%, transparent); } to { background: transparent; } }
+  /* 要約中はコンテキストのバーを点滅させる */
+  .meter.compressing #ctxFill { animation: ctxPulse .9s ease-in-out infinite alternate; background: var(--accent); }
+  @keyframes ctxPulse { from { opacity: 1; } to { opacity: .35; } }
 
   /* 入力欄：角丸の箱の中に、添付・思考モード・送信を並べる */
   #composer { padding: 6px 16px 10px; }
@@ -532,7 +547,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.5</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.6</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1158,7 +1173,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <table>
   <tr><th>設定</th><th>動き</th></tr>
   <tr><td>古いやり取りから省く（初期設定）</td><td>入りきらない分を、古いやり取りから送らないようにします。速いですが、省いた内容はAIが忘れます（回答の下に「古いやり取り N 往復を省いて送信」と表示）。話題が途切れないよう直近の2往復は必ず残し、それでも入らないときは長い回答の途中を省いて最初と最後を残します（「長い発言の途中を省いて送信」と表示）</td></tr>
-  <tr><td>それまでの会話を要約して圧縮する</td><td>入力欄の下のバーの使用量が「要約を始めるタイミング」（30％〜75％。おすすめは 50％）を超えたら、直近の1往復を残して、それより前の会話をAIに要約させ、以後は<b>要約＋そのあとの会話</b>を送ります。古い内容も要約として覚えておけます。早めに要約すると、要約のときにAIへ渡す量が少なくて済み、GPUメモリ不足でモデルが外れにくくなります。直近の1往復だけでコンテキストの大部分を使うとき（数千字の回答など）は、それも含めて要約します。ページの再読み込みや更新のあとに会話を開いても働きます</td></tr>
+  <tr><td>それまでの会話を要約して圧縮する</td><td>入力欄の下のバーの使用量が「要約を始めるタイミング」（30％〜75％。おすすめは 50％）を超えたら、直近の1往復を残して、それより前の会話をAIに要約させ、以後は<b>要約＋そのあとの会話</b>を送ります。古い内容も要約として覚えておけます。要約している間は、チャットに回るアイコンと流れるバー・経過秒数が出て、入力欄の下のバーが点滅します。終わると区切りとお知らせに「約 2,800 → 約 250 トークン（91% 削減）」のように圧縮できた量を表示します。早めに要約すると、要約のときにAIへ渡す量が少なくて済み、GPUメモリ不足でモデルが外れにくくなります。直近の1往復だけでコンテキストの大部分を使うとき（数千字の回答など）は、それも含めて要約します。ページの再読み込みや更新のあとに会話を開いても働きます</td></tr>
 </table>
 <ul>
   <li>要約したところには「ここまでの会話（N往復）を要約して圧縮しました」という区切りが出ます。クリックすると要約の中身を確認できます。要約は会話履歴にも保存され、あとで開いても続きから話せます。</li>
@@ -1333,6 +1348,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.6", "date": "2026-12-05", "changes": [
+    "要約して圧縮している間の表示を追加：チャットに回るアイコン・流れるバー・経過秒数、入力欄の下のバーの点滅、モデル選択バーに「要約中…」",
+    "要約が終わったら、圧縮できた量（例：約 2,800 → 約 250 トークン（91% 削減））を区切りとお知らせに表示。区切りは少しの間だけ緑色に光る（会話履歴にも保存）"
+  ] },
   { "version": "R0.10.5", "date": "2026-12-05", "changes": [
     "「要約を始めるタイミング」に 30%・40%・50% を追加（新しいアシスタントの初期値は 50%）。90% は 75% に変更",
     "要約を始める使用量を、入力欄の下のコンテキストのバーと同じ割合で判定するようにした（以前は回答用の空きを除いた量に対する割合だったため、バーの表示とずれていた）"
@@ -1434,7 +1453,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.5
+ *  ローカルLLM_R0.10.6
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1443,7 +1462,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.5', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.6', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -3396,7 +3415,8 @@ function updateStatusBar() {
   } else {
     $.ctxText.textContent = eng.isReady(a) ? '不明' : '-（モデル未準備）';
   }
-  $.ctxMeter.className = 'meter' + (pct >= 0.9 ? ' err' : pct >= 0.7 ? ' warn' : '');
+  if (S.compressing) $.ctxText.textContent = '会話を要約して圧縮しています…';
+  $.ctxMeter.className = 'meter' + (S.compressing ? ' compressing' : pct >= 0.9 ? ' err' : pct >= 0.7 ? ' warn' : '');
   $.ctxFill.style.width = Math.min(100, pct * 100) + '%';
   $.ctxMeter.title = pct >= 0.7 ? '残りが少なくなっています。「新しい会話」を始めると空きます。' : 'コンテキストウインドウ（会話の記憶）の使用量';
 
@@ -3412,7 +3432,7 @@ function refreshBadge() {
   const a = cur();
   const eng = curEngine();
   let st;
-  if (S.busy) st = { text: '生成中…', cls: 'busy' };
+  if (S.busy) st = { text: S.compressing ? '要約中…' : '生成中…', cls: 'busy' };
   else if (S.preparing) st = { text: '読み込み中…', cls: 'busy' };
   else if (!eng.supported().ok && !(eng.id === 'chrome' && 'LanguageModel' in self)) st = { text: '利用不可', cls: 'err' };
   else st = eng.status(a);
@@ -3728,10 +3748,28 @@ function contextUsage(a) {
 }
 
 // 要約の区切り（pending=true は要約中の表示）
+// 圧縮の結果の文（約 X → 約 Y トークン（Z% 削減））
+function sumGainText(sum) {
+  if (!sum || !sum.before || sum.after == null) return '';
+  const cut = Math.max(0, Math.round((1 - sum.after / sum.before) * 100));
+  return `約 ${sum.before.toLocaleString()} → 約 ${sum.after.toLocaleString()} トークン（${cut}% 削減）`;
+}
+
 function summaryNode(sum, pending) {
-  if (pending) return el('div', { class: 'sumline' }, el('details', null, el('summary', { text: 'これまでの会話を要約しています…（停止で中止）' })));
+  if (pending) {
+    // pending：{ turns, before }。経過秒数は compressConversation が書き換える
+    const sub = el('span', { class: 'sumSub', text: '0秒' });
+    const node = el('div', { class: 'sumline pending' }, el('div', { class: 'sumBox' },
+      el('div', { class: 'sumRow' }, el('span', { class: 'spinner' }),
+        el('span', { text: `これまでの会話（${pending.turns}往復・約 ${pending.before.toLocaleString()} トークン）を要約して圧縮しています…（停止で中止）` }), sub),
+      el('div', { class: 'sumBar' })));
+    node.sub = sub;
+    return node;
+  }
+  const gain = sumGainText(sum);
   return el('div', { class: 'sumline' }, el('details', null,
-    el('summary', { text: `ここまでの会話（${sum.turns}往復）を要約して圧縮しました（${sum.text.length.toLocaleString()} 文字）。クリックで要約を表示` }),
+    el('summary', null, `ここまでの会話（${sum.turns}往復）を要約して圧縮しました`,
+      gain ? '：' : `（${sum.text.length.toLocaleString()} 文字）`, gain ? el('span', { class: 'sumGain', text: gain }) : null, '。クリックで要約を表示'),
     el('div', { class: 'sumText', text: sum.text })));
 }
 // idx 番目のメッセージの前に置く（なければ最後）
@@ -3776,9 +3814,14 @@ async function compressConversation(a, eng) {
     region[li].content = c.slice(0, Math.floor(c.length / 2)) + '…（省略）';
     prompt = build();
   }
-  const line = summaryNode(null, true);
+  // 圧縮の前の量（入力欄の下のバーと同じ見積もり）
+  const before = convTokensEstimate(a);
+  const line = summaryNode(null, { turns: Math.ceil((upto - from) / 2), before });
   placeBefore(line, upto);
   scrollBottom(true);
+  const t0 = Date.now();
+  const tick = setInterval(() => { line.sub.textContent = Math.floor((Date.now() - t0) / 1000) + '秒'; }, 500);
+  S.compressing = true;
   setBusy(true);
   try {
     const req = [{ role: 'system', content: sys }, { role: 'user', content: prompt }];
@@ -3792,10 +3835,17 @@ async function compressConversation(a, eng) {
     }
     if (S.stopRequested) throw abortError();
     if (!text) throw new Error('要約が空でした');
+    const prevSum = S.conv.summary;
     S.conv.summary = { text, upto, turns: Math.floor(upto / 2), at: Date.now() };
+    const after = convTokensEstimate(a);
+    if (after >= before) { S.conv.summary = prevSum; throw new Error('要約しても短くなりませんでした'); }
+    Object.assign(S.conv.summary, { before, after });
     // 前の要約の区切りは消して、新しい位置に出す
     for (const n of $.chat.querySelectorAll('.sumline')) if (n !== line) n.remove();
-    line.replaceWith(summaryNode(S.conv.summary));
+    const done = summaryNode(S.conv.summary);
+    done.classList.add('done');
+    line.replaceWith(done);
+    toast(`会話を要約して圧縮しました：${sumGainText(S.conv.summary)}`, 5000);
     await eng.resetConversation(); // 内蔵AIは次の準備で「要約＋残りの会話」からセッションを作り直す
     if (S.settings.saveHistory) { try { await Convs.put(S.conv); } catch (e) { console.warn(e); } }
     return true;
@@ -3806,6 +3856,8 @@ async function compressConversation(a, eng) {
     toast('要約できなかったため、古いやり取りを省いて送ります（' + (e && e.message || e) + '）', 5000);
     return false;
   } finally {
+    clearInterval(tick);
+    S.compressing = false;
     setBusy(false);
   }
 }
@@ -3822,7 +3874,7 @@ async function compressNow() {
   setBusy(false);
   try {
     if (!(await prepareCurrent())) return;
-    if (await compressConversation(a, eng)) { toast('会話を要約して圧縮しました'); updateStatusBar(); }
+    if (await compressConversation(a, eng)) updateStatusBar(); // 結果はトーストと区切りに出る
   } catch (e) {
     if (isAbort(e)) toast('要約を中止しました');
     else addErrorBubble(e);
@@ -4541,6 +4593,7 @@ function normalizeConv(c) {
   };
   if (c.summary && typeof c.summary.text === 'string' && Number(c.summary.upto) > 0 && Number(c.summary.upto) <= messages.length) {
     conv.summary = { text: c.summary.text, upto: Number(c.summary.upto), turns: Number(c.summary.turns) || Math.floor(Number(c.summary.upto) / 2), at: Number(c.summary.at) || t };
+    if (Number(c.summary.before) > 0 && Number(c.summary.after) >= 0) Object.assign(conv.summary, { before: Number(c.summary.before), after: Number(c.summary.after) });
   }
   return conv;
 }
