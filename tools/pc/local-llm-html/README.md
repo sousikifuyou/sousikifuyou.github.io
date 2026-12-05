@@ -1,10 +1,11 @@
-# ローカルLLM_R0.10.14（PC 向け）
+# ローカルLLM_R0.10.15（PC 向け）
 
-ブラウザの中だけで動く LLM チャットツールです。`index.html` と、同梱のライブラリ（`vendor` フォルダ）で動きます（ライブラリは外部の CDN から読み込みません。Excel 用の SheetJS だけは、同梱するまでの間 cdn.sheetjs.com から読み込み）。
+ブラウザの中だけで動く LLM チャットツールです。`local-llm.html` 1 ファイルで完結します（使うライブラリもすべてファイル内に同梱。外部の CDN からは読み込みません）。
 詳しい使い方はツール内の左下「使い方」で表示されます（URL の末尾に `#guide` を付けて開くと最初から表示）。
 入力した文章は外部のサーバーに送信されません（モデルのダウンロードのみネットワークを使います）。例外として、入力欄の「Web検索」を自分でオンにしたときだけ、AIが作った検索キーワードが検索先（初期設定は Wikipedia 日本語版）に送られます。
 
-公開先：https://sousikifuyou.github.io/tools/pc/local-llm-html/
+公開先：https://sousikifuyou.github.io/tools/pc/local-llm-html/local-llm.html
+（フォルダの URL・`index.html` で開いた場合は `local-llm.html` に自動で移動します。`index.html` は移動用のページで、R0.10.14 以前の「更新を確認」もここを見て新しい版を知らせます）
 
 ## 使い方
 画面はデスクトップのLLMアプリ風に、左に会話履歴、中央にチャット、右にアシスタント設定パネルを並べています。
@@ -40,7 +41,7 @@
 - **Web検索できない**：会社のネットワークで検索先（ja.wikipedia.org・en.wikipedia.org・api.stackexchange.com）が遮断されている可能性があります（検索なしで回答します）
 - **HTMLやコードを書いてくれない**：小さいモデル（1.7B など）は苦手です。Qwen3-4B 以上や Qwen2.5-Coder 系を選び、「1つのHTMLファイルで」と具体的に頼む
 - **ダウンロード失敗**：会社のプロキシ等で huggingface.co（モデル）や raw.githubusercontent.com（モデルの実行ファイル）が遮断されている可能性があります（初回だけ。ダウンロード後はブラウザのキャッシュから読み込み）
-- **ファイルが変換できない**：Word・PDF の変換ライブラリは同梱しています。Excel（SheetJS）は vendor/sheetjs に置くまでは cdn.sheetjs.com から読み込みます。遮断されている場合は CSV／テキストで保存して登録してください
+- **ファイルが変換できない**：変換ライブラリはファイル内に同梱しています。ファイルを保存し直したときに途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。それでも読めない形式は CSV／テキストで保存して登録してください
 - **入力が長すぎる**：参考資料を減らすか「新しい会話」を始める
 
 ## 今後のフェーズ
@@ -52,20 +53,22 @@
 同じ `MLCEngine` で `unload()` → `reload()` すると、`unload()` で破棄した GPU デバイスの `device.lost` 通知が遅れて届き、新しく読み込んだモデルまで `unload()` されて生成が止まる（「…」のまま）ことがある。そのため R0.6.0 からは、解放・モデル変更のたびにエンジンを捨てて `new MLCEngine()` で作り直している。
 
 ## 更新するとき（開発メモ）
-- `index.html` の `<title>`・`<h1>` の版数と、`versionHistory`（JSON）の先頭に新しいバージョンを追記する
+- `local-llm.html` の `<title>`・`<h1>` の版数と、`versionHistory`（JSON）の先頭に新しいバージョンを追記する
 - 版数は `R(大).(中).(小)`
   - 末尾（例：R0.9.0 → R0.9.1）：不具合の修正、小さな機能追加や改善（設定項目の追加、表示の調整、ボタンやメニューの追加など）
   - 中央（例：R0.9.1 → R0.10.0）：大きな機能追加（画面の作り替え、ナレッジや会話履歴のような新しい仕組み、エンジンの追加など）
 - 更新確認は公開ページの `versionHistory` の先頭バージョンと比較する（旧形式 `R0.30` は 0.3.0 として扱う）
 
-## 同梱ライブラリ（vendor フォルダ）
-外部の CDN は使わず、次のライブラリをこのフォルダに同梱して読み込みます（各フォルダにライセンスを同梱）。
+## 同梱ライブラリ
+外部の CDN は使わず、次のライブラリを `local-llm.html` の最後に gzip＋base64 で埋め込み、使うときだけ取り出して読み込みます（`<script type="application/octet-stream" data-lib="…">`）。各ライブラリのライセンス全文もファイル内（`id="thirdPartyLicenses"`）に入れています。
 
-| フォルダ | ライブラリ | ライセンス |
+| data-lib | ライブラリ | ライセンス |
 |---|---|---|
-| `vendor/web-llm/` | @mlc-ai/web-llm 0.2.85（npm の lib/index.js を minify） | Apache-2.0 |
-| `vendor/pdfjs/` | pdfjs-dist 4.10.38（pdf.min.mjs・pdf.worker.min.mjs・cmaps・standard_fonts） | Apache-2.0 |
-| `vendor/mammoth/` | mammoth 1.8.0（mammoth.browser.min.js） | BSD-2-Clause |
-| `vendor/sheetjs/`（未同梱） | SheetJS 0.20.3（xlsx.mjs・cpexcel.full.mjs）。置くと配布元からの読み込みをやめて、こちらを使います | Apache-2.0 |
+| `webllm` | @mlc-ai/web-llm 0.2.85（npm の lib/index.js を minify） | Apache-2.0 |
+| `pdf`・`pdfworker`・`cmaps` | pdfjs-dist 4.10.38（pdf.min.mjs・pdf.worker.min.mjs・cmaps。standard_fonts は文字の取り出しに不要なので省略） | Apache-2.0 |
+| `mammoth` | mammoth 1.8.0（mammoth.browser.min.js） | BSD-2-Clause |
+| `xlsx`・`cpexcel` | SheetJS CE 0.20.3（xlsx.mjs・cpexcel.full.mjs） | Apache-2.0 |
+
+ライブラリを入れ替えるときは、埋め込み部分（`<!-- ===== 同梱ライブラリ` から `ここまで ===== -->`）を作り直す。
 
 モデル本体（huggingface.co）とモデルの実行ファイル（raw.githubusercontent.com）は大きいため同梱していません。初回にダウンロードしてブラウザのキャッシュに保存し、2回目以降はキャッシュから読み込みます。
