@@ -10,7 +10,7 @@
   // 同じフォルダの sw.js や genshin-data.json を見つけられない。正しい形の URL に置き換えて開き直す。
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
 </script>
-<title>原神素材_R0.64</title>
+<title>原神素材_R0.65</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="原神素材">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -160,6 +160,25 @@
   button.tag.wep{border:0;font-family:inherit;cursor:pointer}
   button.tag.wep:hover{filter:brightness(1.1)}
   /* キャラの必要素材シート（今日画面の上に重ねて表示） */
+  /* 確認ダイアログ（アプリの更新など） */
+  .dlg-back{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:rgba(5,8,16,.5);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s linear .2s}
+  .dlg-back.open{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
+  .dlg{width:100%;max-width:320px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.45);
+    transform:scale(.96);transition:transform .2s ease}
+  .dlg-back.open .dlg{transform:none}
+  .dlg h2{margin:0 0 6px;font-size:17px;font-weight:800}
+  .dlg p{margin:0 0 16px;color:var(--muted);font-size:13px;white-space:pre-line}
+  .dlg-actions{display:flex;gap:10px}
+  .dlg-actions button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-weight:700;cursor:pointer}
+  .dlg-actions .primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+  /* アプリのバージョン行 */
+  .ver{display:inline-flex;align-items:center;gap:10px;justify-content:flex-end}
+  .ver-btn{padding:5px 10px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);font-size:12px;font-weight:700;color:var(--accent);cursor:pointer;white-space:nowrap}
+  .ver-btn:disabled{color:var(--muted);cursor:default}
+  .row .ver-msg{font-weight:700;color:var(--text);transition:color .2s ease}
+  .row .ver-msg.ok{color:var(--ok)} .row .ver-msg.ng{color:var(--danger)}
+  .row>span:first-child{white-space:nowrap}
   .sheet-back{position:fixed;inset:0;z-index:200;display:flex;align-items:flex-end;justify-content:center;
     --dim:1;background:rgba(5,8,16,0);visibility:hidden;pointer-events:none;
     transition:background .3s ease,visibility 0s linear .3s}
@@ -279,7 +298,7 @@
   /* 情報：読みやすい幅に */
   html.pc #view-about{max-width:760px}
   /* 表示切替のセグメント（情報画面） */
-  .row:has(.seg){align-items:center;padding-top:8px;padding-bottom:8px}
+  .row:has(.seg),.row:has(.ver){align-items:center;padding-top:8px;padding-bottom:8px}
   .row .seg{margin-left:auto}
 </style>
 </head>
@@ -387,6 +406,14 @@
     </section>
   </main>
 
+  <div class="dlg-back" id="updateDlg" aria-hidden="true">
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="updateTitle">
+      <h2 id="updateTitle">新しいバージョンがあります</h2>
+      <p id="updateText"></p>
+      <div class="dlg-actions"><button id="updateLater">あとで</button><button id="updateNow" class="primary">更新する</button></div>
+    </div>
+  </div>
+
   <div class="sheet-back" id="charSheet" aria-hidden="true">
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
       <div class="grabber"></div>
@@ -441,7 +468,7 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R0.64";
+const APP_VERSION="R0.65";
 const K={ DATA:"genshin-data-v4", FETCHED_AT:"genshin-data-fetched-at-v4", FROM:"genshin-data-from-v4", LOCAL_OVERRIDES:"local-overrides-v2", THEME:"theme-pref-v1", FOLD:"fold-state-v1", ORDER:"region-order-v1", LAYOUT:"layout-pref-v1", ICONS:"icons-pref-v1", ICON_SAVE:"icon-save-pref-v1" };
 // 旧バージョンのキャッシュを掃除
 // local-overrides-v1 は旧版が同梱の characters.local.json を自動保存したもの（古い天賦本・旧キー名を含む）なので破棄する
@@ -1017,12 +1044,12 @@ async function showLastRun(){
 }
 function renderAbout(){
   syncIconSeg(); syncIconSaveSeg(); showIconCacheInfo();
-  setTimeout(showLastRun,0);
+  setTimeout(()=>{ showLastRun(); const b=$("#verCheck"); if(b) b.onclick=manualUpdateCheck; },0);
   const d=appData, s=d.source||{};
   const ov=getOverrides();
   const r=(k,v)=>`<div class="row"><span>${k}</span><span>${v}</span></div>`;
   $("#dataInfo").innerHTML=
-    r("アプリのバージョン",APP_VERSION)+
+    r("アプリのバージョン",`<span class="ver"><span class="ver-msg" id="verMsg">${APP_VERSION}</span><button type="button" class="ver-btn" id="verCheck">更新を確認</button></span>`)+
     r("曜日素材の切替",`<span id="resetInfo">毎日 5:00（あと ${untilReset()}）</span>`)+
     r("データの自動更新","1日1回（時刻は前後します）")+
     r("自動更新の最終実行",`<span id="lastRunInfo">確認中…</span>`)+
@@ -1078,21 +1105,57 @@ $("#btnExport").onclick=()=>{
    Safari はアプリを終了して開き直したとき、保存済みの古いページをサーバーに確認せず表示することがある。
    起動時に「ページが更新されていないか」をサーバーに確認し（変更が無ければ本文は送られないので通信はわずか）、
    新しいバージョンがあればページを取り直して再読み込みする。 */
-async function checkAppUpdate(){
-  if(!/^https?:$/.test(location.protocol)) return;
+// サーバー上の最新バージョンを調べる（未変更なら 304 で本文なし）。調べられなければ null
+async function fetchLatestVersion(){
+  if(!/^https?:$/.test(location.protocol)) return null;
   try{
-    const url=location.href.split("#")[0];
-    const res=await fetch(url,{cache:"no-cache"});          // サーバーに確認（未変更なら 304 で本文なし）
-    if(!res.ok) return;
+    const res=await fetch(location.href.split("#")[0],{cache:"no-cache"});
+    if(!res.ok) return null;
     const m=(await res.text()).match(/const APP_VERSION="([^"]+)"/);
-    if(!m||m[1]===APP_VERSION) return;
-    // 同じ版への再読み込みを繰り返さない（キャッシュが更新されない環境での無限ループ防止）
-    if(sessionStorage.getItem("app-update-tried")===m[1]) return;
-    sessionStorage.setItem("app-update-tried",m[1]);
-    toast(`新しいバージョン（${m[1]}）に更新します…`);
-    await fetch(url,{cache:"reload"}).catch(()=>{});       // ブラウザの保存済みページを最新に置き換える
-    setTimeout(()=>location.reload(),700);
-  }catch{}
+    return m?m[1]:null;
+  }catch{ return null; }
+}
+// ブラウザの保存済みページを最新に置き換えて再読み込み
+async function applyAppUpdate(ver){
+  toast(`新しいバージョン（${ver}）に更新します…`);
+  await fetch(location.href.split("#")[0],{cache:"reload"}).catch(()=>{});
+  setTimeout(()=>location.reload(),700);
+}
+// 起動時などの自動確認：新しい版があれば確認なしで更新
+async function checkAppUpdate(){
+  const ver=await fetchLatestVersion();
+  if(!ver||ver===APP_VERSION) return;
+  // 同じ版への再読み込みを繰り返さない（キャッシュが更新されない環境での無限ループ防止）
+  if(sessionStorage.getItem("app-update-tried")===ver) return;
+  sessionStorage.setItem("app-update-tried",ver);
+  applyAppUpdate(ver);
+}
+// 情報画面の「更新を確認」ボタン
+let verMsgTimer=null;
+function flashVerMsg(text,cls){
+  const el=$("#verMsg"); if(!el) return;
+  clearTimeout(verMsgTimer);
+  el.textContent=text; el.className=`ver-msg ${cls||""}`;
+  verMsgTimer=setTimeout(()=>{ const e=$("#verMsg"); if(e){ e.textContent=APP_VERSION; e.className="ver-msg"; } },3000);
+}
+async function manualUpdateCheck(){
+  const btn=$("#verCheck"); if(!btn) return;
+  btn.disabled=true; btn.textContent="確認中…";
+  const ver=await fetchLatestVersion();
+  btn.disabled=false; btn.textContent="更新を確認";
+  if(!ver){ flashVerMsg("✕ 確認失敗","ng"); return; }
+  if(ver===APP_VERSION){ flashVerMsg("✓ 最新です","ok"); return; }
+  // 新しい版がある → 確認ダイアログ
+  const dlg=$("#updateDlg");
+  $("#updateText").textContent=`今のバージョン：${APP_VERSION}\n新しいバージョン：${ver}\n\n更新しますか？（ページを読み込み直します）`;
+  dlg.classList.add("open"); dlg.setAttribute("aria-hidden","false");
+  const onKey=(e)=>{ if(e.key==="Escape") close(); };
+  const close=()=>{ dlg.classList.remove("open"); dlg.setAttribute("aria-hidden","true"); document.removeEventListener("keydown",onKey); };
+  document.addEventListener("keydown",onKey);
+  $("#updateLater").onclick=close;
+  dlg.onclick=(e)=>{ if(e.target===dlg) close(); };
+  $("#updateNow").onclick=()=>{ close(); applyAppUpdate(ver); };
+  setTimeout(()=>$("#updateNow").focus(),0);
 }
 // アプリに戻ってきたとき（タブの復元・バックグラウンドからの復帰）も確認する
 window.addEventListener("pageshow",(e)=>{ if(e.persisted) checkAppUpdate(); });
