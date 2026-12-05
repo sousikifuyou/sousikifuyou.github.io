@@ -257,8 +257,13 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.3.7';
+const APP_VERSION='0.4.0';
 const CHANGELOG=[
+  {v:'0.4.0',d:'2026-12-05',items:[
+    '実践編を追加：実践1「AIのコストと速度」、実践2「AIを業務に導入する」、実践3「ローカルLLM」',
+    '料金の計算、応答の速さの比較、モデルの使い分け、業務の向き・不向き、効果の見積もり、必要なメモリの計算、量子化などの模擬体験を追加',
+    '用語集に、トークン料金・レイテンシ・PoC・量子化など12語を追加'
+  ]},
   {v:'0.3.7',d:'2026-12-05',items:[
     '確認クイズの選択肢を、開くたびにランダムな順番で表示するように変更（正解が1つ目に偏っていたため）'
   ]},
@@ -367,9 +372,9 @@ function route(){
 function renderSide(p){
   const side=$('#side'); if(!side) return;
   const cur=p[0]==='ch'?p[1]:'#'+(p[0]||'');
-  const it=c=>`<button class="sl ${S.done[c.id]?'done':''} ${cur===c.id?'on':''}" data-go="#/ch/${c.id}/0"><span class="sn">${c.part==='adv'?'応'+c.no:c.part==='ext'?'発'+c.no:c.no}</span><span class="st">${esc(c.short)}</span></button>`;
+  const it=c=>`<button class="sl ${S.done[c.id]?'done':''} ${cur===c.id?'on':''}" data-go="#/ch/${c.id}/0"><span class="sn">${numLabel(c)}</span><span class="st">${esc(c.short)}</span></button>`;
   const ln=(h,t)=>`<button class="sl ${cur==='#'+h?'on':''}" data-go="#/${h}"><span class="st">${t}</span></button>`;
-  side.innerHTML=`${ln('','ホーム')}<p class="sh">基礎編</p>${BASIC.map(it).join('')}<p class="sh">応用編</p>${ADV.map(it).join('')}<p class="sh">発展編</p>${EXT.map(it).join('')}<p class="sh">その他</p>${ln('glossary','用語集')}${ln('log','更新履歴')}${ln('settings','設定')}`;
+  side.innerHTML=`${ln('','ホーム')}<p class="sh">基礎編</p>${BASIC.map(it).join('')}<p class="sh">応用編</p>${ADV.map(it).join('')}<p class="sh">発展編</p>${EXT.map(it).join('')}<p class="sh">実践編</p>${PRAC.map(it).join('')}<p class="sh">その他</p>${ln('glossary','用語集')}${ln('log','更新履歴')}${ln('settings','設定')}`;
   $$('[data-go]',side).forEach(b=>b.onclick=()=>go(b.dataset.go));
 }
 /* PC: 左右の矢印キーでページ移動 */
@@ -1543,6 +1548,169 @@ D.overfit=el=>{
   onLeave(()=>cancelAnimationFrame(anim));redraws.push(draw);draw();
 };
 
+/* --- 実践1: 料金の計算 --- */
+const PRICE=[ // 100万トークンあたりの説明用の目安（円）
+  {lab:'小型',in:50,out:250},{lab:'中型',in:450,out:2250},{lab:'大型',in:2250,out:11250}];
+const yen=v=>v<1?v.toFixed(2)+' 円':v<100?v.toFixed(1)+' 円':Math.round(v).toLocaleString()+' 円';
+D.cost=el=>{
+  let m=1;
+  el.innerHTML=`${segUI(PRICE.map(p=>p.lab+'モデル'))}
+    <div class="rl" style="margin-top:10px"><span>入力トークン（1回あたり）</span><b id="iv"></b></div><input type="range" id="ir" min="100" max="20000" step="100" value="2000">
+    <div class="rl"><span>出力トークン（1回あたり）</span><b id="ov"></b></div><input type="range" id="or" min="50" max="4000" step="50" value="500">
+    <div class="rl"><span>1日の利用回数</span><b id="nv"></b></div><input type="range" id="nr" min="10" max="5000" step="10" value="200">
+    <div id="rs" style="margin-top:6px"></div>
+    <p class="small muted" style="margin:6px 0 0">料金は説明用の目安です。実際の料金はサービスや時期によって変わります。</p>`;
+  const render=()=>{
+    const P=PRICE[m],ti=+$('#ir',el).value,to=+$('#or',el).value,n=+$('#nr',el).value;
+    $('#iv',el).textContent=ti.toLocaleString();$('#ov',el).textContent=to.toLocaleString();$('#nv',el).textContent=n.toLocaleString()+' 回';
+    const ci=ti/1e6*P.in,co=to/1e6*P.out,c1=ci+co;
+    $('#rs',el).innerHTML=`<div class="stat">1回あたり：<b>${yen(c1)}</b>　1か月（30日）：<b>${yen(c1*n*30)}</b></div>
+      <p class="small" style="margin:0 0 4px;color:var(--sub)">1回あたりの料金の内訳</p>
+      ${bars([['入力（指示・資料・会話履歴）',ci/c1],['出力（AIが書く文章）',co/c1]],{max:1})}
+      <p class="small muted" style="margin:0">単価：入力 ${P.in.toLocaleString()} 円／出力 ${P.out.toLocaleString()} 円（100万トークンあたり）</p>`;
+  };
+  segBind(el,'sg',i=>{m=i;if($('#ir',el))render()});
+  $$('input[type=range]',el).forEach(r=>r.oninput=render);$$('#sg button',el)[1].click();
+};
+
+/* --- 実践1: 応答の速さ --- */
+D.speed=el=>{
+  const M=[{lab:'小型モデル',ttft:.3,tps:120},{lab:'大型モデル',ttft:1.2,tps:40}];
+  const ANS='ベクトル検索は、文章を意味を表す数値の並び（ベクトル）に変換し、質問のベクトルと近いものを探す方法です。言葉が一致しなくても、意味が近い文書を見つけられるのが特徴です。社内文書の検索やRAGで使われています。';
+  const chars=Array.from(ANS);let m=0,stream=0,anim=null,gen=0;
+  el.innerHTML=`${segUI(M.map(x=>x.lab),'sm')}<div style="margin-top:8px">${segUI(['ストリーミング表示','まとめて表示'],'ss')}</div>
+    <div class="sent" style="font-size:15px;margin:10px 0 8px">ベクトル検索って何？</div>
+    <div class="panel" style="min-height:120px"><div class="small muted" id="wt"></div><div id="ot" style="font-size:15px;line-height:1.7"></div></div>
+    <div class="stat" id="st"></div><button class="btn pri" id="go" style="width:100%">質問する</button>`;
+  const run=()=>{
+    cancelAnimationFrame(anim);const my=++gen,X=M[m],t0=performance.now(),total=X.ttft+chars.length/X.tps;
+    $('#ot',el).textContent='';$('#st',el).innerHTML='';
+    const f=now=>{if(my!==gen)return;const t=(now-t0)/1000;
+      const n=t<X.ttft?0:Math.min(chars.length,Math.floor((t-X.ttft)*X.tps));
+      const show=stream===0?n:(t>=total?chars.length:0);
+      $('#ot',el).textContent=chars.slice(0,show).join('');
+      $('#wt',el).textContent=show?'':`待っています… ${t.toFixed(1)} 秒`;
+      $('#st',el).innerHTML=`最初の文字まで：<b>${(stream===0?X.ttft:total).toFixed(1)} 秒</b>　すべて表示まで：<b>${total.toFixed(1)} 秒</b>`;
+      if(t<total)anim=requestAnimationFrame(f);else $('#wt',el).textContent='';};
+    anim=requestAnimationFrame(f);
+  };
+  segBind(el,'sm',i=>{m=i;gen++;if($('#ot',el)){$('#ot',el).textContent='';$('#st',el).innerHTML=''}});
+  segBind(el,'ss',i=>{stream=i;gen++;if($('#ot',el)){$('#ot',el).textContent='';$('#st',el).innerHTML=''}});
+  $('#go',el).onclick=run;onLeave(()=>{gen++;cancelAnimationFrame(anim)});
+};
+
+/* --- 実践1: モデルの使い分け --- */
+D.route=el=>{
+  const T=[['問い合わせの分類',0],['誤字・脱字のチェック',0],['定型メールの下書き',0],['会議メモの要約',0],['長い契約書のリスク整理',1],['売上データの分析と考察',1]];
+  el.innerHTML=`${segUI(['すべて大型','すべて小型','使い分け'])}<div id="ls" style="margin-top:10px"></div><div id="rs"></div>`;
+  segBind(el,'sg',mode=>{
+    const use=T.map(([,h])=>mode===0?1:mode===1?0:h);
+    const cost=use.reduce((a,u)=>a+(u?45:1),0),max=6*45,bad=T.filter(([,h],i)=>h&&!use[i]).length;
+    $('#ls',el).innerHTML=T.map(([t,h],i)=>`<div class="rl anim-in" style="font-size:14px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="color:var(--ink)">${t}</span><span><span class="tag ${use[i]?'ok':''}">${use[i]?'大型':'小型'}</span> ${h&&!use[i]?'<b style="color:var(--warn)">品質△</b>':'<b style="color:var(--ok)">品質〇</b>'}</span></div>`).join('');
+    $('#rs',el).innerHTML=`<p class="small" style="margin:10px 0 4px;color:var(--sub)">費用（すべて大型を100%とした目安）</p>${bars([['費用',cost/max]],{max:1})}
+      <p class="small" style="margin:4px 0 0">${mode===0?'品質は十分ですが、簡単な作業にも高いモデルを使っていて割高です。':mode===1?`とても安くなりますが、難しい作業 ${bad} 件で品質が足りません。`:'難しい作業だけ大型を使うことで、品質を保ったまま費用を大きく減らせます。'}</p>`;
+  });
+};
+
+/* --- 実践2: どの業務から始めるか --- */
+D.usecase=el=>{
+  const K=['よくある作業か（回数が多い）','人が結果を確認しやすいか','間違えた時の影響が小さいか','AIに渡してよいデータか'];
+  const U=[
+    {t:'社内FAQへの回答案の作成',v:[2,2,2,2],r:'最初の候補に向いています',d:'回数が多く、担当者が確認してから回答できます。RAG（応用5）と組み合わせると効果的です。'},
+    {t:'会議の議事録の要約',v:[2,2,2,1],r:'向いています（データの扱いに注意）',d:'効果は大きい一方、会議に機密情報が含まれることがあります。社内で利用が認められたサービスを使いましょう。'},
+    {t:'年に1回の事業計画の作成',v:[0,1,1,1],r:'効果が小さめ',d:'回数が少ないため、導入の手間に対して効果が小さくなります。たたき台づくりの補助として使う程度が向いています。'},
+    {t:'請求金額の自動確定',v:[2,0,0,1],r:'最初の候補には不向き',d:'間違いの影響が大きく、確認もしにくい作業です。AIは確認の補助（おかしな点の指摘）にとどめるのが安全です。'},
+    {t:'採用の合否の判定',v:[1,0,0,0],r:'不向き（人の判断を残す）',d:'人の人生に関わる判断で、偏りの問題や個人情報の扱いにも注意が必要です。AIに判断を任せるべきではありません。'},
+  ];
+  const mk=['×','△','〇'],col=['--bad','--warn','--ok'];
+  el.innerHTML=`<p class="small muted" style="margin:0 0 6px">業務を選ぶと、4つの観点で評価します。</p><div id="ls">${U.map((u,i)=>`<button class="opt" data-i="${i}">${u.t}</button>`).join('')}</div><div id="rs"></div>`;
+  $$('#ls .opt',el).forEach(b=>b.onclick=()=>{const u=U[+b.dataset.i];
+    $$('#ls .opt',el).forEach(x=>{x.style.borderColor=x===b?'var(--accent)':'';x.style.fontWeight=x===b?'600':''});
+    $('#rs',el).innerHTML=`<table class="t anim-in" style="margin-top:6px">${K.map((k,j)=>`<tr><td>${k}</td><td style="text-align:center;font-weight:700;color:var(${col[u.v[j]]})">${mk[u.v[j]]}</td></tr>`).join('')}</table>
+      <div class="${u.v.filter(x=>x===0).length?'nt':'pt'} anim-in"><b>${u.r}</b>${u.d}</div>`;});
+};
+
+/* --- 実践2: 導入の進め方 --- */
+D.rollout=el=>stepper(el,[
+  ['課題と目標を決める',()=>`<p class="small" style="margin:0 0 6px">「何を、どれだけ良くしたいか」を数字で決めます。</p>${pre('課題：社内FAQの問い合わせ対応に時間がかかる\n目標：1件あたりの回答作成時間を 20分 → 10分 に')}`],
+  ['小さく試す（PoC）',()=>`<p class="small" style="margin:0 0 6px">対象を絞って、短い期間で試します。</p><table class="t"><tr><td>対象</td><td>情報システム部の5人</td></tr><tr><td>期間</td><td>2週間</td></tr><tr><td>範囲</td><td>よくある問い合わせ上位30種類</td></tr></table>`],
+  ['効果を測る',()=>`<p class="small" style="margin:0 0 6px">導入前と比べて、目標に届いたかを確かめます。</p>${bars([['作業時間（導入前を100%）',.55],['回答の正確さ（評価セット）',.88],['利用者の満足度',.8]],{max:1})}`],
+  ['改善する',()=>`<p class="small" style="margin:0 0 6px">うまくいかなかった例を集めて、原因ごとに直します。</p><ul class="dot small" style="margin:0"><li>資料が古い → 検索対象の文書を更新</li><li>答えが長すぎる → プロンプトで形式を指定</li><li>使い方が分からない → 簡単な手順書を作る</li></ul>`],
+  ['対象を広げる',()=>`<p class="small" style="margin:0 0 6px">効果が確認できたら、利用ルールと研修を用意して、対象の部署を広げます。</p><div class="toks">${['情報システム部','総務部','人事部','全社'].map((x,i)=>`<span class="tok anim-in" style="animation-delay:${i*120}ms">${x}</span>`).join('')}</div>`],
+  ['運用しながら見直す',()=>`<p class="small" style="margin:0">導入して終わりではありません。品質・費用・利用状況を定期的に確認し、モデルの更新や業務の変化に合わせて見直します。</p>`],
+]);
+
+/* --- 実践2: 効果の見積もり --- */
+D.roi=el=>{
+  el.innerHTML=`<div class="rl"><span>対象の作業の件数（1か月）</span><b id="nv"></b></div><input type="range" id="nr" min="10" max="1000" step="10" value="200">
+    <div class="rl"><span>1件あたりの作業時間</span><b id="tv"></b></div><input type="range" id="tr" min="5" max="60" step="1" value="20">
+    <div class="rl"><span>AIで短くなる割合</span><b id="rv"></b></div><input type="range" id="rr" min="0" max="90" step="5" value="50">
+    <div class="rl"><span>AIの出力を人が確認する時間（1件）</span><b id="cv"></b></div><input type="range" id="cr" min="0" max="20" step="1" value="3">
+    <div id="rs" style="margin-top:6px"></div>`;
+  const render=()=>{
+    const n=+$('#nr',el).value,t=+$('#tr',el).value,r=+$('#rr',el).value/100,c=+$('#cr',el).value;
+    $('#nv',el).textContent=n+' 件';$('#tv',el).textContent=t+' 分';$('#rv',el).textContent=Math.round(r*100)+'%';$('#cv',el).textContent=c+' 分';
+    const before=n*t,after=n*(t*(1-r)+c),save=(before-after)/60;
+    $('#rs',el).innerHTML=`${bars([['導入前',1],['導入後（作業＋確認）',after/before]],{max:Math.max(1,after/before)})}
+      <div class="stat">1か月の作業時間：<b>${Math.round(before/60)} 時間</b> → <b>${Math.round(after/60)} 時間</b></div>
+      ${save>0?`<div class="pt"><b>削減の目安</b>1か月あたり約 <b>${save.toFixed(save<10?1:0)} 時間</b>の削減</div>`:`<div class="nt"><b>注意</b>確認の時間が、短くなった時間を上回っています。対象の作業を見直しましょう。</div>`}`;
+  };
+  $$('input[type=range]',el).forEach(r=>r.oninput=render);render();
+};
+
+/* --- 実践3: クラウドかローカルか --- */
+D.cloudlocal=el=>{
+  const Q=['機密性の高いデータを扱う','ネットにつながらない場所でも使いたい','最高水準の性能が必要','端末の準備や管理に手間をかけられる'];
+  const v=Q.map(()=>0);
+  el.innerHTML=Q.map((q,i)=>`<p class="small" style="margin:${i?10:0}px 0 4px">${q}</p>${segUI(['いいえ','はい'],'c'+i)}`).join('')+`<div id="rs" style="margin-top:10px"></div>`;
+  const render=()=>{if(!$('#rs',el))return;
+    const local=v[0]+v[1]+v[3]-v[2]*1.5,need=v[0]||v[1];
+    const [r,d]=need&&!v[3]?['まずはクラウドで、データの扱いを確認','ローカルLLMには端末の準備と管理が必要です。まずは、入力したデータが学習に使われない、社内で認められたクラウドのサービスがないか確認しましょう。']
+      :local>=2?['ローカルLLMが向いています','データを外に出さずに使え、オフラインでも動きます。性能はクラウドの大型モデルに及ばないことが多いので、用途を絞って使いましょう。']
+      :need&&v[2]?['用途で使い分け（併用）','機密データの処理はローカルで、高い性能が必要な作業は機密情報を除いてクラウドで、という分け方が考えられます。']
+      :['クラウドのAIが向いています','準備がいらず、最新で高性能なモデルをすぐに使えます。入力したデータの扱い（学習に使われるか、保存期間）は確認しておきましょう。'];
+    $('#rs',el).innerHTML=`<div class="pt anim-in"><b>おすすめ</b><span style="font-size:17px;font-weight:700">${r}</span><br><span class="small">${d}</span></div>`;
+  };
+  Q.forEach((_,i)=>segBind(el,'c'+i,x=>{v[i]=x;render()}));render();
+};
+
+/* --- 実践3: 必要なメモリ --- */
+D.vram=el=>{
+  const PS=[1,3,8,14,32,70],BITS=[16,8,4],DEV=[['スマートフォン',8],['ノートPC',16],['GPU搭載PC（VRAM）',24],['高性能ワークステーション',64]];
+  let b=0;
+  el.innerHTML=`<div class="rl"><span>パラメータ数</span><b id="pv"></b></div><input type="range" id="pr" min="0" max="${PS.length-1}" step="1" value="2">
+    ${segUI(BITS.map(x=>x+'ビット'))}<div id="rs" style="margin-top:10px"></div>`;
+  const render=()=>{if(!$('#rs',el))return;
+    const p=PS[+$('#pr',el).value],gb=p*BITS[b]/8*1.2;
+    $('#pv',el).textContent=p+'B（'+(p>=1?p*10:p)+'億）';
+    $('#rs',el).innerHTML=`<div class="stat">必要なメモリの目安：<b style="font-size:20px">${gb<10?gb.toFixed(1):Math.round(gb)} GB</b></div>
+      <p class="small muted" style="margin:0 0 6px">パラメータ数 × 1個あたりの大きさ（${BITS[b]}ビット＝${BITS[b]/8}バイト）× 約1.2（作業用の領域）</p>
+      ${DEV.map(([d,m])=>{const ok=gb<=m*.8;return `<div class="rl" style="font-size:14px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="color:var(--ink)">${d}（${m}GB）</span><b style="color:var(${ok?'--ok':'--bad'})">${ok?'動かせる':'収まらない'}</b></div>`}).join('')}
+      <p class="small muted" style="margin:6px 0 0">端末のメモリはOSやほかのアプリも使うため、全体の8割までを目安にしています。</p>`;
+  };
+  segBind(el,'sg',i=>{b=i;render()});$('#pr',el).oninput=render;render();
+};
+
+/* --- 実践3: 量子化 --- */
+D.quant=el=>{
+  const BITS=[16,8,4,2],N=48,W=Array.from({length:N},(_,i)=>Math.sin(i*.37)*.55+Math.sin(i*1.13+1)*.3+Math.sin(i*2.9)*.12);
+  let b=2;
+  el.innerHTML=`${segUI(BITS.map(x=>x+'ビット'))}<div id="cw" style="margin-top:10px"></div><div id="rs"></div>`;
+  const cn=canvasIn($('#cw',el),170);
+  const q=v=>{const L=2**BITS[b]-1,mn=-1,mx=1;return mn+Math.round((v-mn)/(mx-mn)*L)/L*(mx-mn)};
+  const draw=()=>{cn.fit();const {ctx,w,h}=cn,px=i=>8+i/(N-1)*(w-16),py=v=>h/2-v*(h/2-12);ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle=cv('--line');ctx.beginPath();ctx.moveTo(8,h/2);ctx.lineTo(w-8,h/2);ctx.stroke();
+    if(BITS[b]<=4){ctx.strokeStyle=cv('--line');ctx.setLineDash([2,4]);const L=2**BITS[b];for(let k=0;k<L;k++){const y=py(-1+k/(L-1)*2);ctx.beginPath();ctx.moveTo(8,y);ctx.lineTo(w-8,y);ctx.stroke()}ctx.setLineDash([])}
+    W.forEach((v,i)=>{const x=px(i);ctx.fillStyle=cv('--sub');ctx.globalAlpha=.45;ctx.beginPath();ctx.arc(x,py(v),3,0,7);ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=cv('--accent-text');ctx.fillRect(x-3,py(q(v))-1.5,6,3)});
+    const err=W.reduce((a,v)=>a+Math.abs(v-q(v)),0)/N;
+    $('#rs',el).innerHTML=`<div class="row small" style="gap:14px;margin:6px 0"><span style="color:var(--sub)">● 元の値</span><span style="color:var(--accent-text)">▬ 量子化した値</span></div>
+      <div class="stat">表せる値の段階：<b>${BITS[b]===16?'約6.5万':(2**BITS[b])}</b>　平均のずれ：<b>${err.toFixed(3)}</b>　大きさ：<b>16ビットの ${Math.round(BITS[b]/16*100)}%</b></div>
+      <p class="small" style="margin:0">${['ほぼ元のまま。ただし大きさも元のままです。','ずれはごくわずか。大きさは半分になります。','少しずれますが、大きさは4分の1。品質と大きさのバランスが良く、ローカルLLMでよく使われます。','段階が4つしかなく、ずれが大きくなります。品質の低下が目立ちます。'][b]}</p>`;
+  };
+  segBind(el,'sg',i=>{b=i;if(cn)draw()});redraws.push(draw);draw();
+};
+
 /* =========================================================
    章の内容
    ========================================================= */
@@ -2005,21 +2173,122 @@ const CHAPTERS=[
    after:`<p>評価用データでの誤差が上がり始めたところで学習を止めることを<b>早期終了</b>と呼びます。</p>
    <p class="small muted">モデル全体ではなく一部の小さな追加部分だけを学習する <b>LoRA</b> などの手法を使うと、少ない計算資源・費用でファインチューニングできます。</p>
    <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>まずプロンプトの工夫やRAGで足りないかを確かめる</li><li>学習データは件数より品質。形式・誤り・個人情報・偏りを点検する</li><li>評価用データで誤差を見て、過学習の前に止める</li></ul></div>
-   <div class="pt"><b>発展編おつかれさまでした</b>今後のアップデートでも、内容を追加していきます。</div>`},
+   <div class="pt"><b>発展編おつかれさまでした</b>次の実践編では、AIのコストと速度、業務への導入の進め方、ローカルLLMを学びます。</div>`},
  ],
  quiz:[
   {q:'社内の最新の規程に基づいて答えさせたいとき、最初に検討すべき方法は？',o:['RAG','ファインチューニング','Temperature を上げる'],a:0,e:'知識を足す目的なら、更新しやすく出典も示せるRAGが向いています。'},
   {q:'ファインチューニングの学習データについて正しいものは？',o:['件数よりも、形式がそろい誤りのない品質が重要','とにかく件数が多ければ誤りがあってもよい','個人情報が含まれていても問題ない'],a:0,e:'モデルはデータの癖をそのまま身につけます。誤り・重複・個人情報は取り除きます。'},
   {q:'過学習とはどのような状態ですか？',o:['学習データを丸暗記し、新しい入力への対応が悪くなった状態','学習が足りず、形式が安定しない状態','学習データが多すぎて学習できない状態'],a:0,e:'学習データでの誤差は下がるのに、評価用データでの誤差が上がり始めます。その手前で止めるのが早期終了です。'},
  ]},
+{id:'cost',part:'prac',no:1,title:'AIのコストと速度',short:'コストと速度',sub:'トークン料金・応答速度と、用途に合ったモデルの選び方',
+ pages:[
+  {h:'料金はトークンで決まる',body:`
+   <p>多くのAIサービスは、使った<b>トークンの数</b>で料金が決まります（従量課金）。これを<b class="em">トークン料金</b>と呼びます。料金は、AIに渡す<b>入力トークン</b>と、AIが書く<b>出力トークン</b>で別々に決まっていて、<b>出力の方が数倍高い</b>のが一般的です。</p>
+   <p>入力には、質問文だけでなく、指示（システムプロンプト）・RAGで添えた資料・それまでの会話履歴もすべて含まれます。</p>`,
+   demo:'cost',demoTitle:'模擬体験：料金を計算する',
+   after:`<table class="t"><tr><th>料金が増える原因</th><th>例</th></tr>
+   <tr><td>入力が長い</td><td>資料を何十件も添える、長い会話を続ける</td></tr>
+   <tr><td>出力が長い</td><td>「詳しく」と頼む、不要な前置きが多い</td></tr>
+   <tr><td>回数が多い</td><td>全社員が毎日使う、自動処理で大量に呼び出す</td></tr>
+   <tr><td>大きなモデル</td><td>簡単な作業にも最高性能のモデルを使う</td></tr></table>`},
+  {h:'速さを決めるもの',body:`
+   <p>質問してから応答が返るまでの待ち時間を<b class="em">レイテンシ</b>と呼びます。LLMは1トークンずつ文章を作る（第3章）ので、待ち時間は「<b>最初の文字が出るまでの時間</b>」と「<b>1秒あたりに書けるトークン数</b>」で決まります。</p>
+   <p>書き上がった部分から順に表示する<b class="em">ストリーミング</b>を使うと、すべて書き終わるまでの時間は同じでも、待たされる感じが大きく減ります。</p>`,
+   demo:'speed',demoTitle:'模擬体験：モデルの大きさと表示方法で比べる',
+   after:`<table class="t"><tr><th>遅くなる原因</th><th>対策</th></tr>
+   <tr><td>モデルが大きい</td><td>用途に足りる小さめのモデルを使う</td></tr>
+   <tr><td>出力が長い</td><td>出力の長さや形式を指定する</td></tr>
+   <tr><td>入力が長い</td><td>添える資料を絞る（検索の件数 k を見直す）</td></tr>
+   <tr><td>考える過程が長い</td><td>じっくり考えるモードは、必要な作業だけに使う</td></tr></table>`},
+  {h:'用途に合わせて選ぶ',body:`
+   <p>大きなモデルほど賢い一方、料金も高く、応答も遅くなります。そこで、簡単な作業は小型モデル、難しい作業だけ大型モデルに任せる<b class="em">モデルの使い分け</b>（ルーティング）がよく使われます。</p>`,
+   demo:'route',demoTitle:'模擬体験：作業ごとにモデルを選ぶ',
+   after:`<h3 class="sec" style="margin:0 0 6px">費用と待ち時間を減らす工夫</h3>
+   <ul class="dot"><li><b>モデルの使い分け</b>：作業の難しさに合わせてモデルを選ぶ</li>
+   <li><b>出力を短くする</b>：形式や文字数を指定し、不要な前置きを省かせる</li>
+   <li><b>入力を絞る</b>：RAGで添える資料の件数や、会話履歴の長さを見直す</li>
+   <li><b class="em">プロンプトキャッシュ</b>：毎回同じ長い指示や資料を再利用し、料金と待ち時間を減らす</li>
+   <li><b>まとめて処理</b>：急がない大量の作業は、割安なまとめて処理（バッチ処理）を使う</li></ul>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>料金は入力・出力のトークン数で決まり、出力の方が高い</li><li>待ち時間は最初の文字までの時間と書く速さで決まり、ストリーミングで体感を短くできる</li><li>作業の難しさに合わせてモデルを使い分ける</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'AIの利用料金について正しいものは？',o:['入力と出力のトークン数で決まり、出力の方が高いことが多い','質問の回数だけで決まり、長さは関係ない','出力は無料で、入力だけに料金がかかる'],a:0,e:'入力・出力それぞれのトークン数に単価をかけて計算します。出力の単価は入力の数倍が一般的です。'},
+  {q:'ストリーミング表示の効果として正しいものは？',o:['書き上がった部分から表示するので、待たされる感じが減る','すべて書き終わるまでの時間が半分になる','料金が安くなる'],a:0,e:'すべて書き終わる時間は変わりませんが、最初の文字がすぐ表示されるため、体感の待ち時間が短くなります。'},
+  {q:'費用を抑えながら品質を保つ方法として適切なものは？',o:['簡単な作業は小型モデル、難しい作業は大型モデルに任せる','すべての作業に最も大きなモデルを使う','すべての作業に最も小さなモデルを使う'],a:0,e:'作業の難しさに合わせてモデルを使い分けると、品質を保ったまま費用を大きく減らせます。'},
+ ]},
+{id:'adopt',part:'prac',no:2,title:'AIを業務に導入する',short:'業務への導入',sub:'小さく試し、評価し、広げていく進め方',
+ pages:[
+  {h:'どの業務から始めるか',body:`
+   <p>AIの導入は、「何にでも使える」から始めるとうまくいきません。まずは<b>効果が出やすく、失敗しても困らない業務</b>を1つ選ぶのが近道です。</p>
+   <p>選ぶときは、<b>回数の多さ</b>・<b>人が確認しやすいか</b>・<b>間違えた時の影響</b>・<b>扱うデータ</b>の4つを見ます。</p>`,
+   demo:'usecase',demoTitle:'やってみよう：業務の向き・不向き',
+   after:`<p class="small muted">「文章のたたき台を作る」「長い文書を要約する」「資料から探す」のように、<b>人が最後に確認する作業</b>は特に向いています。</p>`},
+  {h:'小さく試して、測って、広げる',body:`
+   <p>本格的に導入する前に、対象や期間を絞って効果と課題を確かめる試行を<b class="em">PoC</b>（概念実証）と呼びます。数字で目標を決め、試して、測って、改善してから広げます。</p>`,
+   demo:'rollout',demoTitle:'アニメーション：導入の進め方',
+   after:`<table class="t"><tr><th>測る指標の例</th><th>内容</th></tr>
+   <tr><td>時間</td><td>1件あたりの作業時間、回答までの時間</td></tr>
+   <tr><td>品質</td><td>評価セット（発展2）での正答率、修正が必要だった割合</td></tr>
+   <tr><td>利用状況</td><td>利用者数、利用回数、継続して使われているか</td></tr>
+   <tr><td>費用</td><td>AIの利用料金、運用にかかる手間</td></tr></table>`},
+  {h:'効果を見積もり、ルールを決める',body:`
+   <p>導入の効果は、短くなった時間だけでなく、<b>AIの出力を人が確認する時間</b>も含めて考えます。かけた費用や手間に対する効果の割合を<b class="em">費用対効果</b>（ROI）と呼びます。</p>`,
+   demo:'roi',demoTitle:'模擬体験：削減できる時間を見積もる',
+   after:`<p>AIの出力を人が確認・修正する工程を業務の流れに組み込むことを<b class="em">ヒューマン・イン・ザ・ループ</b>と呼びます。最終的な責任は人が持つ、という考え方です。</p>
+   <h3 class="sec" style="margin:0 0 6px">利用ルールで決めておくこと</h3>
+   <ul class="dot"><li><b>入力してよい情報</b>：個人情報・機密情報を入れてよいサービスか</li>
+   <li><b>出力の確認</b>：誰が、何を確認してから使うか</li>
+   <li><b>使ってはいけない用途</b>：人の評価や重要な判断を任せない など</li>
+   <li><b>困った時の窓口</b>：誤った出力や問題を見つけた時の連絡先</li></ul>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>回数が多く、確認しやすく、失敗の影響が小さい業務から始める</li><li>数字で目標を決め、小さく試し（PoC）、測ってから広げる</li><li>確認の時間も含めて効果を見積もり、人が確認する流れと利用ルールを決める</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'AIの導入を最初に試す業務として、最も向いているものは？',o:['回数が多く、人が確認しやすく、間違えた時の影響が小さい業務','間違えると大きな損害が出る、重要な判断の業務','年に1回しか行わない業務'],a:0,e:'効果が出やすく、失敗しても困らない業務から始めると、安全に経験を積めます。'},
+  {q:'PoC（概念実証）の説明として正しいものは？',o:['本格導入の前に、対象や期間を絞って効果と課題を確かめる試行','全社に一斉に導入すること','AIの利用を禁止するルール'],a:0,e:'小さく試し、数字で効果を測ってから、改善して広げていきます。'},
+  {q:'導入効果を見積もるときに、忘れてはいけないものは？',o:['AIの出力を人が確認する時間','モデルのパラメータ数','画面の色'],a:0,e:'確認の時間が、短くなった時間を上回ると効果が出ません。確認の時間も含めて見積もります。'},
+ ]},
+{id:'local',part:'prac',no:3,title:'ローカルLLM',short:'ローカルLLM',sub:'自分のパソコンで動かすAIの仕組みと注意点',
+ pages:[
+  {h:'自分の端末で動かすAI',body:`
+   <p>ふだん使うAIの多くは、提供会社のサーバー（クラウド）で動いています。これに対して、自分のパソコンや社内のサーバーで動かすLLMを<b class="em">ローカルLLM</b>と呼びます。</p>
+   <p>学習済みのパラメータ（重み）が公開され、ダウンロードして使えるモデルを<b class="em">オープンウェイトモデル</b>と呼び、ローカルLLMにはこれを使います。</p>`,
+   demo:'cloudlocal',demoTitle:'やってみよう：クラウドとローカルのどちらが向いているか',
+   after:`<table class="t"><tr><th></th><th>クラウド</th><th>ローカル</th></tr>
+   <tr><td>性能</td><td>最新・最高水準のモデルを使える</td><td>端末で動く大きさのモデルに限られる</td></tr>
+   <tr><td>データ</td><td>提供会社に送られる（扱いは規約で確認）</td><td>端末の外に出ない</td></tr>
+   <tr><td>ネット</td><td>必要</td><td>なくても動く</td></tr>
+   <tr><td>費用</td><td>使った分だけ料金がかかる</td><td>端末の購入・電気代。何回使っても料金は増えない</td></tr>
+   <tr><td>手間</td><td>ほぼ不要</td><td>端末の準備・モデルの更新・管理が必要</td></tr></table>`},
+  {h:'必要なメモリを計算する',body:`
+   <p>ローカルLLMを動かすには、モデルのパラメータを<b>すべてメモリに読み込む</b>必要があります。必要なメモリは、おおよそ「<b>パラメータ数 × 1個あたりの大きさ</b>」で決まります。</p>
+   <p>GPUで速く動かすには、GPUに付いているメモリ（<b class="em">VRAM</b>）にモデルが収まる必要があります。</p>`,
+   demo:'vram',demoTitle:'模擬体験：モデルの大きさと必要なメモリ',
+   after:`<p>パラメータ数が多いほど賢くなる傾向がありますが、必要なメモリも増えます。端末に合う大きさを選び、メモリが足りない場合は、次のページの方法でモデルを小さくします。</p>`},
+  {h:'量子化：数値を粗くして小さくする',body:`
+   <p>パラメータは本来、細かい数値（16ビットなど）で記録されています。これを少ないビット数で表し、モデルを小さく軽くすることを<b class="em">量子化</b>と呼びます。表せる値の段階が減るぶん、元の値から少しずれます。</p>`,
+   demo:'quant',demoTitle:'模擬体験：ビット数を減らすと？',
+   after:`<h3 class="sec" style="margin:0 0 6px">ローカルLLMを使うときの注意</h3>
+   <ul class="dot"><li><b>ライセンスを確認する</b>：商用利用の可否や条件はモデルごとに違う</li>
+   <li><b>性能を評価する</b>：クラウドの大型モデルと同じ品質は期待せず、評価セット（発展2）で確かめる</li>
+   <li><b>安全対策も自分で行う</b>：不適切な出力の対策や、モデルの更新を自分たちで管理する</li></ul>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>ローカルLLMは、データを外に出さず、オフラインでも動かせる</li><li>必要なメモリは「パラメータ数 × 1個あたりの大きさ」で見積もる</li><li>量子化でモデルを小さくできるが、ビット数を減らしすぎると品質が落ちる</li></ul></div>
+   <div class="pt"><b>実践編おつかれさまでした</b>今後のアップデートでも、内容を追加していきます。</div>`},
+ ],
+ quiz:[
+  {q:'ローカルLLMの特徴として正しいものは？',o:['データを端末の外に出さずに使え、オフラインでも動く','クラウドの最新モデルより必ず高性能','端末の準備や管理はまったく必要ない'],a:0,e:'データを外に出さずに使えるのが大きな利点です。一方で、性能は端末に収まる大きさのモデルに限られ、準備や管理も必要です。'},
+  {q:'80億（8B）パラメータのモデルを16ビット（2バイト）で動かすとき、モデル本体に必要なメモリはおよそ？',o:['16GB','8GB','2GB'],a:0,e:'80億 × 2バイト ＝ 約16GB です。実際には作業用の領域も必要なので、さらに少し多くなります。'},
+  {q:'量子化について正しいものは？',o:['少ないビット数で表してモデルを小さくするが、減らしすぎると品質が落ちる','モデルの性能を必ず上げる方法','モデルのパラメータ数を増やす方法'],a:0,e:'4ビット程度までなら品質をあまり落とさずに小さくできることが多いですが、2ビットなど極端に減らすと品質の低下が目立ちます。'},
+ ]},
 ];
 const CH_BY_ID={};CHAPTERS.forEach(c=>CH_BY_ID[c.id]=c);
-const chLabel=c=>c.part==='adv'?`応用${c.no}`:c.part==='ext'?`発展${c.no}`:`第${c.no}章`;
-const BASIC=CHAPTERS.filter(c=>!c.part),ADV=CHAPTERS.filter(c=>c.part==='adv'),EXT=CHAPTERS.filter(c=>c.part==='ext');
+const PARTS={adv:['応用','応'],ext:['発展','発'],prac:['実践','実']};
+const chLabel=c=>PARTS[c.part]?PARTS[c.part][0]+c.no:`第${c.no}章`;
+const numLabel=c=>PARTS[c.part]?PARTS[c.part][1]+c.no:c.no;
+const BASIC=CHAPTERS.filter(c=>!c.part),ADV=CHAPTERS.filter(c=>c.part==='adv'),EXT=CHAPTERS.filter(c=>c.part==='ext'),PRAC=CHAPTERS.filter(c=>c.part==='prac');
 const SOON=[
-  ['AIのコストと速度','トークン料金・応答速度と、用途に合ったモデルの選び方'],
-  ['AIを業務に導入する','小さく試し、評価し、広げていく進め方'],
-  ['ローカルLLM','自分のパソコンで動かすAIの仕組みと注意点'],
+  ['AIと権利・ルール','著作権・個人情報・社内ルールの基本'],
+  ['APIでAIを使う','プログラムからAIを呼び出す仕組みと基本'],
+  ['AIの情報を追いかける','新しいモデルや機能の情報との付き合い方'],
 ];
 const GLOSSARY=[
   ['AI（人工知能）','人間が頭を使って行う作業をコンピュータで行う技術の総称。','intro'],
@@ -2076,6 +2345,18 @@ const GLOSSARY=[
   ['過学習','学習データを丸暗記し、新しい入力に弱くなった状態。','finetune'],
   ['早期終了','評価用データでの誤差が上がり始めたところで学習を止めること。','finetune'],
   ['LoRA','モデルの一部の小さな追加部分だけを学習する、効率的なファインチューニング手法。','finetune'],
+  ['トークン料金','使ったトークン数で決まるAIの利用料金。入力と出力で単価が違い、出力の方が高いことが多い。','cost'],
+  ['レイテンシ','質問してから応答が返るまでの待ち時間。','cost'],
+  ['ストリーミング','回答を書き上がった部分から順に表示する方式。待たされる感じが減る。','cost'],
+  ['モデルの使い分け（ルーティング）','簡単な作業は小型モデル、難しい作業は大型モデルに振り分けること。','cost'],
+  ['プロンプトキャッシュ','毎回同じ長い指示や資料を再利用し、料金と待ち時間を減らす仕組み。','cost'],
+  ['PoC（概念実証）','本格導入の前に、対象や期間を絞って効果と課題を確かめる試行。','adopt'],
+  ['費用対効果（ROI）','かけた費用や手間に対して、どれだけ効果があったかの割合。','adopt'],
+  ['ヒューマン・イン・ザ・ループ','AIの出力を人が確認・修正する工程を、業務の流れに組み込むこと。','adopt'],
+  ['ローカルLLM','クラウドではなく、自分のパソコンや社内のサーバーで動かすLLM。','local'],
+  ['オープンウェイトモデル','学習済みのパラメータ（重み）が公開され、ダウンロードして使えるモデル。','local'],
+  ['VRAM','GPUに付いているメモリ。GPUで速く動かすには、モデルがここに収まる必要がある。','local'],
+  ['量子化','パラメータを少ないビット数で表し、モデルを小さく軽くすること。','local'],
 ];
 
 /* =========================================================
@@ -2083,8 +2364,8 @@ const GLOSSARY=[
    ========================================================= */
 function viewHome(){
   setTop('生成AI 学習ノート',null);
-  const n=BASIC.filter(c=>S.done[c.id]).length,na=ADV.filter(c=>S.done[c.id]).length,ne=EXT.filter(c=>S.done[c.id]).length;
-  const li=c=>`<button class="li ${S.done[c.id]?'done':''}" data-go="#/ch/${c.id}/0"><span class="num">${c.part==='adv'?'応'+c.no:c.part==='ext'?'発'+c.no:c.no}</span><span class="tt"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span></span>${S.done[c.id]?`<span class="tag ok">完了 ${S.quiz[c.id]!=null?S.quiz[c.id]+'/'+c.quiz.length:''}</span>`:''}<span class="chev">${ICON.chev}</span></button>`;
+  const n=BASIC.filter(c=>S.done[c.id]).length,na=ADV.filter(c=>S.done[c.id]).length,ne=EXT.filter(c=>S.done[c.id]).length,np=PRAC.filter(c=>S.done[c.id]).length;
+  const li=c=>`<button class="li ${S.done[c.id]?'done':''}" data-go="#/ch/${c.id}/0"><span class="num">${numLabel(c)}</span><span class="tt"><b>${esc(c.title)}</b><span>${esc(c.sub)}</span></span>${S.done[c.id]?`<span class="tag ok">完了 ${S.quiz[c.id]!=null?S.quiz[c.id]+'/'+c.quiz.length:''}</span>`:''}<span class="chev">${ICON.chev}</span></button>`;
   const last=S.last&&CH_BY_ID[S.last.id];
   main.innerHTML=`
    <div class="hgrid"><section class="card">
@@ -2093,7 +2374,8 @@ function viewHome(){
      <p class="muted">アニメーションと模擬体験で、基礎から一歩ずつ学べます。すべて端末の中で動くので、オフラインでも使えます。</p>
      <div class="pager" style="margin:0 0 6px"><div class="prog"><i style="width:${n/BASIC.length*100}%"></i></div><span>基礎編 ${n} / ${BASIC.length} 章</span></div>
      <div class="pager" style="margin:0 0 6px"><div class="prog"><i style="width:${na/ADV.length*100}%"></i></div><span>応用編 ${na} / ${ADV.length} 章</span></div>
-     <div class="pager" style="margin:0"><div class="prog"><i style="width:${ne/EXT.length*100}%"></i></div><span>発展編 ${ne} / ${EXT.length} 章</span></div>
+     <div class="pager" style="margin:0 0 6px"><div class="prog"><i style="width:${ne/EXT.length*100}%"></i></div><span>発展編 ${ne} / ${EXT.length} 章</span></div>
+     <div class="pager" style="margin:0"><div class="prog"><i style="width:${np/PRAC.length*100}%"></i></div><span>実践編 ${np} / ${PRAC.length} 章</span></div>
 
      ${last?`<button class="btn pri" id="resume" style="width:100%;margin-top:12px">続きから：${chLabel(last)} ${esc(last.short)}</button>`:`<button class="btn pri" id="start" style="width:100%;margin-top:12px">第0章から始める</button>`}
    </section>
@@ -2104,7 +2386,9 @@ function viewHome(){
    <div><h3 class="sec">応用編</h3>
    <div class="list">${ADV.map(li).join('')}</div>
    <h3 class="sec">発展編</h3>
-   <div class="list">${EXT.map(li).join('')}</div></div>
+   <div class="list">${EXT.map(li).join('')}</div>
+   <h3 class="sec">実践編</h3>
+   <div class="list">${PRAC.map(li).join('')}</div></div>
    <div><h3 class="sec">今後のアップデートで追加予定</h3>
    <div class="list">${SOON.map(s=>`<div class="li soon"><span class="tt"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></span><span class="tag">準備中</span></div>`).join('')}</div></div>
    <div><h3 class="sec">その他</h3>
@@ -2300,6 +2584,18 @@ const TERM_REL={
  '過学習':'かがくしゅう|丸暗記,覚えすぎ,オーバーフィット,やりすぎ',
  '早期終了':'そうきしゅうりょう|止める,アーリーストッピング',
  'LoRA':'ろら|軽量,安く,効率,一部だけ',
+ 'トークン料金':'とーくんりょうきん|料金,値段,価格,コスト,費用,高い,安い,従量課金,入力トークン,出力トークン',
+ 'レイテンシ':'れいてんし|遅い,待ち時間,速さ,速度,応答時間,反応',
+ 'ストリーミング':'すとりーみんぐ|少しずつ表示,順に表示,待ち時間,体感',
+ 'モデルの使い分け（ルーティング）':'もでるのつかいわけるーてぃんぐ|振り分け,小型モデル,大型モデル,節約,コスト削減,安く',
+ 'プロンプトキャッシュ':'ぷろんぷときゃっしゅ|再利用,キャッシュ,節約,コスト削減,安く,速く',
+ 'PoC（概念実証）':'ぴーおーしーがいねんじっしょう|試験導入,お試し,トライアル,小さく試す,検証,導入',
+ '費用対効果（ROI）':'ひようたいこうかあーるおーあい|効果,削減,元が取れる,効率化,投資,導入',
+ 'ヒューマン・イン・ザ・ループ':'ひゅーまんいんざるーぷ|人の確認,チェック,承認,責任,ダブルチェック',
+ 'ローカルLLM':'ろーかるえるえるえむ|オフライン,自分のパソコン,手元,社外に出さない,機密',
+ 'オープンウェイトモデル':'おーぷんうぇいともでる|ダウンロード,公開モデル,オープンソース,無料',
+ 'VRAM':'ぶいらむ|GPU,メモリ,容量,グラフィックボード',
+ '量子化':'りょうしか|軽量化,小さくする,圧縮,ビット数,4bit',
 };
 /* 表記ゆれをそろえる：全角半角・大文字小文字・カタカナ→ひらがな、空白や記号を除く */
 const normC=c=>c.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,k=>String.fromCharCode(k.charCodeAt(0)-0x60)).replace(/[\s・\-_／/（）()「」、。]/g,'');
