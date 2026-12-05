@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.7</title>
+<title>ローカルLLM_R0.10.8</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -418,6 +418,18 @@
 
   /* 状態バー（コンテキスト・メモリ） */
   #statusBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: min(860px, 100%); margin: 4px auto 0; padding: 0 4px; font-size: 11px; color: var(--muted); }
+  #ctxBtn { display: flex; align-items: center; gap: 8px; cursor: pointer; border-radius: 6px; padding: 2px 6px; margin-left: -6px; }
+  #ctxBtn:hover, #ctxBtn.open { background: var(--panel2); color: var(--text); }
+  #ctxBtn:focus-visible { outline: 1px solid var(--accent2); }
+  #ctxPop { position: fixed; z-index: 25; width: min(320px, calc(100vw - 16px)); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px var(--shadow); padding: 10px 12px; font-size: 12px; color: var(--text); }
+  #ctxPop[hidden] { display: none; }
+  #ctxPop .cpTitle { font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  #ctxPop .cpRow { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); margin: 3px 0; }
+  #ctxPop .cpRow b { color: var(--text); font-weight: 600; text-align: right; }
+  #ctxPop .cpNote { color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  #ctxPop .cpBtns { display: flex; gap: 6px; margin-top: 10px; }
+  #ctxPop .cpBtns button { font-size: 12px; }
+  #ctxPop .cpBtns button.primary { flex: 1; }
   .meter { width: 100px; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
   .meter > div { height: 100%; width: 0; background: var(--ok); }
   .meter.warn > div { background: var(--warn); }
@@ -547,7 +559,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.7</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.8</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -604,9 +616,12 @@
         </div>
       </div>
       <div id="statusBar">
-        <span>コンテキスト</span>
-        <div class="meter" id="ctxMeter"><div id="ctxFill"></div></div>
-        <span id="ctxText">-</span>
+        <div id="ctxBtn" role="button" tabindex="0" title="クリックで、コンテキストの詳しい状態と「今の会話を要約して圧縮」を表示します">
+          <span>コンテキスト</span>
+          <div class="meter" id="ctxMeter"><div id="ctxFill"></div></div>
+          <span id="ctxText">-</span>
+        </div>
+        <div id="ctxPop" hidden></div>
         <span class="spacer"></span>
         <span id="memText"></span>
       </div>
@@ -1169,7 +1184,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 </table>
 <p>ブラウザ内蔵AIでは、最大出力トークン数と繰り返しの抑制は設定できません。会話履歴は「すべて」か「送らない」のみです。</p>
 <h4 id="g-compress">コンテキストに余裕がなくなったとき（要約して圧縮）</h4>
-<p>右のパネルの <span class="ui">今の会話を要約して圧縮</span> は、モデルが読み込まれていなくても押せます（今のアシスタントのモデルを読み込んでから要約します。自動読み込みの途中なら終わるのを待ちます）。</p>
+<p>入力欄の下の <span class="ui">コンテキスト</span>（バーと数字の部分）をクリックすると、使用量・コンテキスト長・この会話の要約回数・前回の圧縮量と、<span class="ui">今の会話を要約して圧縮</span> ボタン・<span class="ui">設定</span> ボタンが出ます（Esc か、ほかの場所をクリックで閉じます）。右のパネルにも同じボタンがあります。<span class="ui">今の会話を要約して圧縮</span> は、モデルが読み込まれていなくても押せます（今のアシスタントのモデルを読み込んでから要約します。自動読み込みの途中なら終わるのを待ちます）。</p>
 <p>会話が長くなると、AIが一度に覚えておける量（コンテキスト）があふれます。そのときの動きを、右の設定パネルの「コンテキストに余裕がなくなったとき」で選べます（アシスタントごと）。</p>
 <table>
   <tr><th>設定</th><th>動き</th></tr>
@@ -1177,7 +1192,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>それまでの会話を要約して圧縮する</td><td>入力欄の下のバーの使用量が「要約を始めるタイミング」（30％〜75％。おすすめは 50％）を超えたら、直近の1往復を残して、それより前の会話をAIに要約させ、以後は<b>要約＋そのあとの会話</b>を送ります。古い内容も要約として覚えておけます。要約している間は、チャットに回るアイコンと流れるバー・経過秒数が出て、入力欄の下のバーが点滅します。終わると区切りとお知らせに「約 2,800 → 約 250 トークン（91% 削減）」のように圧縮できた量を表示します。早めに要約すると、要約のときにAIへ渡す量が少なくて済み、GPUメモリ不足でモデルが外れにくくなります。直近の1往復だけでコンテキストの大部分を使うとき（数千字の回答など）は、それも含めて要約します。ページの再読み込みや更新のあとに会話を開いても働きます</td></tr>
 </table>
 <ul>
-  <li>要約したところには「ここまでの会話（N往復）を要約して圧縮しました」という区切りが出ます。クリックすると要約の中身を確認できます。要約は会話履歴にも保存され、あとで開いても続きから話せます。</li>
+  <li>要約したところには「ここまでの会話（N往復）を要約して圧縮しました」という区切りが出ます。クリックすると要約の中身を確認できます。2回目以降の要約も、前の要約の区切りを消さずに「【2回目の要約・時刻】」のように会話の中へ履歴として残ります（AIに送るのは最新の要約だけです）。要約は会話履歴にも保存され（エクスポートにも含まれます）、あとで開いても続きから話せます。</li>
   <li>会話がさらに長くなると、前の要約と新しいやり取りをまとめて、もう一度要約します。</li>
   <li>要約には数秒〜数十秒かかります。要約中に <span class="ui">停止</span> を押すと中止し、入力した文章は入力欄に戻ります。要約に失敗したときは、古いやり取りを省いて送ります。</li>
   <li><span class="ui">今の会話を要約して圧縮</span> を押すと、すぐに要約できます（要約していないやり取りが2往復以上あるとき）。</li>
@@ -1233,7 +1248,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h3 id="g-status">11. コンテキスト・メモリ・キャッシュ</h3>
 <h4>状態バー（入力欄の上）</h4>
 <ul>
-  <li><b>コンテキスト</b>：AIが一度に覚えておける量（コンテキストウインドウ）のうち、今の会話でどれだけ使っているか（最大値は<a href="#" data-goto="g-options">9章</a>のコンテキスト長で変更できます）。バーが<span class="w">黄色（70%以上）</span>や<span class="ng">赤（90%以上）</span>になったら、<span class="ui">新しい会話</span>を始めるか、要約して圧縮してください。「約」が付いているときは、会話の文字数からの見積もりです（ページの再読み込み後や、会話を開いた直後など。回答を1回生成すると実際の値になります）。</li>
+  <li><b>コンテキスト</b>：AIが一度に覚えておける量（コンテキストウインドウ）のうち、今の会話でどれだけ使っているか（最大値は<a href="#" data-goto="g-options">9章</a>のコンテキスト長で変更できます）。バーが<span class="w">黄色（70%以上）</span>や<span class="ng">赤（90%以上）</span>になったら、<span class="ui">新しい会話</span>を始めるか、要約して圧縮してください。<span class="ui">コンテキスト</span> の部分をクリックすると、詳しい状態と <span class="ui">今の会話を要約して圧縮</span> ボタンが出ます。「約」が付いているときは、会話の文字数からの見積もりです（ページの再読み込み後や、会話を開いた直後など。回答を1回生成すると実際の値になります）。</li>
   <li><b>GPU目安</b>：今のモデルが使うGPUメモリの目安</li>
   <li><b>JSメモリ</b>：このページが使っているメモリ</li>
   <li><b>保存領域</b>：ダウンロード済みモデルなど、このサイトがパソコンに保存している容量</li>
@@ -1350,6 +1365,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.8", "date": "2026-12-05", "changes": [
+    "入力欄の下の「コンテキスト」をクリックすると、使用量・コンテキスト長・要約の回数・前回の圧縮量と「今の会話を要約して圧縮」「設定」ボタンを出すようにした",
+    "要約して圧縮した内容を、会話の中に履歴として残すようにした（2回目以降も前の要約の区切りを消さず「【2回目の要約・時刻】」のように表示。エクスポートにもすべての要約を含める）"
+  ] },
   { "version": "R0.10.7", "date": "2026-12-05", "changes": [
     "「今の会話を要約して圧縮」を、モデルが読み込まれていないときやモデルの読み込み中にも押せるようにした。今のアシスタントのモデル（最後に使ったモデル）を読み込んでから要約し、チャットに「モデルを読み込んでから要約します…」と表示",
     "GPUがリセットされたとき（DXGI_ERROR_DEVICE_REMOVED など）は、少し待って2回まで自動で読み込み直すようにした",
@@ -1460,7 +1479,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.7
+ *  ローカルLLM_R0.10.8
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1469,7 +1488,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.7', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.8', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -3150,7 +3169,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
-    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
+    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'ctxBtn', 'ctxPop', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
     'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile',
@@ -3598,18 +3617,6 @@ function finishThink(ui, think) {
   if (think) ui.thinkSum.textContent = `思考の過程（${think.length.toLocaleString()} 文字）`;
 }
 
-// 要約して圧縮した位置に出す区切り
-function addSummaryLine(sum, pending) {
-  const box = pending
-    ? el('div', { class: 'sumline' }, el('details', null, el('summary', { text: 'これまでの会話を要約しています…' })))
-    : el('div', { class: 'sumline' }, el('details', null,
-        el('summary', { text: `ここまでの会話（${sum.turns}往復）を要約して圧縮しました（${sum.text.length.toLocaleString()} 文字）。クリックで要約を表示` }),
-        el('div', { class: 'sumText', text: sum.text })));
-  $.chat.append(box);
-  scrollBottom(true);
-  return box;
-}
-
 function addErrorBubble(err) {
   const msg = (err && (err.message || err.name)) || String(err);
   const hint = errorHint(err);
@@ -3800,7 +3807,14 @@ function sumGainText(sum) {
   return `約 ${sum.before.toLocaleString()} → 約 ${sum.after.toLocaleString()} トークン（${cut}% 削減）`;
 }
 
-function summaryNode(sum, pending) {
+// 会話の中の要約の記録（古い会話は最新の1件だけ）
+function convSummaries(c) {
+  if (!c) return [];
+  if (Array.isArray(c.summaries) && c.summaries.length) return c.summaries;
+  return c.summary ? [c.summary] : [];
+}
+
+function summaryNode(sum, pending, no) {
   if (pending) {
     // pending：{ turns, before }。経過秒数は compressConversation が書き換える
     const sub = el('span', { class: 'sumSub', text: '0秒' });
@@ -3812,8 +3826,10 @@ function summaryNode(sum, pending) {
     return node;
   }
   const gain = sumGainText(sum);
+  const when = sum.at ? new Date(sum.at) : null;
+  const tm = when ? `${when.getHours()}:${String(when.getMinutes()).padStart(2, '0')}` : '';
   return el('div', { class: 'sumline' }, el('details', null,
-    el('summary', null, `ここまでの会話（${sum.turns}往復）を要約して圧縮しました`,
+    el('summary', null, `${no > 1 ? `【${no}回目の要約${tm ? '・' + tm : ''}】` : tm ? `【要約・${tm}】` : ''}ここまでの会話（${sum.turns}往復）を要約して圧縮しました`,
       gain ? '：' : `（${sum.text.length.toLocaleString()} 文字）`, gain ? el('span', { class: 'sumGain', text: gain }) : null, '。クリックで要約を表示'),
     el('div', { class: 'sumText', text: sum.text })));
 }
@@ -3885,9 +3901,10 @@ async function compressConversation(a, eng) {
     const after = convTokensEstimate(a);
     if (after >= before) { S.conv.summary = prevSum; throw new Error('要約しても短くなりませんでした'); }
     Object.assign(S.conv.summary, { before, after });
-    // 前の要約の区切りは消して、新しい位置に出す
-    for (const n of $.chat.querySelectorAll('.sumline')) if (n !== line) n.remove();
-    const done = summaryNode(S.conv.summary);
+    // 要約した記録は会話の中に残す（AIに送るのは最新の要約だけ）
+    const past = Array.isArray(S.conv.summaries) ? S.conv.summaries : (prevSum ? [prevSum] : []);
+    S.conv.summaries = past.concat(S.conv.summary);
+    const done = summaryNode(S.conv.summary, null, S.conv.summaries.length);
     done.classList.add('done');
     line.replaceWith(done);
     toast(`会話を要約して圧縮しました：${sumGainText(S.conv.summary)}`, 5000);
@@ -3908,6 +3925,62 @@ async function compressConversation(a, eng) {
 }
 
 // 「今の会話を要約して圧縮」ボタン
+/* ---------- 入力欄の下のコンテキスト：クリックで詳しい状態と「今の会話を要約して圧縮」を出す ---------- */
+function renderCtxPop() {
+  const a = cur();
+  const u = contextUsage(a);
+  const total = contextTotal(a);
+  const sums = convSummaries(S.conv);
+  const last = sums[sums.length - 1];
+  const row = (k, v) => el('div', { class: 'cpRow' }, el('span', { text: k }), el('b', { text: v }));
+  const mode = a.overflow === 'summarize'
+    ? `要約して圧縮（${Math.round(a.compressAt * 100)}% を超えたら自動）`
+    : '古いやり取りから省く';
+  const lock = S.busy || S.sending;
+  const btn = el('button', { class: 'primary', onclick: () => { hideCtxPop(); compressNow(); } }, '今の会話を要約して圧縮');
+  btn.disabled = lock || !S.conv || S.history.length < 2;
+  $.ctxPop.replaceChildren(...[
+    el('div', { class: 'cpTitle', text: 'コンテキスト（会話の記憶）' }),
+    row('使用量', u ? `${u.approx ? '約 ' : ''}${u.used.toLocaleString()} トークン（${Math.round(u.used / u.total * 100)}%）` : '-'),
+    row('コンテキスト長', total ? total.toLocaleString() + ' トークン' : '-'),
+    row('余裕がなくなったとき', mode),
+    row('この会話の要約', sums.length ? `${sums.length}回` : 'まだありません'),
+    last && sumGainText(last) ? row('前回の圧縮', sumGainText(last)) : null,
+    el('div', { class: 'cpBtns' }, btn,
+      el('button', { title: '右のパネルで、コンテキストの設定を表示します', onclick: () => { hideCtxPop(); showContextSettings(); } }, '設定')),
+    el('div', { class: 'cpNote', text: !S.conv || S.history.length < 2 ? '会話を始めると要約できます。'
+      : 'モデルが読み込まれていなくても押せます（読み込んでから要約します）。' }),
+  ].filter(Boolean));
+}
+function placeCtxPop() {
+  const r = $.ctxBtn.getBoundingClientRect();
+  const w = appWin();
+  const pw = $.ctxPop.offsetWidth || 320;
+  $.ctxPop.style.left = Math.max(8, Math.min(r.left, w.innerWidth - pw - 8)) + 'px';
+  $.ctxPop.style.bottom = (w.innerHeight - r.top + 6) + 'px';
+}
+function toggleCtxPop() {
+  if (!$.ctxPop.hidden) { hideCtxPop(); return; }
+  renderCtxPop();
+  $.ctxPop.hidden = false;
+  $.ctxBtn.classList.add('open');
+  placeCtxPop();
+}
+function hideCtxPop() {
+  $.ctxPop.hidden = true;
+  $.ctxBtn.classList.remove('open');
+}
+// 右のパネルの「コンテキスト」の設定を表示する
+function showContextSettings() {
+  if (isPanelNarrow()) { $.app.classList.add('panel-open'); applyPanelVisibility(); }
+  else if (!S.settings.panel) togglePanel();
+  if (Preview.isOpen()) Preview.close();
+  const sec = $.fOverflow.closest('details');
+  if (sec) sec.open = true;
+  $.fOverflow.scrollIntoView({ block: 'center' });
+  $.fOverflow.focus();
+}
+
 async function compressNow() {
   if (S.busy || S.sending) return;
   const a = cur();
@@ -4256,9 +4329,10 @@ function renderConvList() {
 function renderConversation() {
   if (!S.conv || !S.conv.messages.length) { renderEmpty(); return; }
   $.chat.replaceChildren();
-  const sum = S.conv.summary;
+  const sums = convSummaries(S.conv);
+  const putSums = (i) => sums.forEach((x, k) => { if (x.upto === i) $.chat.append(summaryNode(x, null, k + 1)); });
   S.conv.messages.forEach((m, i) => {
-    if (sum && i === sum.upto) $.chat.append(summaryNode(sum));
+    putSums(i);
     if (m.role === 'user') { addUserBubble(m.text != null ? m.text : m.content, m.atts, i); return; }
     const ui = addAiBubble(m.model, false, i);
     ui.think.textContent = m.think || '';
@@ -4268,7 +4342,7 @@ function renderConversation() {
     if (m.sources) ui.stats.before(el('div', { class: 'sources', text: m.sources }));
     if (Array.isArray(m.webSources)) ui.stats.before(webSourcesNode(m.webSources, m.webQuery, m.webError));
   });
-  if (sum && sum.upto === S.conv.messages.length) $.chat.append(summaryNode(sum)); // 最後まで要約した直後
+  putSums(S.conv.messages.length); // 最後まで要約した直後
   scrollBottom(true);
 }
 
@@ -4657,6 +4731,16 @@ function normalizeConv(c) {
     conv.summary = { text: c.summary.text, upto: Number(c.summary.upto), turns: Number(c.summary.turns) || Math.floor(Number(c.summary.upto) / 2), at: Number(c.summary.at) || t };
     if (Number(c.summary.before) > 0 && Number(c.summary.after) >= 0) Object.assign(conv.summary, { before: Number(c.summary.before), after: Number(c.summary.after) });
   }
+  if (conv.summary && Array.isArray(c.summaries)) {
+    const list = c.summaries
+      .filter(x => x && typeof x.text === 'string' && Number(x.upto) > 0 && Number(x.upto) <= messages.length)
+      .map(x => {
+        const y = { text: x.text, upto: Number(x.upto), turns: Number(x.turns) || Math.floor(Number(x.upto) / 2), at: Number(x.at) || t };
+        if (Number(x.before) > 0 && Number(x.after) >= 0) Object.assign(y, { before: Number(x.before), after: Number(x.after) });
+        return y;
+      });
+    if (list.length) conv.summaries = list;
+  }
   return conv;
 }
 
@@ -4692,7 +4776,7 @@ async function exportConversationHtml(id) {
   const as = S.assistants.find(x => x.id === c.assistantId);
   const body = [];
   c.messages.forEach((m, i) => {
-    if (c.summary && i === c.summary.upto) body.push(`<div class="sum">ここまでの会話（${c.summary.turns}往復）を要約して圧縮しました</div>`);
+    for (const x of convSummaries(c)) if (i === x.upto) body.push(`<details class="sum"><summary>ここまでの会話（${x.turns}往復）を要約して圧縮しました${sumGainText(x) ? '：' + escHtml(sumGainText(x)) : ''}</summary><div style="white-space:pre-wrap">${escHtml(x.text)}</div></details>`);
     if (m.role === 'user') {
       const atts = m.atts && m.atts.length ? `<div class="att">添付：${escHtml(m.atts.map(x => x.name).join('、'))}</div>` : '';
       body.push(`<div class="msg user"><div class="role">あなた</div><div class="bubble">${escHtml(m.text != null ? m.text : m.content)}${atts}</div></div>`);
@@ -4735,7 +4819,7 @@ async function exportConversationText(id) {
   const as = S.assistants.find(x => x.id === c.assistantId);
   const lines = [`# ${c.title}`, '', `- 作成：${new Date(c.createdAt).toLocaleString('ja-JP')}`, `- 更新：${new Date(c.updatedAt).toLocaleString('ja-JP')}`, `- アシスタント：${as ? as.name : '（削除したアシスタント）'}`, ''];
   c.messages.forEach((m, i) => {
-    if (c.summary && i === c.summary.upto) lines.push(`> ここまでの会話（${c.summary.turns}往復）を要約して圧縮しました`, '>', ...c.summary.text.split('\n').map(l => '> ' + l), '');
+    for (const x of convSummaries(c)) if (i === x.upto) lines.push(`> ここまでの会話（${x.turns}往復）を要約して圧縮しました${sumGainText(x) ? '：' + sumGainText(x) : ''}`, '>', ...x.text.split('\n').map(l => '> ' + l), '');
     if (m.role === 'user') {
       lines.push('## あなた', '', m.text != null ? m.text : m.content);
       if (m.atts && m.atts.length) lines.push('', '（添付：' + m.atts.map(x => x.name).join('、') + '）');
@@ -5264,6 +5348,9 @@ function bindEvents() {
   for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fMarkdown', 'fTemp', 'fOverflow', 'fCompressAt']) $[id].addEventListener('change', applyPanel);
   $.fTemp.addEventListener('input', () => { $.tempVal.textContent = Number($.fTemp.value).toFixed(2); });
   $.compressNow.addEventListener('click', compressNow);
+  $.ctxBtn.addEventListener('click', toggleCtxPop);
+  $.ctxBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCtxPop(); } });
+  $.app.addEventListener('mousedown', (e) => { if (!$.ctxPop.hidden && !e.target.closest('#ctxPop, #ctxBtn')) hideCtxPop(); });
   // 会話履歴のサイドバー
   $.btnSide.addEventListener('click', toggleSidebar);
   $.sideScrim.addEventListener('click', closeSidebarIfOverlay);
@@ -5416,7 +5503,8 @@ function bindEvents() {
   }
   $.app.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
-    if (!$.convMenu.hidden) hideConvMenu();
+    if (!$.ctxPop.hidden) hideCtxPop();
+    else if (!$.convMenu.hidden) hideConvMenu();
     else if ($.pickerOverlay.classList.contains('show')) closePicker();
     else if ($.settingsOverlay.classList.contains('show')) $.settingsOverlay.classList.remove('show');
     else if ($.app.classList.contains('side-open')) closeSidebarIfOverlay();
