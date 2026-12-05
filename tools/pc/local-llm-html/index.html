@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#16181d">
-<title>ローカルLLM_R0.20</title>
+<title>ローカルLLM_R0.30</title>
 <style>
   :root {
     --bg: #16181d;
@@ -126,6 +126,33 @@
   }
   #toast.show { display: block; }
 
+  /* ヘッダーのモデル切り替え */
+  #modelQuick { max-width: 230px; }
+  a.btnLink { color: var(--text); text-decoration: none; background: var(--panel2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; white-space: nowrap; }
+  a.btnLink:hover { border-color: var(--accent); }
+
+  /* 状態バー（コンテキスト・メモリ） */
+  #statusBar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+  .meter { width: 120px; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; }
+  .meter > div { height: 100%; width: 0; background: var(--ok); }
+  .meter.warn > div { background: var(--warn); }
+  .meter.err > div { background: var(--err); }
+
+  /* 設定のタブ */
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+  .tabs button { border-radius: 6px 6px 0 0; border-bottom: none; background: transparent; color: var(--muted); }
+  .tabs button.active { background: var(--panel2); color: var(--text); border-color: var(--accent); }
+  .tabpane { display: none; }
+  .tabpane.active { display: block; }
+  .only-assistant { display: none; }
+  .modal.tab-assistant .only-assistant { display: inline-block; }
+  table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.list th, table.list td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+  table.list td.num, table.list th.num { text-align: right; white-space: nowrap; }
+  .ver h4 { margin: 10px 0 2px; font-size: 13px; }
+  .ver ul { margin: 2px 0 6px; padding-left: 20px; }
+  .ver .cur { color: var(--ok); font-size: 11px; margin-left: 6px; }
+
   /* フロート表示中に元ページに出す案内 */
   #pipPlaceholder { display: none; height: 100vh; align-items: center; justify-content: center; flex-direction: column; gap: 10px; color: var(--muted); }
   #pipPlaceholder.show { display: flex; }
@@ -136,6 +163,7 @@
     #assistantSel { max-width: 140px; }
     .msg { max-width: 96%; }
     .btnLabel { display: none; }
+    #modelQuick { max-width: 130px; }
   }
 </style>
 </head>
@@ -143,10 +171,12 @@
 
 <div id="app">
   <header>
-    <h1>ローカルLLM_R0.20</h1>
+    <h1>ローカルLLM_R0.30</h1>
     <select id="assistantSel" title="アシスタントを切り替え"></select>
+    <select id="modelQuick" title="このアシスタントで使うエンジン・モデルを切り替え"></select>
     <button id="badge" title="クリックでモデル／セッションを準備します">準備中…</button>
     <span class="spacer"></span>
+    <a id="btnGuide" class="btnLink" href="guide.html" target="_blank" rel="noopener" title="使い方を別タブで開く">❓<span class="btnLabel"> 使い方</span></a>
     <button id="btnDiag" title="動作環境の診断">🩺<span class="btnLabel"> 診断</span></button>
     <button id="btnSettings" title="アシスタントの設定">⚙<span class="btnLabel"> 設定</span></button>
     <button id="btnPip" title="小さな別ウィンドウで最前面に表示">⤢<span class="btnLabel"> フロート</span></button>
@@ -161,6 +191,14 @@
 
   <div id="chat"></div>
 
+  <div id="statusBar">
+    <span>コンテキスト</span>
+    <div class="meter" id="ctxMeter"><div id="ctxFill"></div></div>
+    <span id="ctxText">-</span>
+    <span class="spacer"></span>
+    <span id="memText"></span>
+  </div>
+
   <div id="samples"></div>
   <div id="inputArea">
     <textarea id="input" rows="3" placeholder="メッセージを入力（Enterで送信、Shift+Enterで改行）"></textarea>
@@ -174,7 +212,15 @@
   <!-- 設定モーダル -->
   <div class="overlay" id="settingsOverlay">
     <div class="modal">
-      <h2>⚙ アシスタントの設定</h2>
+      <h2>⚙ 設定</h2>
+      <div class="tabs" id="setTabs">
+        <button data-tab="assistant" class="active">アシスタント</button>
+        <button data-tab="app">アプリ</button>
+        <button data-tab="cache">キャッシュ・メモリ</button>
+        <button data-tab="update">更新・履歴</button>
+      </div>
+
+      <section class="tabpane active" data-pane="assistant">
       <div class="row">
         <button id="asNew">＋ 新規作成</button>
         <button id="asDup">複製</button>
@@ -217,9 +263,51 @@
         <div class="note" id="refNote"></div>
       </div>
       <div class="note">保存すると会話はリセットされます。</div>
+      </section>
+
+      <section class="tabpane" data-pane="app">
+        <div class="field">
+          <label for="fAutoLoad">起動時のモデル自動読み込み（最後に使ったアシスタントのモデル）</label>
+          <select id="fAutoLoad">
+            <option value="off">しない（送信時またはバッジをクリックしたときに読み込む）</option>
+            <option value="cached">ダウンロード済み（キャッシュあり）のときだけ読み込む</option>
+            <option value="always">常に読み込む（未ダウンロードならダウンロードも行う）</option>
+          </select>
+          <div class="note">アシスタントやモデルを切り替えたときにも同じ設定で読み込みます。ブラウザ内蔵AIは「利用可能」状態のときだけ自動で準備します（ダウンロードにはボタン操作が必要なため）。</div>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="fCheckUpdate"> 起動時に新しいバージョンがないか確認する</label>
+        </div>
+        <div class="note">アプリの設定は変更するとすぐに保存されます。</div>
+      </section>
+
+      <section class="tabpane" data-pane="cache">
+        <div class="row">
+          <button id="cacheRefresh">再計算</button>
+          <button id="cachePersist" title="ブラウザがストレージ不足のときにキャッシュを自動削除しにくくします">キャッシュを消されにくくする</button>
+          <span class="spacer"></span>
+          <button id="cacheClearAll" class="danger">WebLLM のキャッシュをすべて削除</button>
+        </div>
+        <div id="cacheBody">-</div>
+      </section>
+
+      <section class="tabpane" data-pane="update">
+        <div class="row">
+          <span>現在のバージョン：<b id="curVersion"></b></span>
+          <span class="spacer"></span>
+          <button id="updCheck">更新を確認</button>
+          <button id="updApply" class="primary" disabled>更新する</button>
+        </div>
+        <div class="note" id="updResult"></div>
+        <h3>バージョン履歴</h3>
+        <div id="verHistory" class="ver"></div>
+      </section>
+
       <div class="modalFoot">
-        <button id="setCancel">キャンセル</button>
-        <button id="setSave" class="primary">保存</button>
+        <a class="btnLink" href="guide.html" target="_blank" rel="noopener">❓ 使い方</a>
+        <span class="spacer"></span>
+        <button id="setCancel">閉じる</button>
+        <button id="setSave" class="primary only-assistant">アシスタントを保存</button>
       </div>
     </div>
   </div>
@@ -244,17 +332,39 @@
   <button id="pipBack">元のウィンドウに戻す</button>
 </div>
 
+<!-- バージョン履歴：新しいものを先頭に書く。更新確認では公開ページのこのブロックを読み取る -->
+<script type="application/json" id="versionHistory">
+[
+  { "version": "R0.30", "date": "2026-12-05", "changes": [
+    "ヘッダーにエンジン・モデルの切り替えを追加（Chrome でも内蔵AI以外の WebLLM モデルをすぐ選べるように）",
+    "起動時に最後に使ったモデルを自動で読み込む設定を追加（しない／キャッシュ済みのみ／常に）",
+    "設定に「更新・履歴」タブを追加（更新確認・更新・バージョン履歴）",
+    "使い方ページ（guide.html）を追加",
+    "キャッシュ容量（モデルごと）・メモリ使用状況・コンテキストウインドウの表示を追加"
+  ]},
+  { "version": "R0.20", "date": "2026-12-05", "changes": [
+    "初版：WebLLM とブラウザ内蔵AI（Gemini Nano）の切り替え",
+    "アシスタント機能（作成・複製・削除・エクスポート／インポート、参考資料）",
+    "フロート表示（Document Picture-in-Picture）、動作環境の診断"
+  ]}
+]
+</script>
+
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.20
+ *  ローカルLLM_R0.30
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
  *  エンジンは共通インターフェースで登録制にしてあり、UIはエンジンの種類を意識しない。
  * ===================================================================== */
 
-const APP_VERSION = 'R0.20';
+// バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
+const VERSION_HISTORY = (() => {
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.30', date: '', changes: [] }]; }
+})();
+const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
 const PUBLIC_URL = 'https://sousikifuyou.github.io/tools/pc/local-llm-html/';
 
@@ -374,6 +484,9 @@ function buildUserContent(assistant, userText, includeBody, chunks) {
  *    resetConversation()              … 会話をリセット
  *    lastStats                        … 直近の生成の統計情報
  *    isReady(assistant) / status(assistant) … 状態バッジ用
+ *    contextInfo(assistant)           … { used, total }（コンテキストウインドウの使用量。不明なら null）
+ *    isCached(assistant)              … ダウンロード済みか（起動時の自動読み込み判定）
+ *    memoryInfo(assistant)            … { gpuMB }（メモリの目安。不明なら null）
  *  Ollama などを足すときは registerEngine() で登録するだけでよい。
  * ------------------------------------------------------------------- */
 const Engines = {};
@@ -387,6 +500,8 @@ const WebLLMEngine = {
   label: 'WebLLM（WebGPU・Edge/Chrome）',
   usesTemperature: true,
   hasModelChoice: true,
+  autoDownload: true,  // 自動読み込みでダウンロードしてよいか
+  onLibLoaded: null,   // ライブラリ読み込み後の通知（UIが設定）
 
   lib: null,          // 動的 import したライブラリ
   libPromise: null,
@@ -395,6 +510,7 @@ const WebLLMEngine = {
   preparing: null,    // 準備中の Promise（二重読み込み防止）
   env: { ok: false, reason: '確認中', hasF16: false, adapterInfo: null, limits: null },
   lastStats: null,
+  ctxUsed: 0,         // 直近の生成で使ったトークン数（入力＋出力）
 
   // WebGPU が使えるか確認する
   async detect() {
@@ -436,7 +552,7 @@ const WebLLMEngine = {
     if (this.lib) return Promise.resolve(this.lib);
     if (!this.libPromise) {
       this.libPromise = import(WEBLLM_URL)
-        .then(m => (this.lib = m))
+        .then(m => { this.lib = m; try { this.onLibLoaded && this.onLibLoaded(); } catch (_) {} return m; })
         .catch(e => { this.libPromise = null; throw new Error('WebLLM ライブラリの読み込みに失敗しました（esm.run）：' + (e && e.message || e)); });
     }
     return this.libPromise;
@@ -483,6 +599,32 @@ const WebLLMEngine = {
     return ((this.lib.prebuiltAppConfig && this.lib.prebuiltAppConfig.model_list) || []).find(m => m.model_id === id) || null;
   },
 
+  // コンテキストウインドウの長さ（モデル情報から。ライブラリ未読み込みなら不明）
+  contextWindow(id) {
+    const rec = this.modelRecord(id);
+    return (rec && rec.overrides && rec.overrides.context_window_size) || null;
+  },
+
+  contextInfo(a) {
+    const total = this.contextWindow(this.adjustModelId(a.model));
+    if (!total) return null;
+    return { used: this.isReady(a) ? this.ctxUsed : null, total };
+  },
+
+  memoryInfo(a) {
+    const rec = this.modelRecord(this.adjustModelId(a.model));
+    return rec ? { gpuMB: rec.vram_required_MB, loaded: this.isReady(a) } : null;
+  },
+
+  // モデルがダウンロード済み（キャッシュにある）か
+  async isCached(a) {
+    if (!this.env.ok) return false;
+    try {
+      const lib = await this.loadLib();
+      return !!(await lib.hasModelInCache(this.adjustModelId(a.model)));
+    } catch (_) { return false; }
+  },
+
   isQwen3(id) { return /^Qwen3-/i.test(id || ''); },
   supportsThinking(id) { return this.isQwen3(id); },
 
@@ -515,6 +657,7 @@ const WebLLMEngine = {
           await this.engine.reload(modelId);
         }
         this.loadedModel = modelId;
+        this.ctxUsed = 0;
       } catch (e) {
         this.loadedModel = null;
         throw e;
@@ -558,8 +701,8 @@ const WebLLMEngine = {
       if (d) { st.onDelta(d); yield d; }
       if (ch.usage) usage = ch.usage;
     }
-    const rec = this.modelRecord(modelId);
-    const ctxTotal = rec && rec.overrides && rec.overrides.context_window_size;
+    const ctxTotal = this.contextWindow(modelId);
+    if (usage) this.ctxUsed = usage.total_tokens;
     this.lastStats = st.finish({
       tokens: usage ? usage.completion_tokens : null,
       tps: usage && usage.extra && usage.extra.decode_tokens_per_s ? usage.extra.decode_tokens_per_s : null,
@@ -575,6 +718,7 @@ const WebLLMEngine = {
 
   // WebLLM は履歴をUI側で持つので、エンジン内部のキャッシュだけ消す
   async resetConversation() {
+    this.ctxUsed = 0;
     try { if (this.engine && typeof this.engine.resetChat === 'function') await this.engine.resetChat(); } catch (_) {}
   },
 };
@@ -589,6 +733,7 @@ const ChromeEngine = {
   label: 'ブラウザ内蔵AI（Gemini Nano・Chrome）',
   usesTemperature: false,   // Webページからは温度を設定できない
   hasModelChoice: false,
+  autoDownload: false,      // ダウンロードにはユーザー操作が必要なので自動ではしない
 
   session: null,
   sessionKey: null,   // どのアシスタント設定で作ったセッションか
@@ -678,10 +823,15 @@ const ChromeEngine = {
     this.refreshAvailability();
   },
 
+  // ダウンロード済み（すぐ使える）か
+  async isCached() { return (await this.refreshAvailability()) === 'available'; },
+
+  memoryInfo() { return null; }, // Gemini Nano のメモリはWebページからは分からない
+
   // コンテキスト使用量（新しい名前がなければ古い名前を使う）
-  contextInfo() {
+  contextInfo(a) {
     const s = this.session;
-    if (!s) return null;
+    if (!s || (a && !this.isReady(a))) return null;
     const used = s.contextUsage ?? s.inputUsage;
     const total = s.contextWindow ?? s.inputQuota;
     return (used != null && total != null) ? { used, total } : null;
@@ -818,6 +968,9 @@ const S = {
   preparing: false,  // 準備中
   pipWin: null,      // フロートウィンドウ
   lastError: false,
+  // アプリ全体の設定
+  settings: { autoLoad: 'cached', checkUpdate: true },
+  pendingUpdate: null, // 見つかった新しいバージョン
 };
 
 const $ = {}; // 要素の参照（PiPでDOMを移動しても使えるよう、起動時に保持しておく）
@@ -828,6 +981,8 @@ function cacheElements() {
     'fName', 'fEngine', 'engineNote', 'modelField', 'fModel', 'modelNote', 'thinkField', 'fThinking',
     'fTemp', 'tempVal', 'tempNote', 'fSystem', 'fRef', 'refNote', 'setCancel', 'setSave',
     'diagOverlay', 'diagBody', 'diagRefresh', 'diagClose', 'toast', 'pipPlaceholder', 'pipBack',
+    'modelQuick', 'ctxMeter', 'ctxFill', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
+    'cacheRefresh', 'cachePersist', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
   ].forEach(id => { $[id] = document.getElementById(id); });
 }
 
@@ -835,7 +990,7 @@ const cur = () => S.assistants.find(a => a.id === S.currentId) || S.assistants[0
 const curEngine = () => Engines[cur().engine];
 const appWin = () => S.pipWin || window; // confirm 等を出すウィンドウ
 
-function persist() { Store.save({ assistants: S.assistants, currentId: S.currentId }); }
+function persist() { Store.save({ assistants: S.assistants, currentId: S.currentId, settings: S.settings }); }
 
 let toastTimer = null;
 function toast(msg, ms = 3500) {
@@ -850,6 +1005,110 @@ function toast(msg, ms = 3500) {
 function renderAssistantSelect() {
   $.assistantSel.replaceChildren(...S.assistants.map(a => el('option', { value: a.id, text: a.name })));
   $.assistantSel.value = S.currentId;
+  renderModelQuick();
+}
+
+/* ---------- ヘッダー：エンジン・モデルの切り替え ----------
+ * Chrome でも内蔵AI以外（WebLLM のモデル）をすぐ選べるようにする */
+function renderModelQuick() {
+  const a = cur();
+  const groups = [];
+  if ('LanguageModel' in self || a.engine === 'chrome') {
+    groups.push(el('optgroup', { label: 'ブラウザ内蔵AI' },
+      el('option', { value: 'chrome|gemini-nano', text: 'Gemini Nano（Chrome内蔵）', disabled: !ChromeEngine.env.ok && a.engine !== 'chrome' })));
+  }
+  const g = WebLLMEngine.getModelGroups();
+  const ids = g ? g[0].models.map(m => m.id) : RECOMMENDED_MODELS.map(id => WebLLMEngine.adjustModelId(id));
+  const curId = WebLLMEngine.adjustModelId(a.model);
+  if (a.engine === 'webllm' && !ids.includes(curId)) ids.unshift(curId);
+  groups.push(el('optgroup', { label: 'WebLLM（WebGPU）' + (WebLLMEngine.env.ok ? '' : '：この環境では利用不可') },
+    ids.map(id => {
+      const rec = WebLLMEngine.modelRecord(id);
+      const label = id.replace(/-MLC$/, '') + (rec ? `（${fmtGB(rec.vram_required_MB)}）` : '');
+      return el('option', { value: 'webllm|' + id, text: label, disabled: !WebLLMEngine.env.ok && !(a.engine === 'webllm' && id === curId) });
+    }),
+    el('option', { value: '__more', text: 'その他のモデル…（設定画面で選ぶ）', disabled: !WebLLMEngine.env.ok })));
+  $.modelQuick.replaceChildren(...groups);
+  $.modelQuick.value = a.engine === 'chrome' ? 'chrome|gemini-nano' : 'webllm|' + curId;
+}
+
+async function onQuickChange() {
+  const v = $.modelQuick.value;
+  if (v === '__more') { renderModelQuick(); openSettings('assistant'); return; }
+  const [engine, model] = v.split('|');
+  const a = cur();
+  Object.assign(a, normalizeAssistant({ ...a, engine, model, updatedAt: Date.now() }));
+  persist();
+  renderAssistantSelect();
+  renderNotices();
+  await newConversation();
+  toast(`「${a.name}」のモデルを ${engine === 'chrome' ? 'Gemini Nano' : model.replace(/-MLC$/, '')} に変更しました`);
+  afterModelChanged();
+}
+
+// モデルが変わったあとの処理：WebLLMを使用中ならすぐ再読み込み、そうでなければ自動読み込み設定に従う
+function afterModelChanged() {
+  const a = cur();
+  if (a.engine === 'webllm' && WebLLMEngine.engine && WebLLMEngine.loadedModel && !WebLLMEngine.isReady(a)) { prepareCurrent(); return; }
+  autoLoad();
+}
+
+/* ---------- 最後に使ったモデルの自動読み込み ---------- */
+async function autoLoad() {
+  const mode = S.settings.autoLoad;
+  if (mode === 'off') return;
+  const a = cur();
+  const eng = Engines[a.engine];
+  if (S.busy || S.preparing || eng.isReady(a) || !eng.supported().ok) return;
+  // 「キャッシュ済みのみ」または自動ダウンロードできないエンジンは、ダウンロード済みのときだけ
+  if (mode === 'cached' || eng.autoDownload === false) {
+    if (!(await eng.isCached(a))) return;
+  }
+  if (cur() !== a || S.busy || S.preparing) return; // 確認中に切り替えられた
+  toast('最後に使ったモデルを自動で読み込みます');
+  await prepareCurrent();
+}
+
+/* ---------- 状態バー：コンテキストウインドウとメモリ ---------- */
+function fmtBytes(b) {
+  if (b == null || !isFinite(b)) return '-';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(i >= 3 ? 2 : i ? 1 : 0) + u[i];
+}
+
+let storageEstimate = null;
+async function refreshStorageEstimate() {
+  try { if (navigator.storage && navigator.storage.estimate) storageEstimate = await navigator.storage.estimate(); } catch (_) {}
+}
+
+function updateStatusBar() {
+  if (!$.ctxText) return;
+  const a = cur();
+  const eng = Engines[a.engine];
+  const ctx = eng.contextInfo ? eng.contextInfo(a) : null;
+  let pct = 0;
+  if (ctx && ctx.total) {
+    if (ctx.used != null) {
+      pct = ctx.used / ctx.total;
+      $.ctxText.textContent = `${ctx.used.toLocaleString()} / ${ctx.total.toLocaleString()} トークン（${Math.round(pct * 100)}%）`;
+    } else {
+      $.ctxText.textContent = `最大 ${ctx.total.toLocaleString()} トークン（未読み込み）`;
+    }
+  } else {
+    $.ctxText.textContent = eng.isReady(a) ? '不明' : '-（モデル未準備）';
+  }
+  $.ctxMeter.className = 'meter' + (pct >= 0.9 ? ' err' : pct >= 0.7 ? ' warn' : '');
+  $.ctxFill.style.width = Math.min(100, pct * 100) + '%';
+  $.ctxMeter.title = pct >= 0.7 ? '残りが少なくなっています。「新しい会話」を始めると空きます。' : 'コンテキストウインドウ（会話の記憶）の使用量';
+
+  const parts = [];
+  const mem = eng.memoryInfo ? eng.memoryInfo(a) : null;
+  if (mem && mem.gpuMB) parts.push(`GPU目安 ${fmtGB(mem.gpuMB)}${mem.loaded ? '（使用中）' : ''}`);
+  if (performance.memory) parts.push(`JSメモリ ${fmtBytes(performance.memory.usedJSHeapSize)}`);
+  if (storageEstimate) parts.push(`保存領域 ${fmtBytes(storageEstimate.usage)}`);
+  $.memText.textContent = parts.join(' ・ ');
 }
 
 function refreshBadge() {
@@ -861,10 +1120,10 @@ function refreshBadge() {
   else if (S.preparing) st = { text: '準備中…', cls: 'busy' };
   else if (!eng.supported().ok && !(eng.id === 'chrome' && 'LanguageModel' in self)) st = { text: '利用不可', cls: 'err' };
   else st = eng.status(a);
-  const model = eng.hasModelChoice ? '・' + (a.model || '').replace(/-MLC$/, '') : '';
-  $.badge.textContent = `${name}${model}：${st.text}`;
+  $.badge.textContent = `${name}：${st.text}`; // モデル名は左のプルダウンに表示
   $.badge.title = (eng.supported().reason || 'クリックでモデル／セッションを準備します') + `\n${a.model || ''}`;
   $.badge.className = st.cls || '';
+  updateStatusBar();
 }
 
 function setBusy(b) {
@@ -873,6 +1132,7 @@ function setBusy(b) {
   $.btnStop.disabled = !b;
   $.btnNew.disabled = b;
   $.assistantSel.disabled = b || S.preparing;
+  $.modelQuick.disabled = b || S.preparing;
   refreshBadge();
 }
 
@@ -893,10 +1153,16 @@ function renderNotices() {
   } else if (!window.isSecureContext) {
     list.push(el('div', { class: 'notice' }, '⚠ https ではないため、WebGPU や内蔵AIが使えません。https で開いてください。'));
   }
+  if (S.pendingUpdate) {
+    list.push(el('div', { class: 'notice info' },
+      `🆕 新しいバージョン ${S.pendingUpdate.latest} があります（現在 ${APP_VERSION}）。 `,
+      el('button', { onclick: () => openSettings('update') }, '内容を見る'), ' ',
+      el('button', { class: 'primary', onclick: applyUpdate }, '更新する')));
+  }
   const a = cur();
   const eng = Engines[a.engine];
   if (!eng.supported().ok) {
-    list.push(el('div', { class: 'notice' }, `⚠ このアシスタントのエンジン（${eng.label}）はこの環境で使えません：${eng.supported().reason}。⚙設定で別のエンジンを選んでください。`));
+    list.push(el('div', { class: 'notice' }, `⚠ このアシスタントのエンジン（${eng.label}）はこの環境で使えません：${eng.supported().reason}。ヘッダーのモデル欄か ⚙設定 で別のエンジン・モデルを選んでください。`));
   }
   $.notices.replaceChildren(...list);
 }
@@ -1069,13 +1335,24 @@ async function selectAssistant(id) {
   renderAssistantSelect();
   renderNotices();
   await newConversation();
+  autoLoad();
 }
 
 /* =====================================================================
  *  設定モーダル
  * ===================================================================== */
-async function openSettings() {
+function showTab(name) {
+  for (const b of $.setTabs.querySelectorAll('button')) b.classList.toggle('active', b.dataset.tab === name);
+  for (const p of $.settingsOverlay.querySelectorAll('.tabpane')) p.classList.toggle('active', p.dataset.pane === name);
+  $.settingsOverlay.querySelector('.modal').classList.toggle('tab-assistant', name === 'assistant');
+  if (name === 'app') { $.fAutoLoad.value = S.settings.autoLoad; $.fCheckUpdate.checked = !!S.settings.checkUpdate; }
+  if (name === 'cache') renderCache();
+  if (name === 'update') renderVersionInfo();
+}
+
+async function openSettings(tab) {
   fillSettings(cur());
+  showTab(typeof tab === 'string' ? tab : 'assistant');
   $.settingsOverlay.classList.add('show');
   // WebLLM のモデル一覧はライブラリが必要なので、ここで読み込む
   if (WebLLMEngine.env.ok && !WebLLMEngine.lib) {
@@ -1159,7 +1436,6 @@ function updateSettingsUI() {
 async function saveSettings() {
   const a = cur();
   const engineId = $.fEngine.value;
-  const oldModel = WebLLMEngine.adjustModelId(a.model);
   const next = normalizeAssistant({
     ...a,
     name: $.fName.value,
@@ -1178,11 +1454,8 @@ async function saveSettings() {
   renderNotices();
   await newConversation();
   toast('保存しました（会話をリセットしました）');
-  // すでにWebLLMを使っていて、モデルが変わったときだけ再読み込みする
-  if (a.engine === 'webllm' && WebLLMEngine.engine && WebLLMEngine.loadedModel && WebLLMEngine.adjustModelId(a.model) !== oldModel
-      && WebLLMEngine.loadedModel !== WebLLMEngine.adjustModelId(a.model)) {
-    prepareCurrent();
-  }
+  // すでにWebLLMを使っていて、モデルが変わったときだけ再読み込みする（それ以外は自動読み込み設定に従う）
+  afterModelChanged();
 }
 
 /* ---------- アシスタントの作成・複製・削除 ---------- */
@@ -1252,6 +1525,199 @@ async function importAssistants(file) {
 }
 
 /* =====================================================================
+ *  キャッシュ（ダウンロード済みファイル）の管理
+ *  WebLLM はモデルを Cache API（webllm/model・webllm/config・webllm/wasm）に保存する
+ * ===================================================================== */
+const CacheManager = {
+  isTarget(name) { return /webllm/i.test(name); },
+
+  // URL からグループ（モデル単位）を決める
+  groupOf(url) {
+    try {
+      const u = new URL(url);
+      if (/\.wasm$/i.test(u.pathname)) return { key: '__wasm', label: '実行ライブラリ（wasm）' };
+      const seg = u.pathname.split('/').filter(Boolean);
+      if (/huggingface\.co$/i.test(u.hostname) && seg.length >= 2) return { key: seg[0] + '/' + seg[1], label: seg[1] };
+      return { key: u.hostname, label: u.hostname };
+    } catch (_) { return { key: 'その他', label: 'その他' }; }
+  },
+
+  // すべてのキャッシュを調べて、グループごとのファイル数・サイズを返す
+  async scan() {
+    if (!('caches' in self)) return null;
+    const map = new Map();
+    let total = 0;
+    const names = (await caches.keys()).filter(n => this.isTarget(n));
+    for (const name of names) {
+      const c = await caches.open(name);
+      for (const req of await c.keys()) {
+        const res = await c.match(req);
+        let size = Number(res && res.headers.get('content-length')) || 0;
+        if (!size && res) { try { size = (await res.blob()).size; } catch (_) {} }
+        const g = this.groupOf(req.url);
+        if (!map.has(g.key)) map.set(g.key, { ...g, files: 0, size: 0 });
+        const e = map.get(g.key);
+        e.files++; e.size += size; total += size;
+      }
+    }
+    return { groups: [...map.values()].sort((a, b) => b.size - a.size), total };
+  },
+
+  async deleteGroup(key) {
+    for (const name of (await caches.keys()).filter(n => this.isTarget(n))) {
+      const c = await caches.open(name);
+      for (const req of await c.keys()) if (this.groupOf(req.url).key === key) await c.delete(req);
+    }
+  },
+
+  async clearAll() {
+    for (const name of (await caches.keys()).filter(n => this.isTarget(n))) await caches.delete(name);
+  },
+};
+
+// 設定の「キャッシュ・メモリ」タブを描画する
+async function renderCache() {
+  $.cacheBody.textContent = '計算中…（モデルが多いと少し時間がかかります）';
+  await refreshStorageEstimate();
+  const box = [];
+
+  // 保存領域
+  const e = storageEstimate;
+  const info = [];
+  if (e) {
+    info.push(el('tr', null, el('th', { text: 'このサイトの保存領域' }), el('td', { class: 'num', text: `${fmtBytes(e.usage)} 使用 ／ 上限 ${fmtBytes(e.quota)}` })));
+    if (e.usageDetails) {
+      const d = e.usageDetails;
+      if (d.caches != null) info.push(el('tr', null, el('th', { text: '　うち Cache API（モデル）' }), el('td', { class: 'num', text: fmtBytes(d.caches) })));
+      if (d.indexedDB != null) info.push(el('tr', null, el('th', { text: '　うち IndexedDB' }), el('td', { class: 'num', text: fmtBytes(d.indexedDB) })));
+    }
+  }
+  try {
+    if (navigator.storage && navigator.storage.persisted) {
+      const p = await navigator.storage.persisted();
+      info.push(el('tr', null, el('th', { text: 'キャッシュの保護' }), el('td', { class: 'num', text: p ? '有効（自動削除されにくい）' : '無効（容量不足時にブラウザが削除することがあります）' })));
+    }
+  } catch (_) {}
+
+  // メモリ
+  const a = cur();
+  const eng = Engines[a.engine];
+  if (performance.memory) {
+    info.push(el('tr', null, el('th', { text: 'JSメモリ（このページ）' }), el('td', { class: 'num', text: `${fmtBytes(performance.memory.usedJSHeapSize)} ／ 上限 ${fmtBytes(performance.memory.jsHeapSizeLimit)}` })));
+  }
+  if (navigator.deviceMemory) info.push(el('tr', null, el('th', { text: 'PCのメモリ（目安）' }), el('td', { class: 'num', text: navigator.deviceMemory + 'GB 以上' })));
+  const mem = eng.memoryInfo ? eng.memoryInfo(a) : null;
+  info.push(el('tr', null, el('th', { text: '現在のモデルのGPUメモリ目安' }), el('td', { class: 'num', text: mem && mem.gpuMB ? `${fmtGB(mem.gpuMB)}${mem.loaded ? '（読み込み済み）' : '（未読み込み）'}` : (eng.id === 'chrome' ? 'ブラウザが管理（不明）' : '不明（一覧未読み込み）') })));
+  const ctx = eng.contextInfo ? eng.contextInfo(a) : null;
+  info.push(el('tr', null, el('th', { text: 'コンテキストウインドウ' }), el('td', { class: 'num', text: ctx && ctx.total ? `${ctx.used != null ? ctx.used.toLocaleString() + ' / ' : '最大 '}${ctx.total.toLocaleString()} トークン` : '不明（モデル未準備）' })));
+  box.push(el('table', { class: 'list' }, info));
+  box.push(el('div', { class: 'note', text: '※ GPUメモリの実際の使用量はWebページからは取得できないため、モデルごとの目安を表示しています。' }));
+
+  // モデルごとのキャッシュ
+  box.push(el('h3', { text: 'ダウンロード済みのファイル（WebLLM）' }));
+  try {
+    const r = await CacheManager.scan();
+    if (!r) box.push(el('div', { class: 'note', text: 'このブラウザでは Cache API が使えません。' }));
+    else if (!r.groups.length) box.push(el('div', { class: 'note', text: 'まだダウンロードされたモデルはありません。' }));
+    else {
+      const rows = r.groups.map(g => el('tr', null,
+        el('td', { text: g.label + (WebLLMEngine.loadedModel === g.label ? '（使用中）' : '') }),
+        el('td', { class: 'num', text: g.files + '件' }),
+        el('td', { class: 'num', text: fmtBytes(g.size) }),
+        el('td', { class: 'num' }, el('button', {
+          class: 'danger',
+          onclick: async () => {
+            if (!appWin().confirm(`「${g.label}」のキャッシュを削除しますか？\n次に使うときは再ダウンロードが必要です。`)) return;
+            await CacheManager.deleteGroup(g.key);
+            toast('削除しました');
+            renderCache();
+          },
+        }, '削除'))));
+      rows.push(el('tr', null, el('th', { text: '合計' }), el('td'), el('td', { class: 'num', text: fmtBytes(r.total) }), el('td')));
+      box.push(el('table', { class: 'list' },
+        el('tr', null, el('th', { text: 'モデル' }), el('th', { class: 'num', text: 'ファイル' }), el('th', { class: 'num', text: 'サイズ' }), el('th')),
+        rows));
+    }
+  } catch (err) {
+    box.push(el('div', { class: 'note warn', text: 'キャッシュを調べられませんでした：' + err.message }));
+  }
+  if ('LanguageModel' in self) {
+    box.push(el('div', { class: 'note', text: '※ ブラウザ内蔵AI（Gemini Nano）のモデルはブラウザ本体が管理しているため、ここには表示されません（Chrome の chrome://on-device-internals で確認できます）。' }));
+  }
+  $.cacheBody.replaceChildren(...box);
+  updateStatusBar();
+}
+
+/* =====================================================================
+ *  更新の確認・更新・バージョン履歴
+ *  公開ページの index.html を取得し、versionHistory ブロックの先頭のバージョンと比べる
+ * ===================================================================== */
+const UPDATE_URL = new URL('index.html', PUBLIC_URL).href;
+
+// 'R0.30' → 30、'R1.05' → 1005 のように比べられる数値にする
+function verNum(v) {
+  const m = String(v).match(/(\d+)\.(\d+)/);
+  return m ? Number(m[1]) * 1000 + Number(m[2]) : 0;
+}
+
+function renderVersionList(hist, target) {
+  target.replaceChildren(...hist.map(h => el('div', null,
+    el('h4', null, `${h.version}`, h.date ? `（${h.date}）` : '', h.version === APP_VERSION ? el('span', { class: 'cur', text: '← 使用中' }) : null),
+    el('ul', null, (h.changes || []).map(c => el('li', { text: c }))))));
+}
+
+function renderVersionInfo() {
+  $.curVersion.textContent = APP_VERSION;
+  renderVersionList(VERSION_HISTORY, $.verHistory);
+  $.updApply.disabled = !S.pendingUpdate;
+}
+
+async function checkUpdate(silent) {
+  if (!silent) { $.updResult.textContent = '確認しています…'; $.updResult.className = 'note'; }
+  try {
+    const res = await fetch(UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    const node = doc.getElementById('versionHistory');
+    if (!node) throw new Error('バージョン情報が見つかりません');
+    const hist = JSON.parse(node.textContent);
+    const latest = hist[0].version;
+    if (verNum(latest) > verNum(APP_VERSION)) {
+      const news = hist.filter(h => verNum(h.version) > verNum(APP_VERSION));
+      S.pendingUpdate = { latest, news };
+      $.updResult.replaceChildren(`🆕 新しいバージョン ${latest} があります。「更新する」で最新版に切り替わります。`, el('div', { class: 'ver' }));
+      renderVersionList(news, $.updResult.lastChild);
+      $.updResult.className = 'note';
+    } else {
+      S.pendingUpdate = null;
+      $.updResult.textContent = `✔ 最新版です（公開中のバージョン：${latest}）`;
+      $.updResult.className = 'note';
+    }
+  } catch (e) {
+    if (!silent) {
+      $.updResult.textContent = '更新を確認できませんでした：' + e.message + '（ネットワークや社内プロキシで github.io への接続が遮断されている可能性があります）';
+      $.updResult.className = 'note warn';
+    }
+  }
+  $.updApply.disabled = !S.pendingUpdate;
+  renderNotices();
+}
+
+// 更新：ブラウザのキャッシュを新しいファイルで置き換えてから再読み込みする
+async function applyUpdate() {
+  if (location.protocol === 'file:') {
+    window.open(PUBLIC_URL, '_blank', 'noopener');
+    toast('公開ページを開きました。ファイルを保存して使っている場合は、公開ページから保存し直してください。', 6000);
+    return;
+  }
+  $.updResult.textContent = '更新しています…';
+  const urls = [UPDATE_URL, new URL('guide.html', PUBLIC_URL).href, location.href.split('#')[0]];
+  await Promise.all(urls.map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
+  if (S.pipWin) S.pipWin.close();
+  location.reload();
+}
+
+/* =====================================================================
  *  動作環境の診断
  * ===================================================================== */
 function browserName() {
@@ -1300,6 +1766,15 @@ async function runDiagnostics() {
     row('Prompt API（内蔵AI）', s === 'available' ? yes(label) : s === 'unavailable' ? no(label + ' 日本語に未対応のバージョンの可能性もあります') : warn(label + ' 初回の送信時にダウンロードします'));
   } else {
     row('Prompt API（内蔵AI）', no('ありません（Edge や古い Chrome では使えません）'));
+  }
+  {
+    const a = cur();
+    const eng = Engines[a.engine];
+    const ctx = eng.contextInfo ? eng.contextInfo(a) : null;
+    row('コンテキストウインドウ', ctx && ctx.total ? `${ctx.total.toLocaleString()} トークン（現在のモデル）` : '不明（モデル未準備）');
+    if (performance.memory) row('JSメモリ', `${fmtBytes(performance.memory.usedJSHeapSize)} ／ 上限 ${fmtBytes(performance.memory.jsHeapSizeLimit)}`);
+    await refreshStorageEstimate();
+    if (storageEstimate) row('保存領域（キャッシュ）', `${fmtBytes(storageEstimate.usage)} ／ 上限 ${fmtBytes(storageEstimate.quota)}`);
   }
   row('Document PiP（フロート）', 'documentPictureInPicture' in window ? yes('対応') : no('非対応'));
   row('このツール', APP_VERSION);
@@ -1350,6 +1825,30 @@ function bindEvents() {
   $.btnNew.addEventListener('click', newConversation);
   $.badge.addEventListener('click', () => { if (!S.busy && !S.preparing) prepareCurrent(); });
   $.assistantSel.addEventListener('change', () => selectAssistant($.assistantSel.value));
+  $.modelQuick.addEventListener('change', onQuickChange);
+
+  // 設定のタブ
+  for (const b of $.setTabs.querySelectorAll('button')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  // アプリ設定（変更したらすぐ保存）
+  $.fAutoLoad.addEventListener('change', () => { S.settings.autoLoad = $.fAutoLoad.value; persist(); toast('保存しました'); });
+  $.fCheckUpdate.addEventListener('change', () => { S.settings.checkUpdate = $.fCheckUpdate.checked; persist(); toast('保存しました'); });
+  // キャッシュ
+  $.cacheRefresh.addEventListener('click', renderCache);
+  $.cachePersist.addEventListener('click', async () => {
+    try {
+      const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false;
+      toast(ok ? 'キャッシュを保護しました（自動削除されにくくなります）' : 'ブラウザに許可されませんでした（サイトの利用頻度が上がると許可されることがあります）', 5000);
+    } catch (e) { toast('設定できませんでした：' + e.message); }
+    renderCache();
+  });
+  $.cacheClearAll.addEventListener('click', async () => {
+    if (!appWin().confirm('WebLLM のダウンロード済みモデルをすべて削除しますか？\n次に使うときは再ダウンロードが必要です。')) return;
+    try { await CacheManager.clearAll(); toast('すべて削除しました'); } catch (e) { toast('削除できませんでした：' + e.message); }
+    renderCache();
+  });
+  // 更新
+  $.updCheck.addEventListener('click', () => checkUpdate(false));
+  $.updApply.addEventListener('click', applyUpdate);
 
   // Enterで送信、Shift+Enterで改行。日本語入力中（変換確定のEnter）は無視
   $.input.addEventListener('keydown', (e) => {
@@ -1393,6 +1892,7 @@ function bindEvents() {
   $.pipBack.addEventListener('click', () => S.pipWin && S.pipWin.close());
 
   ChromeEngine.onOverflow = () => toast('会話が長くなったため、古いやり取りの一部が削除されました');
+  WebLLMEngine.onLibLoaded = () => { renderModelQuick(); updateStatusBar(); };
 }
 
 function renderSamples() {
@@ -1416,6 +1916,10 @@ async function init() {
   S.assistants = saved ? saved.assistants.map(normalizeAssistant) : [];
   if (!S.assistants.length) S.assistants.push(defaultAssistant());
   S.currentId = (saved && S.assistants.some(a => a.id === saved.currentId)) ? saved.currentId : S.assistants[0].id;
+  if (saved && saved.settings) {
+    if (['off', 'cached', 'always'].includes(saved.settings.autoLoad)) S.settings.autoLoad = saved.settings.autoLoad;
+    if (typeof saved.settings.checkUpdate === 'boolean') S.settings.checkUpdate = saved.settings.checkUpdate;
+  }
   persist();
 
   renderAssistantSelect();
@@ -1423,6 +1927,15 @@ async function init() {
   renderEmpty();
   setBusy(false);
   $.input.focus();
+
+  // 状態バーの定期更新（メモリ）と保存領域の取得
+  refreshStorageEstimate().then(updateStatusBar);
+  setInterval(updateStatusBar, 3000);
+  setInterval(refreshStorageEstimate, 30000);
+
+  // 最後に使ったモデルの自動読み込み・更新確認
+  autoLoad();
+  if (S.settings.checkUpdate && location.protocol !== 'file:') checkUpdate(true);
 }
 
 init();

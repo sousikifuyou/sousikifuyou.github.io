@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#16181d">
+<title>ローカルLLM 使い方ガイド</title>
+<style>
+  :root { --bg:#16181d; --panel:#1f2229; --panel2:#272b34; --border:#353a45; --text:#e6e8ec; --muted:#8d94a3; --accent:#4f8cff; --ok:#3fb67a; --warn:#e0a83a; --err:#e5534b; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", "Yu Gothic UI", Meiryo, sans-serif; font-size: 15px; line-height: 1.8; }
+  a { color: var(--accent); }
+  .wrap { display: flex; max-width: 1180px; margin: 0 auto; }
+  nav { position: sticky; top: 0; align-self: flex-start; width: 250px; flex-shrink: 0; max-height: 100vh; overflow-y: auto; padding: 20px 14px; border-right: 1px solid var(--border); font-size: 13px; }
+  nav b { display: block; margin-bottom: 6px; }
+  nav a { display: block; color: var(--muted); text-decoration: none; padding: 3px 6px; border-radius: 4px; }
+  nav a:hover { color: var(--text); background: var(--panel2); }
+  main { flex: 1; min-width: 0; padding: 20px 32px 80px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 40px 0 10px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 16px; margin: 24px 0 6px; }
+  .lead { color: var(--muted); }
+  .btn { display: inline-block; background: #3a6fd8; color: #fff; padding: 6px 14px; border-radius: 6px; text-decoration: none; margin: 8px 0; }
+  .box { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+  .box.tip { border-color: #2c6e4d; }
+  .box.warn { border-color: #7a6026; }
+  .box.ng { border-color: #7a3431; }
+  .box > b:first-child { display: block; }
+  kbd { background: var(--panel2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 6px; font-family: inherit; font-size: 13px; }
+  code { background: var(--panel2); border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+  .ui { background: var(--panel2); border: 1px solid var(--border); border-radius: 5px; padding: 0 6px; white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { border: 1px solid var(--border); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--panel); }
+  ol li, ul li { margin: 3px 0; }
+  .ok { color: var(--ok); } .ng { color: var(--err); } .w { color: var(--warn); }
+  .mock { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 13px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .mock span { background: var(--panel2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 8px; }
+  .mock .n { background: var(--accent); color: #fff; border-radius: 50%; width: 20px; height: 20px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; border: none; }
+  @media (max-width: 820px) { nav { display: none; } main { padding: 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <b>目次</b>
+  <a href="#about">1. このツールについて</a>
+  <a href="#env">2. 必要な環境</a>
+  <a href="#start">3. はじめて使う</a>
+  <a href="#screen">4. 画面の見かた</a>
+  <a href="#chat">5. 会話する</a>
+  <a href="#engine">6. エンジンとモデルの選び方</a>
+  <a href="#assistant">7. アシスタント</a>
+  <a href="#reference">8. 参考資料を使う</a>
+  <a href="#options">9. 温度・思考モード</a>
+  <a href="#autoload">10. 自動読み込み</a>
+  <a href="#status">11. コンテキスト・メモリ・キャッシュ</a>
+  <a href="#float">12. フロート表示</a>
+  <a href="#diag">13. 動作環境の診断</a>
+  <a href="#update">14. 更新とバージョン履歴</a>
+  <a href="#backup">15. 設定のバックアップ</a>
+  <a href="#trouble">16. 困ったとき</a>
+  <a href="#faq">17. よくある質問</a>
+  <a href="#future">18. 今後の予定</a>
+</nav>
+
+<main>
+<h1>ローカルLLM 使い方ガイド</h1>
+<p class="lead">ブラウザの中だけで動く AI チャットツールの使い方を、はじめての方向けに順番に説明します。</p>
+<a class="btn" href="./">▶ ツールを開く</a>
+
+<h2 id="about">1. このツールについて</h2>
+<p>「ローカルLLM」は、AI（大規模言語モデル＝LLM）を<b>自分のパソコンの中で動かす</b>チャットツールです。</p>
+<ul>
+  <li><b>入力した文章は外部に送信されません。</b>AIの計算はすべてパソコンのGPU（またはブラウザ内蔵のAI）で行います。</li>
+  <li>インターネットを使うのは、最初にAIのモデル（数百MB〜数GB）をダウンロードするときと、ツール自体を開くときだけです。</li>
+  <li>一度ダウンロードしたモデルはブラウザに保存されるので、2回目以降はすぐに使えます。</li>
+</ul>
+<div class="box warn"><b>⚠ 注意</b>パソコンで動く小さなAIなので、ChatGPT などのクラウドAIと比べると知識や正確さは劣ります。大事な内容は必ず人の目で確認してください。</div>
+
+<h2 id="env">2. 必要な環境</h2>
+<table>
+  <tr><th>項目</th><th>内容</th></tr>
+  <tr><td>OS</td><td>Windows 11（推奨）</td></tr>
+  <tr><td>ブラウザ</td><td><b>Microsoft Edge</b>（メイン）または <b>Google Chrome</b> の最新版</td></tr>
+  <tr><td>GPU</td><td>WebGPU に対応したGPU（最近のノートPCの内蔵GPUでも動きます）。GPUメモリが多いほど大きなモデルを使えます</td></tr>
+  <tr><td>空き容量</td><td>モデル1つあたり 約1〜5GB</td></tr>
+  <tr><td>開き方</td><td><code>https://sousikifuyou.github.io/tools/pc/local-llm-html/</code> から開く（HTMLファイルを直接ダブルクリックして開くと、一部の機能が動かないことがあります）</td></tr>
+</table>
+
+<h2 id="start">3. はじめて使う</h2>
+<ol>
+  <li>Edge または Chrome でツールのページを開きます。</li>
+  <li>最初に「<b>汎用アシスタント</b>」が自動で作られます。<br>
+    <small>Chrome でブラウザ内蔵AI（Gemini Nano）が使える場合はそれを、使えない場合は WebLLM の <code>Qwen3-1.7B</code> を使う設定になります。</small></li>
+  <li>下の入力欄に質問を書いて <kbd>Enter</kbd> を押します。</li>
+  <li>初回はモデルのダウンロードが始まり、上部に<b>進捗バー</b>が出ます。回線によっては数分かかります。</li>
+  <li>読み込みが終わると、AIの回答が少しずつ表示されます。</li>
+</ol>
+<div class="box tip"><b>💡 ヒント</b>まずはサンプルの質問ボタン（<span class="ui">自己紹介</span> <span class="ui">要約</span> <span class="ui">JSON抽出</span> など）を押して試してみてください。ボタンを押すと入力欄に文章が入るので、<span class="ui">送信</span>を押します。</div>
+<div class="box"><b>うまく動かないときは</b>ヘッダーの <span class="ui">🩺 診断</span> を押すと、このパソコンで何が使えるかを確認できます（<a href="#diag">13章</a>）。</div>
+
+<h2 id="screen">4. 画面の見かた</h2>
+<div class="mock">
+  <span class="n">1</span><span>アシスタント ▼</span>
+  <span class="n">2</span><span>モデル ▼</span>
+  <span class="n">3</span><span>状態バッジ</span>
+  <span class="n">4</span><span>❓ 使い方</span><span>🩺 診断</span><span>⚙ 設定</span><span>⤢ フロート</span>
+</div>
+<ol>
+  <li><b>アシスタント</b>：使うアシスタント（設定のまとまり）を切り替えます。</li>
+  <li><b>モデル</b>：今のアシスタントで使うAIをその場で切り替えます。</li>
+  <li><b>状態バッジ</b>：エンジン・モデルと、その状態（未読み込み／読み込み中／準備完了／生成中 など）を表示します。<b>クリックすると、送信する前にモデルを読み込んでおけます。</b></li>
+  <li><b>ボタン</b>：使い方（このページ）、動作環境の診断、設定、フロート表示。</li>
+</ol>
+<p>画面の下のほうには次のものがあります。</p>
+<ul>
+  <li><b>状態バー</b>：コンテキスト（会話の記憶）の使用量と、メモリ・保存領域の使用量（<a href="#status">11章</a>）。</li>
+  <li><b>サンプルの質問ボタン</b></li>
+  <li><b>入力欄</b>と <span class="ui">送信</span> <span class="ui">停止</span> <span class="ui">新しい会話</span> ボタン</li>
+</ul>
+
+<h2 id="chat">5. 会話する</h2>
+<table>
+  <tr><th>操作</th><th>方法</th></tr>
+  <tr><td>送信</td><td><kbd>Enter</kbd> または <span class="ui">送信</span></td></tr>
+  <tr><td>改行</td><td><kbd>Shift</kbd> + <kbd>Enter</kbd>（日本語の変換確定の <kbd>Enter</kbd> では送信されません）</td></tr>
+  <tr><td>回答を途中で止める</td><td><span class="ui">停止</span></td></tr>
+  <tr><td>会話をやり直す</td><td><span class="ui">新しい会話</span>（それまでのやり取りを忘れます）</td></tr>
+</table>
+<p>回答の下には小さな文字で<b>統計情報</b>が出ます。</p>
+<ul>
+  <li><b>最初の文字</b>：送信してから最初の文字が出るまでの秒数</li>
+  <li><b>合計</b>：回答が終わるまでの秒数</li>
+  <li><b>トークン</b>：回答の長さ（AIが文章を区切る単位。日本語ではおよそ1〜2文字で1トークン）。「約」が付くものは文字数からの概算です</li>
+  <li><b>トークン/秒</b>：文章を出す速さ。10以上あれば快適です</li>
+</ul>
+<div class="box"><b>会話の記憶について</b>AIは同じ会話の中のやり取りを覚えています。話題を変えるときや回答がおかしくなってきたときは <span class="ui">新しい会話</span> を押してください。会話の内容は保存されないので、ページを閉じると消えます。</div>
+
+<h2 id="engine">6. エンジンとモデルの選び方</h2>
+<h3>エンジン（AIを動かす仕組み）</h3>
+<table>
+  <tr><th>エンジン</th><th>使えるブラウザ</th><th>特徴</th></tr>
+  <tr><td><b>WebLLM</b>（WebGPU）</td><td>Edge・Chrome</td><td>いろいろなモデルを選べる。GPUの性能で速さが決まる。温度や思考モードを設定できる</td></tr>
+  <tr><td><b>ブラウザ内蔵AI</b>（Gemini Nano）</td><td>Chrome（対応環境のみ）</td><td>Chrome に組み込まれたAI。設定が簡単。温度は変更できない</td></tr>
+</table>
+<div class="box tip"><b>💡 Chrome で内蔵AI以外を使いたいとき</b>ヘッダーの<b>モデル</b>のプルダウンから「WebLLM」のモデルを選ぶだけで切り替わります。Chrome でも Edge と同じように WebLLM のモデルを使えます。</div>
+
+<h3>WebLLM のおすすめモデル（日本語向け）</h3>
+<table>
+  <tr><th>モデル</th><th>GPUメモリの目安</th><th>向いている使い方</th></tr>
+  <tr><td>Qwen3-1.7B</td><td>約2GB</td><td><b>まずはこれ。</b>軽くて日本語もそこそこ。思考モードあり</td></tr>
+  <tr><td>Qwen3-4B</td><td>約3.5GB</td><td>1.7Bより賢い。GPUに余裕があれば</td></tr>
+  <tr><td>Qwen2.5-1.5B / 3B / 7B-Instruct</td><td>約1.6 / 2.5 / 5GB</td><td>素直な受け答え。7Bは高性能GPU向け</td></tr>
+  <tr><td>gemma-2-2b-jpn-it</td><td>約2GB</td><td>日本語に特化して調整されたモデル</td></tr>
+  <tr><td>Llama-3.2-1B / 3B-Instruct</td><td>約0.9 / 2.3GB</td><td>とても軽い。日本語はやや苦手</td></tr>
+</table>
+<p>プルダウンの「その他のモデル…」を選ぶと、設定画面ですべてのモデルから選べます。各モデルには<b>GPUメモリの目安</b>が表示されます。</p>
+<div class="box"><b>モデル名の見かた</b><code>Qwen3-1.7B-q4f16_1</code> の「1.7B」は大きさ（17億パラメータ）です。数字が大きいほど賢いですが、重く遅くなります。「q4f16」「q4f32」は圧縮方式で、GPUが <code>shader-f16</code> に対応していない場合は自動で q4f32 版が表示されます。</div>
+
+<h2 id="assistant">7. アシスタント</h2>
+<p>「アシスタント」は、<b>使うモデル・役割（システムプロンプト）・参考資料などをまとめた設定</b>です。用途ごとに作っておくと、ヘッダーのプルダウンですぐに切り替えられます。</p>
+<p>例：「翻訳係」「議事録まとめ係」「社内手順書に答える係」など</p>
+<h3>作り方</h3>
+<ol>
+  <li><span class="ui">⚙ 設定</span> → <span class="ui">アシスタント</span> タブを開きます。</li>
+  <li><span class="ui">＋ 新規作成</span> を押します（今のアシスタントを元にするなら <span class="ui">複製</span>）。</li>
+  <li>名前・エンジン・モデル・システムプロンプトなどを入力します。</li>
+  <li><span class="ui">アシスタントを保存</span> を押します。保存すると会話はリセットされます。</li>
+</ol>
+<table>
+  <tr><th>項目</th><th>説明</th></tr>
+  <tr><td>名前</td><td>プルダウンに表示される名前。ここで変更できます</td></tr>
+  <tr><td>エンジン／モデル</td><td><a href="#engine">6章</a>を参照</td></tr>
+  <tr><td>システムプロンプト</td><td>AIへの基本的な指示。例：「あなたは英日翻訳者です。入力された英文を自然な日本語に訳してください。」</td></tr>
+  <tr><td>参考資料</td><td><a href="#reference">8章</a>を参照</td></tr>
+  <tr><td>温度・思考モード</td><td><a href="#options">9章</a>を参照</td></tr>
+</table>
+<p>最後に選んだアシスタントは記憶され、次に開いたときもそのアシスタントから始まります。削除は <span class="ui">削除</span> で行います（最後の1つは削除できません）。</p>
+
+<h2 id="reference">8. 参考資料を使う</h2>
+<p>アシスタントの「参考資料」欄に文章を貼り付けると、AIは<b>その資料だけを根拠に</b>答えるようになります。資料に書かれていないことを聞くと「資料に記載がありません」と答えます。</p>
+<ul>
+  <li>マニュアル、手順書、規程、仕様書などのテキストを貼り付けて使います。</li>
+  <li>資料が長すぎると、AIが一度に読める量（コンテキスト）を超えてエラーになります。必要な部分だけを貼り付けてください。目安として、小さなモデルでは数千文字程度までにしてください。</li>
+</ul>
+<div class="box tip"><b>💡 ヒント</b>資料ごとにアシスタントを分けておくと便利です（例：「安全規程Q&amp;A」「設備マニュアルQ&amp;A」）。</div>
+
+<h2 id="options">9. 温度・思考モード</h2>
+<h3>温度</h3>
+<p>回答のばらつき（ランダムさ）です。<b>0に近いほど毎回同じような安定した回答</b>、大きいほど多様で自由な回答になります。</p>
+<ul>
+  <li>情報の抜き出し・計算・資料に基づく回答：<b>0〜0.3</b></li>
+  <li>普段の会話：<b>0.7</b> 前後</li>
+  <li>アイデア出し：<b>1.0</b> 前後</li>
+</ul>
+<p>ブラウザ内蔵AIでは温度を変更できません（設定欄が無効になります）。</p>
+<h3>思考モード（Qwen3系のみ）</h3>
+<p>オンにすると、AIが回答の前に「考える過程」を出力してから答えます。計算や推論の問題で正確になりやすい一方、回答までの時間が長くなります。考える過程は<b>小さな灰色の文字</b>で表示され、会話の記憶には含まれません。</p>
+
+<h2 id="autoload">10. 自動読み込み</h2>
+<p><span class="ui">⚙ 設定</span> → <span class="ui">アプリ</span> タブの「起動時のモデル自動読み込み」で、ページを開いたときに<b>最後に使ったアシスタントのモデル</b>を自動で読み込むかどうかを選べます。</p>
+<table>
+  <tr><th>設定</th><th>動き</th></tr>
+  <tr><td>しない</td><td>最初に送信したとき（またはバッジをクリックしたとき）に読み込みます</td></tr>
+  <tr><td>ダウンロード済みのときだけ（初期設定）</td><td>すでにダウンロード済みのモデルなら、開いた直後に読み込みます。未ダウンロードなら何もしません（勝手に大きなダウンロードが始まりません）</td></tr>
+  <tr><td>常に読み込む</td><td>未ダウンロードでもダウンロードを始めます</td></tr>
+</table>
+<p>アシスタントやモデルを切り替えたときも、同じ設定で自動読み込みします。ブラウザ内蔵AIは、ダウンロードにボタン操作が必要なため「利用可能」の状態のときだけ自動で準備します。</p>
+
+<h2 id="status">11. コンテキスト・メモリ・キャッシュ</h2>
+<h3>状態バー（入力欄の上）</h3>
+<ul>
+  <li><b>コンテキスト</b>：AIが一度に覚えておける量（コンテキストウインドウ）のうち、今の会話でどれだけ使っているか。バーが<span class="w">黄色（70%以上）</span>や<span class="ng">赤（90%以上）</span>になったら、<span class="ui">新しい会話</span>を始めてください。</li>
+  <li><b>GPU目安</b>：今のモデルが使うGPUメモリの目安</li>
+  <li><b>JSメモリ</b>：このページが使っているメモリ</li>
+  <li><b>保存領域</b>：ダウンロード済みモデルなど、このサイトがパソコンに保存している容量</li>
+</ul>
+<h3>キャッシュ・メモリのタブ</h3>
+<p><span class="ui">⚙ 設定</span> → <span class="ui">キャッシュ・メモリ</span> で、ダウンロード済みのモデルごとのサイズを確認・削除できます。</p>
+<ul>
+  <li><span class="ui">削除</span>：そのモデルのファイルを削除してディスクを空けます（次に使うときは再ダウンロード）。</li>
+  <li><span class="ui">キャッシュを消されにくくする</span>：パソコンの空き容量が少なくなったときに、ブラウザがモデルを自動で削除しにくくします。</li>
+  <li>ブラウザ内蔵AI（Gemini Nano）のモデルはブラウザ本体が管理しているため、ここには表示されません。</li>
+</ul>
+<div class="box"><b>GPUメモリについて</b>Webページからは実際のGPUメモリ使用量を取得できないため、モデルごとの目安を表示しています。正確な使用量は Windows のタスクマネージャー（パフォーマンス → GPU → 専用GPUメモリ／共有GPUメモリ）で確認できます。</div>
+
+<h2 id="float">12. フロート表示</h2>
+<p><span class="ui">⤢ フロート</span> を押すと、ツールが<b>小さな別ウィンドウ</b>になり、他のアプリより手前に表示され続けます。資料やExcelを見ながら質問したいときに便利です。</p>
+<ul>
+  <li>元に戻すには、フロートウィンドウを閉じるか、もう一度 <span class="ui">⤢</span> を押します。会話はそのまま引き継がれます。</li>
+  <li>Edge・Chrome の最新版で使えます（Document Picture-in-Picture 機能）。</li>
+</ul>
+
+<h2 id="diag">13. 動作環境の診断</h2>
+<p><span class="ui">🩺 診断</span> で次の項目を確認できます。</p>
+<table>
+  <tr><th>項目</th><th>見るポイント</th></tr>
+  <tr><td>ブラウザ</td><td>Edge または Chrome か</td></tr>
+  <tr><td>https で開いているか</td><td>file:// で開いていると警告が出ます。公開ページから開き直してください</td></tr>
+  <tr><td>WebGPU・GPU情報</td><td><span class="ok">✔</span> なら WebLLM が使えます</td></tr>
+  <tr><td>shader-f16</td><td>非対応でも q4f32 版のモデルで動きます（少し重くなります）</td></tr>
+  <tr><td>Prompt API（内蔵AI）</td><td>利用可能／要ダウンロード／ダウンロード中／利用不可</td></tr>
+  <tr><td>コンテキストウインドウ・メモリ・保存領域</td><td>現在のモデルと使用状況</td></tr>
+  <tr><td>Document PiP</td><td>フロート表示が使えるか</td></tr>
+</table>
+
+<h2 id="update">14. 更新とバージョン履歴</h2>
+<p><span class="ui">⚙ 設定</span> → <span class="ui">更新・履歴</span> タブで次のことができます。</p>
+<ul>
+  <li><span class="ui">更新を確認</span>：公開ページに新しいバージョンがあるか確認します。新しいバージョンがあれば、変更内容が表示されます。</li>
+  <li><span class="ui">更新する</span>：最新版を読み込み直して切り替えます。アシスタントの設定やダウンロード済みのモデルはそのまま残ります（会話は消えます）。</li>
+  <li><b>バージョン履歴</b>：これまでの変更内容の一覧です。</li>
+</ul>
+<p><span class="ui">アプリ</span> タブで「起動時に新しいバージョンがないか確認する」をオンにしておくと、新しいバージョンがあるときに画面上部にお知らせが出ます。</p>
+
+<h2 id="backup">15. 設定のバックアップ</h2>
+<p>アシスタントの設定はブラウザ内（localStorage）に保存されます。ブラウザのデータを消したり、別のパソコンで使ったりするときは、バックアップを取っておきましょう。</p>
+<ul>
+  <li><span class="ui">⚙ 設定</span> → <span class="ui">エクスポート</span>：すべてのアシスタントを JSON ファイルに保存します。</li>
+  <li><span class="ui">インポート</span>：JSON ファイルから読み込みます。同じアシスタントは上書き、新しいものは追加されます。</li>
+</ul>
+<div class="box warn"><b>⚠ 注意</b>Edge と Chrome では保存場所が別なので、設定やダウンロード済みモデルは共有されません。</div>
+
+<h2 id="trouble">16. 困ったとき</h2>
+<table>
+  <tr><th>症状</th><th>原因と対処</th></tr>
+  <tr><td>「WebGPU が使えません」と出る</td><td>GPUドライバが古いか、ブラウザでWebGPUが無効の可能性があります。Windows Update・GPUドライバの更新、ブラウザの更新を試してください。Chrome で内蔵AIが使えるならそちらも使えます</td></tr>
+  <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選び、他のタブやアプリを閉じてから試してください</td></tr>
+  <tr><td>ダウンロードが失敗する</td><td>会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>esm.run</code>（ライブラリ）、<code>raw.githubusercontent.com</code>（実行ファイル）が遮断されている可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
+  <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください</td></tr>
+  <tr><td>回答が遅い</td><td>小さいモデルにする、思考モードをオフにする、ノートPCは電源につなぐ</td></tr>
+  <tr><td>回答がおかしい・繰り返す</td><td><span class="ui">新しい会話</span>を始める、温度を下げる、大きめのモデルにする</td></tr>
+  <tr><td>内蔵AIが選べない</td><td>Edge や古い Chrome では使えません。🩺診断で状態を確認してください</td></tr>
+  <tr><td>内蔵AIが「要ダウンロード」のまま</td><td>最初の送信時にダウンロードが始まります。完了まで数分〜数十分かかることがあります</td></tr>
+  <tr><td>フロートが使えない</td><td>ブラウザを最新版にしてください</td></tr>
+  <tr><td>新しい機能が出てこない</td><td>⚙設定 → 更新・履歴 → <span class="ui">更新を確認</span> → <span class="ui">更新する</span></td></tr>
+</table>
+
+<h2 id="faq">17. よくある質問</h2>
+<h3>Q. 入力した内容はどこかに送られますか？</h3>
+<p>A. 送られません。AIの処理はすべてパソコンの中で行います。通信は、モデルやツール自体のダウンロードと更新確認のときだけです。</p>
+<h3>Q. オフラインでも使えますか？</h3>
+<p>A. 一度モデルをダウンロードしていれば、AIの処理自体はオフラインで動きます。ただし、ページやライブラリを開くために最初の読み込みではネットワークが必要です。</p>
+<h3>Q. 会話は保存されますか？</h3>
+<p>A. 今のバージョンでは保存されません。ページを閉じると消えます（会話履歴の保存は今後追加予定です）。</p>
+<h3>Q. ダウンロードしたモデルはどこにありますか？</h3>
+<p>A. ブラウザのキャッシュ（サイトデータ）に保存されています。⚙設定 → キャッシュ・メモリで確認・削除できます。</p>
+<h3>Q. どのモデルが一番いいですか？</h3>
+<p>A. パソコンの性能によります。まず Qwen3-1.7B で試し、速さに余裕があれば Qwen3-4B や Qwen2.5-7B を試してください。</p>
+
+<h2 id="future">18. 今後の予定</h2>
+<ul>
+  <li><b>フェーズ2</b>：アシスタントごとに「ナレッジフォルダ」を登録し、パソコン内の資料ファイルを読み込めるようにする</li>
+  <li><b>フェーズ3</b>：資料から質問に関係する部分を自動で探して回答に使う（RAG）。回答に出典を表示</li>
+  <li><b>フェーズ4</b>：キーワード検索との組み合わせ、会話履歴の保存、Ollama（PCにインストールするAI）との連携</li>
+</ul>
+<p><a class="btn" href="./">▶ ツールを開く</a></p>
+</main>
+</div>
+</body>
+</html>
