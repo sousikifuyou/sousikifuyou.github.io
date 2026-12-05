@@ -14,7 +14,7 @@
 │   │   ├── html-editor/        HTML コードエディタ
 │   │   │   └── lib/            CodeMirror ライブラリ
 │   │   ├── multi-tool/         自分用マルチツール（HTML 単体）
-│   │   └── local-llm-html/     ブラウザ内で動くローカルLLMチャット（HTML 単体 + 使い方ページ guide.html）
+│   │   └── local-llm-html/     ブラウザ内で動くローカルLLMチャット（HTML 単体、使い方も内蔵）
 │   └── ios/                    iPhone 向けツール
 │       ├── iphone-fft/         FFT解析
 │       ├── iphone-angle/       方位・水準器
