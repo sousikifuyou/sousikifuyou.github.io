@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#16181d">
-<title>ローカルLLM_R0.4.0</title>
+<title>ローカルLLM_R0.5.0</title>
 <style>
   :root {
     --bg: #16181d;
@@ -101,7 +101,7 @@
   /* モーダル（設定・診断） */
   .overlay {
     position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none;
-    align-items: flex-start; justify-content: center; padding: 24px 12px; overflow-y: auto; z-index: 10;
+    align-items: flex-start; justify-content: center; padding: 16px 12px; overflow-y: auto; z-index: 10;
   }
   .overlay.show { display: flex; }
   .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: min(720px, 100%); padding: 14px 16px; }
@@ -167,10 +167,37 @@
   .ver ul { margin: 2px 0 6px; padding-left: 20px; }
   .ver .cur { color: var(--ok); font-size: 11px; margin-left: 6px; }
 
+  /* 設定画面：横長・画面の高さに合わせ、中身だけをスクロールする */
+  .modal.settings { width: min(1240px, 100%); height: calc(100vh - 32px); display: flex; flex-direction: column; padding: 12px 16px; }
+  .setHead { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
+  .setHead h2 { margin: 0 0 6px; }
+  .setHead .tabs { border-bottom: none; margin-bottom: 0; }
+  .setBody { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 2px 0; }
+  .settings .field { margin-bottom: 8px; }
+  .settings h3 { margin: 8px 0 4px; }
+  .settings .modalFoot { margin-top: 8px; align-items: center; }
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  @media (max-width: 900px) { .cols2 { grid-template-columns: 1fr; } }
+  .kbBox { border: 1px dashed var(--border); border-radius: 6px; padding: 6px 8px; min-height: 64px; max-height: 190px; overflow-y: auto; }
+  .kbBox.drag { border-color: var(--accent); background: #1c2a40; }
+  .kbBox table.list td, .kbBox table.list th { padding: 3px 6px; font-size: 12px; }
+  .kbBox table.list th { min-width: 0; }
+  .kbBox table.list button { font-size: 11px; padding: 0 8px; }
+
+  /* 入力欄の上（添付・思考モード） */
+  #inputTools { display: flex; align-items: center; gap: 8px; padding: 6px 12px 0; flex-wrap: wrap; }
+  #inputTools > button { font-size: 12px; padding: 3px 9px; }
+  #attachList { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 999px; padding: 1px 2px 1px 10px; display: inline-flex; align-items: center; gap: 2px; }
+  .chip button { border: none; background: transparent; padding: 0 6px; font-size: 12px; color: var(--muted); }
+  #thinkQuick { font-size: 12px; color: var(--muted); white-space: nowrap; cursor: pointer; user-select: none; }
+  #thinkQuick.on { color: var(--text); }
+  #thinkQuick.off { opacity: .5; cursor: default; }
+  .attachNote { font-size: 11px; opacity: .8; margin-top: 4px; }
+  .sources { font-size: 11px; color: var(--muted); padding: 0 4px; }
+  #inputArea.drag #input { border-color: var(--accent); }
+
   /* 使い方（ガイド） */
-  .modal.wide { width: min(980px, 100%); }
-  .guideHead { position: sticky; top: -24px; background: var(--panel); padding: 6px 0; z-index: 1; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
-  .guideHead h2 { margin: 0; flex: 1; }
   .guideToc { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; }
   .guideToc button { font-size: 12px; padding: 2px 8px; border-radius: 999px; }
   .guide { line-height: 1.8; font-size: 14px; }
@@ -216,7 +243,7 @@
 
 <div id="app">
   <header>
-    <h1>ローカルLLM_R0.4.0</h1>
+    <h1>ローカルLLM_R0.5.0</h1>
     <span class="hgroup">
       <label class="hlabel" for="assistantSel">アシスタント</label>
       <select id="assistantSel" title="アシスタントを切り替え"></select>
@@ -227,9 +254,7 @@
     </span>
     <button id="badge" title="クリックでモデル／セッションを準備します">準備中…</button>
     <span class="spacer"></span>
-    <button id="btnGuide" title="使い方を表示">使い方</button>
-    <button id="btnDiag" title="動作環境の診断">診断</button>
-    <button id="btnSettings" title="アシスタントやアプリの設定">設定</button>
+    <button id="btnSettings" title="アシスタントやアプリの設定・診断・使い方">設定</button>
     <button id="btnPip" title="小さな別ウィンドウで最前面に表示">フロート</button>
   </header>
 
@@ -251,6 +276,13 @@
   </div>
 
   <div id="samples"></div>
+  <div id="inputTools">
+    <button id="btnAttach" title="CSV・Excel・Word・PDF・テキストを文字に変換して、この質問に添付します">ファイルを添付</button>
+    <input type="file" id="attachInput" multiple hidden>
+    <span id="attachList"></span>
+    <span class="spacer"></span>
+    <label id="thinkQuick" title="回答の前に考える過程を出力します（Qwen3系のみ）。正確になりやすい一方、遅くなります"><input type="checkbox" id="thinkToggle"> 思考モード</label>
+  </div>
   <div id="inputArea">
     <textarea id="input" rows="3" placeholder="メッセージを入力（Enterで送信、Shift+Enterで改行）"></textarea>
     <div id="inputBtns">
@@ -260,113 +292,139 @@
     </div>
   </div>
 
-  <!-- 設定モーダル -->
+  <!-- 設定モーダル（診断・使い方もここに含める） -->
   <div class="overlay" id="settingsOverlay">
-    <div class="modal">
-      <h2>設定</h2>
-      <div class="tabs" id="setTabs">
-        <button data-tab="assistant" class="active">アシスタント</button>
-        <button data-tab="app">アプリ</button>
-        <button data-tab="cache">キャッシュ・メモリ</button>
-        <button data-tab="update">更新・履歴</button>
+    <div class="modal settings">
+      <div class="setHead">
+        <h2>設定</h2>
+        <div class="tabs" id="setTabs">
+          <button data-tab="assistant" class="active">アシスタント</button>
+          <button data-tab="app">アプリ</button>
+          <button data-tab="cache">キャッシュ・メモリ</button>
+          <button data-tab="update">更新・履歴</button>
+          <button data-tab="diag">診断</button>
+          <button data-tab="guide">使い方</button>
+        </div>
       </div>
+      <div class="setBody" id="setBody">
 
       <section class="tabpane active" data-pane="assistant">
-      <div class="row">
-        <button id="asNew">＋ 新規作成</button>
-        <button id="asDup">複製</button>
-        <button id="asDel" class="danger">削除</button>
-        <span class="spacer"></span>
-        <button id="asExport">エクスポート</button>
-        <button id="asImport">インポート</button>
-        <input type="file" id="importFile" accept=".json,application/json" hidden>
-      </div>
-
-      <div class="field">
-        <label for="fName">名前（ここで名前を変更できます）</label>
-        <input type="text" id="fName" maxlength="60">
-      </div>
-      <div class="field">
-        <label for="fEngine">エンジン</label>
-        <select id="fEngine"></select>
-        <div class="note" id="engineNote"></div>
-      </div>
-      <div class="field" id="modelField">
-        <label for="fModel">モデル</label>
-        <select id="fModel"></select>
-        <div class="note" id="modelNote"></div>
-      </div>
-      <div class="field" id="thinkField">
-        <label><input type="checkbox" id="fThinking"> 思考モード（Qwen3系のみ。オンにすると回答前に考える過程を出力します。遅くなります）</label>
-      </div>
-      <div class="field" id="ctxField">
-        <label for="fCtx">コンテキスト長（AIが一度に覚えておける量）</label>
-        <select id="fCtx">
-          <option value="0">モデルの既定値</option>
-          <option value="2048">2,048 トークン（省メモリ）</option>
-          <option value="4096">4,096 トークン</option>
-          <option value="8192">8,192 トークン</option>
-          <option value="16384">16,384 トークン</option>
-          <option value="32768">32,768 トークン（GPUメモリを多く使います）</option>
-        </select>
-        <div class="note" id="ctxNote"></div>
-      </div>
-      <h3>回答の調整</h3>
-      <div class="grid2">
-        <div class="field">
-          <label for="fMaxTokens">最大出力トークン数（回答の長さの上限）</label>
-          <select id="fMaxTokens">
-            <option value="0">制限なし</option>
-            <option value="256">256</option>
-            <option value="512">512</option>
-            <option value="1024">1,024</option>
-            <option value="2048">2,048（標準）</option>
-            <option value="4096">4,096</option>
-            <option value="8192">8,192</option>
-          </select>
+        <div class="row">
+          <button id="asNew">＋ 新規作成</button>
+          <button id="asDup">複製</button>
+          <button id="asDel" class="danger">削除</button>
+          <span class="spacer"></span>
+          <button id="asExport">エクスポート</button>
+          <button id="asImport">インポート</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
         </div>
-        <div class="field">
-          <label for="fRepeat">繰り返しを抑える強さ</label>
-          <select id="fRepeat">
-            <option value="model">モデルの既定値</option>
-            <option value="off">オフ</option>
-            <option value="low">弱</option>
-            <option value="mid">中</option>
-            <option value="high">強</option>
-          </select>
+        <div class="cols2">
+          <div>
+            <div class="grid2">
+              <div class="field">
+                <label for="fName">名前</label>
+                <input type="text" id="fName" maxlength="60">
+              </div>
+              <div class="field">
+                <label for="fEngine">エンジン</label>
+                <select id="fEngine"></select>
+              </div>
+            </div>
+            <div class="note warn" id="engineNote"></div>
+            <div class="field" id="modelField">
+              <label for="fModel">モデル</label>
+              <select id="fModel"></select>
+              <div class="note" id="modelNote"></div>
+            </div>
+            <div class="grid2">
+              <div class="field" id="ctxField">
+                <label for="fCtx">コンテキスト長（一度に覚えておける量）</label>
+                <select id="fCtx">
+                  <option value="0">モデルの既定値</option>
+                  <option value="2048">2,048 トークン（省メモリ）</option>
+                  <option value="4096">4,096 トークン</option>
+                  <option value="8192">8,192 トークン</option>
+                  <option value="16384">16,384 トークン</option>
+                  <option value="32768">32,768 トークン（GPUメモリ大）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fTemp">温度（ランダムさ）：<span id="tempVal"></span></label>
+                <input type="range" id="fTemp" min="0" max="2" step="0.05" style="width:100%">
+              </div>
+            </div>
+            <div class="note" id="ctxNote"></div>
+            <div class="note" id="tempNote"></div>
+            <h3>回答の調整</h3>
+            <div class="grid2">
+              <div class="field">
+                <label for="fMaxTokens">最大出力トークン数（回答の長さの上限）</label>
+                <select id="fMaxTokens">
+                  <option value="0">制限なし</option>
+                  <option value="256">256</option>
+                  <option value="512">512</option>
+                  <option value="1024">1,024</option>
+                  <option value="2048">2,048（標準）</option>
+                  <option value="4096">4,096</option>
+                  <option value="8192">8,192</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fRepeat">繰り返しを抑える強さ</label>
+                <select id="fRepeat">
+                  <option value="model">モデルの既定値</option>
+                  <option value="off">オフ</option>
+                  <option value="low">弱</option>
+                  <option value="mid">中</option>
+                  <option value="high">強</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="fHistory">AIに送る会話履歴</label>
+                <select id="fHistory">
+                  <option value="-1">すべて（入りきらない分は古い順に省く）</option>
+                  <option value="10">直近 10 往復</option>
+                  <option value="5">直近 5 往復</option>
+                  <option value="3">直近 3 往復</option>
+                  <option value="1">直近 1 往復</option>
+                  <option value="0">送らない（毎回1問1答）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label class="alignLabel">&nbsp;</label>
+                <label><input type="checkbox" id="fJson"> JSON形式で出力させる（抜き出し用）</label>
+              </div>
+            </div>
+            <div class="note" id="genNote"></div>
+          </div>
+          <div>
+            <div class="field">
+              <label for="fSystem">システムプロンプト（アシスタントの役割・口調など）</label>
+              <textarea id="fSystem" rows="3"></textarea>
+            </div>
+            <div class="field">
+              <label for="fRef">参考資料（テキスト。毎回そのまま資料として送ります）</label>
+              <textarea id="fRef" rows="3"></textarea>
+              <div class="note" id="refNote"></div>
+            </div>
+            <div class="field">
+              <label>ナレッジ（ファイル・フォルダ）：質問に関係する部分を自動で探して資料として使います</label>
+              <div class="row">
+                <button id="kbAddFiles" title="CSV・Excel・Word・PDF・テキストを登録します">ファイルを追加</button>
+                <button id="kbAddFolder" title="フォルダ内の対応ファイルをまとめて登録します（Edge・Chrome）">フォルダを登録</button>
+                <button id="kbRescan" title="登録したフォルダの追加・変更・削除を反映します">フォルダを再読み込み</button>
+                <span class="spacer"></span>
+                <button id="kbClear" class="danger">すべて削除</button>
+                <input type="file" id="kbFileInput" multiple hidden>
+              </div>
+              <div class="kbBox" id="kbDrop">
+                <div id="kbFolder" class="note"></div>
+                <div id="kbList"></div>
+              </div>
+              <div class="note" id="kbNote"></div>
+            </div>
+          </div>
         </div>
-        <div class="field">
-          <label for="fHistory">AIに送る会話履歴</label>
-          <select id="fHistory">
-            <option value="-1">すべて（入りきらない分は古い順に省く）</option>
-            <option value="10">直近 10 往復</option>
-            <option value="5">直近 5 往復</option>
-            <option value="3">直近 3 往復</option>
-            <option value="1">直近 1 往復</option>
-            <option value="0">送らない（毎回1問1答）</option>
-          </select>
-        </div>
-        <div class="field">
-          <label class="alignLabel">&nbsp;</label>
-          <label><input type="checkbox" id="fJson"> JSON形式で出力させる（情報の抜き出し用）</label>
-        </div>
-      </div>
-      <div class="note" id="genNote"></div>
-      <div class="field" style="margin-top:10px">
-        <label for="fTemp">温度（ランダムさ）：<span id="tempVal"></span></label>
-        <input type="range" id="fTemp" min="0" max="2" step="0.05" style="width:100%">
-        <div class="note" id="tempNote"></div>
-      </div>
-      <div class="field">
-        <label for="fSystem">システムプロンプト（アシスタントの役割・口調など）</label>
-        <textarea id="fSystem" rows="4"></textarea>
-      </div>
-      <div class="field">
-        <label for="fRef">参考資料（ここに貼った文章だけを根拠に答えさせます。空欄なら使いません）</label>
-        <textarea id="fRef" rows="6"></textarea>
-        <div class="note" id="refNote"></div>
-      </div>
-      <div class="note">保存すると会話はリセットされます。</div>
       </section>
 
       <section class="tabpane" data-pane="app">
@@ -434,24 +492,18 @@
         <div id="verHistory" class="ver"></div>
       </section>
 
-      <div class="modalFoot">
-        <button id="setGuide">使い方</button>
-        <span class="spacer"></span>
-        <button id="setCancel">閉じる</button>
-        <button id="setSave" class="primary only-assistant">アシスタントを保存</button>
-      </div>
-    </div>
-  </div>
+      <section class="tabpane" data-pane="diag">
+        <div class="row">
+          <span class="note">このパソコン・ブラウザで使える機能を確認します。</span>
+          <span class="spacer"></span>
+          <button id="diagRefresh">再確認</button>
+        </div>
+        <div id="diagBody">確認中…</div>
+      </section>
 
-  <!-- 使い方モーダル -->
-  <div class="overlay" id="guideOverlay">
-    <div class="modal wide">
-      <div class="guideHead">
-        <h2>使い方ガイド</h2>
-        <button id="guideClose" class="primary">閉じる</button>
-      </div>
-      <div class="guideToc" id="guideToc"></div>
-      <div class="guide" id="guideBody">
+      <section class="tabpane" data-pane="guide">
+        <div class="guideToc" id="guideToc"></div>
+        <div class="guide" id="guideBody">
 <h3 id="g-about">1. このツールについて</h3>
 <p>「ローカルLLM」は、AI（大規模言語モデル＝LLM）を<b>自分のパソコンの中で動かす</b>チャットツールです。</p>
 <ul>
@@ -482,25 +534,26 @@
   <li>読み込みが終わると、AIの回答が少しずつ表示されます。</li>
 </ol>
 <div class="box tip"><b>ヒント</b>まずはサンプルの質問ボタン（<span class="ui">自己紹介</span> <span class="ui">要約</span> <span class="ui">JSON抽出</span> など）を押して試してみてください。ボタンを押すと入力欄に文章が入るので、<span class="ui">送信</span>を押します。</div>
-<div class="box"><b>うまく動かないときは</b>ヘッダーの <span class="ui">診断</span> を押すと、このパソコンで何が使えるかを確認できます（<a href="#" data-goto="g-diag">13章</a>）。</div>
+<div class="box"><b>うまく動かないときは</b><span class="ui">設定</span> → <span class="ui">診断</span> タブで、このパソコンで何が使えるかを確認できます（<a href="#" data-goto="g-diag">13章</a>）。</div>
 
 <h3 id="g-screen">4. 画面の見かた</h3>
 <div class="mock">
   <span class="n">1</span>アシスタント<span>汎用アシスタント ▼</span>
   <span class="n">2</span>モデル<span>Qwen3-1.7B（約2.0GB） ▼</span>
   <span class="n">3</span><span>状態バッジ</span>
-  <span class="n">4</span><span>使い方</span><span>診断</span><span>設定</span><span>フロート</span>
+  <span class="n">4</span><span>設定</span><span>フロート</span>
 </div>
 <ol>
   <li><b>アシスタント</b>：使うアシスタント（設定のまとまり）を切り替えます。</li>
   <li><b>モデル</b>：今のアシスタントで使うAI（エンジンとモデル）をその場で切り替えます。かっこ内はGPUメモリの目安です。</li>
   <li><b>状態バッジ</b>：エンジン・モデルと、その状態（未読み込み／読み込み中／準備完了／生成中 など）を表示します。<b>クリックすると、送信する前にモデルを読み込んでおけます。</b></li>
-  <li><b>ボタン</b>：使い方（このページ）、動作環境の診断、設定、フロート表示。</li>
+  <li><b>ボタン</b>：設定（アシスタント・アプリの設定のほか、診断と使い方（このページ）もここにあります）、フロート表示。</li>
 </ol>
 <p>画面の下のほうには次のものがあります。</p>
 <ul>
   <li><b>状態バー</b>：コンテキスト（会話の記憶）の使用量と、メモリ・保存領域の使用量（<a href="#" data-goto="g-status">11章</a>）。</li>
   <li><b>サンプルの質問ボタン</b></li>
+  <li><span class="ui">ファイルを添付</span> と <b>思考モード</b>の切り替え（Qwen3系のモデルのときだけ表示）</li>
   <li><b>入力欄</b>と <span class="ui">送信</span> <span class="ui">停止</span> <span class="ui">新しい会話</span> ボタン</li>
 </ul>
 
@@ -509,6 +562,7 @@
   <tr><th>操作</th><th>方法</th></tr>
   <tr><td>送信</td><td><kbd>Enter</kbd> または <span class="ui">送信</span></td></tr>
   <tr><td>改行</td><td><kbd>Shift</kbd> + <kbd>Enter</kbd>（日本語の変換確定の <kbd>Enter</kbd> では送信されません）</td></tr>
+  <tr><td>ファイルを添付</td><td>入力欄の上の <span class="ui">ファイルを添付</span>、または入力欄にファイルをドラッグ＆ドロップ。文字に変換して質問に付けます（<a href="#" data-goto="g-reference">8章</a>）</td></tr>
   <tr><td>回答を途中で止める</td><td><span class="ui">停止</span></td></tr>
   <tr><td>会話をやり直す</td><td><span class="ui">新しい会話</span>（それまでのやり取りを忘れます）</td></tr>
 </table>
@@ -565,18 +619,43 @@
   <tr><td>名前</td><td>プルダウンに表示される名前。ここで変更できます</td></tr>
   <tr><td>エンジン／モデル</td><td><a href="#" data-goto="g-engine">6章</a>を参照</td></tr>
   <tr><td>システムプロンプト</td><td>AIへの基本的な指示。例：「あなたは英日翻訳者です。入力された英文を自然な日本語に訳してください。」</td></tr>
-  <tr><td>参考資料</td><td><a href="#" data-goto="g-reference">8章</a>を参照</td></tr>
+  <tr><td>参考資料・ナレッジ</td><td><a href="#" data-goto="g-reference">8章</a>を参照</td></tr>
   <tr><td>温度・思考モード</td><td><a href="#" data-goto="g-options">9章</a>を参照</td></tr>
 </table>
 <p>最後に選んだアシスタントは記憶され、次に開いたときもそのアシスタントから始まります。削除は <span class="ui">削除</span> で行います（最後の1つは削除できません）。</p>
 
-<h3 id="g-reference">8. 参考資料を使う</h3>
+<h3 id="g-reference">8. 参考資料・ナレッジ・ファイル添付</h3>
+<p>手持ちの資料をもとに答えさせる方法は3つあります。</p>
+<table>
+  <tr><th>方法</th><th>向いている使い方</th></tr>
+  <tr><td><b>ナレッジ</b>（ファイル・フォルダを登録）</td><td>マニュアル、設備台帳、不具合一覧など、<b>繰り返し使う資料</b>。量が多くても、質問に関係する部分だけを自動で選んで使います</td></tr>
+  <tr><td><b>ファイルを添付</b></td><td>その場で1回だけ使う資料（例：この議事録を要約して）</td></tr>
+  <tr><td><b>参考資料</b>（テキストを貼り付け）</td><td>短い決まりごとなど、毎回必ず読ませたい文章</td></tr>
+</table>
+<h4>対応しているファイル</h4>
+<p>CSV・TSV、Excel（xlsx・xlsm・xls）、Word（docx）、PDF（文字が埋め込まれたもの）、テキスト（txt・md・json・log・html・xml など）。<br>
+Excel はシートごとに表として読み込みます。CSV の文字コード（UTF-8／Shift_JIS）は自動で判定します。スキャンした画像だけのPDFは読めません。</p>
+<h4>ナレッジの登録</h4>
+<ol>
+  <li><span class="ui">設定</span> → <span class="ui">アシスタント</span> タブの右下「ナレッジ」で、<span class="ui">ファイルを追加</span>（またはファイルをドラッグ＆ドロップ）か <span class="ui">フォルダを登録</span> を押します。</li>
+  <li>ファイルは文字に変換して、このブラウザの中（IndexedDB）に保存されます。外部には送信されません。</li>
+  <li>質問すると、ナレッジの中から質問の言葉と多く一致する部分を選び、資料として一緒に送ります。回答の下に「参照したナレッジ：ファイル名」が表示されます。</li>
+</ol>
+<h4>フォルダの登録</h4>
+<ul>
+  <li><span class="ui">フォルダを登録</span> で選んだフォルダの中の対応ファイル（サブフォルダは3階層、最大500件まで）をまとめて読み込みます。</li>
+  <li>ツールを開くたびにフォルダの中を確認し、<b>追加・変更・削除されたファイルだけ</b>を読み直します（変更がないファイルはそのまま使います）。</li>
+  <li>ブラウザによっては、開くたびに読み取りの許可が必要です。その場合は <span class="ui">フォルダを再読み込み</span> を押して許可してください（許可するまでは前回読み込んだ内容を使います）。ブラウザの許可の画面で「毎回許可する」を選ぶと、次からは自動で確認します。</li>
+  <li>Excel を開いている間にできる一時ファイル（~$ で始まるもの）は読み込みません。</li>
+</ul>
+<div class="box"><b>一度に使える量について</b>AIが一度に読める量（コンテキスト）には限りがあるため、ナレッジ全体が入りきらないときは、質問に関係する部分だけを選んで使います（目安はナレッジ欄の下に表示）。うまく見つからないときは、資料に出てくる言葉（機械名・型番・項目名など）を質問に入れてください。コンテキスト長を大きくすると、一度に使える量が増えます。</div>
+<h4>参考資料（テキスト）</h4>
 <p>アシスタントの「参考資料」欄に文章を貼り付けると、AIは<b>その資料だけを根拠に</b>答えるようになります。資料に書かれていないことを聞くと「資料に記載がありません」と答えます。</p>
 <ul>
   <li>マニュアル、手順書、規程、仕様書などのテキストを貼り付けて使います。</li>
   <li>資料が長すぎると、AIが一度に読める量（コンテキスト）を超えてエラーになります。必要な部分だけを貼り付けてください。目安として、小さなモデルでは数千文字程度までにしてください。</li>
 </ul>
-<div class="box tip"><b>ヒント</b>資料ごとにアシスタントを分けておくと便利です（例：「安全規程Q&amp;A」「設備マニュアルQ&amp;A」）。</div>
+<div class="box tip"><b>ヒント</b>資料ごとにアシスタントを分けておくと便利です（例：「安全規程Q&amp;A」「設備マニュアルQ&amp;A」）。アシスタントを複製すると、ナレッジもコピーされます。</div>
 
 <h3 id="g-options">9. 温度・コンテキスト長・回答の調整・思考モード</h3>
 <h4>温度</h4>
@@ -607,7 +686,7 @@
 </table>
 <p>ブラウザ内蔵AIでは、最大出力トークン数と繰り返しの抑制は設定できません。会話履歴は「すべて」か「送らない」のみです。</p>
 <h4>思考モード（Qwen3系のみ）</h4>
-<p>オンにすると、AIが回答の前に「考える過程」を出力してから答えます。計算や推論の問題で正確になりやすい一方、回答までの時間が長くなります。考える過程は<b>小さな灰色の文字</b>で表示され、会話の記憶には含まれません。</p>
+<p>入力欄の右上の <b>思考モード</b> で切り替えます（Qwen3系のモデルを選んでいるときだけ表示。設定はアシスタントごとに保存）。オンにすると、AIが回答の前に「考える過程」を出力してから答えます。計算や推論の問題で正確になりやすい一方、回答までの時間が長くなります。考える過程は<b>小さな灰色の文字</b>で表示され、会話の記憶には含まれません。</p>
 
 <h3 id="g-autoload">10. 自動読み込み・解放</h3>
 <p><span class="ui">設定</span> → <span class="ui">アプリ</span> タブの「起動時のモデル自動読み込み」で、ページを開いたときに<b>最後に使ったアシスタントのモデル</b>を自動で読み込むかどうかを選べます。</p>
@@ -646,7 +725,7 @@
 </ul>
 
 <h3 id="g-diag">13. 動作環境の診断</h3>
-<p><span class="ui">診断</span> で次の項目を確認できます。</p>
+<p><span class="ui">設定</span> → <span class="ui">診断</span> タブで次の項目を確認できます。</p>
 <table>
   <tr><th>項目</th><th>見るポイント</th></tr>
   <tr><td>ブラウザ</td><td>Edge または Chrome か</td></tr>
@@ -675,7 +754,7 @@
   <li><span class="ui">設定</span> → <span class="ui">エクスポート</span>：すべてのアシスタントを JSON ファイルに保存します。</li>
   <li><span class="ui">インポート</span>：JSON ファイルから読み込みます。同じアシスタントは上書き、新しいものは追加されます。</li>
 </ul>
-<div class="box warn"><b>注意</b>Edge と Chrome では保存場所が別なので、設定やダウンロード済みモデルは共有されません。</div>
+<div class="box warn"><b>注意</b>エクスポートにはナレッジ（登録したファイル）は含まれません。Edge と Chrome では保存場所が別なので、設定・ナレッジ・ダウンロード済みモデルは共有されません。</div>
 
 <h3 id="g-trouble">16. 困ったとき</h3>
 <table>
@@ -683,6 +762,8 @@
   <tr><td>「WebGPU が使えません」と出る</td><td>GPUドライバが古いか、ブラウザでWebGPUが無効の可能性があります。Windows Update・GPUドライバの更新、ブラウザの更新を試してください。Chrome で内蔵AIが使えるならそちらも使えます</td></tr>
   <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ、コンテキスト長を小さくする、他のタブやアプリを閉じる、を試してください。何度も起きる場合は 設定の「アプリ」 の「GPUメモリの上限」を下げてください</td></tr>
   <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。設定の「アプリ」 の「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
+  <tr><td>Excel・Word・PDF を読み込めない</td><td>変換用のライブラリを <code>cdn.sheetjs.com</code>（Excel）、<code>cdn.jsdelivr.net</code>（Word・PDF）から読み込みます。会社のネットワークで遮断されている場合は、CSV やテキストで保存し直して登録してください</td></tr>
+  <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください</td></tr>
   <tr><td>ダウンロードが失敗する</td><td>会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>esm.run</code>（ライブラリ）、<code>raw.githubusercontent.com</code>（実行ファイル）が遮断されている可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
   <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください</td></tr>
   <tr><td>回答が遅い</td><td>小さいモデルにする、思考モードをオフにする、送る会話履歴を減らす、ノートPCは電源につなぐ</td></tr>
@@ -699,6 +780,8 @@
 <p>A. 送られません。AIの処理はすべてパソコンの中で行います。通信は、モデルやツール自体のダウンロードと更新確認のときだけです。</p>
 <h4>Q. オフラインでも使えますか？</h4>
 <p>A. 一度モデルをダウンロードしていれば、AIの処理自体はオフラインで動きます。ただし、ページやライブラリを開くために最初の読み込みではネットワークが必要です。</p>
+<h4>Q. 登録したナレッジはどこに保存されますか？</h4>
+<p>A. このブラウザの中（IndexedDB）に、文字に変換した内容が保存されます。元のファイルは変更・削除しません。外部には送信されません。</p>
 <h4>Q. 会話は保存されますか？</h4>
 <p>A. 今のバージョンでは保存されません。ページを閉じると消えます（会話履歴の保存は今後追加予定です）。</p>
 <h4>Q. ダウンロードしたモデルはどこにありますか？</h4>
@@ -708,22 +791,19 @@
 
 <h3 id="g-future">18. 今後の予定</h3>
 <ul>
-  <li><b>フェーズ2</b>：アシスタントごとに「ナレッジフォルダ」を登録し、パソコン内の資料ファイルを読み込めるようにする</li>
-  <li><b>フェーズ3</b>：資料から質問に関係する部分を自動で探して回答に使う（RAG）。回答に出典を表示</li>
-  <li><b>フェーズ4</b>：キーワード検索との組み合わせ、会話履歴の保存、Ollama（PCにインストールするAI）との連携</li>
+  <li><b>フェーズ2</b>（R0.5.0 で対応）：ナレッジのファイル・フォルダ登録、キーワードでの検索、出典の表示</li>
+  <li><b>フェーズ3</b>：意味の近さで探す検索（ベクトル検索）を追加し、言い回しが違っても関係する部分を見つけられるようにする</li>
+  <li><b>フェーズ4</b>：会話履歴の保存、Ollama（PCにインストールするAI）との連携</li>
 </ul>
-      </div>
-    </div>
-  </div>
+        </div>
+      </section>
 
-  <!-- 診断モーダル -->
-  <div class="overlay" id="diagOverlay">
-    <div class="modal">
-      <h2>動作環境の診断</h2>
-      <div id="diagBody">確認中…</div>
+      </div>
       <div class="modalFoot">
-        <button id="diagRefresh">再確認</button>
-        <button id="diagClose" class="primary">閉じる</button>
+        <span class="note only-assistant">アシスタントの設定は「保存」で反映され、会話はリセットされます（ナレッジの追加・削除はすぐに反映されます）。</span>
+        <span class="spacer"></span>
+        <button id="setCancel">閉じる</button>
+        <button id="setSave" class="primary only-assistant">アシスタントを保存</button>
       </div>
     </div>
   </div>
@@ -740,6 +820,13 @@
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.5.0", "date": "2026-12-05", "changes": [
+    "ナレッジ機能を追加：ファイル（CSV・Excel・Word・PDF・テキスト）やフォルダを登録すると、質問に関係する部分を自動で探して資料として使う。参照したファイル名を回答の下に表示",
+    "登録フォルダは開くたびに変更を確認し、追加・変更・削除されたファイルだけを読み直す",
+    "質問へのファイル添付を追加（文字に変換して質問に付ける。ドラッグ＆ドロップ可）",
+    "思考モードの切り替えを入力欄の上に移動",
+    "使い方・診断を設定画面のタブに統合し、設定画面を横長・1画面に収まる配置に変更"
+  ]},
   { "version": "R0.4.0", "date": "2026-12-05", "changes": [
     "最大出力トークン数を設定できるようにした（上限で打ち切ったときは表示）",
     "繰り返しを抑える強さを設定できるようにした",
@@ -776,7 +863,7 @@
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.4.0
+ *  ローカルLLM_R0.5.0
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -785,7 +872,7 @@
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.4.0', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.5.0', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -876,6 +963,11 @@ class StatsTimer {
 // 繰り返しを抑える強さ → repetition_penalty の値（model は送らない＝モデルの既定値）
 const REPETITION = { off: 1.0, low: 1.05, mid: 1.1, high: 1.2 };
 
+// 回答用に空けておくトークン数（最大出力トークン数。ただしコンテキストの1/4まで）
+function answerReserve(a, ctx) {
+  return Math.min(a.maxTokens || 1024, Math.floor(ctx / 4));
+}
+
 // トークン数のおおまかな見積もり（日本語などは1文字≒1トークン、英数字は約3.5文字で1トークン。多めに見積もる）
 function estTokens(text) {
   if (!text) return 0;
@@ -884,28 +976,28 @@ function estTokens(text) {
   return Math.ceil(wide + (text.length - wide) / 3.5) + 4;
 }
 
-// フェーズ3でRAG検索を入れる場所。今は何も返さない
-async function retrieveKnowledge(/* assistant, userText */) {
-  return []; // 例：[{ source:'手順書.txt', text:'…' }]
+// ナレッジから質問に関係する部分を選ぶ（実体は下の Knowledge.retrieve）
+// 戻り値：[{ source:'手順書.xlsx', text:'…' }]。将来ベクトル検索（RAG）に置き換えるときもここを変える
+async function retrieveKnowledge(assistant, userText) {
+  try { return await Knowledge.retrieve(assistant, userText); }
+  catch (e) { console.warn('ナレッジの検索に失敗', e); return []; }
 }
 
-// 資料（参考資料テキスト＋将来のナレッジ）を1つの文字列にまとめる
-function buildMaterial(assistant, chunks) {
-  const parts = [];
-  const ref = (assistant.reference || '').trim();
-  if (ref) parts.push(ref);
-  for (const c of chunks || []) parts.push(`（出典：${c.source}）\n${c.text}`);
-  return parts.join('\n\n---\n\n');
-}
-
-// ユーザーの質問に資料と指示文を付ける。includeBody=false なら資料本文は付けない（既に送ってある場合）
-function buildUserContent(assistant, userText, includeBody, chunks) {
-  const material = buildMaterial(assistant, chunks);
+// ユーザーの質問に資料と指示文を付ける
+//  includeRef=false なら参考資料テキストは付けない（会話の最初に送ってある場合）
+//  chunks（ナレッジから選んだ部分）は質問ごとに変わるので毎回付ける
+function buildUserContent(assistant, userText, includeRef, chunks) {
   // JSON出力のときは指示を添える（形式の強制はエンジン側でも行う）
   if (assistant.jsonMode) userText += '\n\n回答はJSONだけを出力してください。説明文は不要です。';
-  if (!material) return userText;
-  if (includeBody) return `${REF_INSTRUCTION}\n\n【資料】\n${material}\n\n【質問】\n${userText}`;
-  return `${REF_INSTRUCTION}（【資料】は会話の最初に示したものです）\n\n【質問】\n${userText}`;
+  const ref = (assistant.reference || '').trim();
+  const parts = [];
+  if (ref && includeRef) parts.push(ref);
+  for (const c of chunks || []) parts.push(`（出典：${c.source}）\n${c.text}`);
+  if (!parts.length) {
+    return ref ? `${REF_INSTRUCTION}（【資料】は会話の最初に示したものです）\n\n【質問】\n${userText}` : userText;
+  }
+  const note = (ref && !includeRef) ? '（会話の最初に示した【資料】も根拠にしてかまいません）' : '';
+  return `${REF_INSTRUCTION}${note}\n\n【資料】\n${parts.join('\n\n---\n\n')}\n\n【質問】\n${userText}`;
 }
 
 /* ---------------------------------------------------------------------
@@ -1134,7 +1226,7 @@ const WebLLMEngine = {
 
     // 会話履歴がコンテキストに入りきらないときは、古いやり取りから省く（見積もりは多め）
     const ctxLimit = this.contextWindow(modelId, a) || 4096;
-    const budget = ctxLimit - (a.maxTokens || 1024) - 64;
+    const budget = ctxLimit - answerReserve(a, ctxLimit) - 64;
     let hist = history.slice();
     let trimmed = 0;
     const fixed = estTokens(sys) + estTokens(userContent);
@@ -1420,6 +1512,373 @@ const Store = {
   },
 };
 
+/* =====================================================================
+ *  ナレッジ・添付ファイルの保存（IndexedDB）
+ *  設定は localStorage（上の Store）、ナレッジの本文やフォルダの情報は容量が大きいので IndexedDB に保存する
+ *    docs    … 登録したファイルを文字にしたもの { id, assistantId, name, path, source, size, lastModified, kind, text, chunks }
+ *    handles … 登録したフォルダ（File System Access API のハンドル） { assistantId, handle, name, scannedAt }
+ * ===================================================================== */
+const KDB = {
+  NAME: 'localLLM',
+  VERSION: 1,
+  dbPromise: null,
+
+  open() {
+    if (!this.dbPromise) {
+      this.dbPromise = new Promise((resolve, reject) => {
+        const r = indexedDB.open(this.NAME, this.VERSION);
+        r.onupgradeneeded = () => {
+          const d = r.result;
+          if (!d.objectStoreNames.contains('docs')) d.createObjectStore('docs', { keyPath: 'id' }).createIndex('assistantId', 'assistantId');
+          if (!d.objectStoreNames.contains('handles')) d.createObjectStore('handles', { keyPath: 'assistantId' });
+        };
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => { this.dbPromise = null; reject(r.error); };
+      });
+    }
+    return this.dbPromise;
+  },
+
+  // 1回の読み書き。op はストアを受け取って IDBRequest を返す
+  async run(store, mode, op) {
+    const d = await this.open();
+    return new Promise((resolve, reject) => {
+      const t = d.transaction(store, mode);
+      const r = op(t.objectStore(store));
+      t.oncomplete = () => resolve(r ? r.result : undefined);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error || new Error('保存が中断されました（容量不足の可能性があります）'));
+    });
+  },
+};
+
+/* =====================================================================
+ *  ファイルを文字に変換する（ナレッジ・添付で共通）
+ *  Excel・Word・PDF は変換用ライブラリを必要になったときだけ CDN から読み込む
+ * ===================================================================== */
+const SHEETJS_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
+const SHEETJS_CP_URL = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/cpexcel.full.mjs';
+const MAMMOTH_URL = 'https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js';
+const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+const PDFJS_WORKER_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+const PDFJS_CMAP_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/cmaps/'; // 日本語フォントの文字対応表
+const PDFJS_FONT_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/standard_fonts/';
+
+const FileText = {
+  TEXT_EXT: ['txt', 'md', 'csv', 'tsv', 'json', 'log', 'xml', 'html', 'htm', 'ini', 'yaml', 'yml'],
+  SHEET_EXT: ['xlsx', 'xlsm', 'xls', 'ods'],
+  OTHER_EXT: ['docx', 'pdf'],
+  MAX_FILE_MB: 50,          // これより大きいファイルは読み込まない
+  MAX_CHARS: 1000000,       // 1ファイルあたりの文字数の上限
+
+  ext(name) { const m = /\.([^.]+)$/.exec(name || ''); return m ? m[1].toLowerCase() : ''; },
+  isSupported(name) { const e = this.ext(name); return this.TEXT_EXT.includes(e) || this.SHEET_EXT.includes(e) || this.OTHER_EXT.includes(e); },
+  accept() { return [...this.TEXT_EXT, ...this.SHEET_EXT, ...this.OTHER_EXT].map(e => '.' + e).join(','); },
+
+  // 文字コードの判定：UTF-8 として読めなければ Shift_JIS（Excel で保存した CSV など）
+  decode(buf) {
+    let t;
+    try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+    catch (_) { t = new TextDecoder('shift_jis').decode(buf); }
+    return t.replace(/^﻿/, '');
+  },
+
+  libs: {},
+  async sheetjs() {
+    if (!this.libs.xlsx) {
+      this.libs.xlsx = (async () => {
+        const X = await import(SHEETJS_URL);
+        try { const cp = await import(SHEETJS_CP_URL); X.set_cptable(cp); } catch (_) { /* 古い xls の日本語用。なくても xlsx は読める */ }
+        return X;
+      })().catch(e => { this.libs.xlsx = null; throw new Error('Excel 変換ライブラリ（cdn.sheetjs.com）を読み込めません：' + e.message); });
+    }
+    return this.libs.xlsx;
+  },
+  async mammoth() {
+    if (!this.libs.mammoth) {
+      this.libs.mammoth = new Promise((resolve, reject) => {
+        if (window.mammoth) return resolve(window.mammoth);
+        const sc = document.createElement('script');
+        sc.src = MAMMOTH_URL;
+        sc.onload = () => resolve(window.mammoth);
+        sc.onerror = () => { this.libs.mammoth = null; reject(new Error('Word 変換ライブラリ（cdn.jsdelivr.net）を読み込めません')); };
+        document.head.append(sc);
+      });
+    }
+    return this.libs.mammoth;
+  },
+  async pdfjs() {
+    if (!this.libs.pdf) {
+      this.libs.pdf = import(PDFJS_URL).then(m => { m.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL; return m; })
+        .catch(e => { this.libs.pdf = null; throw new Error('PDF 変換ライブラリ（cdn.jsdelivr.net）を読み込めません：' + e.message); });
+    }
+    return this.libs.pdf;
+  },
+
+  // ファイル → { text, kind }。kind は 'table'（表）か 'text'（文章）
+  async extract(file) {
+    const e = this.ext(file.name);
+    if (!this.isSupported(file.name)) throw new Error('対応していない形式です（.' + e + '）');
+    if (file.size > this.MAX_FILE_MB * 1048576) throw new Error(`ファイルが大きすぎます（${this.MAX_FILE_MB}MB まで）`);
+    const buf = await file.arrayBuffer();
+    let text = '', kind = 'text';
+
+    if (this.SHEET_EXT.includes(e)) {
+      // Excel：シートごとに CSV 形式の文字にする
+      const X = await this.sheetjs();
+      const wb = X.read(new Uint8Array(buf), { type: 'array', cellDates: true, dense: true });
+      for (const name of wb.SheetNames) {
+        const csv = X.utils.sheet_to_csv(wb.Sheets[name], { blankrows: false, dateNF: 'yyyy/mm/dd' })
+          .split('\n').map(l => l.replace(/,+$/, '')).filter(l => l.trim()).join('\n');
+        if (csv) text += `【シート：${name}】\n${csv}\n\n`;
+      }
+      kind = 'table';
+    } else if (e === 'docx') {
+      const mm = await this.mammoth();
+      text = (await mm.extractRawText({ arrayBuffer: buf })).value;
+    } else if (e === 'pdf') {
+      const pdfjs = await this.pdfjs();
+      const doc = await pdfjs.getDocument({
+        data: new Uint8Array(buf), cMapUrl: PDFJS_CMAP_URL, cMapPacked: true, standardFontDataUrl: PDFJS_FONT_URL,
+      }).promise;
+      for (let i = 1; i <= doc.numPages; i++) {
+        const c = await (await doc.getPage(i)).getTextContent();
+        text += `【${i}ページ】\n` + c.items.map(it => it.str + (it.hasEOL ? '\n' : '')).join('') + '\n\n';
+      }
+      if (!text.replace(/【\d+ページ】/g, '').trim()) throw new Error('文字を取り出せませんでした（スキャンした画像のPDFは読めません）');
+    } else {
+      text = this.decode(buf);
+      if (e === 'html' || e === 'htm' || e === 'xml') {
+        const d = new DOMParser().parseFromString(text, e === 'xml' ? 'text/xml' : 'text/html');
+        text = (d.body || d.documentElement).textContent.replace(/\n\s*\n+/g, '\n\n');
+      }
+      if (e === 'csv' || e === 'tsv') kind = 'table';
+    }
+    text = text.trim();
+    if (text.length > this.MAX_CHARS) text = text.slice(0, this.MAX_CHARS) + '\n（文字数が多いため以降を省略しました）';
+    return { text, kind };
+  },
+};
+
+/* ---------------------------------------------------------------------
+ *  文字を検索用の小さなまとまり（チャンク）に分ける
+ *  表（CSV・Excel）は見出し行を各チャンクの先頭に付けて、行の意味が分かるようにする
+ * ------------------------------------------------------------------- */
+function chunkText(text, kind, maxLen = 500) {
+  const chunks = [];
+  const lines = text.split(/\r?\n/);
+  if (kind === 'table') {
+    let sheet = '', header = null, rows = [], size = 0;
+    const flush = () => {
+      if (rows.length) chunks.push([sheet, header, ...rows].filter(Boolean).join('\n'));
+      rows = []; size = 0;
+    };
+    for (const line of lines) {
+      if (/^【シート：/.test(line)) { flush(); sheet = line; header = null; continue; }
+      if (!line.replace(/[,\t]/g, '').trim()) continue;
+      if (header == null) { header = line; continue; }
+      if (size + line.length > maxLen && rows.length) flush();
+      rows.push(line); size += line.length + 1;
+    }
+    flush();
+    if (!chunks.length && header) chunks.push([sheet, header].filter(Boolean).join('\n'));
+  } else {
+    let buf = '';
+    const push = () => { if (buf.trim()) chunks.push(buf.trim()); buf = ''; };
+    for (let line of lines) {
+      while (line.length > maxLen) { push(); chunks.push(line.slice(0, maxLen)); line = line.slice(maxLen); }
+      if (buf.length + line.length + 1 > maxLen) push();
+      buf += line + '\n';
+    }
+    push();
+  }
+  return chunks;
+}
+
+/* ---------------------------------------------------------------------
+ *  キーワード検索（日本語は単語の区切りがないので、2文字ずつの組み合わせで比べる）
+ *  将来（フェーズ3）はベクトル検索と組み合わせる
+ * ------------------------------------------------------------------- */
+const QUERY_NOISE = /(を教えて(ください)?|教えて(ください)?|ください|でしょうか|ですか|ますか|ありますか|について|とは|何ですか|なんですか|してください)/g;
+
+function normalizeForSearch(t) {
+  return (t || '').normalize('NFKC').toLowerCase().replace(/[\s、。,.・!?！？「」『』（）()\[\]【】:：;；"'`\-_/|]+/g, '');
+}
+
+// 質問を2文字ずつの組にする。ひらがなだけの組（「ので」「ます」など）は重みを小さくする
+function queryGrams(q) {
+  const n = normalizeForSearch((q || '').replace(QUERY_NOISE, ' '));
+  const grams = new Map();
+  if (n.length === 1) grams.set(n, 1);
+  for (let i = 0; i < n.length - 1; i++) {
+    const g = n.slice(i, i + 2);
+    grams.set(g, /^[ぁ-ゟ]+$/.test(g) ? 0.2 : 1);
+  }
+  return grams;
+}
+
+// 表のチャンクから「【シート：…】」と見出し行を除く
+function stripTableHead(c) {
+  const lines = c.split('\n');
+  let i = 0;
+  if (/^【シート：/.test(lines[0])) i++;
+  return lines.slice(i + 1).join('\n');
+}
+
+function scoreChunk(norm, grams) {
+  let s = 0;
+  for (const [g, w] of grams) if (norm.includes(g)) s += w;
+  return s;
+}
+
+/* ---------------------------------------------------------------------
+ *  ナレッジ（アシスタントごとに登録したファイル・フォルダ）
+ * ------------------------------------------------------------------- */
+const Knowledge = {
+  cache: new Map(),   // assistantId → docs（検索用の正規化文字も持つ）
+  lastUsed: [],       // 直近の質問で使った部分（回答の下に出典として表示）
+
+  async docsFor(aid) {
+    if (!this.cache.has(aid)) {
+      const docs = (await KDB.run('docs', 'readonly', st => st.index('assistantId').getAll(aid))) || [];
+      docs.sort((x, y) => x.path.localeCompare(y.path, 'ja'));
+      this.cache.set(aid, docs);
+    }
+    return this.cache.get(aid);
+  },
+  invalidate(aid) { this.cache.delete(aid); },
+
+  // ファイルを文字にして保存する（同じ名前・パスは上書き）
+  async addFile(aid, file, path, source) {
+    const { text, kind } = await FileText.extract(file);
+    const doc = {
+      id: `${aid}:${source}:${path}`, assistantId: aid, name: file.name, path, source,
+      size: file.size, lastModified: file.lastModified, kind, text,
+      chunks: chunkText(text, kind), addedAt: Date.now(),
+    };
+    await KDB.run('docs', 'readwrite', st => st.put(doc));
+    this.invalidate(aid);
+    return doc;
+  },
+
+  async remove(aid, id) { await KDB.run('docs', 'readwrite', st => st.delete(id)); this.invalidate(aid); },
+
+  async clear(aid) {
+    for (const d of await this.docsFor(aid)) await KDB.run('docs', 'readwrite', st => st.delete(d.id));
+    await KDB.run('handles', 'readwrite', st => st.delete(aid));
+    this.invalidate(aid);
+  },
+
+  // アシスタントを複製したときにナレッジもコピーする
+  async copy(fromAid, toAid) {
+    for (const d of await this.docsFor(fromAid)) {
+      const nd = { ...d, id: d.id.replace(fromAid + ':', toAid + ':'), assistantId: toAid };
+      delete nd.norm;
+      await KDB.run('docs', 'readwrite', st => st.put(nd));
+    }
+    const h = await this.getFolder(fromAid);
+    if (h) await KDB.run('handles', 'readwrite', st => st.put({ ...h, assistantId: toAid }));
+    this.invalidate(toAid);
+  },
+
+  getFolder(aid) { return KDB.run('handles', 'readonly', st => st.get(aid)); },
+  setFolder(aid, handle) { return KDB.run('handles', 'readwrite', st => st.put({ assistantId: aid, handle, name: handle.name, scannedAt: 0 })); },
+
+  // 登録フォルダを読み直す。変更がないファイル（更新日時・サイズが同じ）は変換し直さない
+  //  interactive=true のときは、必要なら読み取りの許可を求める（ボタン操作のときだけ可能）
+  async scanFolder(aid, interactive, onProgress) {
+    const rec = await this.getFolder(aid);
+    if (!rec) return null;
+    const h = rec.handle;
+    let perm = await h.queryPermission({ mode: 'read' });
+    if (perm !== 'granted') {
+      if (!interactive) return { needPermission: true };
+      perm = await h.requestPermission({ mode: 'read' });
+      if (perm !== 'granted') throw new Error('フォルダを読む許可が得られませんでした');
+    }
+    // フォルダ内の対応ファイルを集める（サブフォルダは3階層まで、最大500件）
+    const found = [];
+    const walk = async (dir, prefix, depth) => {
+      for await (const entry of dir.values()) {
+        if (found.length >= 500) return;
+        if (entry.name.startsWith('.') || entry.name.startsWith('~$')) continue; // 隠しファイル・Excelの一時ファイル
+        if (entry.kind === 'directory') { if (depth < 3) await walk(entry, prefix + entry.name + '/', depth + 1); }
+        else if (FileText.isSupported(entry.name)) found.push({ entry, path: prefix + entry.name });
+      }
+    };
+    await walk(h, h.name + '/', 0);
+
+    const existing = new Map((await this.docsFor(aid)).filter(d => d.source === 'folder').map(d => [d.path, d]));
+    const result = { added: 0, updated: 0, removed: 0, unchanged: 0, failed: [] };
+    let i = 0;
+    for (const { entry, path } of found) {
+      i++;
+      const file = await entry.getFile();
+      const old = existing.get(path);
+      existing.delete(path);
+      if (old && old.lastModified === file.lastModified && old.size === file.size) { result.unchanged++; continue; }
+      onProgress && onProgress(`変換中（${i}/${found.length}）：${path}`);
+      try { await this.addFile(aid, file, path, 'folder'); old ? result.updated++ : result.added++; }
+      catch (e) { result.failed.push(`${path}（${e.message}）`); }
+    }
+    for (const d of existing.values()) { await this.remove(aid, d.id); result.removed++; } // フォルダから消えたファイル
+    await KDB.run('handles', 'readwrite', st => st.put({ ...rec, scannedAt: Date.now() }));
+    this.invalidate(aid);
+    return result;
+  },
+
+  // 1回の質問で使える資料の量（トークン数の見積もり）
+  //  コンテキストから回答用・システムプロンプト・参考資料・質問の分を引いた残りの8割（残りは会話履歴用）
+  budget(a) {
+    const eng = Engines[a.engine];
+    let ctx = 4096;
+    if (eng.id === 'webllm') ctx = WebLLMEngine.contextWindow(WebLLMEngine.adjustModelId(a.model), a) || 4096;
+    else { const ci = eng.contextInfo && eng.contextInfo(); if (ci && ci.total) ctx = ci.total; }
+    const reserve = answerReserve(a, ctx) + estTokens(a.systemPrompt) + estTokens(a.reference) + 300;
+    return Math.max(500, Math.floor((ctx - reserve) * 0.8));
+  },
+
+  // 質問に関係する部分を選ぶ。全部入りきるなら全部、入りきらなければキーワードが多く合う順に
+  async retrieve(a, question) {
+    this.lastUsed = [];
+    const docs = await this.docsFor(a.id);
+    if (!docs.length) return [];
+    const budget = this.budget(a);
+    if (!docs.every(d => d.tokens)) for (const d of docs) d.tokens = d.tokens || estTokens(d.text);
+    const total = docs.reduce((t, d) => t + d.tokens, 0);
+    let picked;
+    if (total <= budget) {
+      picked = docs.map(d => ({ source: d.path, text: d.text, docId: d.id }));
+    } else {
+      const grams = queryGrams(question);
+      const cands = [];
+      for (const d of docs) {
+        // 表は各チャンクの先頭に見出し行が付いているので、見出しを除いた行だけで比べる
+        if (!d.norm) d.norm = d.chunks.map(c => normalizeForSearch(d.kind === 'table' ? stripTableHead(c) : c));
+        d.chunks.forEach((c, i) => {
+          const sc = scoreChunk(d.norm[i], grams);
+          if (sc > 0) cands.push({ sc, source: d.path, text: c, docId: d.id, i, t: estTokens(c) });
+        });
+      }
+      cands.sort((x, y) => y.sc - x.sc);
+      // 一番よく合った部分に比べて関係の薄い部分（3割未満）は使わない（小さいモデルが惑わされないように）
+      const minScore = cands.length ? cands[0].sc * 0.3 : 0;
+      picked = [];
+      let used = 0;
+      for (const c of cands) {
+        if (c.sc < minScore) break;
+        if (used + c.t > budget) continue;
+        picked.push(c); used += c.t;
+        if (used > budget * 0.95) break;
+      }
+      // 同じファイルの部分は元の順番に並べる
+      picked.sort((x, y) => x.source.localeCompare(y.source, 'ja') || x.i - y.i);
+    }
+    this.lastUsed = picked;
+    return picked;
+  },
+};
+
 /* ---------------------------------------------------------------------
  *  アシスタント（設定のまとまり）
  * ------------------------------------------------------------------- */
@@ -1474,17 +1933,20 @@ const S = {
   settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0 },
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
+  attachments: [],     // 次の質問に添付するファイル（文字に変換済み）
 };
 
 const $ = {}; // 要素の参照（PiPでDOMを移動しても使えるよう、起動時に保持しておく）
 function cacheElements() {
-  ['app', 'assistantSel', 'badge', 'btnDiag', 'btnSettings', 'btnPip', 'progressWrap', 'progressFill', 'progressText',
+  ['app', 'assistantSel', 'badge', 'btnSettings', 'btnPip', 'progressWrap', 'progressFill', 'progressText',
     'notices', 'chat', 'samples', 'input', 'btnSend', 'btnStop', 'btnNew',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile',
-    'fName', 'fEngine', 'engineNote', 'modelField', 'fModel', 'modelNote', 'thinkField', 'fThinking',
+    'fName', 'fEngine', 'engineNote', 'modelField', 'fModel', 'modelNote',
     'fTemp', 'tempVal', 'tempNote', 'fSystem', 'fRef', 'refNote', 'setCancel', 'setSave',
-    'diagOverlay', 'diagBody', 'diagRefresh', 'diagClose', 'toast', 'pipPlaceholder', 'pipBack',
-    'fCtx', 'ctxNote', 'ctxField', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'btnGuide', 'setGuide', 'guideOverlay', 'guideToc', 'guideBody', 'guideClose',
+    'diagBody', 'diagRefresh', 'toast', 'pipPlaceholder', 'pipBack',
+    'fCtx', 'ctxNote', 'ctxField', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'guideToc', 'guideBody', 'setBody',
+    'btnAttach', 'attachInput', 'attachList', 'thinkQuick', 'thinkToggle', 'inputArea',
+    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote',
     'modelQuick', 'ctxMeter', 'ctxFill', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
     'cacheRefresh', 'cachePersist', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
   ].forEach(id => { $[id] = document.getElementById(id); });
@@ -1510,6 +1972,20 @@ function renderAssistantSelect() {
   $.assistantSel.replaceChildren(...S.assistants.map(a => el('option', { value: a.id, text: a.name })));
   $.assistantSel.value = S.currentId;
   renderModelQuick();
+  renderThinkToggle();
+}
+
+/* ---------- 入力欄の上：思考モードの切り替え（Qwen3系のみ表示） ---------- */
+function renderThinkToggle() {
+  const a = cur();
+  const ok = a.engine === 'webllm' && WebLLMEngine.supportsThinking(WebLLMEngine.adjustModelId(a.model));
+  $.thinkQuick.hidden = !ok;
+  $.thinkToggle.checked = !!a.thinking && !a.jsonMode;
+  $.thinkToggle.disabled = !!a.jsonMode;
+  $.thinkQuick.className = a.jsonMode ? 'off' : (a.thinking ? 'on' : '');
+  $.thinkQuick.title = a.jsonMode
+    ? 'JSON形式で出力する設定のため、思考モードは使えません'
+    : '回答の前に考える過程を出力します（Qwen3系のみ）。正確になりやすい一方、遅くなります。このアシスタントに保存されます';
 }
 
 /* ---------- GPUメモリの上限 ----------
@@ -1726,10 +2202,11 @@ function scrollBottom(force) {
   if (force || nearBottom) c.scrollTop = c.scrollHeight;
 }
 
-function addUserBubble(text) {
+function addUserBubble(text, atts) {
   const empty = $.chat.querySelector('.empty');
   if (empty) empty.remove();
-  $.chat.append(el('div', { class: 'msg user' }, el('div', { class: 'bubble', text })));
+  const note = atts && atts.length ? el('div', { class: 'attachNote', text: '添付：' + atts.map(x => `${x.name}（${fmtChars(x.text.length)}）`).join('、') }) : null;
+  $.chat.append(el('div', { class: 'msg user' }, el('div', { class: 'bubble' }, text, note)));
   scrollBottom(true);
 }
 
@@ -1822,16 +2299,22 @@ async function prepareCurrent() {
 async function send() {
   if (S.busy || S.preparing) return;
   const text = $.input.value.trim();
-  if (!text) return;
+  if (!text) { if (S.attachments.length) toast('添付ファイルについての質問を入力してください'); return; }
   const a = cur();
   const eng = curEngine();
 
+  // 添付ファイルは文字にして質問の後ろに付ける（会話履歴にも残る）
+  const atts = S.attachments.splice(0);
+  renderAttachments();
+  let full = text;
+  for (const x of atts) full += `\n\n【添付ファイル：${x.name}】\n${x.text}`;
+
   $.input.value = '';
-  addUserBubble(text);
+  addUserBubble(text, atts);
   // 会話履歴を送らない（1問1答）設定なら、エンジン側の会話もリセットしてから送る
   if (a.historyTurns === 0 && S.history.length) await eng.resetConversation();
   const ok = await prepareCurrent();
-  if (!ok) { $.input.value = text; return; }
+  if (!ok) { $.input.value = text; S.attachments = atts; renderAttachments(); return; }
 
   setBusy(true);
   const ui = addAiBubble();
@@ -1839,7 +2322,8 @@ async function send() {
   try {
     // 送る会話履歴を設定に合わせて絞る（直近 N 往復）
     const hist = a.historyTurns === 0 ? [] : a.historyTurns > 0 ? S.history.slice(-a.historyTurns * 2) : S.history;
-    for await (const delta of eng.stream(a, hist, text)) {
+    Knowledge.lastUsed = [];
+    for await (const delta of eng.stream(a, hist, full)) {
       raw += delta;
       const { think, answer } = splitThink(raw);
       ui.think.textContent = think;
@@ -1853,9 +2337,16 @@ async function send() {
     }
     ui.answer.textContent = answer || (raw ? '' : '（応答がありませんでした）');
     // 会話履歴には思考部分を含めない
-    S.history.push({ role: 'user', content: text });
+    S.history.push({ role: 'user', content: full });
     S.history.push({ role: 'assistant', content: answer });
     ui.stats.textContent = statsText(eng.lastStats, a);
+    // 使ったナレッジ（出典）を表示
+    const used = Knowledge.lastUsed;
+    if (used.length) {
+      const count = new Map();
+      for (const u of used) count.set(u.source, (count.get(u.source) || 0) + 1);
+      ui.wrap.append(el('div', { class: 'sources', text: '参照したナレッジ：' + [...count].map(([n, c]) => c > 1 ? `${n}（${c}か所）` : n).join('、') }));
+    }
   } catch (e) {
     console.error(e);
     if (!raw) ui.wrap.remove();
@@ -1911,6 +2402,8 @@ async function selectAssistant(id) {
   renderNotices();
   await newConversation();
   autoLoad();
+  kbRescan(false);
+  if ($.settingsOverlay.classList.contains('show')) renderKnowledge();
 }
 
 /* =====================================================================
@@ -1932,6 +2425,9 @@ function showTab(name) {
   }
   if (name === 'cache') renderCache();
   if (name === 'update') renderVersionInfo();
+  if (name === 'diag') runDiagnostics();
+  if (name === 'assistant') renderKnowledge();
+  $.setBody.scrollTop = 0;
 }
 
 async function openSettings(tab) {
@@ -1960,7 +2456,6 @@ function fillSettings(a) {
   $.fEngine.replaceChildren(...opts);
   $.fEngine.value = a.engine;
   renderModelOptions(a.engine === 'webllm' ? a.model : DEFAULT_WEBLLM_MODEL);
-  $.fThinking.checked = !!a.thinking;
   $.fCtx.value = String(a.contextWindow || 0);
   $.fMaxTokens.value = String(a.maxTokens);
   $.fRepeat.value = a.repetition;
@@ -2013,7 +2508,6 @@ function updateSettingsUI() {
     if (WebLLMEngine.lib) $.modelNote.textContent = parts.join(' ／ ');
     else if (!$.modelNote.textContent.startsWith('一覧の取得に失敗')) $.modelNote.textContent = WebLLMEngine.env.ok ? 'モデル一覧を読み込み中…' : '';
   }
-  $.thinkField.style.display = (eng.id === 'webllm' && WebLLMEngine.supportsThinking($.fModel.value)) ? '' : 'none';
 
   // 回答の調整：エンジンが対応していない項目は無効にする
   const op = eng.options || {};
@@ -2054,7 +2548,6 @@ async function saveSettings() {
     name: $.fName.value,
     engine: engineId,
     model: engineId === 'webllm' ? $.fModel.value : 'gemini-nano',
-    thinking: $.fThinking.checked,
     contextWindow: Number($.fCtx.value),
     maxTokens: Number($.fMaxTokens.value),
     repetition: $.fRepeat.value,
@@ -2072,6 +2565,7 @@ async function saveSettings() {
   renderNotices();
   await newConversation();
   toast('保存しました（会話をリセットしました）');
+  renderThinkToggle();
   // すでにWebLLMを使っていて、モデルが変わったときだけ再読み込みする（それ以外は自動読み込み設定に従う）
   afterModelChanged();
 }
@@ -2090,6 +2584,7 @@ async function duplicateAssistant() {
   const src = cur();
   const t = Date.now();
   const a = normalizeAssistant({ ...src, id: uid(), name: src.name + ' のコピー', createdAt: t, updatedAt: t });
+  try { await Knowledge.copy(src.id, a.id); } catch (e) { console.warn(e); }
   S.assistants.push(a);
   await selectAssistant(a.id);
   fillSettings(a);
@@ -2101,6 +2596,7 @@ async function deleteAssistant() {
   const a = cur();
   if (!appWin().confirm(`「${a.name}」を削除しますか？`)) return;
   S.assistants = S.assistants.filter(x => x.id !== a.id);
+  try { await Knowledge.clear(a.id); } catch (e) { console.warn(e); }
   await selectAssistant(S.assistants[0].id);
   fillSettings(cur());
   toast('削除しました');
@@ -2340,6 +2836,144 @@ async function applyUpdate() {
 }
 
 /* =====================================================================
+ *  ナレッジの画面（設定 → アシスタント）
+ * ===================================================================== */
+function fmtChars(n) { return n >= 10000 ? (n / 10000).toFixed(1) + '万字' : n.toLocaleString() + '字'; }
+
+async function renderKnowledge(msg) {
+  const a = cur();
+  let docs = [], folder = null;
+  try { docs = await Knowledge.docsFor(a.id); folder = await Knowledge.getFolder(a.id); }
+  catch (e) { $.kbNote.textContent = 'ナレッジを読み込めませんでした：' + e.message; return; }
+  const canFolder = 'showDirectoryPicker' in window;
+  $.kbAddFolder.disabled = !canFolder;
+  $.kbAddFolder.title = canFolder ? 'フォルダ内の対応ファイルをまとめて登録します' : 'このブラウザはフォルダの登録に対応していません（Edge・Chrome で使えます）';
+  $.kbRescan.disabled = !folder;
+  $.kbClear.disabled = !docs.length && !folder;
+
+  $.kbFolder.textContent = folder
+    ? `登録フォルダ：${folder.name}` + (folder.scannedAt ? `（最終確認 ${new Date(folder.scannedAt).toLocaleString('ja-JP')}）` : '')
+    : 'ここにファイルをドラッグ＆ドロップしても追加できます。';
+  if (!docs.length) {
+    $.kbList.replaceChildren(el('div', { class: 'note', text: '登録されたファイルはありません。対応形式：CSV・Excel（xlsx/xls）・Word（docx）・PDF・テキスト（txt/md/json/html など）' }));
+  } else {
+    $.kbList.replaceChildren(el('table', { class: 'list' },
+      docs.map(d => el('tr', null,
+        el('td', { text: d.path, title: d.path }),
+        el('td', { class: 'num', text: d.source === 'folder' ? 'フォルダ' : 'ファイル' }),
+        el('td', { class: 'num', text: fmtChars(d.text.length) }),
+        el('td', { class: 'num' }, d.source === 'folder'
+          ? null
+          : el('button', { onclick: async () => { await Knowledge.remove(a.id, d.id); renderKnowledge(); } }, '削除'))))));
+  }
+  const chars = docs.reduce((t, d) => t + d.text.length, 0);
+  const tokens = docs.reduce((t, d) => t + (d.tokens || (d.tokens = estTokens(d.text))), 0);
+  const budget = Knowledge.budget(a);
+  $.kbNote.textContent = msg || (docs.length
+    ? `${docs.length}件・${fmtChars(chars)}（約${tokens.toLocaleString()}トークン）。` + (tokens <= budget
+        ? `すべて資料として送ります（1回に使える量 約${budget.toLocaleString()}トークン）。`
+        : `1回の質問で使えるのは約${budget.toLocaleString()}トークンまでなので、質問に関係する部分を自動で選んで使います（コンテキスト長を大きくすると増えます）。`)
+    : '');
+}
+
+// ファイルを追加（ボタン・ドラッグ＆ドロップ）
+async function kbAddFiles(files) {
+  const a = cur();
+  let ok = 0;
+  const failed = [];
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    $.kbNote.textContent = `変換中（${i + 1}/${files.length}）：${f.name}`;
+    try { await Knowledge.addFile(a.id, f, f.name, 'file'); ok++; }
+    catch (e) { failed.push(`${f.name}（${e.message}）`); }
+  }
+  await renderKnowledge();
+  toast(`${ok}件を登録しました` + (failed.length ? `。読み込めなかったファイル：${failed.join('、')}` : ''), failed.length ? 8000 : 3500);
+}
+
+// フォルダを登録（File System Access API）。許可は次回以降も使えるようブラウザに保存される
+async function kbAddFolder() {
+  const w = appWin();
+  if (!('showDirectoryPicker' in w)) { toast('このブラウザはフォルダの登録に対応していません（Edge・Chrome で使えます）'); return; }
+  let handle;
+  try { handle = await w.showDirectoryPicker({ mode: 'read', id: 'local-llm-knowledge' }); }
+  catch (e) { if (e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message); return; }
+  const a = cur();
+  await Knowledge.setFolder(a.id, handle);
+  await kbRescan(true);
+}
+
+// 登録フォルダを読み直す（interactive=true はボタン操作。許可が必要ならここで求める）
+async function kbRescan(interactive) {
+  const a = cur();
+  try {
+    const r = await Knowledge.scanFolder(a.id, interactive, (t) => { if (interactive) $.kbNote.textContent = t; });
+    if (!r) return;
+    if (r.needPermission) {
+      if ($.settingsOverlay.classList.contains('show')) renderKnowledge('フォルダの変更を確認するには「フォルダを再読み込み」を押して、読み取りを許可してください（前回読み込んだ内容はそのまま使えます）。');
+      return;
+    }
+    const changed = r.added + r.updated + r.removed;
+    if (interactive || changed || r.failed.length) {
+      toast(`フォルダを読み込みました（追加 ${r.added}・更新 ${r.updated}・削除 ${r.removed}・変更なし ${r.unchanged}）` +
+        (r.failed.length ? `。読み込めなかったファイル：${r.failed.join('、')}` : ''), r.failed.length ? 8000 : 4000);
+    }
+  } catch (e) {
+    if (interactive) toast('フォルダを読み込めませんでした：' + e.message, 6000);
+    else console.warn(e);
+  }
+  if ($.settingsOverlay.classList.contains('show')) renderKnowledge();
+}
+
+async function kbClear() {
+  const a = cur();
+  if (!appWin().confirm(`「${a.name}」のナレッジ（登録したファイルとフォルダ）をすべて削除しますか？\n元のファイルは削除されません。`)) return;
+  await Knowledge.clear(a.id);
+  renderKnowledge();
+  toast('ナレッジを削除しました');
+}
+
+// ドラッグ＆ドロップでファイルを受け取る
+function bindDrop(target, onFiles) {
+  target.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); target.classList.add('drag'); } });
+  target.addEventListener('dragleave', () => target.classList.remove('drag'));
+  target.addEventListener('drop', (e) => {
+    e.preventDefault();
+    target.classList.remove('drag');
+    const files = [...(e.dataTransfer && e.dataTransfer.files || [])];
+    if (files.length) onFiles(files);
+  });
+}
+
+/* =====================================================================
+ *  質問へのファイル添付（その場で文字に変換して質問に付ける）
+ * ===================================================================== */
+async function addAttachments(files) {
+  for (const f of files) {
+    if (!FileText.isSupported(f.name)) { toast(`「${f.name}」は対応していない形式です`); continue; }
+    toast(`「${f.name}」を文字に変換しています…`, 2000);
+    try {
+      const { text } = await FileText.extract(f);
+      S.attachments.push({ name: f.name, text });
+    } catch (e) {
+      toast(`「${f.name}」を読み込めませんでした：${e.message}`, 6000);
+    }
+  }
+  renderAttachments();
+  // 長すぎる場合の注意（コンテキストに入りきらない）
+  const a = cur();
+  const tokens = S.attachments.reduce((t, x) => t + estTokens(x.text), 0);
+  const ctx = (Engines[a.engine].contextInfo(a) || {}).total || 4096;
+  if (tokens > ctx * 0.6) toast('添付ファイルが長いため、一度に読み切れない可能性があります。ナレッジとして登録すると、質問に関係する部分だけを使えます。', 8000);
+}
+
+function renderAttachments() {
+  $.attachList.replaceChildren(...S.attachments.map((x, i) => el('span', { class: 'chip', title: x.text.slice(0, 300) },
+    `${x.name}（${fmtChars(x.text.length)}）`,
+    el('button', { title: '添付を外す', onclick: () => { S.attachments.splice(i, 1); renderAttachments(); } }, '×'))));
+}
+
+/* =====================================================================
  *  動作環境の診断
  * ===================================================================== */
 function browserName() {
@@ -2443,9 +3077,8 @@ async function togglePip() {
  *  使い方ガイド（このファイルの中に含めている）
  * ===================================================================== */
 function openGuide(id) {
-  $.guideOverlay.classList.add('show');
+  openSettings('guide');
   if (id) { const t = $.guideBody.querySelector('#' + id); if (t) t.scrollIntoView(); }
-  else $.guideOverlay.scrollTop = 0;
 }
 
 function initGuide() {
@@ -2472,9 +3105,23 @@ function bindEvents() {
   $.badge.addEventListener('click', () => { if (!S.busy && !S.preparing) prepareCurrent(); });
   $.assistantSel.addEventListener('change', () => selectAssistant($.assistantSel.value));
   $.modelQuick.addEventListener('change', onQuickChange);
-  $.btnGuide.addEventListener('click', () => openGuide());
-  $.setGuide.addEventListener('click', () => { closeSettings(); openGuide(); });
-  $.guideClose.addEventListener('click', () => $.guideOverlay.classList.remove('show'));
+  // 入力欄の上：思考モード・ファイル添付
+  $.thinkToggle.addEventListener('change', () => {
+    const a = cur();
+    a.thinking = $.thinkToggle.checked;
+    persist();
+    renderThinkToggle();
+  });
+  $.btnAttach.addEventListener('click', () => $.attachInput.click());
+  $.attachInput.addEventListener('change', () => { addAttachments([...$.attachInput.files]); $.attachInput.value = ''; });
+  bindDrop($.inputArea, (files) => addAttachments(files));
+  // ナレッジ
+  $.kbAddFiles.addEventListener('click', () => $.kbFileInput.click());
+  $.kbFileInput.addEventListener('change', () => { kbAddFiles([...$.kbFileInput.files]); $.kbFileInput.value = ''; });
+  $.kbAddFolder.addEventListener('click', kbAddFolder);
+  $.kbRescan.addEventListener('click', () => kbRescan(true));
+  $.kbClear.addEventListener('click', kbClear);
+  bindDrop($.kbDrop, (files) => kbAddFiles(files));
   $.fIdle.addEventListener('change', () => {
     S.settings.idleRelease = Number($.fIdle.value);
     persist();
@@ -2538,16 +3185,14 @@ function bindEvents() {
     $.importFile.value = '';
   });
 
-  $.btnDiag.addEventListener('click', () => { $.diagOverlay.classList.add('show'); runDiagnostics(); });
   $.diagRefresh.addEventListener('click', runDiagnostics);
-  $.diagClose.addEventListener('click', () => $.diagOverlay.classList.remove('show'));
 
   // 背景クリック・Escで閉じる
-  for (const ov of [$.settingsOverlay, $.diagOverlay, $.guideOverlay]) {
+  for (const ov of [$.settingsOverlay]) {
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('show'); });
   }
   $.app.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { for (const o of [$.settingsOverlay, $.diagOverlay, $.guideOverlay]) o.classList.remove('show'); }
+    if (e.key === 'Escape') $.settingsOverlay.classList.remove('show');
   });
 
   $.btnPip.addEventListener('click', togglePip);
@@ -2566,9 +3211,11 @@ function renderSamples() {
 
 async function init() {
   cacheElements();
+  $.attachInput.accept = FileText.accept();
+  $.kbFileInput.accept = FileText.accept();
   bindEvents();
   initGuide();
-  if (location.hash === '#guide') openGuide();
+  if (location.hash === '#guide') setTimeout(() => openGuide(), 0);
   renderSamples();
   $.badge.textContent = '環境を確認中…';
 
@@ -2602,8 +3249,9 @@ async function init() {
   // モデル一覧（GPUメモリの目安で絞り込むため）用に、画面表示のあとでライブラリを読み込んでおく
   if (WebLLMEngine.env.ok) setTimeout(() => WebLLMEngine.loadLib().catch(e => console.warn(e)), 1000);
 
-  // 最後に使ったモデルの自動読み込み・更新確認
+  // 最後に使ったモデルの自動読み込み・更新確認・ナレッジフォルダの変更確認
   autoLoad();
+  kbRescan(false);
   if (S.settings.checkUpdate && location.protocol !== 'file:') checkUpdate(true);
 }
 
