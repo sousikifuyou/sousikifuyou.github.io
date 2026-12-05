@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.6</title>
+<title>ローカルLLM_R0.10.7</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -547,7 +547,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.6</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.7</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1169,6 +1169,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 </table>
 <p>ブラウザ内蔵AIでは、最大出力トークン数と繰り返しの抑制は設定できません。会話履歴は「すべて」か「送らない」のみです。</p>
 <h4 id="g-compress">コンテキストに余裕がなくなったとき（要約して圧縮）</h4>
+<p>右のパネルの <span class="ui">今の会話を要約して圧縮</span> は、モデルが読み込まれていなくても押せます（今のアシスタントのモデルを読み込んでから要約します。自動読み込みの途中なら終わるのを待ちます）。</p>
 <p>会話が長くなると、AIが一度に覚えておける量（コンテキスト）があふれます。そのときの動きを、右の設定パネルの「コンテキストに余裕がなくなったとき」で選べます（アシスタントごと）。</p>
 <table>
   <tr><th>設定</th><th>動き</th></tr>
@@ -1295,6 +1296,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください</td></tr>
   <tr><td>ダウンロードが失敗する</td><td>会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>esm.run</code>（ライブラリ）、<code>raw.githubusercontent.com</code>（実行ファイル）が遮断されている可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
   <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください。長い会話を続けたいときは「要約して圧縮」（<a href="#" data-goto="g-compress">9章</a>）を使ってください</td></tr>
+  <tr><td>「DXGI_ERROR_DEVICE_REMOVED」「requestDevice」と出る</td><td>重い処理でWindowsがGPUを一時的に止め（リセットし）、このページからGPUを使えなくなった状態です。少し待って2回まで自動で読み込み直し、それでもだめなときはエラーの下の <span class="ui">ページを再読み込み</span> を押してください（今の会話と入力中の文章はそのまま戻ります）。続くときは、要約を始めるタイミングを早めにする、コンテキスト長を小さくする、他のタブやアプリを閉じる</td></tr>
   <tr><td>「Model not loaded …」と出る</td><td>GPUのメモリ不足などで、モデルがGPUから外れた状態です。R0.10.4 からは自動で読み込み直して1回やり直します。続くときは、コンテキスト長を小さくする、他のタブやアプリを閉じる、小さいモデルにする</td></tr>
   <tr><td>回答が遅い</td><td>小さいモデルにする、思考モードをオフにする、送る会話履歴を減らす、ノートPCは電源につなぐ</td></tr>
   <tr><td>回答がおかしい・繰り返す</td><td><span class="ui">新しい会話</span>を始める、温度を下げる、「繰り返しを抑える強さ」を上げる、大きめのモデルにする</td></tr>
@@ -1348,6 +1350,11 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.7", "date": "2026-12-05", "changes": [
+    "「今の会話を要約して圧縮」を、モデルが読み込まれていないときやモデルの読み込み中にも押せるようにした。今のアシスタントのモデル（最後に使ったモデル）を読み込んでから要約し、チャットに「モデルを読み込んでから要約します…」と表示",
+    "GPUがリセットされたとき（DXGI_ERROR_DEVICE_REMOVED など）は、少し待って2回まで自動で読み込み直すようにした",
+    "それでも読み込めないときは、エラーに「ページを再読み込み」ボタンを表示。今の会話と入力中の文章を戻した状態で読み込み直す"
+  ] },
   { "version": "R0.10.6", "date": "2026-12-05", "changes": [
     "要約して圧縮している間の表示を追加：チャットに回るアイコン・流れるバー・経過秒数、入力欄の下のバーの点滅、モデル選択バーに「要約中…」",
     "要約が終わったら、圧縮できた量（例：約 2,800 → 約 250 トークン（91% 削減））を区切りとお知らせに表示。区切りは少しの間だけ緑色に光る（会話履歴にも保存）"
@@ -1453,7 +1460,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.6
+ *  ローカルLLM_R0.10.7
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1462,7 +1469,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.6', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.7', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -2227,6 +2234,11 @@ const WebLLMEngine = {
     const m = this.engine && this.engine.loadedModelIdToPipeline;
     return m instanceof Map && m.size === 0;
   },
+  // GPUがリセットされた（Windows がGPUの処理を止めた）ときのエラーか
+  isGpuResetError(e) {
+    const t = String((e && (e.message || e.name)) || e);
+    return /DEVICE_REMOVED|DEVICE_RESET|DEVICE_HUNG|0x887A000[5-7]|requestDevice|Device was lost|device.{0,20}lost/i.test(t);
+  },
   isLostError(e) {
     const t = String((e && (e.message || e.name)) || e);
     return /Model not loaded|ModelNotLoaded|Device was lost|device.{0,20}lost|GPUDevice.*(lost|destroyed)/i.test(t);
@@ -2263,12 +2275,25 @@ const WebLLMEngine = {
       if (this.cancelRequested) throw abortError();
       const cb = (r) => onProgress && onProgress({ progress: r.progress, text: r.text });
       await this.discardEngine();
-      const eng = new webllm.MLCEngine({ initProgressCallback: cb });
-      this.loadingEngine = eng;
-      try {
-        await eng.reload(modelId, chatOpts);
-      } finally {
-        this.loadingEngine = null;
+      // GPU がリセットされた直後（DXGI_ERROR_DEVICE_REMOVED など）は、少し待つと使えるようになることがあるので2回まで再試行する
+      let eng;
+      for (let attempt = 0; ; attempt++) {
+        eng = new webllm.MLCEngine({ initProgressCallback: cb });
+        this.loadingEngine = eng;
+        try {
+          await eng.reload(modelId, chatOpts);
+          break;
+        } catch (e) {
+          try { await eng.unload(); } catch (_) {}
+          if (this.cancelRequested) throw abortError();
+          if (attempt >= 2 || !this.isGpuResetError(e)) throw e;
+          const wait = attempt === 0 ? 2000 : 5000;
+          onProgress && onProgress({ progress: 0, text: `GPUがリセットされたため、${wait / 1000}秒待ってから読み込み直します…（${attempt + 1}/2）` });
+          await sleep(wait);
+          if (this.cancelRequested) throw abortError();
+        } finally {
+          this.loadingEngine = null;
+        }
       }
       // 読み込み中に「停止」された（WebLLM は中断しても例外を出さないので、ここで判定する）
       if (this.cancelRequested) {
@@ -3461,7 +3486,7 @@ function setBusy(b) {
   $.assistantSel.disabled = lock;
   $.modelPill.disabled = lock;
   for (const id of ['asNew', 'asDup', 'asDel']) $[id].disabled = lock;
-  $.compressNow.disabled = lock;
+  $.compressNow.disabled = b || S.sending; // 読み込み中に押したときは、読み込みが終わるのを待ってから要約する
   refreshBadge();
 }
 
@@ -3588,10 +3613,27 @@ function addSummaryLine(sum, pending) {
 function addErrorBubble(err) {
   const msg = (err && (err.message || err.name)) || String(err);
   const hint = errorHint(err);
+  const reset = WebLLMEngine.isGpuResetError(err) && !/model not loaded/i.test(msg);
   $.chat.append(el('div', { class: 'msg sys' },
     el('div', { class: 'role', text: 'エラー' }),
-    el('div', { class: 'bubble' }, msg, hint ? el('div', { class: 'hint', text: 'ヒント：' + hint }) : null)));
+    el('div', { class: 'bubble' }, msg, hint ? el('div', { class: 'hint', text: 'ヒント：' + hint }) : null,
+      reset ? el('div', { style: 'margin-top:8px' }, el('button', { class: 'primary', onclick: reloadKeepingConversation }, 'ページを再読み込み')) : null)));
   scrollBottom(true);
+}
+
+// ページを読み込み直す（GPUのリセット後など）。今の会話と入力中の文章は、読み込み直したあとに戻す
+function reloadKeepingConversation() {
+  try {
+    sessionStorage.setItem('localLLM.reopen', JSON.stringify({ conv: S.conv && S.conv.id, input: $.input.value, at: Date.now() }));
+  } catch (_) {}
+  location.reload();
+}
+async function restoreAfterReload() {
+  let r = null;
+  try { r = JSON.parse(sessionStorage.getItem('localLLM.reopen') || 'null'); sessionStorage.removeItem('localLLM.reopen'); } catch (_) {}
+  if (!r || Date.now() - (r.at || 0) > 120000) return;
+  if (r.conv) await openConversation(r.conv);
+  if (r.input) $.input.value = r.input;
 }
 
 // <think>…</think> を分ける。閉じタグがまだ来ていなければ残りを全部思考として扱う
@@ -3626,6 +3668,9 @@ function statsText(st, a) {
 /* ---------- エラー時のヒント ---------- */
 function errorHint(err) {
   const s = ((err && (err.name + ' ' + err.message)) || String(err)).toLowerCase();
+  if (WebLLMEngine.isGpuResetError(err) && !/model not loaded/.test(s)) {
+    return 'GPUがリセットされ、このページからGPUを使えない状態になっています（重い処理でWindowsがGPUを一時的に止めた可能性があります）。下の「ページを再読み込み」を押すと、この会話と入力中の文章をそのままにして読み込み直します。続くときは、要約を早めにする・コンテキスト長を小さくする・他のタブやアプリを閉じてください。';
+  }
   if (/model not loaded/.test(s)) {
     return 'GPUのメモリ不足などで、モデルがGPUから外れました。もう一度送信すると読み込み直します。続くときは、コンテキスト長を小さくするか、他のタブやアプリを閉じてください。';
   }
@@ -3864,21 +3909,38 @@ async function compressConversation(a, eng) {
 
 // 「今の会話を要約して圧縮」ボタン
 async function compressNow() {
-  if (S.busy || S.sending || S.preparing) return;
+  if (S.busy || S.sending) return;
   const a = cur();
   const eng = curEngine();
   if (!eng.complete) { toast('このエンジンでは要約できません'); return; }
-  if (!compressUpto(a).ok) { toast('要約できるほどの会話がまだありません（要約していないやり取りが2往復以上、または長い回答があるときに使えます）', 5000); return; }
+  const noMore = '要約できるほどの会話がまだありません（要約していないやり取りが2往復以上、または長い回答があるときに使えます）';
+  if (!S.conv || S.history.length < 2) { toast(noMore, 5000); return; }
   S.sending = true;
   S.stopRequested = false;
   setBusy(false);
+  let loading = null;
   try {
-    if (!(await prepareCurrent())) return;
+    // 自動読み込みの途中なら終わるのを待つ。モデルが読み込まれていなければ、今のアシスタントのモデル（最後に使ったモデル）を読み込んでから要約する
+    while (S.preparing && !S.stopRequested) await sleep(150);
+    if (S.stopRequested) return;
+    if (!eng.isReady(a)) {
+      loading = el('div', { class: 'sumline pending' }, el('div', { class: 'sumBox' },
+        el('div', { class: 'sumRow' }, el('span', { class: 'spinner' }), el('span', { text: `モデル（${modelLabel(a)}）を読み込んでから要約します…（停止で中止）` })),
+        el('div', { class: 'sumBar' })));
+      $.chat.append(loading);
+      scrollBottom(true);
+    }
+    const ok = await prepareCurrent();
+    if (loading) { loading.remove(); loading = null; }
+    if (!ok) return;
+    // コンテキスト長はモデルを読み込んでから正しく分かるので、ここで判定する
+    if (!compressUpto(a).ok) { toast(noMore, 5000); return; }
     if (await compressConversation(a, eng)) updateStatusBar(); // 結果はトーストと区切りに出る
   } catch (e) {
     if (isAbort(e)) toast('要約を中止しました');
     else addErrorBubble(e);
   } finally {
+    if (loading) loading.remove();
     S.sending = false;
     setBusy(false);
   }
@@ -5424,6 +5486,8 @@ async function init() {
   // モデル一覧（GPUメモリの目安で絞り込むため）用に、画面表示のあとでライブラリを読み込んでおく
   if (WebLLMEngine.env.ok) setTimeout(() => WebLLMEngine.loadLib().catch(e => console.warn(e)), 1000);
 
+  // 「ページを再読み込み」で読み込み直したときは、前の会話を開き直す
+  await restoreAfterReload();
   // 最後に使ったモデルの自動読み込み・更新確認・ナレッジフォルダの変更確認
   autoLoad();
   kbRescan(false);
