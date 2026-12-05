@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.1</title>
+<title>ローカルLLM_R0.10.2</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -325,7 +325,14 @@
   .think:has(.thinkBody:empty) { display: none; }
   .think summary { cursor: pointer; padding: 5px 10px; user-select: none; }
   .thinkBody { white-space: pre-wrap; padding: 0 12px 8px; max-height: 320px; overflow-y: auto; }
-  .answer:empty::after { content: "…"; color: var(--muted); }
+  /* 回答を待っている間（読み込み・検索・考え中）は、回るアイコンを出す */
+  .answer.pending:empty::after {
+    content: ""; display: inline-block; width: 16px; height: 16px; margin: 4px 2px; vertical-align: middle;
+    border: 2px solid var(--panel3); border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .answer.pending:empty::after { animation-duration: 2.4s; } }
   .stats { font-size: 11px; color: var(--muted); margin-top: 6px; padding: 0 2px; }
   .msgActions { display: flex; gap: 4px; margin-top: 4px; }
   /* アイコンだけのボタン（コピー・パネルの切り替え） */
@@ -525,7 +532,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.1</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.2</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1148,7 +1155,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <p>会話が長くなると、AIが一度に覚えておける量（コンテキスト）があふれます。そのときの動きを、右の設定パネルの「コンテキストに余裕がなくなったとき」で選べます（アシスタントごと）。</p>
 <table>
   <tr><th>設定</th><th>動き</th></tr>
-  <tr><td>古いやり取りから省く（初期設定）</td><td>入りきらない分を、古いやり取りから送らないようにします。速いですが、省いた内容はAIが忘れます（回答の下に「古いやり取り N 往復を省いて送信」と表示）</td></tr>
+  <tr><td>古いやり取りから省く（初期設定）</td><td>入りきらない分を、古いやり取りから送らないようにします。速いですが、省いた内容はAIが忘れます（回答の下に「古いやり取り N 往復を省いて送信」と表示）。話題が途切れないよう直近の2往復は必ず残し、それでも入らないときは長い回答の途中を省いて最初と最後を残します（「長い発言の途中を省いて送信」と表示）</td></tr>
   <tr><td>それまでの会話を要約して圧縮する</td><td>使用量が「要約を始めるタイミング」（60％／75％／90％）を超えたら、直近の1往復を残して、それより前の会話をAIに要約させ、以後は<b>要約＋そのあとの会話</b>を送ります。古い内容も要約として覚えておけます</td></tr>
 </table>
 <ul>
@@ -1323,6 +1330,11 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.2", "date": "2026-12-05", "changes": [
+    "回答を待っている間の「…」を、回るアイコンのアニメーションに変更（モデルの読み込み・Web検索・考え中も表示）",
+    "長い回答（数千字など）のあとに続けて質問すると、前の会話がすべて送られず話がつながらない不具合を修正。直近の2往復は必ず残し、入りきらないときは長い回答の途中を省いて送るようにした",
+    "会話履歴の量の見積もりを、実際に使ったトークン数で補正するようにした（日本語の会話を必要以上に省かない）"
+  ] },
   { "version": "R0.10.1", "date": "2026-12-05", "changes": [
     "表示テーマ（OSの設定に従う／ライト／ダーク）を追加（アプリ設定 → 表示）。スクロールバーの色もテーマに合わせた",
     "HTMLのコードは「コード」と「プレビュー」のどちらか一方を表示するように変更。「右に表示」（右側のパネルに大きく表示）と「保存」（.html ファイル）を追加",
@@ -1406,7 +1418,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.1
+ *  ローカルLLM_R0.10.2
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1415,7 +1427,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.1', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.2', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -1486,7 +1498,7 @@ class StatsTimer {
     this.chars += text.length;
   }
   // 生成終了時に呼ぶ。tokens が分からない場合は文字数から概算する
-  finish({ tokens = null, tps = null, approx = false, context = null, stopped = false, truncated = false, trimmed = 0 } = {}) {
+  finish({ tokens = null, tps = null, approx = false, context = null, stopped = false, truncated = false, trimmed = 0, shortened = false, lostAll = false } = {}) {
     const total = now() - this.t0;
     const ttft = this.tFirst == null ? null : this.tFirst - this.t0;
     if (tokens == null) { tokens = Math.round(this.chars / 1.3); approx = true; } // 日本語はおおよそ1.3文字/トークン
@@ -1494,7 +1506,7 @@ class StatsTimer {
       const gen = (ttft == null ? total : total - ttft) / 1000;
       tps = gen > 0 ? tokens / gen : null;
     }
-    return { ttft, total, tokens, tps, approx, context, stopped, truncated, trimmed };
+    return { ttft, total, tokens, tps, approx, context, stopped, truncated, trimmed, shortened, lostAll };
   }
 }
 
@@ -2044,6 +2056,7 @@ const WebLLMEngine = {
   env: { ok: false, reason: '確認中', hasF16: false, adapterInfo: null, limits: null },
   lastStats: null,
   ctxUsed: 0,         // 直近の生成で使ったトークン数（入力＋出力）
+  tokRatio: {},       // モデルごとの「実際のトークン数／見積もり」の比（会話履歴を入れる量の補正）
 
   // WebGPU が使えるか確認する
   async detect() {
@@ -2246,14 +2259,16 @@ const WebLLMEngine = {
     const userContent = buildUserContent(a, userText, true, chunks);
     const sys = systemFor(a);
 
-    // 会話履歴がコンテキストに入りきらないときは、古いやり取りから省く（見積もりは多め）
+    // 会話履歴がコンテキストに入りきらないときは、古いやり取りから省く。
+    // 直近のやり取りだけでも入らないときは、全部を捨てずに長い発言の途中を省いて残す（話のつながりを保つ）
     const ctxLimit = this.contextWindow(modelId, a) || 4096;
-    const budget = ctxLimit - answerReserve(a, ctxLimit) - 64;
-    let hist = history.slice();
-    let trimmed = 0;
+    const ratio = this.tokRatio[modelId] || 1; // 実際のトークン数と見積もりの比（前回の生成で補正）
+    const budget = Math.floor((ctxLimit - answerReserve(a, ctxLimit) - 64) / ratio);
     const fixed = estTokens(sys) + estTokens(userContent);
-    const histTokens = () => hist.reduce((t, m) => t + estTokens(m.content), 0);
-    while (hist.length && fixed + histTokens() > budget) { hist.splice(0, 2); trimmed++; }
+    const fit = fitHistory(history, budget - fixed);
+    const hist = fit.hist;
+    const trimmed = fit.dropped;
+    const estPrompt = fixed + hist.reduce((t, m) => t + estTokens(m.content), 0);
 
     const messages = [];
     const isGemma = /gemma/i.test(modelId);
@@ -2292,6 +2307,10 @@ const WebLLMEngine = {
     }
     const ctxTotal = this.contextWindow(modelId, a);
     if (usage) this.ctxUsed = usage.total_tokens;
+    // 見積もり（多め）と実際のトークン数の比を覚えておき、次から会話履歴をむだに省かないようにする
+    if (usage && usage.prompt_tokens && estPrompt > 200) {
+      this.tokRatio[modelId] = Math.min(1.2, Math.max(0.35, usage.prompt_tokens / estPrompt * 1.1));
+    }
     this.lastStats = st.finish({
       tokens: usage ? usage.completion_tokens : null,
       tps: usage && usage.extra && usage.extra.decode_tokens_per_s ? usage.extra.decode_tokens_per_s : null,
@@ -2299,6 +2318,8 @@ const WebLLMEngine = {
       stopped: this.stopped,
       truncated: finish === 'length' && !this.stopped,
       trimmed,
+      shortened: fit.shortened,
+      lostAll: fit.lostAll,
     });
   },
 
@@ -3458,7 +3479,7 @@ function addAiBubble(role, streaming, idx) {
   const thinkSum = el('summary', { text: '思考の過程' });
   const thinkWrap = el('details', { class: 'think' }, thinkSum, think);
   if (streaming) thinkWrap.open = true;
-  const answer = el('div', { class: 'answer' });
+  const answer = el('div', { class: 'answer' + (streaming ? ' pending' : '') });
   const stats = el('div', { class: 'stats' });
   // 回答の元の文字（Markdownのまま）。コピーはこれを使う
   let raw = '', kind = 'md', timer = 0;
@@ -3474,7 +3495,7 @@ function addAiBubble(role, streaming, idx) {
     raw = String(text || '');
     if (opt.kind) kind = opt.kind;
     if (opt.live) { if (!timer) timer = setTimeout(paint, 120); }
-    else { clearTimeout(timer); paint(); }
+    else { clearTimeout(timer); answer.classList.remove('pending'); paint(); }
   };
   const copy = iconButton('copy', 'この回答をコピー（Markdownの書式のまま）', {
     onclick: () => copyWithFeedback(copy, raw || answer.textContent, '回答をコピーしました'),
@@ -3535,7 +3556,11 @@ function statsText(st, a) {
   const parts = [];
   if (st.stopped) parts.push('途中で停止');
   if (st.truncated) parts.push('最大出力トークン数で打ち切り');
-  if (st.trimmed) parts.push(`古いやり取り ${st.trimmed} 往復を省いて送信`);
+  if (st.lostAll) parts.push('コンテキストに入りきらず、前の会話を送れませんでした');
+  else {
+    if (st.trimmed) parts.push(`古いやり取り ${st.trimmed} 往復を省いて送信`);
+    if (st.shortened) parts.push('長い発言の途中を省いて送信');
+  }
   if (st.ttft != null) parts.push('最初の文字 ' + fmtSec(st.ttft));
   parts.push('合計 ' + fmtSec(st.total));
   if (st.tokens != null) parts.push((st.approx ? '約' : '') + st.tokens + 'トークン');
@@ -3574,6 +3599,35 @@ function historyFor(a) {
   return [{ role: 'user', content: SUMMARY_HEAD + sum.text }, { role: 'assistant', content: SUMMARY_ACK }, ...rest];
 }
 const histTokens = (h) => h.reduce((t, m) => t + estTokens(m.content), 0);
+
+// 会話履歴を budget（見積もりトークン数）に収める
+//  1) 古いやり取りから1往復ずつ省く（要約は残す。話題が分かるよう、直近の2往復は必ず残す）
+//  2) それでも入らなければ、いちばん長い発言の途中を省き、最初と最後だけを残す
+function fitHistory(history, budget) {
+  let hist = history.map(m => ({ role: m.role, content: m.content }));
+  if (!hist.length) return { hist, dropped: 0, shortened: false, lostAll: false };
+  const head = (hist.length >= 2 && String(hist[0].content).startsWith(SUMMARY_HEAD)) ? hist.splice(0, 2) : [];
+  let dropped = 0;
+  while (hist.length > 4 && histTokens(head) + histTokens(hist) > budget) { hist.splice(0, 2); dropped++; }
+  hist = head.concat(hist);
+  let shortened = false;
+  for (let guard = 0; histTokens(hist) > budget && guard < 30; guard++) {
+    let li = 0;
+    hist.forEach((m, i) => { if (m.content.length > hist[li].content.length) li = i; });
+    const c = hist[li].content;
+    if (c.length < 240) break;
+    const perChar = estTokens(c) / c.length;
+    const remove = Math.ceil((histTokens(hist) - budget) / perChar) + 40;
+    const keep = Math.max(200, c.length - remove);
+    if (keep >= c.length) break;
+    const front = Math.floor(keep * 0.65);
+    hist[li].content = c.slice(0, front) + '\n\n…（長いため途中を省略）…\n\n' + c.slice(c.length - (keep - front));
+    shortened = true;
+  }
+  // どうしても入らないとき（質問や資料が大きすぎる）だけ、会話履歴を送らない
+  if (histTokens(hist) > budget) return { hist: [], dropped: dropped + Math.ceil(hist.length / 2), shortened: false, lostAll: true };
+  return { hist, dropped, shortened, lostAll: false };
+}
 
 /* ---------- コンテキストの要約・圧縮 ----------
  * コンテキストの使用量が設定の割合を超えたら、直近1往復を残して、それより前の会話をAIに要約させ、
