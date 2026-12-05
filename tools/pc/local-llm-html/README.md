@@ -1,4 +1,4 @@
-# ローカルLLM_R0.10.3（PC 向け）
+# ローカルLLM_R0.10.4（PC 向け）
 
 ブラウザの中だけで動く LLM チャットツールです。`index.html` 1 ファイルで完結します（ライブラリは CDN から必要なときだけ読み込み）。
 詳しい使い方はツール内の左下「使い方」で表示されます（URL の末尾に `#guide` を付けて開くと最初から表示）。
@@ -34,6 +34,7 @@
 エンジンは共通インターフェース（`supported / prepare / stream / complete / stop / resetConversation`）で登録制になっており、今後 Ollama などを追加できます。
 
 ## うまく動かないとき
+- **「Model not loaded …」と出る**：GPUのメモリ不足などでモデルがGPUから外れた状態。R0.10.4 からは自動で読み込み直して1回やり直す（WebLLM は GPU を失うと知らせずにモデルを解放するため、`loadedModelIdToPipeline` が空になったかで検出している）
 - **GPU メモリ不足**：小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ
 - **Web検索できない**：会社のネットワークで検索先（ja.wikipedia.org・en.wikipedia.org・api.stackexchange.com）が遮断されている可能性があります（検索なしで回答します）
 - **HTMLやコードを書いてくれない**：小さいモデル（1.7B など）は苦手です。Qwen3-4B 以上や Qwen2.5-Coder 系を選び、「1つのHTMLファイルで」と具体的に頼む

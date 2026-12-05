@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.3</title>
+<title>ローカルLLM_R0.10.4</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -532,7 +532,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.3</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.4</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1278,6 +1278,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください</td></tr>
   <tr><td>ダウンロードが失敗する</td><td>会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>esm.run</code>（ライブラリ）、<code>raw.githubusercontent.com</code>（実行ファイル）が遮断されている可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
   <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください。長い会話を続けたいときは「要約して圧縮」（<a href="#" data-goto="g-compress">9章</a>）を使ってください</td></tr>
+  <tr><td>「Model not loaded …」と出る</td><td>GPUのメモリ不足などで、モデルがGPUから外れた状態です。R0.10.4 からは自動で読み込み直して1回やり直します。続くときは、コンテキスト長を小さくする、他のタブやアプリを閉じる、小さいモデルにする</td></tr>
   <tr><td>回答が遅い</td><td>小さいモデルにする、思考モードをオフにする、送る会話履歴を減らす、ノートPCは電源につなぐ</td></tr>
   <tr><td>回答がおかしい・繰り返す</td><td><span class="ui">新しい会話</span>を始める、温度を下げる、「繰り返しを抑える強さ」を上げる、大きめのモデルにする</td></tr>
   <tr><td>回答が途中で終わる</td><td>回答の下に「最大出力トークン数で打ち切り」と出ていれば、右の設定パネルの「最大出力トークン数」を大きくしてください</td></tr>
@@ -1330,6 +1331,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.4", "date": "2026-12-05", "changes": [
+    "要約のあとなどに「Model not loaded …」のエラーで回答できなくなる不具合を修正。GPUのメモリ不足などでモデルがGPUから外れたことを検出し、自動で読み込み直して1回やり直すようにした（要約・回答とも）",
+    "モデルが外れているときは、モデル選択バーの表示を「未読み込み」にするようにした"
+  ] },
   { "version": "R0.10.3", "date": "2026-12-05", "changes": [
     "ページの再読み込み・更新のあとに会話を開くと、コンテキストの使用量が 0 と表示される不具合を修正。会話の量からの見積もり（「約」付き）を表示するようにした",
     "直近の1往復だけでコンテキストの大部分を使う（数千字の回答など）ときに、「要約して圧縮」が働かず省くだけになっていた不具合を修正。その1往復も含めて要約するようにした",
@@ -1423,7 +1428,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.3
+ *  ローカルLLM_R0.10.4
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1432,7 +1437,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.3', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.4', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -2192,8 +2197,18 @@ const WebLLMEngine = {
   isQwen3(id) { return /^Qwen3-/i.test(id || ''); },
   supportsThinking(id) { return this.isQwen3(id); },
 
+  // WebLLM は GPU が失われる（メモリ不足など）と、知らせずにモデルを解放する。その状態か
+  modelLost() {
+    const m = this.engine && this.engine.loadedModelIdToPipeline;
+    return m instanceof Map && m.size === 0;
+  },
+  isLostError(e) {
+    const t = String((e && (e.message || e.name)) || e);
+    return /Model not loaded|ModelNotLoaded|Device was lost|device.{0,20}lost|GPUDevice.*(lost|destroyed)/i.test(t);
+  },
+
   isReady(a) {
-    return !!this.engine && this.loadedModel === this.adjustModelId(a.model) && this.loadedCtx === (a.contextWindow || 0);
+    return !!this.engine && !this.modelLost() && this.loadedModel === this.adjustModelId(a.model) && this.loadedCtx === (a.contextWindow || 0);
   },
 
   status(a) {
@@ -3584,6 +3599,9 @@ function statsText(st, a) {
 /* ---------- エラー時のヒント ---------- */
 function errorHint(err) {
   const s = ((err && (err.name + ' ' + err.message)) || String(err)).toLowerCase();
+  if (/model not loaded/.test(s)) {
+    return 'GPUのメモリ不足などで、モデルがGPUから外れました。もう一度送信すると読み込み直します。続くときは、コンテキスト長を小さくするか、他のタブやアプリを閉じてください。';
+  }
   if (/out of memory|oom|device (was )?lost|devicelost|allocation|insufficient memory|createbuffer|exceeds the max buffer|maxbuffersize/.test(s)) {
     return 'GPUメモリが足りない可能性があります。上の中央のモデル選択でもっと小さいモデル（Qwen3-1.7B や Llama-3.2-1B など）を選び、他のタブやアプリを閉じてから再度お試しください。';
   }
@@ -3611,6 +3629,17 @@ function historyFor(a) {
   return [{ role: 'user', content: SUMMARY_HEAD + sum.text }, { role: 'assistant', content: SUMMARY_ACK }, ...rest];
 }
 const histTokens = (h) => h.reduce((t, m) => t + estTokens(m.content), 0);
+
+// GPUのメモリ不足・リセットなどで WebLLM のモデルが外れた（エンジンが内部で解放した）ときに読み込み直す
+//  戻り値：読み込み直せたか（モデルが外れたエラーでなければ false）
+async function recoverModel(err) {
+  const a = cur();
+  if (a.engine !== 'webllm' || !(WebLLMEngine.isLostError(err) || WebLLMEngine.modelLost())) return false;
+  console.warn('モデルが外れたため読み込み直します', err);
+  await WebLLMEngine.discardEngine();
+  toast('GPUのメモリ不足などでモデルが外れたため、読み込み直しています…', 6000);
+  return await prepareCurrent();
+}
 
 // 会話履歴を budget（見積もりトークン数）に収める
 //  1) 古いやり取りから1往復ずつ省く（要約は残す。話題が分かるよう、直近の2往復は必ず残す）
@@ -3745,7 +3774,15 @@ async function compressConversation(a, eng) {
   scrollBottom(true);
   setBusy(true);
   try {
-    const text = (await eng.complete(a, [{ role: 'system', content: sys }, { role: 'user', content: prompt }], { maxTokens: maxOut })).trim();
+    const req = [{ role: 'system', content: sys }, { role: 'user', content: prompt }];
+    let text;
+    try {
+      text = (await eng.complete(a, req, { maxTokens: maxOut })).trim();
+    } catch (e) {
+      // GPUのリセットなどでモデルが外れていたら、読み込み直して1回だけやり直す
+      if (isAbort(e) || S.stopRequested || !(await recoverModel(e))) throw e;
+      text = (await eng.complete(a, req, { maxTokens: maxOut })).trim();
+    }
     if (S.stopRequested) throw abortError();
     if (!text) throw new Error('要約が空でした');
     S.conv.summary = { text, upto, turns: Math.floor(upto / 2), at: Date.now() };
@@ -3872,7 +3909,8 @@ async function send() {
     // コンテキストに余裕がなくなってきたら、それまでの会話を要約して圧縮する（設定したときだけ）
     if (a.overflow === 'summarize' && a.historyTurns !== 0 && eng.complete && contextRatio(a, full) >= a.compressAt) {
       try {
-        if (await compressConversation(a, eng) && !(await prepareCurrent())) { restore(); return; }
+        await compressConversation(a, eng);
+        if (!(await prepareCurrent())) { restore(); return; } // 要約中にモデルが外れていたら読み込み直す
       } catch (e) {
         if (isAbort(e)) { toast('中止しました'); restore(); return; }
         throw e;
@@ -3903,12 +3941,21 @@ async function send() {
       }
       ui.stats.textContent = '';
     }
-    for await (const delta of eng.stream(a, historyFor(a), prompt)) {
-      raw += delta;
-      const { think, answer } = splitThink(raw);
-      ui.think.textContent = think;
-      ui.setAnswer(answer, { live: true });
-      scrollBottom(false);
+    const runStream = async () => {
+      for await (const delta of eng.stream(a, historyFor(a), prompt)) {
+        raw += delta;
+        const { think, answer } = splitThink(raw);
+        ui.think.textContent = think;
+        ui.setAnswer(answer, { live: true });
+        scrollBottom(false);
+      }
+    };
+    try {
+      await runStream();
+    } catch (e) {
+      // GPUのリセットなどでモデルが外れていたら、読み込み直して1回だけやり直す
+      if (raw || isAbort(e) || S.stopRequested || !(await recoverModel(e))) throw e;
+      await runStream();
     }
     let { think, answer } = splitThink(raw);
     finishThink(ui, think);
