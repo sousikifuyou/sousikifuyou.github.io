@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.15</title>
+<title>ローカルLLM_R0.10.16</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に従うときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('localLLM.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -577,7 +577,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.15</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.16</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -973,6 +973,7 @@
         <div class="row">
           <button id="cacheRefresh">再計算</button>
           <button id="cachePersist" title="ブラウザがストレージ不足のときにキャッシュを自動削除しにくくします">キャッシュを消されにくくする</button>
+          <button id="cacheImport" title="パソコンのフォルダに置いたモデルのファイル（と実行ファイル .wasm）を、ダウンロードせずに読み込みます">フォルダからモデルを読み込む</button>
           <span class="spacer"></span>
           <button id="cacheClearAll" class="danger">WebLLM のキャッシュをすべて削除</button>
         </div>
@@ -1274,6 +1275,22 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 </ul>
 <h4>キャッシュ・メモリのタブ</h4>
 <p><span class="ui">アプリ設定</span> → <span class="ui">キャッシュ・メモリ</span> で、ダウンロード済みのモデルごとのサイズを確認・削除できます。</p>
+<h4 id="g-modelfolder">モデルをフォルダから読み込む（ダウンロードできないパソコン向け）</h4>
+<p>会社のネットワークなどでモデルをダウンロードできないときは、モデルのファイルをパソコンのフォルダに置いて、そこから読み込めます（一度読み込めば、次からはダウンロード済みと同じように使えます）。</p>
+<ol>
+  <li><b>ファイルを用意する</b>（どちらか）
+    <ul>
+      <li><b>ダウンロードできるパソコンで書き出す</b>：そのパソコンで一度モデルを読み込み、<span class="ui">アプリ設定</span> → <span class="ui">キャッシュ・メモリ</span> のモデルの行の <span class="ui">フォルダに書き出す</span> を押します。モデルIDの名前のフォルダ（例：<code>Qwen3-1.7B-q4f16_1-MLC</code>）ができるので、USBメモリや共有フォルダでコピーします。</li>
+      <li><b>配布元から直接ダウンロードする</b>：Hugging Face の <code>https://huggingface.co/mlc-ai/モデルID</code> のファイル一式（<code>mlc-chat-config.json</code>・<code>tensor-cache.json</code>・<code>params_shard_*.bin</code>・<code>tokenizer.json</code> など）と、実行ファイル（<code>https://github.com/mlc-ai/binary-mlc-llm-libs</code> の <code>web-llm-models</code> にある、そのモデル用の <code>.wasm</code>）を、モデルIDの名前のフォルダに入れます。</li>
+    </ul></li>
+  <li><b>読み込む</b>：<span class="ui">アプリ設定</span> → <span class="ui">キャッシュ・メモリ</span> → <span class="ui">フォルダからモデルを読み込む</span> を押して、そのフォルダ（または、いくつかのモデルのフォルダが入った親のフォルダ）を選びます。</li>
+  <li>上の中央のモデル選択でそのモデルを選ぶと、ダウンロードせずに読み込みます。</li>
+</ol>
+<ul>
+  <li>どのモデルかは、フォルダ名（モデルID）か、実行ファイルの名前で判定します。足りないファイルがあるときは、ファイル名を表示してお知らせします。</li>
+  <li>実行ファイル（.wasm）がフォルダにないときは、モデルを読み込むときにそれだけをダウンロードします。</li>
+  <li>GPUが f16 に対応していないパソコンでは、<code>q4f32_1</code> のモデルを使います（<code>q4f16_1</code> は使えません）。</li>
+</ul>
 <ul>
   <li><span class="ui">削除</span>：そのモデルのファイルを削除してディスクを空けます（次に使うときは再ダウンロード）。</li>
   <li><span class="ui">キャッシュを消されにくくする</span>：パソコンの空き容量が少なくなったときに、ブラウザがモデルを自動で削除しにくくします。</li>
@@ -1328,7 +1345,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 の「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
   <tr><td>Excel・Word・PDF を読み込めない</td><td>変換ライブラリはこのファイルに同梱しています（外部から読み込みません）。ファイルを保存し直したときに途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。それでも読めない形式は、CSV やテキストで保存し直して登録してください</td></tr>
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください</td></tr>
-  <tr><td>ダウンロードが失敗する</td><td>会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリはこのファイルに同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
+  <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルをフォルダから読み込む</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリはこのファイルに同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
   <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください。長い会話を続けたいときは「要約して圧縮」（<a href="#" data-goto="g-compress">9章</a>）を使ってください</td></tr>
   <tr><td>「DXGI_ERROR_DEVICE_REMOVED」「requestDevice」と出る</td><td>重い処理でWindowsがGPUを一時的に止め（リセットし）、このページからGPUを使えなくなった状態です。少し待って2回まで自動で読み込み直し、それでもだめなときはエラーの下の <span class="ui">ページを再読み込み</span> を押してください（今の会話と入力中の文章はそのまま戻ります）。続くときは、要約を始めるタイミングを早めにする、コンテキスト長を小さくする、他のタブやアプリを閉じる</td></tr>
   <tr><td>「Model not loaded …」と出る</td><td>GPUのメモリ不足などで、モデルがGPUから外れた状態です。R0.10.4 からは自動で読み込み直して1回やり直します。続くときは、コンテキスト長を小さくする、他のタブやアプリを閉じる、小さいモデルにする</td></tr>
@@ -1386,6 +1403,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.16", "date": "2026-12-05", "changes": [
+    "モデルと実行ファイル（.wasm）を、パソコンのフォルダから読み込めるようにした（アプリ設定 → キャッシュ・メモリ →「フォルダからモデルを読み込む」）。ダウンロードできないパソコンでも、ダウンロード済みと同じように使える",
+    "ダウンロード済みのモデルを、別のパソコンに持っていくためにフォルダに書き出せるようにした（キャッシュ・メモリのモデルの行の「フォルダに書き出す」）"
+  ] },
   { "version": "R0.10.15", "date": "2026-12-05", "changes": [
     "ファイル名を local-llm.html に変更し、使うライブラリ（WebLLM 本体・pdf.js・mammoth・SheetJS）をすべてこの1ファイルの中に同梱した（外部のCDNからは読み込まない。必要になったときだけ取り出して使う）。これまでのURL（フォルダの URL や index.html）は local-llm.html に自動で移動",
     "更新の確認は、ファイルの先頭のバージョン情報だけを読むようにした（同梱ライブラリの分はダウンロードしない）"
@@ -1525,7 +1546,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.15
+ *  ローカルLLM_R0.10.16
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1534,7 +1555,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.15', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.16', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3391,7 +3412,7 @@ function cacheElements() {
     'btnAttach', 'attachInput', 'attachList', 'thinkQuick', 'thinkToggle', 'inputArea',
     'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote',
     'ctxMeter', 'ctxFill', 'ctxMark', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
-    'cacheRefresh', 'cachePersist', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
+    'cacheRefresh', 'cachePersist', 'cacheImport', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
   ].forEach(id => { $[id] = document.getElementById(id); });
 }
 
@@ -5180,6 +5201,170 @@ const CacheManager = {
   },
 };
 
+/* ---------------------------------------------------------------------
+ *  モデルをパソコンのフォルダから読み込む／フォルダに書き出す
+ *  WebLLM はダウンロードしたファイルを Cache API に「元のURL」をキーにして保存し、次からはそこから読む。
+ *  フォルダのファイルを同じキーで Cache API に入れておけば、ダウンロードせずに読み込める。
+ *    フォルダの中身：mlc-chat-config.json・tensor-cache.json・params_shard_*.bin・tokenizer.json など
+ *    （Hugging Face の mlc-ai/〇〇-MLC のファイル一式）と、実行ファイル（〇〇-webgpu.wasm）
+ *  フォルダ名をモデルID（例：Qwen3-1.7B-q4f16_1-MLC）にするか、実行ファイルの名前でモデルを判定する
+ * ------------------------------------------------------------------- */
+const ModelFolder = {
+  supported() { return 'showDirectoryPicker' in appWin(); },
+  // WebLLM と同じ規則で、モデルのファイルを置くURLの先頭を作る（…/resolve/main/）
+  baseUrl(rec) {
+    let u = rec.model;
+    if (!u.endsWith('/')) u += '/';
+    if (!/\/resolve\//.test(u)) u += 'resolve/main/';
+    return u;
+  },
+  libName(rec) { return String(rec.model_lib || '').split('/').pop(); },
+  async records() {
+    const lib = await WebLLMEngine.loadLib();
+    return ((lib.prebuiltAppConfig && lib.prebuiltAppConfig.model_list) || []).filter(m => m.model_id && m.model);
+  },
+  // フォルダの中のファイル（サブフォルダの中も。パスは「/」区切り）
+  async listFiles(dir, prefix = '', out = new Map()) {
+    for await (const [name, h] of dir.entries()) {
+      if (name.startsWith('.')) continue;
+      if (h.kind === 'file') out.set(prefix + name, h);
+      else if (prefix.split('/').length < 3) await this.listFiles(h, prefix + name + '/', out);
+    }
+    return out;
+  },
+  // 選んだフォルダから、モデルのフォルダ（mlc-chat-config.json があるところ）を探す
+  async findModelDirs(dir) {
+    const found = [];
+    const walk = async (d, depth) => {
+      let has = false;
+      const subs = [];
+      for await (const [name, h] of d.entries()) {
+        if (h.kind === 'file' && name === 'mlc-chat-config.json') has = true;
+        else if (h.kind === 'directory' && !name.startsWith('.')) subs.push(h);
+      }
+      if (has) found.push(d);
+      else if (depth < 2) for (const sd of subs) await walk(sd, depth + 1);
+    };
+    await walk(dir, 0);
+    return found;
+  },
+  // 1つのモデルのフォルダを Cache API に入れる。戻り値：{ id, files, bytes, wasm }
+  async importDir(dir, recs, onProgress) {
+    const files = await this.listFiles(dir);
+    const names = [...files.keys()];
+    const wasms = names.filter(n => /\.wasm$/i.test(n));
+    // モデルの判定：フォルダ名 → 実行ファイルの名前
+    const lower = dir.name.toLowerCase();
+    let rec = recs.find(r => r.model_id.toLowerCase() === lower) ||
+      recs.find(r => wasms.some(w => w.split('/').pop() === this.libName(r)));
+    if (!rec) {
+      const near = recs.filter(r => r.model_id.toLowerCase().startsWith(lower.replace(/-mlc$/, '').split('-')[0])).slice(0, 4).map(r => r.model_id);
+      throw new Error(`「${dir.name}」がどのモデルか分かりません。フォルダ名をモデルID（例：${near[0] || 'Qwen3-1.7B-q4f16_1-MLC'}）にしてください`);
+    }
+    // 必要なファイルがそろっているか
+    const cfgH = files.get('mlc-chat-config.json');
+    const cfg = JSON.parse(await (await cfgH.getFile()).text());
+    let tcName = files.has('tensor-cache.json') ? 'tensor-cache.json' : files.has('ndarray-cache.json') ? 'ndarray-cache.json' : '';
+    if (!tcName) throw new Error(`「${dir.name}」に tensor-cache.json がありません`);
+    const tc = JSON.parse(await (await files.get(tcName).getFile()).text());
+    const need = [...new Set((tc.records || []).map(r => r.dataPath))];
+    const tok = (cfg.tokenizer_files || []).filter(n => /^tokenizer\.(json|model)$/.test(n));
+    const missing = need.filter(n => !files.has(n));
+    if (!tok.some(n => files.has(n))) missing.push(tok[0] || 'tokenizer.json');
+    if (missing.length) throw new Error(`「${dir.name}」にファイルが足りません：${missing.slice(0, 5).join('、')}${missing.length > 5 ? ` ほか ${missing.length - 5} 件` : ''}`);
+    // 入れる
+    const base = this.baseUrl(rec);
+    const put = async (cacheName, url, h) => {
+      const f = await h.getFile();
+      const c = await caches.open(cacheName);
+      await c.put(url, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'content-length': String(f.size) } }));
+      return f.size;
+    };
+    const list = names.filter(n => !/\.(wasm|md)$/i.test(n) && !/(^|\/)\.|gitattributes|LICENSE/i.test(n));
+    let done = 0, bytes = 0;
+    for (const n of list) {
+      onProgress && onProgress(`${rec.model_id}：${++done} / ${list.length} ファイル（${n}）`);
+      const url = base + n.split('/').map(encodeURIComponent).join('/');
+      bytes += await put(n === 'mlc-chat-config.json' ? 'webllm/config' : 'webllm/model', url, files.get(n));
+    }
+    // 古い名前（ndarray-cache.json）しかなければ、新しい名前でも入れておく
+    if (tcName === 'ndarray-cache.json') await put('webllm/model', base + 'tensor-cache.json', files.get(tcName));
+    // 実行ファイル：モデルに合う名前のもの（なければフォルダに1つだけあるもの）
+    let wasm = false;
+    const w = wasms.find(x => x.split('/').pop() === this.libName(rec)) || (wasms.length === 1 ? wasms[0] : null);
+    if (w && rec.model_lib) { bytes += await put('webllm/wasm', rec.model_lib, files.get(w)); wasm = true; }
+    else if (rec.model_lib) {
+      const c = await caches.open('webllm/wasm');
+      wasm = !!(await c.match(rec.model_lib));
+    }
+    return { id: rec.model_id, files: list.length + (w ? 1 : 0), bytes, wasm, lib: rec.model_lib };
+  },
+  async importFromFolder() {
+    if (!this.supported()) { toast('このブラウザはフォルダの選択に対応していません（Edge・Chrome で使えます）', 5000); return; }
+    let dir;
+    try { dir = await appWin().showDirectoryPicker({ id: 'llm-models', mode: 'read' }); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return; }
+    $.cacheImport.disabled = true;
+    const status = (t) => { $.cacheBody.replaceChildren(el('div', { class: 'note' }, el('span', { class: 'spinner', style: 'display:inline-block;vertical-align:-3px;margin-right:6px' }), t)); };
+    const results = [], errors = [];
+    try {
+      status('フォルダを調べています…');
+      const recs = await this.records();
+      const dirs = await this.findModelDirs(dir);
+      if (!dirs.length) throw new Error('モデルのファイル（mlc-chat-config.json）が見つかりません。モデルのフォルダ（またはその親のフォルダ）を選んでください');
+      for (const d of dirs) {
+        try { results.push(await this.importDir(d, recs, status)); }
+        catch (e) { errors.push(e.message); }
+      }
+    } catch (e) { errors.push(e.message); }
+    finally { $.cacheImport.disabled = false; }
+    await renderCache();
+    const lines = results.map(r => `${r.id}（${r.files} ファイル・${fmtBytes(r.bytes)}）` +
+      (r.wasm ? '' : `\n　※ 実行ファイル（${this.libName({ model_lib: r.lib })}）がフォルダにありません。モデルを読み込むときに ${r.lib ? new URL(r.lib).hostname : 'ネットワーク'} からダウンロードします`));
+    const msg = (results.length ? 'フォルダからモデルを読み込みました。モデル選択から選ぶと、ダウンロードせずに使えます。\n' + lines.join('\n') : '') +
+      (errors.length ? (results.length ? '\n\n' : '') + '読み込めなかったもの：\n' + errors.join('\n') : '');
+    $.cacheBody.prepend(el('div', { class: 'note' + (errors.length ? ' warn' : ''), style: 'white-space:pre-wrap', text: msg }));
+    if (results.length) { toast(`モデルを ${results.length} 件読み込みました`, 4000); refreshBadge(); }
+  },
+  // キャッシュにあるモデルをフォルダに書き出す（別のパソコンに持っていくため）
+  async exportToFolder(groupKey) {
+    if (!this.supported()) { toast('このブラウザはフォルダの選択に対応していません（Edge・Chrome で使えます）', 5000); return; }
+    const recs = await this.records();
+    const rec = recs.find(r => { try { const seg = new URL(r.model).pathname.split('/').filter(Boolean); return seg[0] + '/' + seg[1] === groupKey; } catch (_) { return false; } });
+    if (!rec) { toast('このモデルの情報が見つかりません', 4000); return; }
+    let parent;
+    try { parent = await appWin().showDirectoryPicker({ id: 'llm-models', mode: 'readwrite' }); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return; }
+    const dir = await parent.getDirectoryHandle(rec.model_id, { create: true });
+    const base = this.baseUrl(rec);
+    const jobs = [];
+    for (const name of ['webllm/config', 'webllm/model']) {
+      const c = await caches.open(name);
+      for (const req of await c.keys()) if (req.url.startsWith(base)) jobs.push([c, req, decodeURIComponent(req.url.slice(base.length))]);
+    }
+    const wc = await caches.open('webllm/wasm');
+    const wreq = rec.model_lib && (await wc.keys()).find(r => r.url === rec.model_lib);
+    if (wreq) jobs.push([wc, wreq, this.libName(rec)]);
+    let n = 0, bytes = 0;
+    try {
+      for (const [c, req, path] of jobs) {
+        toast(`書き出しています… ${++n} / ${jobs.length}（${path}）`, 60000);
+        const parts = path.split('/');
+        let d = dir;
+        for (const sub of parts.slice(0, -1)) d = await d.getDirectoryHandle(sub, { create: true });
+        const fh = await d.getFileHandle(parts[parts.length - 1], { create: true });
+        const res = await c.match(req);
+        const ws = await fh.createWritable();
+        await res.body.pipeTo(ws);
+        bytes += Number(res.headers.get('content-length')) || 0;
+      }
+      toast(`「${rec.model_id}」フォルダに書き出しました（${jobs.length} ファイル${bytes ? '・' + fmtBytes(bytes) : ''}）。${wreq ? '' : '実行ファイル（.wasm）はまだキャッシュにないため含まれていません。一度モデルを読み込んでから書き出してください。'}`, 8000);
+    } catch (e) {
+      toast('書き出しに失敗しました：' + e.message, 6000);
+    }
+  },
+};
+
 // 設定の「キャッシュ・メモリ」タブを描画する
 async function renderCache() {
   $.cacheBody.textContent = '計算中…（モデルが多いと少し時間がかかります）';
@@ -5229,7 +5414,10 @@ async function renderCache() {
         el('td', { text: g.label + (WebLLMEngine.loadedModel === g.label ? '（使用中）' : '') }),
         el('td', { class: 'num', text: g.files + '件' }),
         el('td', { class: 'num', text: fmtBytes(g.size) }),
-        el('td', { class: 'num' }, el('button', {
+        el('td', { class: 'num' }, g.key.includes('/') ? el('button', {
+          title: 'このモデルのファイル（と実行ファイル）をフォルダに書き出します。別のパソコンで「フォルダからモデルを読み込む」に使えます',
+          onclick: () => ModelFolder.exportToFolder(g.key),
+        }, 'フォルダに書き出す') : null, ' ', el('button', {
           class: 'danger',
           onclick: async () => {
             if (!appWin().confirm(`「${g.label}」のキャッシュを削除しますか？\n次に使うときは再ダウンロードが必要です。`)) return;
@@ -5734,6 +5922,7 @@ function bindEvents() {
   $.fCheckUpdate.addEventListener('change', () => { S.settings.checkUpdate = $.fCheckUpdate.checked; persist(); toast('保存しました'); });
   // キャッシュ
   $.cacheRefresh.addEventListener('click', renderCache);
+  $.cacheImport.addEventListener('click', () => ModelFolder.importFromFolder());
   $.cachePersist.addEventListener('click', async () => {
     try {
       const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false;
