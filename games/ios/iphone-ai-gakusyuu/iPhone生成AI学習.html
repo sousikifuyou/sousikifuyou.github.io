@@ -257,8 +257,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.3.6';
+const APP_VERSION='0.3.7';
 const CHANGELOG=[
+  {v:'0.3.7',d:'2026-12-05',items:[
+    '確認クイズの選択肢を、開くたびにランダムな順番で表示するように変更（正解が1つ目に偏っていたため）'
+  ]},
   {v:'0.3.6',d:'2026-12-04',items:[
     '手順を順に見るアニメーションは、開いた時に自動で進まず、「自動再生」を押した時だけ再生するように変更'
   ]},
@@ -2165,12 +2168,14 @@ function viewQuiz(ch,fromG){
   const showUndo=!fromG&&resumeUndo;
   if(!fromG){ S.last={id:ch.id,p:'quiz'}; touch(); }
   const total=ch.pages.length+1, Q=ch.quiz, ans=new Array(Q.length).fill(null);
+  /* 選択肢は開くたびにランダムに並べ替える（正解の位置で答えが分からないように）。data-j は元の番号 */
+  const ORD=Q.map(q=>{const a=q.o.map((_,j)=>j);for(let i=a.length-1;i>0;i--){const r=Math.floor(Math.random()*(i+1));[a[i],a[r]]=[a[r],a[i]]}return a});
   const next=CHAPTERS[CHAPTERS.indexOf(ch)+1];
   main.innerHTML=`
    ${fromG?fromGlossaryNote():showUndo?resumeNote():''}
    <div class="pager"><div class="prog"><i style="width:100%"></i></div><span>${total} / ${total}</span></div>
    <article class="card"><p class="kicker">${chLabel(ch)}　確認クイズ</p><h2>理解度をチェック</h2><p class="muted">選択肢をタップすると、すぐに解説が表示されます。</p></article>
-   <div class="qgrid">${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${q.o.map((o,j)=>`<button class="opt" data-j="${j}">${esc(o)}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}</div>
+   <div class="qgrid">${Q.map((q,k)=>`<article class="card" data-q="${k}"><p class="kicker">Q${k+1}</p><p style="font-weight:600">${esc(q.q)}</p>${ORD[k].map(j=>`<button class="opt" data-j="${j}">${esc(q.o[j])}</button>`).join('')}<div class="exp" hidden></div></article>`).join('')}</div>
    <div id="res" class="wide-narrow"></div>
    <nav class="pnav"><button class="btn" id="prev">前へ</button><button class="btn" id="home">${fromG?'用語集へ':'目次へ'}</button></nav>`;
   if(fromG) $('#bkg').onclick=()=>go('#/glossary');
@@ -2179,7 +2184,7 @@ function viewQuiz(ch,fromG){
     const k=+card.dataset.q,q=Q[k];
     $$('.opt',card).forEach(b=>b.onclick=()=>{
       if(ans[k]!=null)return; const j=+b.dataset.j; ans[k]=j;
-      $$('.opt',card).forEach((x,m)=>{x.disabled=true;if(m===q.a)x.classList.add('ok');else if(m===j)x.classList.add('ng')});
+      $$('.opt',card).forEach(x=>{const m=+x.dataset.j;x.disabled=true;if(m===q.a)x.classList.add('ok');else if(m===j)x.classList.add('ng')});
       const ex=$('.exp',card);ex.hidden=false;ex.innerHTML=(j===q.a?'<b class="r">正解</b>　':'<b class="w">不正解</b>　')+esc(q.e);
       if(ans.every(a=>a!=null)) finish();
     });
