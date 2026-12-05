@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.9.0</title>
+<title>ローカルLLM_R0.10.0</title>
 <style>
   :root {
     /* 落ち着いたグレー基調（デスクトップのLLMアプリ風） */
@@ -197,8 +197,45 @@
   .msg { display: flex; flex-direction: column; align-self: center; width: min(860px, 100%); }
   .msg .role { font-size: 12px; color: var(--muted); font-weight: 600; margin: 0 0 4px 2px; }
   .bubble, .answer { white-space: pre-wrap; word-break: break-word; line-height: 1.7; }
-  .msg.user .bubble { background: var(--user); border: 1px solid var(--border); border-radius: 10px; padding: 9px 13px; }
+  /* 自分の発言は右寄せ */
+  .msg.user { align-items: flex-end; }
+  .msg.user .role { margin: 0 4px 4px 0; }
+  .msg.user .bubble { background: var(--user); border: 1px solid var(--border); border-radius: 10px; padding: 9px 13px; max-width: min(85%, 700px); }
   .msg.ai .answer { padding: 0 2px; }
+  /* Markdown で表示した回答 */
+  .answer.md { white-space: normal; }
+  .md > :first-child { margin-top: 0; }
+  .md > :last-child { margin-bottom: 0; }
+  .md p { margin: 0 0 .7em; }
+  .md h1, .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 1.1em 0 .45em; line-height: 1.4; font-weight: 600; }
+  .md h1 { font-size: 1.35em; } .md h2 { font-size: 1.2em; border-bottom: 1px solid var(--border); padding-bottom: 2px; }
+  .md h3 { font-size: 1.08em; } .md h4, .md h5, .md h6 { font-size: 1em; }
+  .md ul, .md ol { margin: 0 0 .7em; padding-left: 1.6em; }
+  .md li { margin: .15em 0; }
+  .md li > ul, .md li > ol { margin: .15em 0; }
+  .md blockquote { margin: 0 0 .7em; padding: 2px 12px; border-left: 3px solid var(--border); color: var(--muted); }
+  .md hr { border: none; border-top: 1px solid var(--border); margin: 1em 0; }
+  .md a { color: var(--accent); }
+  .md code { font-family: Consolas, "BIZ UDGothic", monospace; font-size: .92em; background: var(--panel2); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+  .md .tableWrap { overflow-x: auto; margin: 0 0 .7em; }
+  .md table { border-collapse: collapse; font-size: 13px; }
+  .md th, .md td { border: 1px solid var(--border); padding: 4px 9px; vertical-align: top; }
+  .md th { background: var(--panel2); font-weight: 600; }
+  .codeBlock { margin: 0 0 .8em; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #111318; }
+  .codeHead { display: flex; align-items: center; gap: 4px; padding: 3px 6px 3px 10px; background: var(--panel2); border-bottom: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+  .codeHead .lang { flex: 1; font-family: Consolas, monospace; }
+  .codeHead button { font-size: 11px; padding: 1px 8px; }
+  .codeBlock pre { margin: 0; padding: 10px 12px; overflow-x: auto; max-height: 480px; }
+  .codeBlock pre code { background: none; border: none; padding: 0; font-size: 12.5px; line-height: 1.55; white-space: pre; }
+  .codePreview { display: block; width: 100%; height: 420px; border: none; border-top: 1px solid var(--border); background: #fff; resize: vertical; }
+  /* Web検索の参照元 */
+  .webSources { font-size: 12px; margin: 8px 0 0; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+  .webSources .wsHead { color: var(--muted); font-weight: 600; margin-bottom: 2px; }
+  .webSources ol { margin: 0; padding-left: 1.8em; }
+  .webSources li { margin: 1px 0; word-break: break-all; }
+  .webSources a { color: var(--accent); }
+  .webSources .wsHost { color: var(--muted); font-size: 11px; }
+  .webSources .wsErr { color: #f0c2bf; }
   .msg.sys .bubble { background: #2c1a1a; border: 1px solid #6b2f2c; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
   .think { font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px; }
   .think:has(.thinkBody:empty) { display: none; }
@@ -206,8 +243,7 @@
   .thinkBody { white-space: pre-wrap; padding: 0 12px 8px; max-height: 320px; overflow-y: auto; }
   .answer:empty::after { content: "…"; color: var(--muted); }
   .stats { font-size: 11px; color: var(--muted); margin-top: 6px; padding: 0 2px; }
-  .msgActions { display: flex; gap: 4px; margin-top: 2px; opacity: 0; transition: opacity .15s; }
-  .msg:hover .msgActions { opacity: 1; }
+  .msgActions { display: flex; gap: 4px; margin-top: 4px; }
   .msgActions button { font-size: 11px; padding: 1px 8px; }
   .hint { margin-top: 6px; color: #f0c2bf; }
   /* 要約して圧縮した位置の区切り */
@@ -323,6 +359,8 @@
   #thinkQuick { font-size: 12px; color: var(--muted); white-space: nowrap; cursor: pointer; user-select: none; }
   #thinkQuick.on { color: var(--text); }
   #thinkQuick.off { opacity: .5; cursor: default; }
+  #webQuick { font-size: 12px; color: var(--muted); white-space: nowrap; cursor: pointer; user-select: none; }
+  #webQuick.on { color: var(--text); }
   .attachNote { font-size: 11px; opacity: .8; margin-top: 4px; }
   .sources { font-size: 11px; color: var(--muted); padding: 0 4px; }
   #inputArea.drag { border-color: var(--accent); background: #211d33; }
@@ -387,7 +425,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost" title="会話履歴（左のサイドバー）の表示／非表示">履歴</button>
-    <h1>ローカルLLM <span class="appver">R0.9.0</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.0</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -437,6 +475,7 @@
           <button id="btnAttach" class="ghost" title="CSV・Excel・Word・PDF・テキストを文字に変換して、この質問に添付します（ドラッグ＆ドロップでも可）">ファイルを添付</button>
           <input type="file" id="attachInput" multiple hidden>
           <label id="thinkQuick" title="回答の前に考える過程を出力します（Qwen3系のみ）。正確になりやすい一方、遅くなります"><input type="checkbox" id="thinkToggle"> 思考モード</label>
+          <label id="webQuick" title="質問に関係する情報をWeb（初期設定は Wikipedia 日本語版）で調べてから答えます。検索キーワードだけが外部に送られます"><input type="checkbox" id="webToggle"> Web検索</label>
           <span class="spacer"></span>
           <button id="btnSend" class="primary" title="送信（Enter）">送信</button>
         </div>
@@ -508,6 +547,7 @@
             <option value="high">強</option>
           </select>
         </div>
+        <label class="check"><input type="checkbox" id="fMarkdown"> Markdown形式で答えるよう指示する（見出し・表・コードを整えて表示）</label>
         <label class="check"><input type="checkbox" id="fJson"> JSON形式で出力させる（抜き出し用）</label>
         <div class="note" id="genNote"></div>
       </details>
@@ -676,6 +716,32 @@
         </div>
 
         <div class="setGroup">
+          <h3 class="gtitle">Web検索</h3>
+          <div class="field">
+            <label for="fWebProvider">検索先</label>
+            <select id="fWebProvider">
+              <option value="wikipedia">Wikipedia 日本語版（初期設定・登録不要）</option>
+              <option value="searxng">SearXNG（自分で用意した検索サーバー）</option>
+            </select>
+            <div class="note">入力欄の「Web検索」をオンにすると、AIが質問から検索キーワードを作り、検索結果を読んでから答えます。回答の下に参照元のリンクを一覧で表示します。<b>外部に送られるのは検索キーワードだけ</b>ですが、社外秘の固有名詞などが含まれることがあるので注意してください。</div>
+          </div>
+          <div class="field" id="searxField">
+            <label for="fSearxUrl">SearXNG のURL</label>
+            <input type="text" id="fSearxUrl" placeholder="https://searx.example.com">
+            <div class="note">JSON形式の出力（format=json）とCORSを有効にしたサーバーが必要です。一般的な検索エンジン（Google・Bing など）はブラウザから直接呼び出せないため、この形にしています。</div>
+          </div>
+          <div class="field">
+            <label for="fWebCount">読む件数</label>
+            <select id="fWebCount">
+              <option value="2">2件</option>
+              <option value="3">3件（初期設定）</option>
+              <option value="5">5件</option>
+            </select>
+            <div class="note">多いほど詳しくなりますが、コンテキストを多く使い、回答が遅くなります。</div>
+          </div>
+        </div>
+
+        <div class="setGroup">
           <h3 class="gtitle">会話履歴</h3>
           <div class="field">
             <label class="check"><input type="checkbox" id="fSaveHistory"> 会話履歴を保存する</label>
@@ -756,6 +822,7 @@
 <ul>
   <li><b>入力した文章は外部に送信されません。</b>AIの計算はすべてパソコンのGPU（またはブラウザ内蔵のAI）で行います。</li>
   <li>インターネットを使うのは、最初にAIのモデル（数百MB〜数GB）をダウンロードするときと、ツール自体を開くときだけです。</li>
+  <li>例外として、入力欄の <b>Web検索</b> を自分でオンにしたときだけ、AIが作った<b>検索キーワード</b>が検索先（初期設定は Wikipedia 日本語版）に送られます（<a href="#" data-goto="g-chat">5章</a>）。</li>
   <li>一度ダウンロードしたモデルはブラウザに保存されるので、2回目以降はすぐに使えます。</li>
 </ul>
 <div class="box warn"><b>注意</b>パソコンで動く小さなAIなので、ChatGPT などのクラウドAIと比べると知識や正確さは劣ります。大事な内容は必ず人の目で確認してください。</div>
@@ -798,7 +865,7 @@
 <table>
   <tr><th>場所</th><th>あるもの</th></tr>
   <tr><td>左：サイドバー</td><td><span class="ui">新しい会話</span>、会話履歴の一覧と検索。いちばん下に <span class="ui">アプリ設定</span>（アプリ・キャッシュ・診断・更新）と <span class="ui">使い方</span>（このページ）</td></tr>
-  <tr><td>中央：チャット</td><td>会話。下の入力欄の中に <span class="ui">ファイルを添付</span>、<b>思考モード</b>（Qwen3系のときだけ）、<span class="ui">送信</span>（回答中は <span class="ui">停止</span> に変わります）。入力欄の下にコンテキスト（会話の記憶）の使用量</td></tr>
+  <tr><td>中央：チャット</td><td>会話。下の入力欄の中に <span class="ui">ファイルを添付</span>、<b>思考モード</b>（Qwen3系のときだけ）、<b>Web検索</b>、<span class="ui">送信</span>（回答中は <span class="ui">停止</span> に変わります）。入力欄の下にコンテキスト（会話の記憶）の使用量</td></tr>
   <tr><td>右：設定パネル</td><td>アシスタントの切り替え・作成と、システムプロンプト・生成の設定・コンテキスト・参考資料・ナレッジ。<b>変更はすぐに保存され、次の送信から使われます</b>（会話はそのまま続きます）。見出しをクリックすると折りたためます</td></tr>
 </table>
 <p>フロート表示など幅の狭い画面では、サイドバーと設定パネルは、ボタンを押したときだけ重ねて表示します。</p>
@@ -813,7 +880,7 @@
   <tr><td>回答を途中で止める</td><td>送信後に <span class="ui">送信</span> ボタンが <span class="ui">停止</span> に変わるので、それを押す（または <kbd>Esc</kbd>）。モデルの読み込み中に押すと読み込みを中止し、入力した文章は入力欄に戻ります</td></tr>
   <tr><td>会話をやり直す</td><td>サイドバーの <span class="ui">新しい会話</span>（それまでの会話は履歴に残ります）</td></tr>
 </table>
-<p>回答の下には小さな文字で<b>統計情報</b>が出ます。回答にマウスを乗せると <span class="ui">コピー</span> ボタンが出ます。</p>
+<p>自分が送った文章は右寄せで表示されます。回答の下の <span class="ui">コピー</span> で、その回答だけをコピーできます（Markdownの書式のまま）。回答の下には小さな文字で<b>統計情報</b>が出ます。</p>
 <ul>
   <li><b>最初の文字</b>：送信してから最初の文字が出るまでの秒数</li>
   <li><b>合計</b>：回答が終わるまでの秒数</li>
@@ -962,6 +1029,25 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li><span class="ui">今の会話を要約して圧縮</span> を押すと、すぐに要約できます（要約していないやり取りが2往復以上あるとき）。</li>
   <li>小さいモデルの要約は細かい点が抜けることがあります。数値や固有名詞が大事な会話では、使用量の目安を「90％」にするか、新しい会話を始めるのがおすすめです。</li>
 </ul>
+<h4>回答の表示（Markdown・コード・HTMLのプレビュー）</h4>
+<p>回答は Markdown として整えて表示します（見出し・太字・箇条書き・表・引用・リンク）。初期設定では、アシスタント設定の「Markdown形式で答えるよう指示する」がオンになっていて、AIに書式とコードの書き方を指示しています。</p>
+<ul>
+  <li><b>コード</b>は枠の中に表示され、右上の <span class="ui">コピー</span> でコードだけをコピーできます。</li>
+  <li><b>HTML</b>のコードには <span class="ui">プレビュー</span>（回答の中に表示）と <span class="ui">別タブで開く</span> が出ます。プレビューのスクリプトは隔離した枠の中で動き、このツールのデータ（会話履歴など）には触れません。</li>
+  <li>例：「東京タワーの紹介をHTMLのスライド3枚で作ってください。1つのHTMLファイルにまとめてください」</li>
+</ul>
+<div class="box tip"><b>ヒント</b>Qwen3-1.7B などの小さいモデルは、HTMLやプログラムをうまく書けないことがあります。コードを作らせたいときは Qwen3-4B 以上や Qwen2.5-Coder 系のモデルを選び、「1つのHTMLファイルで」「コードブロックで」のように具体的に頼むと成功しやすくなります。</div>
+
+<h4>Web検索</h4>
+<p>入力欄の中の <b>Web検索</b> をオンにすると、AIが質問から検索キーワードを作り、検索結果の本文を読んでから答えます。回答の中の [1] [2] は参照元の番号で、回答の下に <b>参照元</b> のリンクが一覧で出ます（クリックで別タブに開きます）。思考モードと一緒に使えます。</p>
+<ul>
+  <li>初期設定の検索先は <b>Wikipedia 日本語版</b>（登録不要）です。百科事典に載っている言葉・人物・地名・技術用語などに向いていて、最新ニュースや社内の情報は調べられません。</li>
+  <li>Google や Bing などの検索エンジンはブラウザから直接呼び出せないため使えません。自分で用意した <b>SearXNG</b>（検索サーバー）がある場合は、<span class="ui">アプリ設定</span> → Web検索 でURLを指定できます。</li>
+  <li><b>外部に送られるのは検索キーワードだけ</b>です（質問の全文・会話履歴・ナレッジは送りません）。初めてオンにするときに確認が出ます。社外秘の固有名詞を含む質問ではオフにしてください。</li>
+  <li>会社のネットワークで ja.wikipedia.org が遮断されていると「Web検索できませんでした」と表示され、検索なしで回答します。</li>
+  <li>検索結果は今回の質問にだけ付け、会話の記憶には残しません（参照元のリンクは会話履歴に保存されます）。</li>
+</ul>
+
 <h4>思考モード（Qwen3系のみ）</h4>
 <p>入力欄の中の <b>思考モード</b> で切り替えます（Qwen3系のモデルを選んでいるときだけ表示。設定はアシスタントごとに保存）。オンにすると、AIが回答の前に「考える過程」を出力してから答えます。計算や推論の問題で正確になりやすい一方、回答までの時間が長くなります。考える過程は回答の上の「思考の過程」に表示され（回答が終わると折りたたまれ、クリックで開けます）、会話の記憶には含まれません。</p>
 
@@ -1095,6 +1181,12 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.0", "date": "2026-12-05", "changes": [
+    "Web検索を追加（入力欄の「Web検索」。初期設定は Wikipedia 日本語版、SearXNG も指定可）。AIが検索キーワードを作り、検索結果を読んでから答え、回答の下に参照元のリンクを一覧で表示。外部に送るのは検索キーワードだけ",
+    "回答を Markdown で表示（見出し・太字・箇条書き・表・引用・リンク）。コードは枠に表示してコピーボタン付き、HTML はページ内のプレビューと別タブ表示（隔離した枠の中で動作）",
+    "アシスタント設定に「Markdown形式で答えるよう指示する」を追加（初期設定はオン。コードは言語名付きのコードブロックで書くよう指示）",
+    "自分が送った文章を右寄せで表示。回答ごとの「コピー」ボタンを常に表示（Markdownの書式のままコピー）"
+  ] },
   { "version": "R0.9.0", "date": "2026-12-05", "changes": [
     "会話履歴のエクスポート・インポート（JSON）を追加。会話の右クリックメニューに「テキストで保存」（1件を読みやすいテキストで保存）を追加",
     "アプリ設定を「モデルの読み込み」「入力」「会話履歴」「アシスタント」「更新」の枠に分け、項目名を太字・大きめの文字にして見やすくした",
@@ -1165,7 +1257,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.9.0
+ *  ローカルLLM_R0.10.0
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1174,7 +1266,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.9.0', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.0', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 const WEBLLM_URL = 'https://esm.run/@mlc-ai/web-llm@0.2.85';
@@ -1301,6 +1393,335 @@ function buildUserContent(assistant, userText, includeRef, chunks) {
   }
   const note = (ref && !includeRef) ? '（会話の最初に示した【資料】も根拠にしてかまいません）' : '';
   return `${REF_INSTRUCTION}${note}\n\n【資料】\n${parts.join('\n\n---\n\n')}\n\n【質問】\n${userText}`;
+}
+
+// Markdown形式で答えるよう指示する文（システムプロンプトの後ろに付ける）
+const MD_HINT = '回答はMarkdown形式（見出し・箇条書き・表・太字など）で読みやすく書いてください。' +
+  'プログラム・HTML・CSSなどのコードを求められたときは、```html のように言語名を付けたコードブロックの中に、省略せずにそのまま動く完全なコードを書いてください。';
+
+// エンジンに送るシステムプロンプト（アシスタントの設定＋表示形式の指示）
+function systemFor(a) {
+  const s = (a.systemPrompt || '').trim();
+  if (!a.markdown || a.jsonMode) return s;
+  return s ? s + '\n\n' + MD_HINT : MD_HINT;
+}
+
+/* ---------------------------------------------------------------------
+ *  Markdown の表示（外部ライブラリを使わない簡易版）
+ *  先に文字をすべてエスケープしてから書式だけをタグに置き換えるので、
+ *  回答の中のHTMLやスクリプトがこのページで動くことはない
+ * ------------------------------------------------------------------- */
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// 行の中の書式（コード・リンク・太字・斜体・取り消し線）
+function mdInline(src) {
+  const keep = [];
+  const hold = (html) => '\u0000' + (keep.push(html) - 1) + '\u0000';
+  let s = String(src).replace(/\u0000/g, '');
+  s = s.replace(/(`+)([^`\n]|[^`\n][\s\S]*?[^`\n])\1(?!`)/g, (_, __, code) => hold('<code>' + escHtml(code.trim()) + '</code>'));
+  s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, u) =>
+    hold(`<a href="${escHtml(u)}" target="_blank" rel="noopener noreferrer">${escHtml(t)}</a>`));
+  s = s.replace(/https?:\/\/[^\s<>"'`）」』、。]+[^\s<>"'`）」』、。.,;:!?)]/g, (u) =>
+    hold(`<a href="${escHtml(u)}" target="_blank" rel="noopener noreferrer">${escHtml(u)}</a>`));
+  s = escHtml(s);
+  s = s.replace(/\*\*\*(?=\S)([\s\S]*?\S)\*\*\*/g, '<strong><em>$1</em></strong>')
+    .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^\w])__(?=[^\s_])([\s\S]*?[^\s_])__(?!\w)/g, '$1<strong>$2</strong>')
+    .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<del>$1</del>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => keep[Number(i)]);
+}
+
+const MD_RE = {
+  fence: /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/,
+  heading: /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/,
+  hr: /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/,
+  quote: /^\s{0,3}>\s?/,
+  item: /^(\s*)([-*+•]|\d{1,9}[.)])\s+(.*)$/,
+  tableSep: /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/,
+};
+
+function mdCodeBlock(lang, code) {
+  const l = (lang || '').toLowerCase();
+  const isHtml = /^(html?|xhtml|svg)$/.test(l) || (!l && /^\s*(<!doctype html|<html[\s>])/i.test(code));
+  return `<div class="codeBlock" data-lang="${escHtml(l)}"><div class="codeHead"><span class="lang">${escHtml(l || (isHtml ? 'html' : 'コード'))}</span>` +
+    (isHtml ? '<button data-code="preview" title="このHTMLをページ内に表示します（スクリプトは隔離した枠の中で動きます）">プレビュー</button>' +
+      '<button data-code="open" title="このHTMLを別のタブで開きます">別タブで開く</button>' : '') +
+    `<button data-code="copy" title="コードをコピー">コピー</button></div><pre><code>${escHtml(code)}</code></pre></div>`;
+}
+
+function mdSplitRow(line) {
+  let t = line.trim();
+  if (t.startsWith('|')) t = t.slice(1);
+  if (t.endsWith('|') && !t.endsWith('\\|')) t = t.slice(0, -1);
+  return t.split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
+}
+
+function renderMarkdown(src) {
+  let text = String(src || '').replace(/\r\n?/g, '\n');
+  // コードブロックに入れずにHTML文書だけを出力したときは、HTMLのコードとして扱う
+  if (/^\s*(<!doctype html|<html[\s>])/i.test(text) && !/^\s*```/m.test(text)) return mdCodeBlock('html', text.trim());
+  const lines = text.split('\n');
+  const out = [];
+  const isBlockStart = (l, next) => MD_RE.fence.test(l) || MD_RE.heading.test(l) || MD_RE.hr.test(l) || MD_RE.quote.test(l) ||
+    MD_RE.item.test(l) || (l.includes('|') && next != null && MD_RE.tableSep.test(next));
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    let m;
+    // コードブロック（閉じていなければ最後まで。生成中の表示）
+    if ((m = line.match(MD_RE.fence))) {
+      const mark = m[1];
+      const code = [];
+      i++;
+      while (i < lines.length && !(lines[i].trim().startsWith(mark[0].repeat(mark.length)) && /^\s*[`~]+\s*$/.test(lines[i]))) code.push(lines[i++]);
+      i++;
+      out.push(mdCodeBlock(m[2], code.join('\n')));
+      continue;
+    }
+    if ((m = line.match(MD_RE.heading))) { const n = m[1].length; out.push(`<h${n}>${mdInline(m[2])}</h${n}>`); i++; continue; }
+    if (MD_RE.hr.test(line) && !MD_RE.item.test(line.replace(/^\s*([-*])\s*\1\s*\1\s*$/, ''))) { out.push('<hr>'); i++; continue; }
+    if (MD_RE.quote.test(line)) {
+      const q = [];
+      while (i < lines.length && lines[i].trim() && MD_RE.quote.test(lines[i])) q.push(lines[i++].replace(MD_RE.quote, ''));
+      out.push('<blockquote>' + renderMarkdown(q.join('\n')) + '</blockquote>');
+      continue;
+    }
+    // 表
+    if (line.includes('|') && i + 1 < lines.length && MD_RE.tableSep.test(lines[i + 1])) {
+      const head = mdSplitRow(line);
+      const align = mdSplitRow(lines[i + 1]).map(c => /^:-+:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : '');
+      const td = (tag, c, k) => `<${tag}${align[k] ? ` style="text-align:${align[k]}"` : ''}>${mdInline(c)}</${tag}>`;
+      let h = '<div class="tableWrap"><table><thead><tr>' + head.map((c, k) => td('th', c, k)).join('') + '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
+        const cells = mdSplitRow(lines[i++]);
+        h += '<tr>' + head.map((_, k) => td('td', cells[k] || '', k)).join('') + '</tr>';
+      }
+      out.push(h + '</tbody></table></div>');
+      continue;
+    }
+    // 箇条書き（字下げで入れ子）
+    if (MD_RE.item.test(line)) {
+      const items = [];
+      while (i < lines.length) {
+        const l = lines[i];
+        const im = l.match(MD_RE.item);
+        if (im && !MD_RE.hr.test(l)) {
+          items.push({ indent: im[1].replace(/\t/g, '    ').length, ordered: /\d/.test(im[2]), num: parseInt(im[2], 10), text: im[3] });
+          i++; continue;
+        }
+        if (!l.trim()) {
+          let j = i + 1;
+          while (j < lines.length && !lines[j].trim()) j++;
+          if (j < lines.length && MD_RE.item.test(lines[j])) { i = j; continue; }
+          break;
+        }
+        if (isBlockStart(l, lines[i + 1]) && !/^\s{2,}/.test(l)) break;
+        if (MD_RE.fence.test(l)) break;
+        items[items.length - 1].text += '\n' + l.trim();
+        i++;
+      }
+      let h = '';
+      const stack = [];
+      for (const it of items) {
+        while (stack.length && it.indent < stack[stack.length - 1].indent - 1) h += '</li></' + stack.pop().tag + '>';
+        const tag = it.ordered ? 'ol' : 'ul';
+        // 同じ深さで番号付き⇔なしが変わったら、別のリストにする
+        if (stack.length && stack[stack.length - 1].tag !== tag && it.indent <= stack[stack.length - 1].indent + 1) h += '</li></' + stack.pop().tag + '>';
+        const top = stack[stack.length - 1];
+        if (!top || it.indent > top.indent + 1) {
+          h += `<${tag}${it.ordered && it.num !== 1 ? ` start="${it.num}"` : ''}>`;
+          stack.push({ indent: it.indent, tag });
+        } else {
+          h += '</li>';
+        }
+        h += '<li>' + it.text.split('\n').map(mdInline).join('<br>');
+      }
+      while (stack.length) h += '</li></' + stack.pop().tag + '>';
+      out.push(h);
+      continue;
+    }
+    // 段落（1行ずつの改行は改行のまま表示する）
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !(para.length && isBlockStart(lines[i], lines[i + 1]))) para.push(lines[i++]);
+    out.push('<p>' + para.map(l => mdInline(l.trim())).join('<br>') + '</p>');
+  }
+  return out.join('\n');
+}
+
+// HTMLのプレビュー：スクリプトは動かすが、このページ（会話履歴など）には触れない隔離した枠で表示する
+function htmlPreviewFrame(code) {
+  const f = document.createElement('iframe');
+  f.className = 'codePreview';
+  f.setAttribute('sandbox', 'allow-scripts allow-modals allow-popups');
+  f.setAttribute('referrerpolicy', 'no-referrer');
+  f.title = 'HTMLのプレビュー';
+  f.srcdoc = code;
+  return f;
+}
+
+// 別タブで開く：中身は隔離した枠（sandbox）に入れて、このページのデータに触れないようにする
+function openHtmlInNewTab(code) {
+  const wrap = '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>HTMLのプレビュー</title>' +
+    '<style>html,body{margin:0;height:100%;background:#fff}iframe{border:none;width:100%;height:100%;display:block}</style></head><body>' +
+    `<iframe sandbox="allow-scripts allow-modals allow-popups" referrerpolicy="no-referrer" srcdoc="${escHtml(code)}"></iframe></body></html>`;
+  const url = URL.createObjectURL(new Blob([wrap], { type: 'text/html' }));
+  appWin().open(url, '_blank', 'noopener'); // noopener のときは戻り値が null になるので確認しない
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// コードブロックのボタン（チャット全体で受け付ける）
+async function onCodeButton(e) {
+  const b = e.target.closest('.codeHead button[data-code]');
+  if (!b) return;
+  const box = b.closest('.codeBlock');
+  const code = box.querySelector('pre code').textContent;
+  const act = b.dataset.code;
+  if (act === 'copy') {
+    try { await navigator.clipboard.writeText(code); toast('コードをコピーしました'); } catch (_) { toast('コピーできませんでした'); }
+  } else if (act === 'preview') {
+    const old = box.querySelector('.codePreview');
+    if (old) { old.remove(); b.textContent = 'プレビュー'; return; }
+    box.append(htmlPreviewFrame(code));
+    b.textContent = 'プレビューを閉じる';
+  } else if (act === 'open') {
+    openHtmlInNewTab(code);
+  }
+}
+
+/* ---------------------------------------------------------------------
+ *  Web検索（オンにしたときだけ。外部に送るのは検索キーワードだけ）
+ *  ブラウザから直接呼び出せる（CORS対応の）検索先：Wikipedia 日本語版・SearXNG
+ * ------------------------------------------------------------------- */
+const WebSearch = {
+  ac: null,
+  providers: {
+    wikipedia: { label: 'Wikipedia 日本語版' },
+    searxng: { label: 'SearXNG' },
+  },
+
+  abort() { try { this.ac && this.ac.abort(); } catch (_) {} },
+
+  async getJson(url) {
+    const timer = setTimeout(() => this.abort(), 15000);
+    try {
+      const r = await fetch(url, { signal: this.ac.signal, referrerPolicy: 'no-referrer', credentials: 'omit' });
+      if (!r.ok) throw new Error(`検索先がエラーを返しました（${r.status}）`);
+      return await r.json();
+    } finally { clearTimeout(timer); }
+  },
+
+  // 本文から、検索語と質問に関係しそうな部分を選ぶ（先頭の概要は必ず入れる）
+  pickText(text, question, maxChars) {
+    const chunks = chunkText(String(text || ''), 'text', 400);
+    if (!chunks.length) return '';
+    const grams = queryGrams(question);
+    const picked = new Set([0]);
+    const ranked = chunks.map((c, k) => ({ k, s: scoreChunk(normalizeForSearch(c), grams) })).filter(x => x.k > 0 && x.s > 0).sort((x, y) => y.s - x.s);
+    let size = chunks[0].length;
+    for (const r of ranked) {
+      if (size + chunks[r.k].length > maxChars) continue;
+      picked.add(r.k); size += chunks[r.k].length;
+    }
+    const out = [...picked].sort((x, y) => x - y).map(k => chunks[k]).join('\n…\n');
+    return out.length > maxChars ? out.slice(0, maxChars) + '…' : out;
+  },
+
+  async wikipedia(query, question, count, maxChars) {
+    const api = 'https://ja.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&';
+    const find = async (q) => {
+      const d = await this.getJson(api + 'action=query&list=search&srlimit=' + count + '&srsearch=' + encodeURIComponent(q));
+      return (d && d.query && d.query.search) || [];
+    };
+    let hits = await find(query);
+    // 見つからないときは語を減らして探し直す
+    const words = query.split(/\s+/).filter(Boolean);
+    for (let n = words.length - 1; !hits.length && n >= 1; n--) hits = await find(words.slice(0, n).join(' '));
+    if (!hits.length) return [];
+    const per = Math.floor(maxChars / hits.length);
+    return Promise.all(hits.map(async (h) => {
+      let body = '';
+      try {
+        const d = await this.getJson(api + 'action=query&prop=extracts&explaintext=1&exsectionformat=plain&pageids=' + h.pageid);
+        const pg = d && d.query && d.query.pages && d.query.pages[0];
+        body = (pg && pg.extract) || '';
+      } catch (e) { if (isAbort(e)) throw e; }
+      if (!body) body = String(h.snippet || '').replace(/<[^>]+>/g, '');
+      return {
+        title: h.title + '（Wikipedia）',
+        url: 'https://ja.wikipedia.org/wiki/' + encodeURIComponent(String(h.title).replace(/ /g, '_')),
+        text: this.pickText(body, question + ' ' + query, per),
+      };
+    }));
+  },
+
+  async searxng(query, question, count, maxChars) {
+    const base = String(S.settings.searxUrl || '').trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(base)) throw new Error('SearXNG のURLが設定されていません（アプリ設定 → Web検索）');
+    const d = await this.getJson(base + '/search?format=json&language=ja&q=' + encodeURIComponent(query));
+    const list = ((d && d.results) || []).filter(r => r && /^https?:\/\//.test(r.url)).slice(0, count);
+    const per = Math.floor(maxChars / Math.max(1, list.length));
+    return list.map(r => ({ title: String(r.title || r.url), url: r.url, text: String(r.content || '').slice(0, per) }));
+  },
+
+  // 質問から検索キーワードを作る（モデルに作らせ、だめなら質問そのものを短くして使う）
+  async makeQuery(a, eng, question, prevUser, prevAnswer) {
+    const fallback = question.replace(QUERY_NOISE, ' ').replace(/[\s　]+/g, ' ').trim().slice(0, 40);
+    if (!eng.complete) return fallback;
+    const ctx = prevUser ? `【直前の会話】\nユーザー：${prevUser.slice(0, 300)}\nAI：${(prevAnswer || '').slice(0, 300)}\n\n` : '';
+    const prompt = `${ctx}【質問】\n${question.slice(0, 1000)}\n\n` +
+      '上の質問に答えるために百科事典やWebで調べる検索キーワードを、重要な語を2〜4個、スペース区切りで1行だけ出力してください。' +
+      '「直前の会話」の話題を指す言葉（それ、この件など）は具体的な語に置き換えてください。キーワード以外は何も書かないでください。';
+    try {
+      const r = await eng.complete(a, [{ role: 'system', content: 'あなたは検索キーワードを作るアシスタントです。' }, { role: 'user', content: prompt }], { maxTokens: 40 });
+      const line = String(r || '').split('\n').map(x => x.trim()).find(Boolean) || '';
+      const q = line.replace(/^(検索)?キーワード[:：]\s*/, '').replace(/["'「」『』`*#]/g, '').replace(/[、,，]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+      return q || fallback;
+    } catch (e) {
+      if (isAbort(e) || S.stopRequested) throw abortError();
+      console.warn('検索キーワードの作成に失敗', e);
+      return fallback;
+    }
+  },
+
+  async search(query, question, maxChars) {
+    this.ac = new AbortController();
+    const count = Number(S.settings.webCount) || 3;
+    try {
+      const fn = S.settings.webProvider === 'searxng' ? this.searxng : this.wikipedia;
+      return (await fn.call(this, query, question, count, maxChars)).filter(r => r.url);
+    } catch (e) {
+      if (S.stopRequested) throw abortError();
+      if (e && e.name === 'AbortError') throw new Error('検索先から応答がありませんでした（時間切れ）');
+      if (e instanceof TypeError) throw new Error('検索先に接続できませんでした（ネットワークの制限で遮断されている可能性があります）');
+      throw e;
+    } finally { this.ac = null; }
+  },
+};
+
+// 検索結果を質問に付ける（回答に [1] のように番号を付けてもらう）
+function buildWebPrompt(query, results, question) {
+  const body = results.map((r, k) => `[${k + 1}] ${r.title}\nURL：${r.url}\n${r.text || '（本文なし）'}`).join('\n\n');
+  return '以下の【Web検索の結果】を参考にして【質問】に答えてください。検索結果の情報を使った文の終わりには [1] のように番号を付けてください。' +
+    '検索結果に答えが書かれていないときは、そのことを伝えたうえで分かる範囲で答えてください。\n\n' +
+    `【Web検索の結果】（検索キーワード：${query}）\n${body}\n\n【質問】\n${question}`;
+}
+
+// 回答の下に出す参照元の一覧
+function webSourcesNode(list, query, error) {
+  const safe = (list || []).filter(s => s && typeof s.url === 'string' && /^https?:\/\//.test(s.url));
+  const host = (u) => { try { return new URL(u).hostname; } catch (_) { return ''; } };
+  return el('div', { class: 'webSources' },
+    el('div', { class: 'wsHead', text: `参照元（Web検索${query ? `：${query}` : ''}）` }),
+    error ? el('div', { class: 'wsErr', text: 'Web検索できませんでした：' + error }) : null,
+    !error && !safe.length ? el('div', { class: 'wsErr', text: '検索結果が見つかりませんでした（検索なしで回答しています）' }) : null,
+    safe.length ? el('ol', null, safe.map(s => el('li', null,
+      el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer', text: s.title || s.url }), ' ',
+      el('span', { class: 'wsHost', text: host(s.url) })))) : null);
 }
 
 /* ---------------------------------------------------------------------
@@ -1554,7 +1975,7 @@ const WebLLMEngine = {
     const modelId = this.adjustModelId(a.model);
     const chunks = await retrieveKnowledge(a, userText, history.reduce((t, m) => t + estTokens(m.content), 0));
     const userContent = buildUserContent(a, userText, true, chunks);
-    const sys = (a.systemPrompt || '').trim();
+    const sys = systemFor(a);
 
     // 会話履歴がコンテキストに入りきらないときは、古いやり取りから省く（見積もりは多め）
     const ctxLimit = this.contextWindow(modelId, a) || 4096;
@@ -1737,7 +2158,7 @@ const ChromeEngine = {
         });
       },
     };
-    const sys = (a.systemPrompt || '').trim();
+    const sys = systemFor(a);
     const init = [];
     if (sys) init.push({ role: 'system', content: sys });
     for (const m of (history || [])) init.push({ role: m.role, content: m.content });
@@ -2244,7 +2665,7 @@ const Knowledge = {
     let ctx = 4096;
     if (eng.id === 'webllm') ctx = WebLLMEngine.contextWindow(WebLLMEngine.adjustModelId(a.model), a) || 4096;
     else { const ci = eng.contextInfo && eng.contextInfo(); if (ci && ci.total) ctx = ci.total; }
-    const reserve = answerReserve(a, ctx) + estTokens(a.systemPrompt) + estTokens(a.reference) + 300;
+    const reserve = answerReserve(a, ctx) + estTokens(systemFor(a)) + estTokens(a.reference) + 300;
     const hist = Math.min(histTok || 0, Math.floor((ctx - reserve) * 0.5));
     return Math.max(500, Math.floor((ctx - reserve - hist) * 0.8));
   },
@@ -2312,6 +2733,8 @@ function normalizeAssistant(a) {
     repetition: (a && ['model', 'off', 'low', 'mid', 'high'].includes(a.repetition)) ? a.repetition : 'model',
     historyTurns: [-1, 0, 1, 3, 5, 10].includes(Number(a && a.historyTurns)) ? Number(a.historyTurns) : -1,
     jsonMode: !!(a && a.jsonMode),
+    // Markdown形式で答えるよう指示する（古いデータには項目がないので、ないときはオン）
+    markdown: !(a && a.markdown === false),
     contextWindow: [2048, 4096, 8192, 16384, 32768].includes(Number(a && a.contextWindow)) ? Number(a.contextWindow) : 0,
     // コンテキストに余裕がなくなったとき：trim＝古いやり取りから省く／summarize＝要約して圧縮
     overflow: (a && a.overflow === 'summarize') ? 'summarize' : 'trim',
@@ -2348,7 +2771,8 @@ const S = {
   pipWin: null,      // フロートウィンドウ
   lastError: false,
   // アプリ全体の設定
-  settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter' },
+  settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter',
+    webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3 },
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
   attachments: [],     // 次の質問に添付するファイル（文字に変換済み）
@@ -2359,7 +2783,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
-    'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
+    'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile',
     'fName', 'modelNote',
@@ -2396,6 +2820,15 @@ function renderAssistantSelect() {
   renderThinkToggle();
   renderConvList(); // 履歴に出しているアシスタント名を合わせる
   fillPanel(cur());
+}
+
+/* ---------- 入力欄：Web検索のオン・オフ ---------- */
+function renderWebToggle() {
+  const on = !!S.settings.webSearch;
+  $.webToggle.checked = on;
+  $.webQuick.className = on ? 'on' : '';
+  $.webQuick.title = `質問に関係する情報を ${WebSearch.providers[S.settings.webProvider].label} で調べてから答え、回答の下に参照元を表示します。` +
+    '外部に送られるのは検索キーワードだけです（検索先はアプリ設定で変更）';
 }
 
 /* ---------- 入力欄の上：思考モードの切り替え（Qwen3系のみ表示） ---------- */
@@ -2752,8 +3185,24 @@ function addAiBubble(role, streaming, idx) {
   if (streaming) thinkWrap.open = true;
   const answer = el('div', { class: 'answer' });
   const stats = el('div', { class: 'stats' });
-  const copy = el('button', { class: 'ghost', title: '回答をコピー', onclick: async () => {
-    try { await navigator.clipboard.writeText(answer.textContent); toast('コピーしました'); }
+  // 回答の元の文字（Markdownのまま）。コピーはこれを使う
+  let raw = '', kind = 'md', timer = 0;
+  const paint = () => {
+    timer = 0;
+    answer.classList.toggle('md', kind !== 'plain');
+    if (kind === 'plain') answer.textContent = raw;
+    else answer.innerHTML = kind === 'json' ? mdCodeBlock('json', raw) : renderMarkdown(raw);
+    scrollBottom(false);
+  };
+  // 回答を表示する。live（生成中）は描き直しを間引く。kind：md（初期）／json／plain
+  const setAnswer = (text, opt = {}) => {
+    raw = String(text || '');
+    if (opt.kind) kind = opt.kind;
+    if (opt.live) { if (!timer) timer = setTimeout(paint, 120); }
+    else { clearTimeout(timer); paint(); }
+  };
+  const copy = el('button', { class: 'ghost', title: 'この回答をコピー（Markdownの書式のまま）', onclick: async () => {
+    try { await navigator.clipboard.writeText(raw || answer.textContent); toast('回答をコピーしました'); }
     catch (_) { toast('コピーできませんでした'); }
   } }, 'コピー');
   const wrap = el('div', { class: 'msg ai' },
@@ -2761,7 +3210,7 @@ function addAiBubble(role, streaming, idx) {
   if (idx != null) wrap.dataset.idx = idx;
   $.chat.append(wrap);
   scrollBottom(true);
-  return { wrap, think, thinkWrap, thinkSum, answer, stats };
+  return { wrap, think, thinkWrap, thinkSum, answer, stats, setAnswer };
 }
 
 // 今のアシスタントのモデル名（回答欄の見出し）
@@ -2871,7 +3320,7 @@ function contextRatio(a, nextText) {
   let used;
   const ci = eng.id === 'chrome' ? eng.contextInfo(a) : null;
   if (ci && ci.used != null) used = ci.used + estTokens(nextText); // 内蔵AIは実際の使用量が分かる
-  else used = estTokens(a.systemPrompt) + estTokens(a.reference) + histTokens(historyFor(a)) + estTokens(nextText);
+  else used = estTokens(systemFor(a)) + estTokens(a.reference) + histTokens(historyFor(a)) + estTokens(nextText);
   if (eng.id === 'webllm' && WebLLMEngine.ctxUsed) used = Math.max(used, WebLLMEngine.ctxUsed + estTokens(nextText));
   return used / avail;
 }
@@ -3029,6 +3478,7 @@ async function send() {
   const userBubble = addUserBubble(text, attInfo, idx);
   let ui = null;
   let raw = '';
+  let web = null; // Web検索の結果 { query, sources:[{title,url}], error }
   // 読み込めなかった・中止したときは、入力を元に戻す（もう一度送れるように）
   const restore = () => {
     userBubble.remove();
@@ -3057,11 +3507,32 @@ async function send() {
     setBusy(true);
     ui = addAiBubble(modelLabel(a), true, idx + 1);
     Knowledge.lastUsed = [];
-    for await (const delta of eng.stream(a, historyFor(a), full)) {
+    // Web検索：キーワードを作って調べ、結果を今回の質問にだけ付ける（会話履歴には残さない）
+    let prompt = full;
+    if (S.settings.webSearch) {
+      web = { query: '', sources: [], error: '' };
+      try {
+        ui.stats.textContent = 'Web検索：検索キーワードを考えています…';
+        const last = S.history.length >= 2 ? S.history.slice(-2) : null;
+        web.query = await WebSearch.makeQuery(a, eng, text, last && last[0].content, last && last[1].content);
+        if (S.stopRequested) throw abortError();
+        ui.stats.textContent = `Web検索：「${web.query}」を検索しています…`;
+        const maxChars = Math.max(800, Math.min(3600, Math.floor((contextTotal(a) || 4096) * 0.3)));
+        const results = await WebSearch.search(web.query, text, maxChars);
+        web.sources = results.map(r => ({ title: r.title, url: r.url }));
+        if (results.length) prompt = buildWebPrompt(web.query, results, full);
+      } catch (e) {
+        if (isAbort(e) || S.stopRequested) throw abortError();
+        console.warn('Web検索に失敗', e);
+        web.error = (e && e.message) || String(e);
+      }
+      ui.stats.textContent = '';
+    }
+    for await (const delta of eng.stream(a, historyFor(a), prompt)) {
       raw += delta;
       const { think, answer } = splitThink(raw);
       ui.think.textContent = think;
-      ui.answer.textContent = answer;
+      ui.setAnswer(answer, { live: true });
       scrollBottom(false);
     }
     let { think, answer } = splitThink(raw);
@@ -3070,21 +3541,26 @@ async function send() {
     if (a.jsonMode) {
       try { answer = JSON.stringify(JSON.parse(answer.replace(/^```(?:json)?\s*|\s*```$/g, '')), null, 2); } catch (_) {}
     }
-    ui.answer.textContent = answer || (raw ? '' : '（応答がありませんでした）');
+    if (answer || !raw) ui.setAnswer(answer || '（応答がありませんでした）', { kind: a.jsonMode && answer ? 'json' : 'md' });
+    else ui.setAnswer('');
     const stats = statsText(eng.lastStats, a);
     ui.stats.textContent = stats;
     const sources = sourcesText(Knowledge.lastUsed);
     if (sources) ui.stats.before(el('div', { class: 'sources', text: sources }));
+    if (web) ui.stats.before(webSourcesNode(web.sources, web.query, web.error));
     // 会話履歴には思考部分を含めない
     S.history.push({ role: 'user', content: full });
     S.history.push({ role: 'assistant', content: answer });
     await saveConversationTurn(a,
       { role: 'user', content: full, text, atts: attInfo },
-      { role: 'assistant', content: answer, think, stats, sources, model: modelLabel(a) });
+      { role: 'assistant', content: answer, think, stats, sources, model: modelLabel(a), json: !!a.jsonMode || undefined,
+        webSources: web ? web.sources : undefined, webQuery: web ? web.query : undefined, webError: web && web.error ? web.error : undefined });
   } catch (e) {
+    // 回答が出る前（Web検索中など）に止めたときは、入力を元に戻す
+    if (isAbort(e) && !raw) { if (ui) ui.wrap.remove(); restore(); toast('中止しました'); return; }
     console.error(e);
     if (ui && !raw) ui.wrap.remove();
-    else if (ui) finishThink(ui, splitThink(raw).think);
+    else if (ui) { finishThink(ui, splitThink(raw).think); ui.setAnswer(splitThink(raw).answer); }
     addErrorBubble(e);
   } finally {
     S.sending = false;
@@ -3126,6 +3602,7 @@ async function releaseIdle() {
 function stop() {
   S.stopRequested = true;
   const eng = curEngine();
+  WebSearch.abort();
   if (S.busy) eng.stop();
   else if (S.preparing && eng.cancelPrepare) { eng.cancelPrepare(); showProgress(0, '中止しています…'); }
 }
@@ -3243,9 +3720,10 @@ function renderConversation() {
     const ui = addAiBubble(m.model, false, i);
     ui.think.textContent = m.think || '';
     finishThink(ui, m.think);
-    ui.answer.textContent = m.content || '（応答がありませんでした）';
+    ui.setAnswer(m.content || '（応答がありませんでした）', { kind: m.json && m.content ? 'json' : 'md' });
     ui.stats.textContent = m.stats || '';
     if (m.sources) ui.stats.before(el('div', { class: 'sources', text: m.sources }));
+    if (Array.isArray(m.webSources)) ui.stats.before(webSourcesNode(m.webSources, m.webQuery, m.webError));
   });
   scrollBottom(true);
 }
@@ -3406,6 +3884,10 @@ function showTab(name) {
     $.fIdle.value = String(S.settings.idleRelease || 0);
     $.fSaveHistory.checked = !!S.settings.saveHistory;
     $.fSendKey.value = S.settings.sendKey;
+    $.fWebProvider.value = S.settings.webProvider;
+    $.fSearxUrl.value = S.settings.searxUrl;
+    $.fWebCount.value = String(S.settings.webCount);
+    $.searxField.hidden = S.settings.webProvider !== 'searxng';
     renderHistInfo();
     const e = estimateGpuMB();
     $.fGpuLimit.options[0].text = WebLLMEngine.env.ok ? `自動（推定：約${(e.mb / 1024).toFixed(1)}GB）` : '自動（推定）';
@@ -3435,6 +3917,7 @@ function fillPanel(a) {
   $.fRepeat.value = a.repetition;
   $.fHistory.value = String(a.historyTurns);
   $.fJson.checked = !!a.jsonMode;
+  $.fMarkdown.checked = !!a.markdown;
   $.fTemp.value = a.temperature;
   $.fOverflow.value = a.overflow;
   $.fCompressAt.value = String(a.compressAt);
@@ -3507,6 +3990,7 @@ function applyPanel() {
     repetition: $.fRepeat.value,
     historyTurns: Number($.fHistory.value),
     jsonMode: $.fJson.checked,
+    markdown: $.fMarkdown.checked,
     temperature: Number($.fTemp.value),
     systemPrompt: $.fSystem.value,
     reference: $.fRef.value,
@@ -3668,6 +4152,9 @@ async function exportConversationText(id) {
     } else {
       lines.push(`## ${m.model || 'AI'}`, '', m.content || '（応答がありませんでした）');
       if (m.sources) lines.push('', `（${m.sources}）`);
+      if (Array.isArray(m.webSources) && m.webSources.length) {
+        lines.push('', `参照元（Web検索${m.webQuery ? '：' + m.webQuery : ''}）`, ...m.webSources.map((w, k) => `${k + 1}. [${w.title}](${w.url})`));
+      }
     }
     lines.push('');
   });
@@ -4183,7 +4670,7 @@ function bindEvents() {
   window.addEventListener('resize', applyPanelVisibility);
   // 右パネル：変更したらすぐ保存（文字入力は少し待ってから）
   for (const id of ['fName', 'fSystem', 'fRef']) $[id].addEventListener('input', () => { applyPanelSoon(); if (id === 'fRef') updatePanelUI(); });
-  for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fTemp', 'fOverflow', 'fCompressAt']) $[id].addEventListener('change', applyPanel);
+  for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fMarkdown', 'fTemp', 'fOverflow', 'fCompressAt']) $[id].addEventListener('change', applyPanel);
   $.fTemp.addEventListener('input', () => { $.tempVal.textContent = Number($.fTemp.value).toFixed(2); });
   $.compressNow.addEventListener('click', compressNow);
   // 会話履歴のサイドバー
@@ -4222,6 +4709,28 @@ function bindEvents() {
     persist();
     renderThinkToggle();
   });
+  // Web検索：初めてオンにするときは、外部に送る内容を確認する
+  $.webToggle.addEventListener('change', () => {
+    if ($.webToggle.checked && !S.settings.webAgreed) {
+      const name = WebSearch.providers[S.settings.webProvider].label;
+      const ok = appWin().confirm(`Web検索をオンにします。\n\n質問からAIが作った検索キーワードが、外部の検索先（${name}）に送られます。` +
+        '質問の全文や会話履歴、ナレッジは送られませんが、キーワードに社外秘の固有名詞などが含まれることがあります。\n\nよろしいですか？（検索先はアプリ設定で変更できます）');
+      if (!ok) { $.webToggle.checked = false; return; }
+      S.settings.webAgreed = true;
+    }
+    S.settings.webSearch = $.webToggle.checked;
+    persist();
+    renderWebToggle();
+  });
+  $.fWebProvider.addEventListener('change', () => {
+    S.settings.webProvider = $.fWebProvider.value;
+    $.searxField.hidden = S.settings.webProvider !== 'searxng';
+    persist(); renderWebToggle(); toast('保存しました');
+  });
+  $.fSearxUrl.addEventListener('change', () => { S.settings.searxUrl = $.fSearxUrl.value.trim(); persist(); toast('保存しました'); });
+  $.fWebCount.addEventListener('change', () => { S.settings.webCount = Number($.fWebCount.value); persist(); toast('保存しました'); });
+  // 回答の中のコードブロック（コピー・プレビュー）
+  $.chat.addEventListener('click', onCodeButton);
   $.btnAttach.addEventListener('click', () => $.attachInput.click());
   $.attachInput.addEventListener('change', () => { addAttachments([...$.attachInput.files]); $.attachInput.value = ''; });
   bindDrop($.inputArea, (files) => addAttachments(files));
@@ -4346,6 +4855,11 @@ async function init() {
     if (typeof saved.settings.sidebar === 'boolean') S.settings.sidebar = saved.settings.sidebar;
     if (typeof saved.settings.panel === 'boolean') S.settings.panel = saved.settings.panel;
     if (['enter', 'shift'].includes(saved.settings.sendKey)) S.settings.sendKey = saved.settings.sendKey;
+    if (typeof saved.settings.webSearch === 'boolean') S.settings.webSearch = saved.settings.webSearch;
+    if (typeof saved.settings.webAgreed === 'boolean') S.settings.webAgreed = saved.settings.webAgreed;
+    if (['wikipedia', 'searxng'].includes(saved.settings.webProvider)) S.settings.webProvider = saved.settings.webProvider;
+    if (typeof saved.settings.searxUrl === 'string') S.settings.searxUrl = saved.settings.searxUrl;
+    if ([2, 3, 5].includes(Number(saved.settings.webCount))) S.settings.webCount = Number(saved.settings.webCount);
   }
   persist();
 
@@ -4355,6 +4869,7 @@ async function init() {
   applySidebar();
   applyPanelVisibility();
   applySendKey();
+  renderWebToggle();
   setBusy(false);
   $.input.focus();
   loadConvList();
