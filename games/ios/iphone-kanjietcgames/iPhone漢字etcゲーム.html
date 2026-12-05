@@ -76,6 +76,14 @@ input[type=text]{
 }
 input[type=text]::placeholder{color:var(--faint);letter-spacing:.06em;}
 input[type=text]:focus{border-color:var(--ink);}
+/* 入力欄の ×（中身を一気に消す） */
+.inWrap{position:relative;flex:1;min-width:0;}
+.inWrap input[type=text]{padding-right:46px;}
+.clearX{position:absolute;right:10px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;
+  background:var(--sub);color:var(--paper);display:none;align-items:center;justify-content:center;}
+.clearX svg.i{width:12px;height:12px;stroke-width:2.6;}
+.clearX::before{content:"";position:absolute;inset:-9px;}  /* 押しやすいように当たり判定を広げる */
+.inWrap.has .clearX{display:flex;}
 input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
 .val{min-width:56px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px;}
 .toggle{display:flex;align-items:center;justify-content:space-between;padding:12px 0;font-size:14px;border-top:1px solid var(--line);}
@@ -149,6 +157,7 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></symbol>
   <symbol id="i-restart" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 7h3.5c4.5 0 6.5 10 11 10H21M3 17h3.5c1.7 0 3-1.4 4-3M13.5 10c1-1.6 2.3-3 4-3H21M18 4l3 3-3 3M18 14l3 3-3 3"/></symbol>
 </svg>
 
@@ -180,7 +189,7 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
       </div>
       <p class="hint">「自動」は iPhone のダークモード設定に合わせて切り替わります。</p>
     </div>
-    <div class="foot">漢字etcゲーム　R0.5</div>
+    <div class="foot">漢字etcゲーム　R0.6</div>
   </div>
 </section>
 
@@ -194,7 +203,7 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
   <div class="scroll">
     <div class="sec">
       <h3>お題</h3>
-      <input type="text" id="word" maxlength="12" placeholder="例：巡回" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <div class="inWrap"><input type="text" id="word" maxlength="12" placeholder="例：巡回" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><button class="clearX" type="button" aria-label="入力を消す" tabindex="-1"><svg class="i"><use href="#i-x"/></svg></button></div>
       <div class="row" style="margin-top:10px">
         <button class="btn" id="randBtn" style="flex:1"><svg class="i"><use href="#i-shuffle"/></svg>おまかせで出題</button>
         <button class="btn" id="clearBtn" style="width:90px">クリア</button>
@@ -255,7 +264,7 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
     </div>
     <div class="speedRow">通過時間 <input type="range" id="dur2" min="3" max="60" step="1" value="15"><div class="val" id="dur2Val">15秒</div></div>
     <div class="guess" id="guessRow">
-      <input type="text" id="guessIn" placeholder="答えを入力" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <div class="inWrap"><input type="text" id="guessIn" placeholder="答えを入力" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"><button class="clearX" type="button" aria-label="入力を消す" tabindex="-1"><svg class="i"><use href="#i-x"/></svg></button></div>
       <button class="btn primary" id="guessBtn">回答</button>
     </div>
   </div>
@@ -341,18 +350,29 @@ $('dur').addEventListener('input',e=>setDur(e.target.value));
 $('dur2').addEventListener('input',e=>setDur(e.target.value));
 setDur(save.dur);
 
+// 入力欄の ×：文字があるときだけ表示。押すと中身を消してキーボードは出したまま
+function syncClearX(input){ input.parentNode.classList.toggle('has', input.value.length>0); }
+function setInput(id, v){ const el=$(id); el.value=v; syncClearX(el); }
+document.querySelectorAll('.inWrap').forEach(w=>{
+  const input=w.querySelector('input'), x=w.querySelector('.clearX');
+  input.addEventListener('input',()=>syncClearX(input));
+  // pointerdown で既定動作を止めると、入力欄のフォーカス（キーボード）が外れない
+  x.addEventListener('pointerdown',e=>e.preventDefault());
+  x.addEventListener('mousedown',e=>e.preventDefault());
+  x.addEventListener('click',()=>{ input.value=''; syncClearX(input); input.focus(); });
+});
 const HINT_DEFAULT='出題者がお題を入力してから、相手に端末を渡してください。<br>「おまかせ」を選ぶと、お題を伏せたままひとりでも遊べます。';
 $('wordHint').innerHTML=HINT_DEFAULT;
 let randWord='';
 $('randBtn').addEventListener('click',()=>{
   let w; do{ w=WORDS[Math.floor(Math.random()*WORDS.length)]; }while(w===randWord && WORDS.length>1);
   randWord=w;
-  $('word').value='';
+  setInput('word','');
   $('word').placeholder=`おまかせ（${Array.from(w).length}文字）`;
   $('wordHint').innerHTML='おまかせのお題を伏せたまま用意しました。<br>入力欄に文字を入れた場合は、そちらが優先されます。';
 });
 $('clearBtn').addEventListener('click',()=>{
-  randWord=''; $('word').value=''; $('word').placeholder='例：巡回';
+  randWord=''; setInput('word',''); $('word').placeholder='例：巡回';
   $('wordHint').innerHTML=HINT_DEFAULT;
 });
 $('word').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.target.blur(); } });
@@ -407,7 +427,7 @@ function rowSegs(mask, y){
 function startGame(word, secret){
   st.word=word; st.secret=secret; st.mode=save.mode; st.revealed=(save.mode==='a');
   buildMasks(word);
-  $('guessIn').value='';
+  setInput('guessIn','');
   go('play');
   updateTitle();
   resize();
