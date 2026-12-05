@@ -74,8 +74,10 @@ def build(raw, source_version):
     img_chars, img_mats, img_weapons = (images.get(k, {}) for k in ("characters", "materials", "weapons"))
     mat_icon_by_id = {v["id"]: (img_mats.get(k) or {}).get("filename_icon") for k, v in ja["materials"].items()}
     item_icons = {}  # 素材名 → ファイル名（アプリで使う素材だけ）
+    used_items = {}  # 素材名 → 素材データ（入手方法の出力用）
 
     def reg(item):
+        used_items.setdefault(item["name"], item)
         # 素材一覧に未登録の新素材は、ゲームの命名規則（UI_ItemIcon_ID）でアイコン名を補う
         icon = mat_icon_by_id.get(item["id"]) or (f"UI_ItemIcon_{item['id']}" if item.get("_stub") else None)
         if icon:
@@ -187,6 +189,19 @@ def build(raw, source_version):
             "common": pick(items, TYPE_COMMON, highest=False),
         }
 
+    # 段階ごとの必要数（突破: ascend1〜6、天賦: lvl2〜10）。[[素材名, 個数], ...] の配列を段階順に並べる
+    def level_costs(costs, keys):
+        out = []
+        for k in keys:
+            row = []
+            for it in (costs or {}).get(k) or []:
+                name = it["name"] if it["id"] == 202 else reg(mats.get(it["id"]) or stub(it))
+                row.append([name, it["count"]])
+            out.append(row)
+        return out
+    ASC_KEYS = [f"ascend{i}" for i in range(1, 7)]
+    TAL_KEYS = [f"lvl{i}" for i in range(2, 11)]
+
     char_ver = versions.get("characters", {})
     characters = []
     for key, ch in ja["characters"].items():
@@ -207,6 +222,8 @@ def build(raw, source_version):
             entry["kana"] = NAME_READINGS[key]
         entry.update(talent_info(ja["talents"].get(key)))
         entry["ascension"] = ascension_info(ch)
+        entry["costs"] = {"a": level_costs(ch.get("costs"), ASC_KEYS),
+                          "t": level_costs((ja["talents"].get(key) or {}).get("costs"), TAL_KEYS)}
         characters.append(entry)
 
     traveler = ja["characters"].get("aether") or ja["characters"].get("lumine")
@@ -228,6 +245,8 @@ def build(raw, source_version):
             }
             entry.update(talent_info(tal))
             entry["ascension"] = ascension_info(traveler)
+            entry["costs"] = {"a": level_costs(traveler.get("costs"), ASC_KEYS),
+                              "t": level_costs(tal.get("costs"), TAL_KEYS)}
             characters.append(entry)
 
     characters.sort(key=lambda c: (str(c["version"]) or "0", c["key"]))
@@ -260,8 +279,26 @@ def build(raw, source_version):
             "effect": w.get("effectName") or "",
             "version": weapon_ver.get(key, ""),
             "icon": (img_weapons.get(key) or {}).get("filename_icon"),
+            "costs": {"a": level_costs(costs, ASC_KEYS)},
         })
     weapons.sort(key=lambda w: (-w["rarity"], w["key"]))
+
+    # 素材の入手方法（素材名 → {s: 入手方法の一覧, d: 秘境名, w: 開放曜日}）。genshin-db の sources をそのまま使う
+    def item_info():
+        out = {}
+        for name, it in sorted(used_items.items()):
+            src = [x for x in (it.get("sources") or []) if "{0}" not in x and x != "採集ポイントへ"]
+            info = {}
+            if src:
+                info["s"] = src
+            if it.get("dropDomainName"):
+                info["d"] = it["dropDomainName"]
+                info["w"] = days_of(it)
+            if it.get("typeText"):
+                info["k"] = it["typeText"]
+            if info:
+                out[name] = info
+        return out
 
     game_versions = [v for v in char_ver.values() if re.match(r"^\d+\.\d+$", str(v))]
     latest = max(game_versions, key=lambda v: tuple(map(int, v.split(".")))) if game_versions else ""
@@ -275,6 +312,7 @@ def build(raw, source_version):
         "characters": characters,
         "weapons": weapons,
         "itemIcons": dict(sorted(item_icons.items())),
+        "itemInfo": item_info(),
     }
 
 
