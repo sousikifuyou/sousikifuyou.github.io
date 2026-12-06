@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="チューナー">
+<meta name="theme-color" content="#1b1c1e">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./apple-touch-icon.png">
+<title>チューナー_R0.1</title>
+<style>
+:root{
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --sl:env(safe-area-inset-left,0px); --sr:env(safe-area-inset-right,0px);
+}
+/* ---------- テーマ ---------- */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1b1c1e; --panel:#26282b; --panel2:#30333a; --line:#3a3d42; --ink:#e8e8e8; --sub:#9a9ea6;
+  --acc:#e8463a; --acc-on:#c43a30;
+  --lcd:#0f1a12; --lcdink:#9cff9c; --lcdsub:#3f6b45; --lcdglow:rgba(156,255,156,.18);
+  --ok:#9cff9c; --ng:#ff7a6b;
+}
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg:#e6e7e9; --panel:#f6f6f7; --panel2:#dfe0e3; --line:#c9cbcf; --ink:#1e1f21; --sub:#6c7078;
+  --acc:#d8392d; --acc-on:#b52e24;
+  --lcd:#b9c8a4; --lcdink:#1e2a17; --lcdsub:#7d8d69; --lcdglow:rgba(30,42,23,.12);
+  --ok:#1e2a17; --ng:#8a1e15;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,system-ui,"Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer;border:0;background:none;padding:0}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.hidden{display:none!important}
+
+#app{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:calc(var(--st) + 4px) calc(var(--sr) + 12px) calc(var(--sb) + 10px) calc(var(--sl) + 12px)}
+.hdr{flex:none;display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 4px}
+.hdr b{font-size:15px;letter-spacing:.06em}
+.hdr .ver{font-size:11px;color:var(--sub);margin-left:6px;font-weight:400}
+.icon{width:40px;height:40px;font-size:22px;color:var(--sub);display:flex;align-items:center;justify-content:center;border-radius:10px}
+.icon:active{background:var(--panel2)}
+
+#main{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.col{display:flex;flex-direction:column;gap:8px;min-height:0}
+.col.tun{flex:1}
+.col.met{flex:none}
+
+/* ---------- 液晶 ---------- */
+.lcd{position:relative;border-radius:14px;background:var(--lcd);color:var(--lcdink);border:3px solid var(--line);
+  padding:10px 14px;display:flex;flex-direction:column;min-height:0;overflow:hidden;
+  box-shadow:inset 0 2px 6px rgba(0,0,0,.25);transition:box-shadow .08s}
+.lrow{flex:none;display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--lcdsub);gap:8px;white-space:nowrap}
+.lrow .on{color:var(--lcdink)}
+.lrow span{cursor:pointer}
+#tLcd{flex:1}
+#meterBox{flex:1;min-height:40px;display:flex;align-items:flex-end;justify-content:center;position:relative}
+#meter{width:100%;height:100%;max-height:190px}
+#meter .tk{stroke:var(--lcdsub);stroke-width:2}
+#meter .tk.big{stroke-width:3}
+#meter text{fill:var(--lcdsub);font-size:12px;font-family:ui-monospace,Menlo,monospace}
+#meter #arc{fill:none;stroke:var(--lcdsub);stroke-width:2}
+#meter #zone{fill:none;stroke:var(--lcdink);stroke-width:6;opacity:.25}
+#needle{stroke:var(--lcdink);stroke-width:3;stroke-linecap:round;transition:opacity .2s}
+.tbot{flex:none;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.note{font-weight:700;line-height:1;font-size:min(72px,9.5vh);white-space:nowrap;transition:opacity .2s}
+.note sub{font-size:.4em;vertical-align:baseline;margin-left:2px}
+.tinfo{text-align:right;font-size:15px;line-height:1.35}
+.leds{display:flex;gap:12px;justify-content:flex-end;font-size:22px;margin-bottom:2px}
+.leds i{font-style:normal;color:var(--lcdsub);opacity:.55}
+.leds i.lit{color:var(--lcdink);opacity:1;text-shadow:0 0 8px var(--lcdglow)}
+.dim{opacity:.35}
+.lmsg{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:15px;
+  background:var(--lcd);padding:10px 12px;line-height:1.5}
+.lmsg b{display:block;font-size:18px}
+
+#mLcd{flex:none;min-height:132px;touch-action:none}
+#mLcd.fl{box-shadow:inset 0 0 0 3px var(--lcdink),inset 0 0 24px var(--lcdglow)}
+#mLcd.fl1{box-shadow:inset 0 0 0 5px var(--lcdink),inset 0 0 40px var(--lcdglow)}
+.mmid{flex:1;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:0}
+.bpm{line-height:1}
+#mBpm{font-size:min(72px,9.5vh);font-weight:700;display:inline-block;min-width:3ch}
+.bpm small{display:block;font-size:13px;color:var(--lcdsub);margin-top:4px;letter-spacing:.04em}
+.beats{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end;max-width:150px}
+.beats i{width:15px;height:15px;border:2px solid var(--lcdsub)}
+.beats i.acc{border-radius:50%}
+.beats i.lit{background:var(--lcdink);border-color:var(--lcdink)}
+
+/* ---------- ボタン ---------- */
+.brow{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.bgrid{flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.b{height:44px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:13px;
+  display:flex;align-items:center;justify-content:center;gap:4px;letter-spacing:.03em}
+.b.big{height:52px;font-size:24px}
+.b.tap{font-size:15px}
+.b:active,.b.press{background:var(--panel2)}
+.b.on{color:var(--acc);border-color:var(--acc)}
+.start{flex:none;height:62px;border-radius:14px;background:var(--acc);color:#fff;font-size:20px;letter-spacing:.04em;font-weight:600}
+.start:active{background:var(--acc-on)}
+.start.run{background:var(--panel);color:var(--acc);border:2px solid var(--acc)}
+
+/* ---------- 小さい画面（iPhone SE など） ---------- */
+@media (orientation:portrait) and (max-height:700px){
+  #mLcd{min-height:110px}
+  .b{height:40px}
+  .b.big{height:44px}
+  .start{height:52px}
+  .hdr{height:34px}
+}
+/* ---------- 横画面 ---------- */
+@media (orientation:landscape){
+  #app{padding:calc(var(--st) + 6px) calc(var(--sr) + 10px) calc(var(--sb) + 8px) calc(var(--sl) + 10px)}
+  .hdr{height:28px}
+  .hdr b{font-size:13px}
+  .hdr .icon{width:32px;height:28px;font-size:18px}
+  #main{flex-direction:row;gap:12px}
+  .col.tun,.col.met{flex:1}
+  #mLcd{flex:1;min-height:0}
+  .b{height:40px}
+  .b.big{height:40px;font-size:20px}
+  .start{height:40px;font-size:16px}
+  .bgrid{grid-template-columns:repeat(6,1fr)}
+  .note,#mBpm{font-size:min(66px,17vh)}
+  #meter{max-height:130px}
+}
+
+/* ---------- シート（下から出る選択画面） ---------- */
+#ovl{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .18s}
+#ovl.show{opacity:1;pointer-events:auto}
+.sheet{width:100%;max-width:520px;max-height:86%;display:flex;flex-direction:column;background:var(--bg);border-radius:18px 18px 0 0;
+  padding:0 calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px);transform:translateY(30px);transition:transform .18s}
+#ovl.show .sheet{transform:none}
+.sh-h{flex:none;display:flex;justify-content:space-between;align-items:center;height:54px}
+.sh-h b{font-size:17px}
+.sh-h button{color:var(--acc);font-size:16px;font-weight:600;padding:8px 4px}
+.sh-b{overflow:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+.grid{display:grid;gap:8px}
+.g5{grid-template-columns:repeat(5,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+.opt{min-height:50px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:15px;padding:6px 4px;line-height:1.25}
+.opt small{display:block;font-size:11px;color:var(--sub)}
+.opt.on{border:2px solid var(--acc);color:var(--acc)}
+.opt.on small{color:var(--acc)}
+.cal{display:flex;align-items:center;justify-content:center;gap:16px;margin:6px 0 14px}
+.cal .v{font-size:44px;font-weight:700;min-width:5ch;text-align:center}
+.cal .v small{font-size:16px;font-weight:400;color:var(--sub)}
+.cal .b{width:64px;height:64px;border-radius:50%;font-size:28px}
+.hint{font-size:12px;color:var(--sub);margin-top:10px;line-height:1.6}
+.lbl{font-size:13px;color:var(--sub);margin:14px 2px 6px}
+input[type=range]{width:100%;accent-color:var(--acc);height:36px}
+
+/* ---------- 設定画面 ---------- */
+#setPg{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s;visibility:hidden}
+#setPg.show{transform:none;visibility:visible}
+.pg-h{flex:none;display:flex;align-items:center;justify-content:space-between;padding:calc(var(--st) + 6px) calc(var(--sr) + 14px) 6px calc(var(--sl) + 14px);border-bottom:1px solid var(--line)}
+.pg-h b{font-size:17px}
+.pg-h button{color:var(--acc);font-size:16px;font-weight:600;padding:8px 2px;min-width:60px;text-align:left}
+.pg-h button:last-child{text-align:right}
+.pg-b{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:6px calc(var(--sr) + 14px) calc(var(--sb) + 30px) calc(var(--sl) + 14px);-webkit-user-select:text;user-select:text}
+.pg-b *{-webkit-user-select:text;user-select:text}
+.sec{font-size:13px;color:var(--sub);margin:20px 4px 6px;letter-spacing:.04em}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.it{padding:11px 14px;border-top:1px solid var(--line)}
+.it:first-child{border-top:0}
+.it .t{font-size:15px}
+.it .d{font-size:12px;color:var(--sub);margin-top:2px;line-height:1.5}
+.seg{display:flex;margin-top:8px;background:var(--bg);border-radius:10px;padding:3px;gap:3px;border:1px solid var(--line)}
+.seg button{flex:1;min-height:34px;border-radius:8px;font-size:13px;color:var(--sub);padding:2px 4px;line-height:1.2}
+.seg button.on{background:var(--panel2);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sw{position:relative;width:51px;height:31px;flex:none;border-radius:99px;background:var(--line);transition:background .15s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.sw.on{background:#34c759}
+.sw.on::after{transform:translateX(20px)}
+.lnk{display:block;width:100%;text-align:left;padding:13px 14px;border-top:1px solid var(--line);font-size:15px;color:var(--acc)}
+.lnk:first-child{border-top:0}
+.lnk:active{background:var(--panel2)}
+.upst{font-size:13px;padding:10px 14px;color:var(--sub)}
+.upst.new{color:var(--acc);font-weight:600}
+.hist{padding:10px 14px;border-top:1px solid var(--line);font-size:13px;line-height:1.6}
+.hist b{font-size:14px}
+.hist small{color:var(--sub);margin-left:6px}
+.help{padding:12px 14px;font-size:14px;line-height:1.7}
+.help h4{margin:14px 0 4px;font-size:15px}
+.help h4:first-child{margin-top:0}
+.help ul{margin:4px 0;padding-left:1.2em}
+
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 90px);transform:translate(-50%,20px);max-width:88%;background:rgba(20,20,22,.92);color:#fff;
+  padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center;line-height:1.5}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hdr"><b>TUNER / METRO<span class="ver" id="verTag"></span></b><button class="icon" id="btnSet" aria-label="設定">⚙︎</button></header>
+  <main id="main">
+    <!-- チューナー -->
+    <section class="col tun">
+      <div class="lcd mono" id="tLcd">
+        <div class="lrow"><span id="tCalib" class="on">CALIB 440Hz</span><span id="tMode">CHROMATIC</span><span id="tMic">MIC OFF</span></div>
+        <div id="meterBox">
+          <svg id="meter" viewBox="0 0 330 125" preserveAspectRatio="xMidYMax meet">
+            <path id="zone" d=""/>
+            <path id="arc" d=""/>
+            <g id="ticks"></g>
+            <line id="needle" x1="165" y1="185" x2="165" y2="38"/>
+          </svg>
+        </div>
+        <div class="tbot">
+          <div class="note" id="tNote">--</div>
+          <div class="tinfo">
+            <div class="leds"><i id="ledF">♭</i><i id="ledC">●</i><i id="ledS">♯</i></div>
+            <div id="tCents">&nbsp;</div><div id="tFreq">&nbsp;</div>
+          </div>
+        </div>
+        <div class="lmsg" id="tMsg"><b>🎤 タップしてチューナー開始</b>マイクで音の高さを測ります</div>
+      </div>
+      <div class="brow" id="tBtns"></div>
+    </section>
+    <!-- メトロノーム -->
+    <section class="col met">
+      <div class="lcd mono" id="mLcd">
+        <div class="lrow"><span id="mBeat" class="on">BEAT 4</span><span id="mRhy">♩</span><span id="mVol">VOL ▮▮▮▯</span></div>
+        <div class="mmid">
+          <div class="bpm"><span id="mBpm">120</span><small id="mTempo">BPM ・ Allegro</small></div>
+          <div class="beats" id="mBeats"></div>
+        </div>
+      </div>
+      <div class="bgrid">
+        <button class="b big" id="bMinus" aria-label="テンポを下げる">−</button>
+        <button class="b tap" id="bTap">TAP</button>
+        <button class="b big" id="bPlus" aria-label="テンポを上げる">＋</button>
+        <button class="b" id="bBeat">BEAT</button>
+        <button class="b" id="bRhy">RHYTHM</button>
+        <button class="b" id="bTone">音色</button>
+      </div>
+      <button class="start" id="bStart">▶ START</button>
+    </section>
+  </main>
+</div>
+
+<div id="ovl"><div class="sheet"><div class="sh-h"><b id="shT"></b><button id="shX">完了</button></div><div class="sh-b" id="shB"></div></div></div>
+
+<div id="setPg">
+  <div class="pg-h"><button id="pgBack">‹ 戻る</button><b id="pgT">設定</b><button id="pgX">閉じる</button></div>
+  <div class="pg-b" id="pgB"></div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const VERSION='R0.1';
+/* 更新履歴（新しい順）: [版, 内容, 更新日] */
+const VERSION_HISTORY=[
+ ['R0.1','最初の版（チューナー・基準音・メトロノーム、明／暗／機器設定のテーマ、縦横画面、画面を消さない、自動／手動アップデート、オフライン起動）','2026/12/06'],
+];
+
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ===================== 設定と状態の保存 ===================== */
+const KEY='iphone-tuner.v1';
+const SET_DEFAULT=Object.freeze({
+  theme:'auto',      // light / dark / auto（機器設定に従う）
+  wake:true,         // 画面を消さない
+  names:'en',        // 音名: en=C D E / jp=ドレミ
+  acc:'sharp',       // 変化記号: sharp / flat
+  resp:'mid',        // 針の反応: fast / mid / slow
+  zone:3,            // 合っているとみなす幅（セント）
+  sens:'mid',        // マイク感度: high / mid / low
+  wave:'sine',       // 基準音の波形
+  tone:'beep',       // メトロノームの音色
+  vol:80,            // メトロノームの音量 0〜100
+  accent:true,       // 1拍目を強く
+  flash:true,        // 拍に合わせて液晶を光らせる
+  engine:'webaudio', // 再生方式: webaudio / file
+  autoUpd:true,      // 自動アップデート
+});
+const ST_DEFAULT=Object.freeze({bpm:120,beats:4,rhy:'q',calib:440,mode:'chro',sndNote:69});
+let SET=Object.assign({},SET_DEFAULT), ST=Object.assign({},ST_DEFAULT), SEEN='';
+function load(){
+  try{
+    const o=JSON.parse(localStorage.getItem(KEY)||'{}');
+    if(o.set) for(const k in SET_DEFAULT) if(k in o.set && typeof o.set[k]===typeof SET_DEFAULT[k]) SET[k]=o.set[k];
+    if(o.st) for(const k in ST_DEFAULT) if(k in o.st && typeof o.st[k]===typeof ST_DEFAULT[k]) ST[k]=o.st[k];
+    SEEN=o.seen||'';
+  }catch(e){}
+  ST.bpm=clamp(Math.round(ST.bpm),30,252); ST.beats=clamp(ST.beats|0,0,9); ST.calib=clamp(Math.round(ST.calib),410,480);
+  ST.sndNote=clamp(ST.sndNote|0,36,95); SET.vol=clamp(SET.vol,0,100);
+}
+let saveT=0;
+function save(){ clearTimeout(saveT); saveT=setTimeout(saveNow,300); }
+function saveNow(){ clearTimeout(saveT); try{ localStorage.setItem(KEY,JSON.stringify({set:SET,st:ST,seen:SEEN})); }catch(e){} }
+
+/* ===================== テーマ ===================== */
+const DARKMQ=window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(){
+  const dark=SET.theme==='dark'||(SET.theme==='auto'&&DARKMQ.matches);
+  document.documentElement.dataset.theme=dark?'dark':'light';
+  const m=document.querySelector('meta[name="theme-color"]'); if(m) m.content=dark?'#1b1c1e':'#e6e7e9';
+}
+DARKMQ.addEventListener&&DARKMQ.addEventListener('change',applyTheme);
+
+/* ===================== 画面を消さない（Screen Wake Lock） ===================== */
+let WAKE=null;
+async function applyWake(){
+  try{
+    if(!SET.wake||document.visibilityState!=='visible'){ if(WAKE){ const w=WAKE; WAKE=null; await w.release(); } return true; }
+    if(WAKE&&!WAKE.released) return true;
+    if(!('wakeLock' in navigator)) return false;
+    const w=await navigator.wakeLock.request('screen');
+    if(!SET.wake||document.visibilityState!=='visible'){ await w.release(); return true; }
+    if(WAKE&&WAKE!==w&&!WAKE.released){ await w.release(); return true; }
+    WAKE=w; w.addEventListener('release',()=>{ if(WAKE===w) WAKE=null; });
+    return true;
+  }catch(e){ WAKE=null; return false; }
+}
+
+/* ===================== トースト ===================== */
+let toastT=0;
+function toast(msg,ms){ const t=$('toast'); t.innerHTML=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),ms||2200); }
+
+/* ===================== オーディオ共通 ===================== */
+let CTX=null;
+function ctx(){
+  if(!CTX){ const AC=window.AudioContext||window.webkitAudioContext; CTX=new AC({latencyHint:'interactive'}); }
+  if(CTX.state!=='running'&&CTX.state!=='closed') CTX.resume().catch(()=>{});
+  return CTX;
+}
+/* iOS: 音声セッションの種類（マナースイッチを無視して鳴らし、画面ロック中も続ける） */
+function setSession(){
+  try{ if(navigator.audioSession) navigator.audioSession.type=MIC.on?'play-and-record':'playback'; }catch(e){}
+}
+/* 16bit モノラル WAV を作る */
+function wavBlob(f32,sr){
+  const n=f32.length, buf=new ArrayBuffer(44+n*2), v=new DataView(buf);
+  const ws=(o,s)=>{ for(let i=0;i<s.length;i++) v.setUint8(o+i,s.charCodeAt(i)); };
+  ws(0,'RIFF'); v.setUint32(4,36+n*2,true); ws(8,'WAVE'); ws(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true); ws(36,'data'); v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){ const s=clamp(f32[i],-1,1); v.setInt16(44+i*2,s<0?s*32768:s*32767,true); }
+  return new Blob([buf],{type:'audio/wav'});
+}
+/* 画面ロック中も音を止めないための「ほぼ無音」の再生（Web Audio 方式のとき使う） */
+const KEEP={el:null,url:'',ours:false};
+function keepAlive(on){
+  if(on){
+    if(!KEEP.el){
+      const sr=8000, a=new Float32Array(sr); for(let i=0;i<sr;i++) a[i]=(i&1?1:-1)/32768;
+      KEEP.url=URL.createObjectURL(wavBlob(a,sr));
+      KEEP.el=new Audio(KEEP.url); KEEP.el.loop=true; KEEP.el.setAttribute('playsinline','');
+      KEEP.el.addEventListener('pause',()=>{ if(!KEEP.ours) onSystemPause(); });
+    }
+    KEEP.ours=false; const p=KEEP.el.play(); if(p&&p.catch) p.catch(()=>{});
+  } else if(KEEP.el&&!KEEP.el.paused){ KEEP.ours=true; KEEP.el.pause(); }
+}
+function audioBusy(){ return MET.running||SND.on; }
+function syncKeepAlive(){ keepAlive(audioBusy()&&!(MET.running&&SET.engine==='file')); updateMediaSession(); }
+/* ロック画面の一時停止ボタンなど、システム側から止められた時 */
+function onSystemPause(){ if(MET.running) metStop(); if(SND.on) sndOff(); }
+function updateMediaSession(){
+  if(!('mediaSession' in navigator)) return;
+  try{
+    if(audioBusy()){
+      const title=MET.running?`メトロノーム ${ST.bpm} BPM`:`基準音 ${noteName(ST.sndNote,true)}`;
+      if(window.MediaMetadata) navigator.mediaSession.metadata=new MediaMetadata({title,artist:'チューナー'});
+      navigator.mediaSession.playbackState='playing';
+    } else navigator.mediaSession.playbackState='paused';
+    navigator.mediaSession.setActionHandler('play',()=>{ if(!MET.running) metStart(); });
+    navigator.mediaSession.setActionHandler('pause',()=>onSystemPause());
+    try{ navigator.mediaSession.setActionHandler('stop',()=>onSystemPause()); }catch(e){}
+  }catch(e){}
+}
+
+/* ===================== 音名 ===================== */
+const N_EN_S=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const N_EN_F=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const N_JP_S=['ド','ド♯','レ','レ♯','ミ','ファ','ファ♯','ソ','ソ♯','ラ','ラ♯','シ'];
+const N_JP_F=['ド','レ♭','レ','ミ♭','ミ','ファ','ソ♭','ソ','ラ♭','ラ','シ♭','シ'];
+function noteParts(m){ const t=SET.names==='jp'?(SET.acc==='flat'?N_JP_F:N_JP_S):(SET.acc==='flat'?N_EN_F:N_EN_S); return [t[((m%12)+12)%12],Math.floor(m/12)-1]; }
+function noteName(m,plain){ const [n,o]=noteParts(m); return plain?n+o:`${esc(n)}<sub>${o}</sub>`; }
+const midiFreq=m=>ST.calib*Math.pow(2,(m-69)/12);
+
+/* ===================== チューナー：モード ===================== */
+const MODES=[
+  {id:'chro',lcd:'CHROMATIC',name:'クロマチック',d:'すべての音（12音）',str:null},
+  {id:'gtr',lcd:'GUITAR',name:'ギター',d:'E A D G B E（6弦→1弦）',str:[40,45,50,55,59,64]},
+  {id:'bass',lcd:'BASS',name:'ベース',d:'E A D G（4弦→1弦）',str:[28,33,38,43]},
+  {id:'uke',lcd:'UKULELE',name:'ウクレレ',d:'G C E A（4弦→1弦）',str:[67,60,64,69]},
+  {id:'vln',lcd:'VIOLIN',name:'バイオリン',d:'G D A E（4弦→1弦）',str:[55,62,69,76]},
+];
+const curMode=()=>MODES.find(m=>m.id===ST.mode)||MODES[0];
+const CIRC='①②③④⑤⑥';
+
+/* ===================== 音程検出（YIN 法、FFT で高速化） ===================== */
+const FFT_N=8192, NB=4096, WIN=2048;
+const fftRe=new Float64Array(FFT_N), fftIm=new Float64Array(FFT_N), aRe=new Float64Array(FFT_N), aIm=new Float64Array(FFT_N);
+const REV=new Uint32Array(FFT_N), COS=new Float64Array(FFT_N/2), SIN=new Float64Array(FFT_N/2);
+(function(){ const bits=Math.log2(FFT_N); for(let i=0;i<FFT_N;i++){ let r=0; for(let b=0;b<bits;b++) r|=((i>>b)&1)<<(bits-1-b); REV[i]=r; }
+  for(let i=0;i<FFT_N/2;i++){ COS[i]=Math.cos(2*Math.PI*i/FFT_N); SIN[i]=Math.sin(2*Math.PI*i/FFT_N); } })();
+function fft(re,im,inv){
+  const n=FFT_N;
+  for(let i=0;i<n;i++){ const j=REV[i]; if(j>i){ let t=re[i]; re[i]=re[j]; re[j]=t; t=im[i]; im[i]=im[j]; im[j]=t; } }
+  for(let size=2;size<=n;size<<=1){
+    const half=size>>1, step=n/size;
+    for(let i=0;i<n;i+=size){
+      for(let j=0,k=0;j<half;j++,k+=step){
+        const c=COS[k], s=inv?SIN[k]:-SIN[k];
+        const a=i+j, b=a+half;
+        const tr=re[b]*c-im[b]*s, ti=re[b]*s+im[b]*c;
+        re[b]=re[a]-tr; im[b]=im[a]-ti; re[a]+=tr; im[a]+=ti;
+      }
+    }
+  }
+}
+const YD=new Float64Array(WIN+1), YP=new Float64Array(NB+1);
+/* x: 長さ NB の波形。戻り値 {f, q}（q: 小さいほど確か）または null */
+function detectPitch(x,sr){
+  // a = 先頭 WIN、b = 全体。r[τ] = Σ_{j<WIN} x_j x_{j+τ}
+  for(let i=0;i<FFT_N;i++){ aRe[i]=i<WIN?x[i]:0; aIm[i]=0; fftRe[i]=i<NB?x[i]:0; fftIm[i]=0; }
+  fft(aRe,aIm,false); fft(fftRe,fftIm,false);
+  for(let i=0;i<FFT_N;i++){ const ar=aRe[i], ai=-aIm[i], br=fftRe[i], bi=fftIm[i]; fftRe[i]=ar*br-ai*bi; fftIm[i]=ar*bi+ai*br; }
+  fft(fftRe,fftIm,true);
+  YP[0]=0; for(let i=0;i<NB;i++) YP[i+1]=YP[i]+x[i]*x[i];
+  const e0=YP[WIN];
+  const tauMin=Math.max(2,Math.floor(sr/4500)), tauMax=Math.min(WIN,Math.floor(sr/25));
+  YD[0]=1; let sum=0;
+  for(let t=1;t<=tauMax;t++){
+    const r=fftRe[t]/FFT_N, et=YP[t+WIN]-YP[t];
+    const d=Math.max(0,e0+et-2*r);
+    sum+=d; YD[t]=sum>0?d*t/sum:1;
+  }
+  let tau=-1;
+  for(let t=tauMin;t<=tauMax;t++){
+    if(YD[t]<0.15){ while(t+1<=tauMax&&YD[t+1]<YD[t]) t++; tau=t; break; }
+  }
+  if(tau<0){ // しきい値を下回らない時は最小点（確かさは低め）
+    let best=1e9; for(let t=tauMin;t<=tauMax;t++) if(YD[t]<best){ best=YD[t]; tau=t; }
+    if(best>0.3) return null;
+  }
+  let bt=tau;
+  if(tau>tauMin&&tau<tauMax){ const a=YD[tau-1], b=YD[tau], c=YD[tau+1], den=a-2*b+c; if(den>0) bt=tau+0.5*(a-c)/den; }
+  return {f:sr/bt,q:YD[tau]};
+}
+window.__detectPitch=detectPitch;
+
+/* ===================== チューナー：マイク ===================== */
+const MIC={on:false,want:false,stream:null,src:null,an:null,buf:null,starting:false};
+const TUN={cents:0,shown:0,midi:null,cand:null,candN:0,last:0,lastSig:0,hist:[],sig:false,ana:0};
+async function micStart(){
+  if(MIC.on||MIC.starting) return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ toast('この環境ではマイクが使えません'); return; }
+  MIC.starting=true; MIC.want=true;
+  const c=ctx();
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(!MIC.want){ s.getTracks().forEach(t=>t.stop()); return; }
+    MIC.stream=s; MIC.on=true; setSession();
+    MIC.src=c.createMediaStreamSource(s);
+    MIC.an=c.createAnalyser(); MIC.an.fftSize=NB; MIC.an.smoothingTimeConstant=0;
+    MIC.src.connect(MIC.an);
+    MIC.buf=new Float32Array(NB);
+    TUN.midi=null; TUN.lastSig=0;
+    if(c.state!=='running') c.resume().catch(()=>{});
+  }catch(e){
+    MIC.want=false;
+    toast('マイクを使えませんでした。<br>iPhone の「設定」→ アプリ（Safari）→ マイク で許可してください',4200);
+  }finally{ MIC.starting=false; renderTuner(); }
+}
+function micStop(keepWant){
+  if(!keepWant) MIC.want=false;
+  if(MIC.stream) MIC.stream.getTracks().forEach(t=>t.stop());
+  try{ MIC.src&&MIC.src.disconnect(); }catch(e){}
+  MIC.stream=MIC.src=MIC.an=null; MIC.on=false; setSession(); renderTuner();
+}
+const RESP={fast:.55,mid:.3,slow:.14};
+const SENS={high:.0025,mid:.006,low:.016};
+function tunerFrame(now){
+  if(!MIC.on||SND.on||!MIC.an) return;
+  if(now-TUN.ana<45) return; TUN.ana=now;
+  MIC.an.getFloatTimeDomainData(MIC.buf);
+  let rms=0; for(let i=0;i<NB;i++) rms+=MIC.buf[i]*MIC.buf[i]; rms=Math.sqrt(rms/NB);
+  let res=null;
+  if(rms>=SENS[SET.sens]) res=detectPitch(MIC.buf,CTX.sampleRate);
+  if(res&&res.f>=25&&res.f<=4500){
+    // 直近 3 回の中央値で飛びを抑える
+    TUN.hist.push(res.f); if(TUN.hist.length>3) TUN.hist.shift();
+    const f=TUN.hist.slice().sort((a,b)=>a-b)[TUN.hist.length>>1];
+    const n=12*Math.log2(f/ST.calib)+69;
+    const md=curMode();
+    let target;
+    if(md.str){ target=md.str.reduce((b,s)=>Math.abs(s-n)<Math.abs(b-n)?s:b,md.str[0]); }
+    else target=Math.round(n);
+    // 音名の切り替えは 2 回続いた時だけ（ちらつき防止）
+    if(target!==TUN.midi){ if(TUN.cand===target) TUN.candN++; else { TUN.cand=target; TUN.candN=1; }
+      if(TUN.midi===null||TUN.candN>=2){ TUN.midi=target; TUN.shown=clamp((n-target)*100,-50,50); } }
+    if(target===TUN.midi){
+      const c=(n-target)*100;
+      TUN.cents=c; TUN.freq=f; TUN.lastSig=now; TUN.sig=true;
+    }
+  } else { TUN.hist.length=0; if(now-TUN.lastSig>350) TUN.sig=false; }
+  drawTuner(now);
+}
+function drawTuner(now){
+  const live=TUN.sig;
+  const target=live?clamp(TUN.cents,-50,50):TUN.shown*0.85;
+  TUN.shown+= (target-TUN.shown)*(live?RESP[SET.resp]:0.25);
+  const ang=TUN.shown*DEG;
+  $('needle').setAttribute('transform',`rotate(${ang.toFixed(2)} 165 185)`);
+  const has=TUN.midi!==null&&now-TUN.lastSig<2500;
+  const note=$('tNote');
+  if(has){
+    note.innerHTML=noteName(TUN.midi); note.classList.toggle('dim',!live);
+    const c=Math.round(TUN.cents);
+    $('tCents').textContent=(c>0?'+':c<0?'−':'±')+Math.abs(c)+'¢';
+    $('tFreq').textContent=TUN.freq.toFixed(1)+'Hz';
+    const ok=Math.abs(TUN.cents)<=SET.zone;
+    $('ledC').classList.toggle('lit',live&&ok); $('ledF').classList.toggle('lit',live&&!ok&&TUN.cents<0); $('ledS').classList.toggle('lit',live&&!ok&&TUN.cents>0);
+    const md=curMode();
+    if(md.str){ const i=md.str.indexOf(TUN.midi); const sn=md.str.length-i; $('tMode').textContent=md.lcd+' '+(CIRC[sn-1]||''); }
+    else $('tMode').textContent=md.lcd;
+  } else {
+    note.textContent='--'; note.classList.remove('dim'); $('tCents').innerHTML='&nbsp;'; $('tFreq').innerHTML='&nbsp;';
+    ['ledC','ledF','ledS'].forEach(k=>$(k).classList.remove('lit'));
+    $('tMode').textContent=curMode().lcd;
+  }
+}
+
+/* メーターの目盛り（1セント＝DEG 度） */
+const DEG=1.2;
+(function(){
+  const cx=165, cy=185, R=160, g=$('ticks'); let h='';
+  const pt=(deg,r)=>{ const a=(deg-90)*Math.PI/180; return [cx+r*Math.cos(a),cy+r*Math.sin(a)]; };
+  for(let c=-50;c<=50;c+=5){
+    const d=c*DEG, big=c%25===0, [x1,y1]=pt(d,R), [x2,y2]=pt(d,R-(big?16:c%10===0?10:6));
+    h+=`<line class="tk${big?' big':''}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    if(big){ const [tx,ty]=pt(d,R+10); h+=`<text x="${tx.toFixed(1)}" y="${(ty+2).toFixed(1)}" text-anchor="middle">${c>0?'+'+c:c}</text>`; }
+  }
+  g.innerHTML=h;
+  const [ax,ay]=pt(-50*DEG,R), [bx,by]=pt(50*DEG,R);
+  $('arc').setAttribute('d',`M${ax.toFixed(1)} ${ay.toFixed(1)} A${R} ${R} 0 0 1 ${bx.toFixed(1)} ${by.toFixed(1)}`);
+})();
+function drawZone(){
+  const cx=165, cy=185, R=148, z=SET.zone*DEG;
+  const pt=deg=>{ const a=(deg-90)*Math.PI/180; return [cx+R*Math.cos(a),cy+R*Math.sin(a)]; };
+  const [ax,ay]=pt(-z), [bx,by]=pt(z);
+  $('zone').setAttribute('d',`M${ax.toFixed(1)} ${ay.toFixed(1)} A${R} ${R} 0 0 1 ${bx.toFixed(1)} ${by.toFixed(1)}`);
+}
+
+/* ===================== 基準音（サウンドアウト） ===================== */
+const SND={on:false,osc:null,g:null,f:null};
+function sndOn(){
+  const c=ctx(); setSession();
+  if(SND.osc) sndKill();
+  const g=c.createGain(); g.gain.value=0;
+  let node=g;
+  const o=c.createOscillator(); o.type=SET.wave; o.frequency.value=midiFreq(ST.sndNote);
+  if(SET.wave==='sawtooth'){ const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=3000; o.connect(f); f.connect(g); SND.f=f; } else o.connect(g);
+  node.connect(c.destination);
+  const t=c.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(SET.wave==='sine'?0.5:0.32,t+0.04);
+  o.start();
+  SND.osc=o; SND.g=g; SND.on=true;
+  syncKeepAlive(); renderTuner();
+}
+function sndKill(){
+  const o=SND.osc, g=SND.g; if(!o) return;
+  try{ const t=CTX.currentTime; g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+0.04); o.stop(t+0.06); }catch(e){}
+  SND.osc=SND.g=SND.f=null;
+}
+function sndOff(){ sndKill(); SND.on=false; syncKeepAlive(); renderTuner(); if(UPD.pending&&!MET.running) setTimeout(()=>applyUpdate(UPD.pending),600); }
+function sndSet(m){
+  ST.sndNote=clamp(m,36,95); save();
+  if(SND.osc){ const t=CTX.currentTime; SND.osc.frequency.setTargetAtTime(midiFreq(ST.sndNote),t,0.008); }
+  renderTuner(); updateMediaSession();
+}
+
+/* ===================== チューナー画面の表示 ===================== */
+let tBtnMode='';
+function renderTuner(){
+  $('tCalib').textContent=`CALIB ${ST.calib}Hz`;
+  const mic=$('tMic'), msg=$('tMsg');
+  if(SND.on){
+    $('tMode').textContent='SOUND OUT';
+    mic.textContent='♪ OUT'; mic.classList.add('on');
+    msg.classList.add('hidden');
+    $('tNote').innerHTML=noteName(ST.sndNote); $('tNote').classList.remove('dim');
+    $('tCents').textContent='基準音';
+    $('tFreq').textContent=midiFreq(ST.sndNote).toFixed(1)+'Hz';
+    ['ledC','ledF','ledS'].forEach(k=>$(k).classList.remove('lit'));
+    $('needle').setAttribute('transform','rotate(0 165 185)'); $('needle').style.opacity=.35;
+  } else {
+    $('needle').style.opacity=MIC.on?1:.35;
+    mic.textContent=MIC.on?'MIC ON':'MIC OFF'; mic.classList.toggle('on',MIC.on);
+    msg.classList.toggle('hidden',MIC.on||MIC.starting);
+    if(!MIC.on){ TUN.midi=null; TUN.sig=false; $('needle').setAttribute('transform','rotate(0 165 185)'); TUN.shown=0;
+      $('tNote').textContent='--'; $('tCents').innerHTML='&nbsp;'; $('tFreq').innerHTML='&nbsp;'; ['ledC','ledF','ledS'].forEach(k=>$(k).classList.remove('lit'));
+      $('tMode').textContent=curMode().lcd; }
+  }
+  const mode=SND.on?'snd':'tun';
+  if(mode!==tBtnMode){
+    tBtnMode=mode;
+    const b=$('tBtns');
+    if(SND.on){
+      b.innerHTML='<button class="b big" id="sDown" aria-label="半音下げる">◀</button><button class="b big" id="sUp" aria-label="半音上げる">▶</button><button class="b on" id="bSnd">■ SOUND</button>';
+      holdRepeat($('sDown'),()=>sndSet(ST.sndNote-1),false); holdRepeat($('sUp'),()=>sndSet(ST.sndNote+1),false);
+    } else {
+      b.innerHTML='<button class="b" id="bCal">CALIB</button><button class="b" id="bMode">MODE</button><button class="b" id="bSnd">🔊 SOUND</button>';
+      $('bCal').onclick=openCalib; $('bMode').onclick=openMode;
+    }
+    $('bSnd').onclick=()=>{ SND.on?sndOff():sndOn(); };
+  }
+}
+
+/* ===================== メトロノーム ===================== */
+const RHY=[
+  {id:'q', s:'♩',     name:'4分音符',        p:[[0,0]]},
+  {id:'e', s:'♫',     name:'8分音符',        p:[[0,0],[1/2,1]]},
+  {id:'t', s:'♪3連',  name:'3連符',          p:[[0,0],[1/3,1],[2/3,1]]},
+  {id:'s', s:'♬16',   name:'16分音符',       p:[[0,0],[1/4,1],[1/2,1],[3/4,1]]},
+  {id:'sh',s:'ｼｬｯﾌﾙ', name:'シャッフル',     d:'3連の中抜き', p:[[0,0],[2/3,1]]},
+  {id:'d', s:'付点',  name:'付点8分＋16分',  p:[[0,0],[3/4,1]]},
+  {id:'es',s:'8+16',  name:'8分＋16分×2',    p:[[0,0],[1/2,1],[3/4,1]]},
+  {id:'se',s:'16+8',  name:'16分×2＋8分',    p:[[0,0],[1/4,1],[1/2,1]]},
+  {id:'ur',s:'裏',    name:'裏拍のみ',       d:'8分の裏だけ鳴らす', p:[[1/2,1]]},
+];
+const curRhy=()=>RHY.find(r=>r.id===ST.rhy)||RHY[0];
+const TONES=[
+  {id:'beep',name:'電子音'},{id:'click',name:'クリック'},{id:'wood',name:'ウッド'},{id:'bell',name:'ベル'},
+];
+function tempoName(b){
+  return b<40?'Grave':b<60?'Largo':b<66?'Larghetto':b<76?'Adagio':b<108?'Andante':b<120?'Moderato':b<168?'Allegro':b<176?'Vivace':b<200?'Presto':'Prestissimo';
+}
+/* 1 打の音を作る。kind: 0=1拍目, 1=拍, 2=細かい音符 */
+const CLICK_CACHE={};
+function clickSamples(tone,kind,sr){
+  const key=tone+kind+sr; if(CLICK_CACHE[key]) return CLICK_CACHE[key];
+  const lv=[1,0.72,0.45][kind];
+  let dur, fn;
+  let seed=12345+kind; const rnd=()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x3fffffff-1; };
+  if(tone==='beep'){
+    const f=[1760,1320,990][kind]; dur=0.06;
+    fn=t=>{ const e=Math.min(1,t/0.0015)*Math.exp(-t/0.014); return e*(Math.sin(2*Math.PI*f*t)+0.25*Math.sin(6*Math.PI*f*t)); };
+  } else if(tone==='click'){
+    const f=[4200,3000,3000][kind]; dur=0.03;
+    fn=t=>{ return Math.exp(-t/0.0022)*rnd()*0.9+Math.exp(-t/0.005)*Math.sin(2*Math.PI*f*t)*0.6; };
+  } else if(tone==='wood'){
+    const f0=[1500,1050,880][kind]; dur=0.12; let ph=0, lastT=0;
+    fn=t=>{ const f=f0*(1+0.35*Math.exp(-t/0.004)); ph+=2*Math.PI*f*(t-lastT); lastT=t; return Math.exp(-t/0.022)*Math.sin(ph); };
+  } else { // bell
+    const f0=[1046.5,784,659.3][kind]; dur=0.35;
+    fn=t=>{ const e=Math.min(1,t/0.002)*Math.exp(-t/0.09); return e*(Math.sin(2*Math.PI*f0*t)+0.45*Math.sin(2*Math.PI*f0*2.76*t)*Math.exp(-t/0.03)+0.2*Math.sin(2*Math.PI*f0*5.4*t)*Math.exp(-t/0.015)); };
+  }
+  const n=Math.round(dur*sr), a=new Float32Array(n);
+  for(let i=0;i<n;i++) a[i]=fn(i/sr)*lv*0.8;
+  return CLICK_CACHE[key]=a;
+}
+/* 1 小節ぶんの音を作る（ループ再生する） */
+function renderBar(sr){
+  const spb=60/ST.bpm, nb=ST.beats||1, len=Math.round(nb*spb*sr), out=new Float32Array(len);
+  const v=Math.pow(SET.vol/100,1.6);
+  const pat=curRhy().p;
+  for(let b=0;b<nb;b++){
+    for(const [o,k] of pat){
+      let kind=k; if(kind===0) kind=(b===0&&ST.beats>0&&SET.accent)?0:1;
+      const s=clickSamples(SET.tone,kind,sr), off=Math.round((b+o)*spb*sr);
+      for(let i=0;i<s.length;i++){ const j=(off+i)%len; out[j]+=s[i]*v; }
+    }
+  }
+  for(let i=0;i<len;i++) out[i]=clamp(out[i],-1,1);
+  return {data:out,dur:len/sr,spb};
+}
+const MET={swap:0,ours:false,running:false,eng:null,dur:1,spb:.5,t0:0,src:null,el:null,url:'',lastBeat:-1,rebuildT:0};
+function metStart(){
+  if(MET.running) return;
+  ctx(); setSession();
+  MET.running=true; MET.eng=SET.engine; MET.lastBeat=-1;
+  if(MET.eng==='file') fileStart(0); else waStart(0);
+  syncKeepAlive(); renderMet();
+}
+function metStop(){
+  if(!MET.running) return;
+  MET.running=false;
+  if(MET.src){ try{ MET.src.stop(); }catch(e){} MET.src=null; }
+  if(MET.el){ MET.ours=true; MET.el.pause(); }
+  syncKeepAlive(); renderMet(); beatsDraw(-1);
+  if(UPD.pending&&!SND.on) setTimeout(()=>applyUpdate(UPD.pending),600);
+}
+/* Web Audio 方式: 1 小節の音をループ（タイミングは音声処理側で正確に刻む） */
+function waStart(phase){
+  const c=ctx(), r=renderBar(c.sampleRate);
+  const buf=c.createBuffer(1,r.data.length,c.sampleRate); buf.getChannelData(0).set(r.data);
+  const s=c.createBufferSource(); s.buffer=buf; s.loop=true; s.connect(c.destination);
+  const at=c.currentTime+0.04, off=(phase||0)*r.dur;
+  s.start(at,off);
+  if(MET.src){ try{ MET.src.stop(at); }catch(e){} }
+  MET.src=s; MET.t0=at-off; MET.dur=r.dur; MET.spb=r.spb;
+}
+/* 音声ファイル方式: 数秒ぶんの WAV を <audio> でループ再生 */
+function fileStart(phase){
+  const sr=44100, r=renderBar(sr);
+  const reps=Math.max(1,Math.ceil(8/r.dur)), all=new Float32Array(r.data.length*reps);
+  for(let i=0;i<reps;i++) all.set(r.data,i*r.data.length);
+  if(!MET.el){
+    MET.el=new Audio(); MET.el.loop=true; MET.el.setAttribute('playsinline','');
+    MET.el.addEventListener('pause',()=>{ if(MET.ours){ MET.ours=false; return; } if(performance.now()-MET.swap<800) return; if(MET.running&&MET.eng==='file') onSystemPause(); });
+  }
+  const old=MET.url; MET.url=URL.createObjectURL(wavBlob(all,sr));
+  const el=MET.el, pos=(phase||0)*r.dur;
+  MET.swap=performance.now(); el.src=MET.url;
+  const seek=()=>{ try{ el.currentTime=pos; }catch(e){} };
+  el.addEventListener('loadedmetadata',seek,{once:true});
+  const p=el.play(); if(p&&p.catch) p.catch(()=>{ toast('音を再生できませんでした。もう一度 START を押してください'); metStop(); });
+  if(old) setTimeout(()=>URL.revokeObjectURL(old),2000);
+  MET.dur=r.dur; MET.spb=r.spb;
+}
+function metPos(){ // 小節内の位置（秒）
+  if(MET.eng==='file'){ return MET.el?MET.el.currentTime%MET.dur:0; }
+  if(!CTX) return 0;
+  const t=CTX.currentTime-MET.t0; return t<0?-1:t%MET.dur;
+}
+/* テンポなどを変えた時: 鳴らしたまま作り直す（拍子が変わる時は頭から） */
+function metRebuild(fromTop){
+  if(!MET.running) return;
+  clearTimeout(MET.rebuildT);
+  MET.rebuildT=setTimeout(()=>{
+    if(!MET.running) return;
+    const p=metPos(), ph=fromTop||p<0?0:p/MET.dur;
+    if(MET.eng==='file') fileStart(ph); else waStart(ph);
+    MET.lastBeat=-1; updateMediaSession();
+  },MET.eng==='file'?250:70);
+}
+function metFrame(){
+  if(!MET.running) return;
+  const p=metPos(); if(p<0) return;
+  const lat=(MET.eng==='webaudio'&&CTX&&CTX.outputLatency)||0;
+  let q=p-lat; if(q<0) q+=MET.dur;
+  const b=Math.floor(q/MET.spb)%(ST.beats||1);
+  if(b!==MET.lastBeat){
+    MET.lastBeat=b; beatsDraw(b);
+    if(SET.flash){ const l=$('mLcd'); const c=(b===0&&ST.beats>0&&SET.accent)?'fl1':'fl'; l.classList.remove('fl','fl1'); void l.offsetWidth; l.classList.add(c); setTimeout(()=>l.classList.remove(c),110); }
+  }
+}
+function beatsDraw(b){
+  const el=$('mBeats'), n=ST.beats||1;
+  if(el.children.length!==n){ let h=''; for(let i=0;i<n;i++) h+=`<i class="${i===0&&ST.beats>0&&SET.accent?'acc':''}"></i>`; el.innerHTML=h; }
+  for(let i=0;i<n;i++){ el.children[i].classList.toggle('lit',i===b); el.children[i].classList.toggle('acc',i===0&&ST.beats>0&&SET.accent); }
+}
+function renderMet(){
+  $('mBpm').textContent=ST.bpm;
+  $('mTempo').textContent='BPM ・ '+tempoName(ST.bpm);
+  $('mBeat').textContent=ST.beats?`BEAT ${ST.beats}`:'BEAT 0';
+  $('mRhy').textContent=curRhy().s;
+  const v=SET.vol===0?0:Math.ceil(SET.vol/25);
+  $('mVol').textContent='VOL '+'▮'.repeat(v)+'▯'.repeat(4-v);
+  const s=$('bStart'); s.textContent=MET.running?'■ STOP':'▶ START'; s.classList.toggle('run',MET.running);
+  if(!MET.running) beatsDraw(-1);
+}
+function setBpm(v){
+  v=clamp(Math.round(v),30,252); if(v===ST.bpm) return;
+  ST.bpm=v; save(); renderMet(); metRebuild(false);
+}
+/* タップテンポ */
+const TAPS=[];
+function tap(){
+  const t=performance.now();
+  if(TAPS.length&&t-TAPS[TAPS.length-1]>2000) TAPS.length=0;
+  TAPS.push(t); if(TAPS.length>5) TAPS.shift();
+  if(TAPS.length>=2){ const iv=(TAPS[TAPS.length-1]-TAPS[0])/(TAPS.length-1); setBpm(60000/iv); }
+}
+
+/* 押し続けで連続（だんだん速く） */
+function holdRepeat(el,fn,accel){
+  let t1=0,t2=0,n=0;
+  const stop=()=>{ clearTimeout(t1); clearInterval(t2); el.classList.remove('press'); };
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault(); ctx(); el.classList.add('press'); n=0; fn(1);
+    t1=setTimeout(()=>{ t2=setInterval(()=>{ n++; fn(accel&&n>25?5:1); },accel?70:160); },420);
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(k=>el.addEventListener(k,stop));
+}
+
+/* ===================== シート（選択画面） ===================== */
+function openSheet(title,html,onBind){
+  $('shT').textContent=title; $('shB').innerHTML=html; $('ovl').classList.add('show');
+  if(onBind) onBind($('shB'));
+}
+function closeSheet(){ $('ovl').classList.remove('show'); }
+$('shX').onclick=closeSheet;
+$('ovl').addEventListener('click',e=>{ if(e.target.id==='ovl') closeSheet(); });
+
+function openCalib(){
+  const draw=()=>{ $('calV').innerHTML=`${ST.calib}<small> Hz</small>`; renderTuner(); };
+  openSheet('基準ピッチ（CALIB）',
+    `<div class="cal"><button class="b" id="cDn">−</button><div class="v mono" id="calV"></div><button class="b" id="cUp">＋</button></div>
+     <div class="grid g4">${[440,441,442,443].map(v=>`<button class="opt" data-v="${v}">${v}<small>Hz</small></button>`).join('')}</div>
+     <div class="hint">A4（ラ）の周波数です。410〜480Hz。一般的には 440Hz、オーケストラや吹奏楽では 442Hz がよく使われます。基準音（SOUND）にも反映されます。</div>`,
+    b=>{
+      draw();
+      holdRepeat($('cDn'),()=>{ ST.calib=clamp(ST.calib-1,410,480); save(); draw(); mark(); sndRetune(); },false);
+      holdRepeat($('cUp'),()=>{ ST.calib=clamp(ST.calib+1,410,480); save(); draw(); mark(); sndRetune(); },false);
+      const mark=()=>b.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',+x.dataset.v===ST.calib));
+      b.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>{ ST.calib=+x.dataset.v; save(); draw(); mark(); sndRetune(); });
+      mark();
+    });
+}
+function sndRetune(){ if(SND.osc) SND.osc.frequency.setTargetAtTime(midiFreq(ST.sndNote),CTX.currentTime,0.01); }
+function openMode(){
+  openSheet('チューナーのモード',
+    `<div class="grid g2">${MODES.map(m=>`<button class="opt${m.id===ST.mode?' on':''}" data-m="${m.id}">${m.name}<small>${m.d}</small></button>`).join('')}</div>
+     <div class="hint">楽器のモードでは、いちばん近い弦の音に合わせて表示します（液晶に弦の番号）。</div>`,
+    b=>b.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{ ST.mode=x.dataset.m; save(); TUN.midi=null; renderTuner(); closeSheet(); }));
+}
+function openBeat(){
+  openSheet('拍子（BEAT）',
+    `<div class="grid g5">${[0,1,2,3,4,5,6,7,8,9].map(n=>`<button class="opt${n===ST.beats?' on':''}" data-n="${n}">${n}<small>${n===0?'強拍なし':n===1?'毎拍強く':'拍子'}</small></button>`).join('')}</div>
+     <div class="hint">1拍目を強い音で鳴らします。0 は強い音なし（すべて同じ音）。</div>`,
+    b=>b.querySelectorAll('[data-n]').forEach(x=>x.onclick=()=>{ ST.beats=+x.dataset.n; save(); renderMet(); beatsDraw(-1); metRebuild(true); closeSheet(); }));
+}
+function openRhy(){
+  openSheet('リズム（RHYTHM）',
+    `<div class="grid g3">${RHY.map(r=>`<button class="opt${r.id===ST.rhy?' on':''}" data-r="${r.id}"><span class="mono">${r.s}</span><small>${r.name}${r.d?'<br>'+r.d:''}</small></button>`).join('')}</div>
+     <div class="hint">1拍の中の刻み方です。細かい音符は小さめの音で鳴ります。</div>`,
+    b=>b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{ ST.rhy=x.dataset.r; save(); renderMet(); metRebuild(false); closeSheet(); }));
+}
+function openTone(){
+  openSheet('音色・音量',
+    `<div class="lbl">音色</div><div class="grid g4" id="toneG">${TONES.map(t=>`<button class="opt" data-t="${t.id}">${t.name}</button>`).join('')}</div>
+     <div class="lbl">音量 <span id="volV"></span></div><input type="range" min="0" max="100" step="5" id="volR">
+     <div class="lbl">1拍目を強く</div><div class="seg" id="accS"><button data-a="1">する</button><button data-a="0">しない</button></div>
+     <div class="hint">iPhone 本体の音量ボタンでも調整できます。マナーモード中も鳴ります。</div>`,
+    b=>{
+      const mark=()=>{ b.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===SET.tone)); $('volV').textContent=SET.vol+'%'; $('volR').value=SET.vol;
+        b.querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('on',(x.dataset.a==='1')===SET.accent)); };
+      b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{ SET.tone=x.dataset.t; save(); mark(); renderMet(); if(MET.running) metRebuild(false); else preview(); });
+      $('volR').oninput=()=>{ SET.vol=+$('volR').value; save(); mark(); renderMet(); metRebuild(false); };
+      $('volR').onchange=()=>{ if(!MET.running) preview(); };
+      b.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{ SET.accent=x.dataset.a==='1'; save(); mark(); beatsDraw(-1); metRebuild(false); });
+      mark();
+    });
+}
+/* 止まっている時に音色を試し聞き */
+function preview(){
+  const c=ctx(); const s0=clickSamples(SET.tone,0,c.sampleRate), s1=clickSamples(SET.tone,1,c.sampleRate);
+  const v=Math.pow(SET.vol/100,1.6), gap=Math.round(0.3*c.sampleRate);
+  const buf=c.createBuffer(1,gap+s1.length,c.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<s0.length;i++) d[i]+=s0[i]*v; for(let i=0;i<s1.length;i++) d[gap+i]+=s1[i]*v;
+  const s=c.createBufferSource(); s.buffer=buf; s.connect(c.destination); s.start();
+}
+
+/* ===================== 設定画面 ===================== */
+const PG={stack:[]};
+function pgOpen(id){ PG.stack.push(id); pgRender(); $('setPg').classList.add('show'); }
+function pgBack(){ PG.stack.pop(); if(!PG.stack.length) pgClose(); else pgRender(); }
+function pgClose(){ PG.stack.length=0; $('setPg').classList.remove('show'); }
+$('pgBack').onclick=pgBack; $('pgX').onclick=pgClose;
+$('btnSet').onclick=()=>pgOpen('main');
+
+function seg(key,opts){
+  return `<div class="seg" data-key="${key}">${opts.map(([v,l])=>`<button data-v="${esc(String(v))}" class="${SET[key]===v?'on':''}">${l}</button>`).join('')}</div>`;
+}
+function swi(key){ return `<button class="sw${SET[key]?' on':''}" data-sw="${key}" aria-label="切り替え"></button>`; }
+const AFTER={
+  theme:()=>applyTheme(), wake:()=>applyWake(), names:()=>{ renderTuner(); }, acc:()=>{ renderTuner(); },
+  zone:()=>drawZone(), wave:()=>{ if(SND.on) sndOn(); },
+  tone:()=>{ renderMet(); metRebuild(false); }, accent:()=>{ beatsDraw(-1); metRebuild(false); }, flash:()=>{},
+  engine:()=>{ if(MET.running){ metStop(); metStart(); } }, autoUpd:()=>{ if(SET.autoUpd) checkUpdate(false); },
+};
+function pgRender(){
+  const id=PG.stack[PG.stack.length-1], B=$('pgB');
+  $('pgBack').style.visibility=PG.stack.length>1?'visible':'hidden';
+  if(id==='main'){
+    $('pgT').textContent='設定';
+    B.innerHTML=`
+    <div class="sec">表示</div>
+    <div class="card">
+      <div class="it"><div class="t">表示テーマ</div>${seg('theme',[['light','ライト'],['dark','ダーク'],['auto','機器設定に従う']])}</div>
+      <div class="it"><div class="row"><div><div class="t">画面を消さない</div><div class="d">使っている間は自動で画面が暗くなりません</div></div>${swi('wake')}</div></div>
+      <div class="it"><div class="t">音名の表記</div>${seg('names',[['en','C D E'],['jp','ド レ ミ']])}${seg('acc',[['sharp','♯（シャープ）'],['flat','♭（フラット）']])}</div>
+    </div>
+    <div class="sec">チューナー</div>
+    <div class="card">
+      <div class="it"><div class="t">針の動き</div>${seg('resp',[['fast','速い'],['mid','ふつう'],['slow','ゆっくり']])}</div>
+      <div class="it"><div class="t">合っているとみなす幅</div><div class="d">中央のランプがつく範囲（液晶の濃い帯）</div>${seg('zone',[[1,'±1¢'],[2,'±2¢'],[3,'±3¢'],[5,'±5¢']])}</div>
+      <div class="it"><div class="t">マイクの感度</div><div class="d">周りがうるさい時は「低い」に</div>${seg('sens',[['high','高い'],['mid','ふつう'],['low','低い']])}</div>
+      <div class="it"><div class="t">基準音（SOUND）の音色</div>${seg('wave',[['sine','サイン波'],['triangle','三角波'],['sawtooth','ノコギリ波']])}</div>
+    </div>
+    <div class="sec">メトロノーム</div>
+    <div class="card">
+      <div class="it"><div class="t">音色</div>${seg('tone',TONES.map(t=>[t.id,t.name]))}</div>
+      <div class="it"><div class="row"><div class="t">1拍目を強く</div>${swi('accent')}</div></div>
+      <div class="it"><div class="row"><div><div class="t">拍に合わせて液晶を光らせる</div></div>${swi('flash')}</div></div>
+      <div class="it"><div class="t">再生方式</div><div class="d">画面を消した時に音が止まってしまう場合は「音声ファイル」を試してください（テンポを変えた時に少し途切れます）</div>${seg('engine',[['webaudio','標準'],['file','音声ファイル']])}</div>
+    </div>
+    <div class="sec">アップデート</div>
+    <div class="card">
+      <div class="it"><div class="row"><div><div class="t">自動アップデート</div><div class="d">起動時・画面に戻った時に新しい版を確認し、あれば自動で更新します（メトロノーム再生中は止めた後に更新）</div></div>${swi('autoUpd')}</div></div>
+      <div class="upst ${UPD.newer?'new':''}" id="upSt">${esc(UPD.msg)}</div>
+      <button class="lnk" id="upBtn">${UPD.newer?`更新する（${VERSION} → ${esc(UPD.newer.ver)}）`:'更新を確認する（手動アップデート）'}</button>
+      <button class="lnk" data-go="hist">更新履歴</button>
+    </div>
+    <div class="sec">その他</div>
+    <div class="card">
+      <button class="lnk" data-go="help">使い方</button>
+      <button class="lnk" id="rstBtn">すべての設定を標準に戻す</button>
+    </div>
+    <div class="hint" style="text-align:center;margin-top:18px">チューナー ${VERSION}<br>${location.protocol.startsWith('http')?'ネット上のアプリ（GitHub Pages）':'ファイルとして開いたアプリ'}</div>`;
+    B.querySelectorAll('.seg[data-key]').forEach(sg=>{
+      const key=sg.dataset.key;
+      sg.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{
+        const raw=bt.dataset.v; SET[key]=typeof SET_DEFAULT[key]==='number'?+raw:raw; save();
+        sg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===bt));
+        AFTER[key]&&AFTER[key]();
+      });
+    });
+    B.querySelectorAll('[data-sw]').forEach(s=>s.onclick=()=>{ const k=s.dataset.sw; SET[k]=!SET[k]; save(); s.classList.toggle('on',SET[k]); AFTER[k]&&AFTER[k](); });
+    B.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>pgOpen(x.dataset.go));
+    $('upBtn').onclick=()=>{ UPD.newer?applyUpdate(UPD.newer,true):checkUpdate(true); };
+    $('rstBtn').onclick=()=>{
+      if(!confirm('すべての設定を標準に戻しますか？（テンポや基準ピッチも戻ります）')) return;
+      SET=Object.assign({},SET_DEFAULT); ST=Object.assign({},ST_DEFAULT); saveNow(); applyAll(); if(MET.running){ metStop(); } pgRender(); toast('標準に戻しました');
+    };
+  } else if(id==='hist'){
+    $('pgT').textContent='更新履歴';
+    B.innerHTML=`<div class="sec">今の版 ${VERSION}</div><div class="card">${VERSION_HISTORY.map(([v,t,d])=>`<div class="hist"><b>${v}</b><small>${d}</small><br>${esc(t)}</div>`).join('')}</div>`;
+  } else if(id==='help'){
+    $('pgT').textContent='使い方';
+    B.innerHTML=`<div class="card"><div class="help">
+<h4>チューナー（上の液晶）</h4>
+<ul><li>液晶をタップするとマイクが入り、鳴らした音の音名・ずれ（セント）・周波数を表示します。もう一度タップで止めます。</li>
+<li>針が中央で、中央の ● が光れば合っています。♭ が光れば低い、♯ が光れば高い状態です。</li>
+<li><b>CALIB</b>：基準ピッチ（A4 の周波数）を 410〜480Hz で変えます。</li>
+<li><b>MODE</b>：クロマチック（全音）／ギター／ベース／ウクレレ／バイオリン。</li>
+<li><b>SOUND</b>：基準音を鳴らします。◀ ▶ で半音ずつ変えられます（押し続けで連続）。</li></ul>
+<h4>メトロノーム（下の液晶）</h4>
+<ul><li><b>− ＋</b>：テンポ（30〜252）。押し続けると連続で変わります。液晶を上下になぞっても変えられます。</li>
+<li><b>TAP</b>：リズムに合わせて何回かタップすると、そのテンポになります。</li>
+<li><b>BEAT</b>：拍子（0〜9）。1拍目が強い音になります。<b>RHYTHM</b>：8分・3連・16分・シャッフルなど。</li>
+<li><b>START / STOP</b>：鳴らす／止める。チューナーと同時に使えます。</li></ul>
+<h4>画面を消しても鳴らす</h4>
+<ul><li>メトロノームは電源ボタンで画面を消しても鳴り続けます。ロック画面の再生コントロールで止めることもできます。</li>
+<li>止まってしまう場合は、設定の「再生方式」を「音声ファイル」にしてください。</li>
+<li>チューナー（マイク）は、画面を消すと止まります（iPhone の仕組み上）。画面を戻すと再開します。</li>
+<li>チューナーとメトロノームを同時に使うと、iPhone の仕組みでメトロノームの音が小さくなることがあります。</li></ul>
+<h4>ホーム画面に追加</h4>
+<ul><li>Safari の共有ボタン →「ホーム画面に追加」で、アプリのように使えます。一度開けばオフラインでも使えます。</li></ul>
+</div></div>`;
+  }
+}
+
+/* ===================== アップデート ===================== */
+const UPD={msg:'',newer:null,pending:null,busy:false};
+const verNum=v=>{ const [a,b]=String(v).replace(/^R/,'').split('.').map(Number); return (a||0)*10000+(b||0); };
+const isWeb=()=>/^https?:/.test(location.protocol);
+async function latestInfo(){
+  const url=location.href.split('#')[0].split('?')[0];
+  const r=await fetch(url+'?v='+Date.now(),{cache:'reload'}); if(!r.ok) throw new Error('http');
+  const m=/const VERSION='([^']+)'/.exec(await r.text()); if(!m) throw new Error('ver');
+  return {ver:m[1]};
+}
+function setUpd(msg){ UPD.msg=msg; const el=$('upSt'); if(el&&PG.stack[PG.stack.length-1]==='main') pgRender(); }
+async function checkUpdate(byUser){
+  if(!isWeb()){ if(byUser) setUpd('ファイルとして開いたアプリは、更新を確認できません'); return; }
+  if(!byUser&&!SET.autoUpd) return;
+  if(UPD.busy) return; UPD.busy=true;
+  if(byUser) setUpd('新しい版を確認しています…');
+  try{
+    const info=await latestInfo();
+    const t=new Date(), hm=t.getHours()+':'+String(t.getMinutes()).padStart(2,'0');
+    if(verNum(info.ver)>verNum(VERSION)){
+      UPD.newer=info;
+      if(!byUser&&SET.autoUpd){
+        const k='iphone-tuner.reloaded.'+info.ver;
+        if(!sessionStorage.getItem(k)){ sessionStorage.setItem(k,'1'); UPD.busy=false; applyUpdate(info,false); return; }
+      }
+      setUpd(`最新版 ${info.ver} があります`);
+    } else { UPD.newer=null; setUpd(`✓ 最新版です（${VERSION}・${hm} 確認）`); }
+  }catch(e){ if(byUser) setUpd(`更新を確認できませんでした（ネットにつながらない等）。${VERSION} のまま使えます`); }
+  UPD.busy=false;
+}
+function applyUpdate(info,byUser){
+  if(MET.running||SND.on){ UPD.pending=info; if(byUser) toast('音を止めた後に更新します'); setUpd(`最新版 ${info.ver} があります（音を止めた後に更新）`); return; }
+  UPD.pending=null; saveNow();
+  toast(`新しい版 ${info.ver} を読み込みます…`);
+  setTimeout(async()=>{
+    try{ const reg=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration(); if(reg) await reg.update(); }catch(e){}
+    location.reload();
+  },500);
+}
+
+/* ===================== 操作 ===================== */
+$('tLcd').addEventListener('click',e=>{
+  if(e.target.id==='tCalib'){ openCalib(); return; }
+  if(e.target.id==='tMode'&&!SND.on){ openMode(); return; }
+  if(SND.on) return;
+  MIC.on?micStop():micStart();
+});
+holdRepeat($('bMinus'),k=>setBpm(ST.bpm-k),true);
+holdRepeat($('bPlus'),k=>setBpm(ST.bpm+k),true);
+$('bTap').addEventListener('pointerdown',e=>{ e.preventDefault(); $('bTap').classList.add('press'); tap(); });
+['pointerup','pointercancel','pointerleave'].forEach(k=>$('bTap').addEventListener(k,()=>$('bTap').classList.remove('press')));
+$('bBeat').onclick=openBeat; $('bRhy').onclick=openRhy; $('bTone').onclick=openTone;
+$('bStart').onclick=()=>{ MET.running?metStop():metStart(); };
+$('mBeat').onclick=e=>{ e.stopPropagation(); openBeat(); };
+$('mRhy').onclick=e=>{ e.stopPropagation(); openRhy(); };
+$('mVol').onclick=e=>{ e.stopPropagation(); openTone(); };
+/* メトロノームの液晶を上下になぞってテンポ変更 */
+(function(){
+  const l=$('mLcd'); let y0=null, b0=0, moved=false;
+  l.addEventListener('pointerdown',e=>{ if(e.target.closest('.lrow')) return; y0=e.clientY; b0=ST.bpm; moved=false; l.setPointerCapture&&l.setPointerCapture(e.pointerId); });
+  l.addEventListener('pointermove',e=>{ if(y0===null) return; const d=Math.round((y0-e.clientY)/7); if(d) moved=true; setBpm(b0+d); });
+  const end=()=>{ y0=null; };
+  l.addEventListener('pointerup',end); l.addEventListener('pointercancel',end);
+})();
+/* 最初のタッチで音声を使えるようにする（iOS の制限） */
+const unlock=()=>{ if(!CTX) ctx(); else if(CTX.state!=='running') CTX.resume().catch(()=>{}); };
+['pointerdown','touchend','click'].forEach(k=>document.addEventListener(k,unlock,{capture:true}));
+
+document.addEventListener('visibilitychange',()=>{
+  applyWake();
+  if(document.visibilityState==='hidden'){
+    if(MIC.on){ micStop(true); }  // 画面を消すとマイクは使えないので一旦止める（戻ったら再開）
+  } else {
+    if(CTX&&CTX.state!=='running') CTX.resume().catch(()=>{});
+    if(MIC.want&&!MIC.on) micStart();
+    checkUpdate(false);
+  }
+});
+window.addEventListener('pagehide',saveNow);
+
+/* ===================== 描画ループ ===================== */
+function loop(now){
+  tunerFrame(now);
+  metFrame();
+  requestAnimationFrame(loop);
+}
+
+function applyAll(){ applyTheme(); applyWake(); drawZone(); renderTuner(); renderMet(); }
+
+/* ===================== 起動 ===================== */
+load();
+$('verTag').textContent=VERSION;
+applyAll(); beatsDraw(-1);
+requestAnimationFrame(loop);
+if(SEEN&&verNum(VERSION)>verNum(SEEN)) setTimeout(()=>toast(`${VERSION} に更新しました（内容は 設定 → 更新履歴）`,4000),500);
+SEEN=VERSION; saveNow();
+UPD.msg=SET.autoUpd?'起動時に自動で確認します':'自動アップデートはオフです';
+if('serviceWorker' in navigator&&isWeb()) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+checkUpdate(false);
+</script>
+</body>
+</html>
