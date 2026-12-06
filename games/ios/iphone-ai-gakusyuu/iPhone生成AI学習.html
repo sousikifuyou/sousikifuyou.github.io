@@ -143,6 +143,13 @@ textarea.inp,input.inp{width:100%;border:1px solid var(--line);background:var(--
 .sbox .sclr svg{width:12px;height:12px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none}
 .sbox .sclr[hidden]{display:none}
 .sbox input.inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+/* QRコードの読み取り画面 */
+.scan{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+.scan-in{position:relative;width:min(88vw,420px);aspect-ratio:1;border-radius:16px;overflow:hidden;background:#000}
+.scan-in video{width:100%;height:100%;object-fit:cover;display:block}
+.scan-frame{position:absolute;inset:14%;border:3px solid rgba(255,255,255,.9);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.scan-msg{color:#fff;font-size:15px;text-align:center;margin:0;max-width:420px}
+.scan .btn{min-width:160px}
 /* 確率バー */
 .pb{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 10px;margin:0 0 6px;text-align:left;font-size:15px;position:relative;overflow:hidden;line-height:1.3;min-height:38px}
 .pb .f{position:absolute;left:0;top:0;bottom:0;background:var(--accent-soft);transition:width .35s ease;z-index:0}
@@ -257,8 +264,13 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.4.1';
+const APP_VERSION='0.5.0';
 const CHANGELOG=[
+  {v:'0.5.0',d:'2026-12-06',items:[
+    '進捗の引き継ぎにQRコードを追加（元の端末でQRコードを表示し、もう一方の端末のアプリ内のカメラで読み取り）',
+    'iPhone 標準のカメラで読み取った場合も、取り込みの確認画面が開くように対応',
+    '引き継ぎコードを短い形式に変更（これまでのコードも読み込めます）'
+  ]},
   {v:'0.4.1',d:'2026-12-05',items:[
     '発展1「音声を時間で区切る」の図で、トークンの境目に線を入れ、色分けを濃くし、下にトークン番号を表示して、区切りを分かりやすく改善'
   ]},
@@ -368,6 +380,7 @@ function route(){
   else if(p[0]==='settings') viewSettings();
   else if(p[0]==='log') viewLog();
   else if(p[0]==='glossary') viewGlossary();
+  else if(p[0]==='i'&&p[1]) viewImport(p.slice(1).join('/'));
   else viewHome();
   renderSide(p);
 }
@@ -2508,12 +2521,16 @@ function viewSettings(){
    <h3 class="sec">進捗の引き継ぎ（ほかの端末と共有）</h3>
    <section class="card">
      <p class="small muted" style="margin:0 0 10px">学習の進み具合を書き出し、別の端末（iPhone・iPad・PC）で読み込めます。読み込むと、両方の端末の「完了した章」と「クイズの最高点」を合わせた状態になります（今の記録は消えません）。</p>
-     <p class="small" style="margin:0 0 6px;font-weight:600">方法1：引き継ぎコード（おすすめ）</p>
+     <p class="small" style="margin:0 0 6px;font-weight:600">方法1：QRコード（おすすめ）</p>
+     <p class="small muted" style="margin:0 0 8px">元の端末でQRコードを表示し、もう一方の端末の「カメラで読み取る」で映します。</p>
+     <div class="row fill" style="margin-bottom:8px"><button class="btn pri" id="qrs">表示する</button><button class="btn" id="qrr">カメラで読み取る</button></div>
+     <div id="qrbox" hidden style="text-align:center;margin:4px 0 8px"></div>
+     <p class="small" style="margin:16px 0 6px;font-weight:600">方法2：引き継ぎコード</p>
      <p class="small muted" style="margin:0 0 8px">コードをコピーして、メモ・メール・AirDrop などで別の端末に送り、貼り付けて読み込みます。</p>
-     <div class="row fill" style="margin-bottom:8px"><button class="btn pri" id="cpy">コードをコピー</button></div>
+     <div class="row fill" style="margin-bottom:8px"><button class="btn" id="cpy">コードをコピー</button></div>
      <textarea class="inp" id="code" rows="3" placeholder="ここに引き継ぎコード（または JSON）を貼り付け" style="font-size:14px"></textarea>
      <div class="row fill" style="margin:8px 0 16px"><button class="btn" id="imc">貼り付けたコードを読み込む</button></div>
-     <p class="small" style="margin:0 0 6px;font-weight:600">方法2：JSON ファイル</p>
+     <p class="small" style="margin:0 0 6px;font-weight:600">方法3：JSON ファイル</p>
      <p class="small muted" style="margin:0 0 8px">ファイルとして保存し、iCloud Drive などを経由して読み込みます。</p>
      <div class="row fill"><button class="btn" id="exf">ファイルに書き出す</button><button class="btn" id="imf">ファイルを読み込む</button></div>
      <input type="file" id="fin" accept=".json,application/json,text/plain" hidden>
@@ -2676,7 +2693,8 @@ const b64e=str=>btoa(String.fromCharCode(...new TextEncoder().encode(str)));
 const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)));
 function makeCode(){const o=exportObj().progress;return CODE_PREFIX+b64e(JSON.stringify({d:o.done,q:o.quiz,l:o.last,u:o.updated}))}
 function parseImport(text){
-  text=String(text||'').trim();
+  text=extractCode(text);
+  if(text.startsWith(CODE2_PREFIX)) return parseCode2(text.replace(/\s+/g,''));
   if(text.startsWith(CODE_PREFIX)){const o=JSON.parse(b64d(text.slice(CODE_PREFIX.length).replace(/\s+/g,'')));return{done:o.d||[],quiz:o.q||{},last:o.l||null,updated:o.u||0}}
   const o=JSON.parse(text);
   if(!o||o.app!=='aigaku'||!o.progress) throw new Error('format');
@@ -2696,7 +2714,9 @@ function afterImport(added){
 }
 function bindTransfer(){
   const st=$('#xst');
-  $('#cpy').onclick=async()=>{const c=makeCode();$('#code').value=c;
+  $('#qrs').onclick=showQR;
+  $('#qrr').onclick=scanQR;
+  $('#cpy').onclick=async()=>{const c=makeCode2();$('#code').value=c;
     try{await navigator.clipboard.writeText(c);st.textContent='コードをコピーしました。別の端末の「設定」で貼り付けてください。'}
     catch(e){$('#code').select();st.textContent='下の欄にコードを表示しました。長押しでコピーしてください。'}};
   $('#imc').onclick=()=>{try{afterImport(mergeProgress(parseImport($('#code').value)))}catch(e){st.textContent='読み込めませんでした。コードが途中で切れていないか確認してください。'}};
@@ -2710,6 +2730,127 @@ function bindTransfer(){
   $('#imf').onclick=()=>$('#fin').click();
   $('#fin').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
     try{afterImport(mergeProgress(parseImport(await f.text())))}catch(err){st.textContent='このファイルは読み込めませんでした（生成AI 学習ノートで書き出した JSON ファイルを選んでください）。'}};
+}
+
+/* --- QRコード用の短い引き継ぎコード（AIGAKU2） ---
+   章ごとに2文字（完了 0/1 ＋ クイズの最高点 36進数、なしは -）。
+   ID_TABLE は並び順を固定した章の一覧。章を追加する時は必ず末尾に足す（途中に入れたり消したりしない）。 */
+const CODE2_PREFIX='AIGAKU2.';
+const ID_TABLE=['intro','genai','token','predict','temp','embed','summary','attention','training','prompt','vsearch','rag','diffusion','agent','multimodal','evaluation','finetune','cost','adopt','local'];
+function makeCode2(){
+  let body=ID_TABLE.map(id=>(S.done[id]?'1':'0')+(S.quiz[id]!=null?Math.max(0,Math.min(35,+S.quiz[id]|0)).toString(36):'-')).join('').replace(/(0-)+$/,'');
+  const li=S.last?ID_TABLE.indexOf(S.last.id):-1;
+  const last=li<0?'':li.toString(36)+'_'+(S.last.p==='quiz'?'q':(+S.last.p||0).toString(36));
+  return CODE2_PREFIX+body+'.'+last+'.'+Math.floor((S.updated||0)/1000).toString(36);
+}
+function parseCode2(t){
+  const [body='',last='',upd='']=t.slice(CODE2_PREFIX.length).split('.');
+  if(!/^[0-9a-z-]*$/.test(body)||body.length%2) throw new Error('format');
+  const done=[],quiz={};
+  for(let i=0;i*2<body.length;i++){const id=ID_TABLE[i];if(!id)break;const d=body[i*2],q=body[i*2+1];
+    if(d==='1')done.push(id);if(q!=='-')quiz[id]=parseInt(q,36)}
+  let l=null;const m=/^([0-9a-z]+)_([0-9a-z]+)$/.exec(last);
+  if(m&&ID_TABLE[parseInt(m[1],36)])l={id:ID_TABLE[parseInt(m[1],36)],p:m[2]==='q'?'quiz':parseInt(m[2],36)};
+  return {done,quiz,last:l,updated:(parseInt(upd,36)||0)*1000};
+}
+/* QRに入れるURL：標準のカメラで読み取ってもアプリが開くように、このページのURL＋コード */
+function qrURL(){
+  const code=makeCode2();
+  return /^https?:$/.test(location.protocol)?location.origin+location.pathname+'#/i/'+code:code;
+}
+/* 読み取った文字列（URLでもコードでも）からコードを取り出す */
+function extractCode(text){
+  text=String(text||'').trim();
+  const i=text.indexOf('#/i/'); if(i>=0) text=decodeURIComponent(text.slice(i+4));
+  return text;
+}
+const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&'ontouchend' in document);
+
+/* ライブラリは使う時だけ読み込む（オフラインでもサービスワーカーのキャッシュから読める） */
+const libCache={};
+function loadLib(src){
+  return libCache[src]||(libCache[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete libCache[src];rej(new Error('load'))};document.head.appendChild(s)}));
+}
+
+/* QRコードを表示 */
+async function showQR(){
+  const box=$('#qrbox'),st=$('#xst');
+  if(!box.hidden){box.hidden=true;$('#qrs').textContent='表示する';return}
+  try{await loadLib('lib/qrcode.min.js')}catch(e){st.textContent='QRコードの部品を読み込めませんでした。通信できる状態で一度開いてください。';return}
+  const url=qrURL(),qr=qrcode(0,'M');qr.addData(url);qr.make();
+  const n=qr.getModuleCount(),q=4,cell=Math.max(3,Math.floor(264/(n+q*2))),size=(n+q*2)*cell;
+  const c=document.createElement('canvas');c.width=size;c.height=size;c.style.cssText=`width:${size}px;height:${size}px;max-width:100%;image-rendering:pixelated;border-radius:8px`;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,size,size);x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(qr.isDark(r,k))x.fillRect((k+q)*cell,(r+q)*cell,cell,cell);
+  box.innerHTML='';box.appendChild(c);
+  box.insertAdjacentHTML('beforeend',`<p class="small muted" style="margin:8px 0 0">もう一方の端末の「設定 ＞ カメラで読み取る」で読み取ってください。標準のカメラで読み取ることもできます。</p>`);
+  box.hidden=false;$('#qrs').textContent='閉じる';st.textContent='';
+}
+
+/* QRコードを読み取る（カメラ） */
+async function scanQR(){
+  const st=$('#xst');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st.textContent='この環境ではカメラを使えません。引き継ぎコードを使ってください。';return}
+  const ov=document.createElement('div');ov.className='scan';
+  ov.innerHTML=`<div class="scan-in"><video playsinline muted autoplay></video><div class="scan-frame"></div></div>
+    <p class="scan-msg" id="scm">カメラを準備しています…</p><button class="btn" id="scx">閉じる</button>`;
+  document.body.appendChild(ov);
+  let stream=null,alive=true,timer=null;
+  const close=()=>{alive=false;clearTimeout(timer);if(stream)stream.getTracks().forEach(t=>t.stop());ov.remove();window.removeEventListener('hashchange',close)};
+  $('#scx',ov).onclick=close;window.addEventListener('hashchange',close);onLeave(close);
+  try{
+    await loadLib('lib/jsqr.min.js');
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+  }catch(e){
+    if(!alive)return;
+    $('#scm',ov).textContent=e&&(e.name==='NotAllowedError'||e.name==='SecurityError')?'カメラの使用が許可されませんでした。iPhoneの「設定」でカメラの許可を確認するか、引き継ぎコードを使ってください。':e&&e.message==='load'?'読み取りの部品を読み込めませんでした。通信できる状態で一度開いてください。':'カメラを起動できませんでした。引き継ぎコードを使ってください。';
+    return;
+  }
+  if(!alive){stream.getTracks().forEach(t=>t.stop());return}
+  const v=$('video',ov);v.srcObject=stream;try{await v.play()}catch(e){}
+  $('#scm',ov).textContent='QRコードを枠の中に映してください';
+  const cv2=document.createElement('canvas'),cx=cv2.getContext('2d',{willReadFrequently:true});
+  const tick=()=>{if(!alive)return;
+    if(v.readyState>=2&&v.videoWidth){
+      const sc=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*sc),h=Math.round(v.videoHeight*sc);
+      cv2.width=w;cv2.height=h;cx.drawImage(v,0,0,w,h);
+      const r=jsQR(cx.getImageData(0,0,w,h).data,w,h,{inversionAttempts:'dontInvert'});
+      if(r&&r.data){const code=extractCode(r.data);
+        if(code.startsWith(CODE2_PREFIX)||code.startsWith(CODE_PREFIX)){close();go('#/i/'+encodeURIComponent(code));return}
+        $('#scm',ov).textContent='このアプリのQRコードではないようです';}
+    }
+    timer=setTimeout(tick,160);};
+  tick();
+}
+
+/* 取り込みの確認画面（#/i/コード）：アプリ内の読み取り・標準のカメラの両方から来る */
+function viewImport(raw){
+  setTop('進捗の取り込み','#/settings');
+  let pr=null;const code=extractCode('#/i/'+raw);
+  try{pr=parseImport(code)}catch(e){}
+  if(!pr){main.innerHTML=`<div class="wide-narrow" style="margin:0 auto"><section class="card"><p>このQRコード（リンク）は読み込めませんでした。</p><button class="btn" style="width:100%" data-go="#/settings">設定へ</button></section></div>`;$$('[data-go]',main).forEach(b=>b.onclick=()=>goReplace(b.dataset.go));return}
+  const n=(pr.done||[]).filter(id=>CH_BY_ID[id]).length,lc=pr.last&&CH_BY_ID[pr.last.id];
+  const newN=(pr.done||[]).filter(id=>CH_BY_ID[id]&&!S.done[id]).length;
+  const warnSafari=isIOS()&&!isStandalone();
+  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto">
+   <section class="card">
+     <p class="kicker">読み取った進捗</p>
+     <div class="stat" style="margin:4px 0">完了した章：<b>${n}</b> / ${CHAPTERS.length} 章（この端末で新しく完了になる章：<b>${newN}</b>）</div>
+     ${lc?`<div class="stat" style="margin:4px 0">続きの位置：<b>${esc(chLabel(lc)+' '+lc.short)}</b></div>`:''}
+     <p class="small muted" style="margin:8px 0 12px">取り込むと、この端末の記録と合わせた状態になります（今の記録は消えません）。</p>
+     <div class="row fill"><button class="btn pri" id="ido">取り込む</button><button class="btn" id="ino">やめる</button></div>
+   </section>
+   ${warnSafari?`<section class="card"><div class="nt" style="margin:0 0 10px"><b>ホーム画面のアプリで使っている場合</b>iPhone・iPad では、Safari とホーム画面に追加したアプリの記録は別々に保存されます。ホーム画面のアプリに取り込むには、アプリの「設定 ＞ カメラで読み取る」で読み取るか、下のボタンでコードをコピーしてアプリに貼り付けてください。</div>
+     <button class="btn" id="icp" style="width:100%">引き継ぎコードをコピー</button></section>`:''}
+  </div>`;
+  $('#ido').onclick=()=>{const added=mergeProgress(pr);touchSideAfterImport(added);goReplace('#/')};
+  $('#ino').onclick=()=>goReplace('#/settings');
+  if(warnSafari)$('#icp').onclick=async()=>{try{await navigator.clipboard.writeText(code);toast('コピーしました。ホーム画面のアプリの「設定」で貼り付けてください')}catch(e){prompt('長押ししてコピーしてください',code)}};
+}
+function touchSideAfterImport(added){
+  const n=CHAPTERS.filter(c=>S.done[c.id]).length;
+  toast(`取り込みました（新しく完了：${added}章／合計 ${n} / ${CHAPTERS.length} 章 完了）`,3600);
 }
 
 /* =========================================================
