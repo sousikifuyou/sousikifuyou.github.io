@@ -76,6 +76,11 @@ input[type=text]{
 }
 input[type=text]::placeholder{color:var(--faint);letter-spacing:.06em;}
 input[type=text]:focus{border-color:var(--ink);}
+/* おまかせの文字数 */
+.lenRow{margin-top:12px;}
+.lenRow>span{display:block;font-size:11px;color:var(--sub);letter-spacing:.12em;margin-bottom:6px;}
+.lenSeg button{height:46px;font-size:13px;line-height:1.25;padding:0 2px;}
+.lenSeg button small{display:block;font-size:10px;opacity:.7;letter-spacing:.04em;}
 /* 入力欄の ×（中身を一気に消す） */
 .inWrap{position:relative;flex:1;min-width:0;}
 .inWrap input[type=text]{padding-right:46px;}
@@ -246,6 +251,10 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
         <button class="btn" id="randBtn" style="flex:1"><svg class="i"><use href="#i-shuffle"/></svg>おまかせで出題</button>
         <button class="btn" id="clearBtn" style="width:90px">クリア</button>
       </div>
+      <div class="lenRow">
+        <span>おまかせの文字数</span>
+        <div class="seg lenSeg" id="lenSeg"></div>
+      </div>
       <p class="hint" id="wordHint"></p>
     </div>
 
@@ -328,7 +337,7 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
    ========================================================= */
 const $ = id => document.getElementById(id);
 const SAVE_KEY = 'kanjietc-v1';
-const save = {dur:15, mode:'q', sep:true, loop:false, theme:'auto'};
+const save = {dur:15, mode:'q', sep:true, loop:false, theme:'auto', randLen:'0'};
 try{Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'));}catch(e){}
 const persist = () => {try{localStorage.setItem(SAVE_KEY, JSON.stringify(save));}catch(e){}};
 
@@ -413,13 +422,31 @@ document.querySelectorAll('.inWrap').forEach(w=>{
 const HINT_DEFAULT='出題者がお題を入力してから、相手に端末を渡してください。<br>「おまかせ」を選ぶと、お題を伏せたままひとりでも遊べます。';
 $('wordHint').innerHTML=HINT_DEFAULT;
 let randWord='';
-$('randBtn').addEventListener('click',()=>{
-  let w; do{ w=WORDS[Math.floor(Math.random()*WORDS.length)]; }while(w===randWord && WORDS.length>1);
+// おまかせの文字数：お題リストの文字数ごとに選択肢を作る（0 = 指定なし）
+const wlen = w => Array.from(w).length;
+const LENS = [...new Set(WORDS.map(wlen))].sort((a,b)=>a-b);
+if(save.randLen!=='0' && !LENS.includes(+save.randLen)) save.randLen='0';
+$('lenSeg').innerHTML = `<button data-v="0">指定なし<small>${WORDS.length}語</small></button>` +
+  LENS.map(n=>`<button data-v="${n}">${n}文字<small>${WORDS.filter(w=>wlen(w)===n).length}語</small></button>`).join('');
+segInit('lenSeg','randLen',()=>{ if(randWord && !$('word').value) pickRandom(); });   // おまかせ中なら選び直す
+const pool = () => save.randLen==='0' ? WORDS : WORDS.filter(w=>wlen(w)===+save.randLen);
+const recent=[];   // 最近出したお題（続けて同じものが出にくいように）
+function pickRandom(){
+  const list=pool();
+  const keep=Math.min(15, Math.floor(list.length/2));
+  let cand=list.filter(w=>!recent.slice(-keep).includes(w));
+  if(!cand.length) cand=list;
+  const w=cand[Math.floor(Math.random()*cand.length)];
+  recent.push(w); if(recent.length>30) recent.shift();
+  return setRandom(w);
+}
+$('randBtn').addEventListener('click',pickRandom);
+function setRandom(w){
   randWord=w;
   setInput('word','');
   $('word').placeholder=`おまかせ（${Array.from(w).length}文字）`;
   $('wordHint').innerHTML='おまかせのお題を伏せたまま用意しました。<br>入力欄に文字を入れた場合は、そちらが優先されます。';
-});
+}
 $('clearBtn').addEventListener('click',()=>{
   randWord=''; setInput('word',''); $('word').placeholder='例：巡回';
   $('wordHint').innerHTML=HINT_DEFAULT;
@@ -742,8 +769,9 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); 
    バージョン表示・更新確認・更新履歴
    ========================================================= */
 // ※更新のたびに APP_VERSION と HISTORY の先頭を書き足す
-const APP_VERSION = 'R0.7';
+const APP_VERSION = 'R0.8';
 const HISTORY = [
+  {v:'R0.8', d:'2026-12-06', n:['おまかせで出題するときの文字数（指定なし／1〜4文字）を選べるように','おまかせで同じお題が続けて出にくいように']},
   {v:'R0.7', d:'2026-12-05', n:['ホーム画面にバージョン表示・更新の確認・更新履歴を追加']},
   {v:'R0.6', d:'2026-12-05', n:['お題と答えの入力欄に×ボタンを追加（中身を一気に消せる）']},
   {v:'R0.5', d:'2026-12-04', n:['画面の色（自動／ライト／ダーク）を追加。夜は墨色の背景に']},
