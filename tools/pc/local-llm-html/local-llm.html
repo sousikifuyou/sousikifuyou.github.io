@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.21</title>
+<title>ローカルLLM_R0.10.22</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -248,6 +248,18 @@
   /* 送信ボタン（生成中・読み込み中は「停止」になる） */
   #btnSend { min-width: 72px; padding: 5px 14px; }
   #btnSend.stop { background: var(--panel2); border-color: var(--err); color: var(--errText); }
+  /* 停止ボタン：回答・読み込み・要約の間は、ふちを光がゆっくり回り続ける */
+  @property --stopAng { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  #btnSend.stop { position: relative; border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+  #btnSend.stop::before {
+    content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; pointer-events: none;
+    background: conic-gradient(from var(--stopAng), transparent 0 62%, color-mix(in srgb, var(--err) 25%, transparent) 76%, var(--err) 92%, color-mix(in srgb, var(--err) 40%, #fff) 96%, transparent 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: stopSpin 2.6s linear infinite;
+  }
+  @keyframes stopSpin { to { --stopAng: 360deg; } }
+  @media (prefers-reduced-motion: reduce) { #btnSend.stop::before { animation: none; } }
 
   /* ヘッダー：中央にモデルの選択・読み込みバー */
   header {
@@ -630,7 +642,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.21</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.22</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1135,7 +1147,7 @@
 <table>
   <tr><th>場所</th><th>あるもの</th></tr>
   <tr><td>左：サイドバー</td><td><span class="ui">新しい会話</span>、会話履歴の一覧と検索。いちばん下に <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="10" cy="10" r="2.5"/><path d="M10 2.75v2M10 15.25v2M2.75 10h2M15.25 10h2M4.87 4.87l1.42 1.42M13.71 13.71l1.42 1.42M4.87 15.13l1.42-1.42M13.71 6.29l1.42-1.42"/><circle cx="10" cy="10" r="5.25"/></svg> <span class="ui">アプリ設定</span>（アプリ・キャッシュ・診断・更新）と <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="10" cy="10" r="7.25"/><path d="M7.9 7.9a2.15 2.15 0 0 1 4.2.6c0 1.45-2.1 1.9-2.1 3.1"/><path d="M10 14.25v.01" stroke-width="2"/></svg> <span class="ui">使い方</span>（このページ）</td></tr>
-  <tr><td>中央：チャット</td><td>会話。下の入力欄の中に <span class="ui">ファイルを添付</span>、<b>思考モード</b>（Qwen3系のときだけ）、<b>Web検索</b>、<span class="ui">送信</span>（回答中は <span class="ui">停止</span> に変わります）。入力欄の下にコンテキスト（会話の記憶）の使用量</td></tr>
+  <tr><td>中央：チャット</td><td>会話。下の入力欄の中に <span class="ui">ファイルを添付</span>、<b>思考モード</b>（Qwen3系のときだけ）、<b>Web検索</b>、<span class="ui">送信</span>（回答中は <span class="ui">停止</span> に変わり、ふちを光がゆっくり回ります）。入力欄の下にコンテキスト（会話の記憶）の使用量</td></tr>
   <tr><td>右：設定パネル</td><td>アシスタントの切り替え・作成と、システムプロンプト・生成の設定・コンテキスト・参考資料・ナレッジ。<b>変更はすぐに保存され、次の送信から使われます</b>（会話はそのまま続きます）。見出しをクリックすると折りたためます</td></tr>
 </table>
 <p>フロート表示など幅の狭い画面では、サイドバーと設定パネルは、ボタンを押したときだけ重ねて表示します。</p>
@@ -1499,6 +1511,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.22", "date": "2026-12-06", "changes": [
+    "回答・モデルの読み込み・会話の要約の間、停止ボタンのふちを光がゆっくり回り続けるアニメーションを追加（OS の「視覚効果を減らす」設定がオンのときは止まった表示）"
+  ] },
   { "version": "R0.10.21", "date": "2026-12-06", "changes": [
     "アプリ設定の「更新・履歴」に「HTMLファイルを保存」ボタンを追加。Webで開いているときも、このアプリを1つの HTML ファイル（単体版 local-llm.html）として保存できる（保存先を選べる。フォルダ版から押したときも単体版を保存）"
   ] },
@@ -1667,7 +1682,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.21
+ *  ローカルLLM_R0.10.22
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1676,7 +1691,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.21', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.22', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
