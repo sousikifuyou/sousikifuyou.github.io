@@ -272,7 +272,8 @@ const CHANGELOG=[
     '第4章「温度で確率の形が変わる」：温度ごとの説明を実際の確率の形に合わせて修正',
     '第2章「トークンに区切る」：再生中にボタンを押すと表示が乱れる不具合を修正',
     '実践3「量子化」：最初に4ビットを表示するように修正',
-    '応用5「文書の整理」：整理前の資料に版（2021年版・2024年版）を表示'
+    '応用5「文書の整理」：整理前の資料に版（2021年版・2024年版）を表示',
+    '応用6「プロンプトで絵を作る」・発展2「ガードレール」：開いた時にアニメーションが自動で流れないように変更'
   ]},
   {v:'0.5.3',d:'2026-12-06',items:[
     '応用4「上位k件と近似検索」：どの質問で取りこぼしが起きるかを説明に追記'
@@ -1338,14 +1339,16 @@ function diffuser(el,withPrompt){
       for(let ch=0;ch<3;ch++){const v=((c[ch]+(ch===0?tint:ch===2?-tint:0))/127.5-1);im.data[o+ch]=Math.max(0,Math.min(255,(sa*v+sn*noise[ni+ch])*127.5+127.5))}im.data[o+3]=255}
     oc.putImageData(im,0,0);ctx.imageSmoothingEnabled=false;const S=Math.min(w,h);ctx.drawImage(off,(w-S)/2,0,S,S);
     $('#tv',el).textContent=Math.round(t*100)+'%';$('#tr',el).value=Math.round(t*50);
-    $('#cm',el).textContent=t>.95?'完全なノイズ（砂嵐）の状態です。':t<.02?(withPrompt?`「${NAMES[kind]}」の絵ができました。`:'元の画像です。'):'ノイズの中から、少しずつ形が現れてきます。';
+    $('#cm',el).textContent=t>.95?'完全なノイズ（砂嵐）の状態です。'+(withPrompt?'「絵を作る」を押すと、ノイズを少しずつ取り除いて絵を作ります。':''):t<.02?(withPrompt?`「${NAMES[kind]}」の絵ができました。`:'元の画像です。'):'ノイズの中から、少しずつ形が現れてきます。';
   };
   const run=(from,to)=>{cancelAnimationFrame(anim);const t0=performance.now(),D=2200;
     const f=now=>{const p=Math.min(1,(now-t0)/D);t=from+(to-from)*p;draw();if(p<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)};
   onLeave(()=>cancelAnimationFrame(anim));
   $('#tr',el).oninput=()=>{cancelAnimationFrame(anim);t=+$('#tr',el).value/50;draw()};
   $('#gen',el).onclick=()=>run(1,0);
-  if(withPrompt){$('#sd',el).onclick=()=>{seed++;mkNoise();t=1;run(1,0)};segBind(el,'sg',i=>{kind=i;t=1;run(1,0)})}
+  /* 開いた時は自動で動かさない（プロンプトを選び直した時と「絵を作る」で生成） */
+  let ready=false;
+  if(withPrompt){$('#sd',el).onclick=()=>{seed++;mkNoise();t=1;run(1,0)};segBind(el,'sg',i=>{kind=i;t=1;if(ready)run(1,0);else draw()});ready=true}
   else $('#fw',el).onclick=()=>run(t,1);
   redraws.push(draw);draw();
 }
@@ -1529,7 +1532,8 @@ D.guard=el=>{
   const run=async i=>{const my=++gen,c=CS[i];$$('#cb button',el).forEach((b,j)=>b.classList.toggle('pri',j===i));$('#in',el).textContent='入力：'+c.in;$('#fl',el).innerHTML='';
     for(let k=0;k<ST.length;k++){if(my!==gen||!el.isConnected)return;const [st,tx]=c.r[k];
       $('#fl',el).insertAdjacentHTML('beforeend',`<div class="msg anim-in"><span class="who" style="color:${col[st]};font-weight:600;width:84px">${ST[k]}<br><span class="small">${mark[st]}</span></span><span class="bd" style="${st==='bad'?'background:var(--bad-soft)':st==='warn'?'background:var(--warn-soft)':''}">${esc(tx)}</span></div>`);await sleep(650)}};
-  $$('#cb button',el).forEach(b=>b.onclick=()=>run(+b.dataset.i));run(0);
+  $$('#cb button',el).forEach(b=>b.onclick=()=>run(+b.dataset.i));
+  $('#in',el).innerHTML='<span class="small muted">上のボタンから入力を選ぶと、チェックの流れが順に表示されます。</span>';
 };
 
 /* --- 発展3: どの方法を選ぶか --- */
