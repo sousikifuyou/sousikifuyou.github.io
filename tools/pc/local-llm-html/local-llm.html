@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.27</title>
+<title>ローカルLLM_R0.10.28</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -540,7 +540,17 @@
 
   /* アプリ設定：項目をグループの枠にまとめ、項目名を太字で大きくする */
   .setGroup { border: 1px solid var(--border); border-radius: 10px; padding: 10px 16px 4px; margin-bottom: 12px; background: var(--groupBg); }
-  .settings h3.gtitle { font-size: 15px; color: var(--accent); font-weight: 700; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .settings h3.gtitle, .settings summary.gtitle { font-size: 15px; color: var(--accent); font-weight: 700; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  /* アプリ設定の項目は開け閉めできる（初期は閉じる。開け閉めを覚える） */
+  details.setGroup { padding-bottom: 4px; }
+  .settings h4.gsub { font-size: 14px; font-weight: 700; margin: 14px 0 6px; padding-left: 8px; border-left: 3px solid var(--accent2); }
+  .settings summary.gtitle + h4.gsub { margin-top: 4px; }
+  details.setGroup:not([open]) { padding-bottom: 10px; }
+  .settings summary.gtitle { cursor: pointer; user-select: none; list-style: none; }
+  .settings summary.gtitle::-webkit-details-marker { display: none; }
+  .settings summary.gtitle::before { content: "▼"; display: inline-block; font-size: 10px; margin-right: 8px; transition: transform .15s; }
+  details.setGroup:not([open]) > summary.gtitle { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  details.setGroup:not([open]) > summary.gtitle::before { transform: rotate(-90deg); }
   .settings .field { margin-bottom: 12px; }
   .settings .field > label { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 5px; }
   .settings .field > label.check { display: flex; align-items: center; gap: 6px; }
@@ -649,7 +659,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.27</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.28</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -748,7 +758,7 @@
           <button id="asDup" title="今のアシスタントを複製します（ナレッジも複製）">複製</button>
           <button id="asDel" class="danger" title="今のアシスタントを削除します">削除</button>
           <span class="spacer"></span>
-          <button id="asExport2" class="ghost iconBtn" title="エクスポート：すべてのアシスタントの設定を JSON ファイルに保存します（ナレッジを含めるかは、アプリ設定のアシスタントで選べます）" aria-label="アシスタントをエクスポート"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg></button>
+          <button id="asExport2" class="ghost iconBtn" title="エクスポート：すべてのアシスタントの設定を JSON ファイルに保存します（ナレッジを含めるかは、アプリ設定の「会話履歴・アシスタントのバックアップ」で選べます）" aria-label="アシスタントをエクスポート"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg></button>
           <button id="asImport2" class="ghost iconBtn" title="インポート：JSON ファイルからアシスタントを読み込みます（同じものは上書き）" aria-label="アシスタントをインポート"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg></button>
         </div>
         <div class="field">
@@ -911,8 +921,8 @@
       <div class="setBody" id="setBody">
 
       <section class="tabpane active" data-pane="app">
-        <div class="setGroup">
-          <h3 class="gtitle">モデルの読み込み</h3>
+        <details class="setGroup" data-aset="model">
+          <summary class="gtitle">モデルの読み込み</summary>
           <div class="field">
             <label for="fAutoLoad">起動時のモデル自動読み込み</label>
             <select id="fAutoLoad">
@@ -949,10 +959,9 @@
             </select>
             <div class="note">これを超えるモデルはモデル一覧に表示しません。<span id="gpuNote"></span></div>
           </div>
-        </div>
-
-        <div class="setGroup">
-          <h3 class="gtitle">表示</h3>
+        </details>
+        <details class="setGroup" data-aset="view">
+          <summary class="gtitle">表示</summary>
           <div class="field">
             <label for="fTheme">テーマ</label>
             <select id="fTheme">
@@ -961,10 +970,9 @@
               <option value="dark">ダーク</option>
             </select>
           </div>
-        </div>
-
-        <div class="setGroup">
-          <h3 class="gtitle">入力</h3>
+        </details>
+        <details class="setGroup" data-aset="input">
+          <summary class="gtitle">入力</summary>
           <div class="field">
             <label for="fSendKey">送信と改行のキー</label>
             <select id="fSendKey">
@@ -973,10 +981,9 @@
             </select>
             <div class="note">どちらの設定でも Ctrl+Enter で送信できます。日本語入力の変換を確定する Enter では送信されません。</div>
           </div>
-        </div>
-
-        <div class="setGroup">
-          <h3 class="gtitle">Web検索</h3>
+        </details>
+        <details class="setGroup" data-aset="web">
+          <summary class="gtitle">Web検索</summary>
           <div class="field">
             <label for="fWebProvider">検索先</label>
             <select id="fWebProvider">
@@ -1002,10 +1009,10 @@
             </select>
             <div class="note">多いほど詳しくなりますが、コンテキストを多く使い、回答が遅くなります。</div>
           </div>
-        </div>
-
-        <div class="setGroup">
-          <h3 class="gtitle">会話履歴</h3>
+        </details>
+        <details class="setGroup" data-aset="data">
+          <summary class="gtitle">会話履歴・アシスタントのバックアップ</summary>
+          <h4 class="gsub">会話履歴</h4>
           <div class="field">
             <label class="check"><input type="checkbox" id="fSaveHistory"> 会話履歴を保存する</label>
             <div class="note">左のサイドバーから過去の会話を開いて続きを話せます。保存先はこのパソコンのブラウザの中（IndexedDB）だけで、外部には送られません。</div>
@@ -1022,10 +1029,18 @@
             </div>
             <div class="note">1件だけを読みやすい形で保存したいときは、サイドバーの会話を右クリック →「テキストで保存」または「HTMLで保存」。</div>
           </div>
-        </div>
-
-        <div class="setGroup">
-          <h3 class="gtitle">まとめてバックアップ</h3>
+          <h4 class="gsub">アシスタント</h4>
+          <div class="field">
+            <label>アシスタントのバックアップ（JSON）</label>
+            <div class="row" style="margin:0">
+              <button id="asExport" title="すべてのアシスタントの設定を JSON ファイルに保存します">エクスポート</button>
+              <button id="asImport" title="JSON ファイルからアシスタントを読み込みます（同じものは上書き）">インポート</button>
+              <input type="file" id="importFile" accept=".json,application/json" hidden>
+            </div>
+            <label class="check" style="margin-top:4px"><input type="checkbox" id="fExpKnowA" class="fExpKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
+            <div class="note">名前・モデル・システムプロンプトなどの設定を保存します。チェックを入れると、ナレッジの変換済みの文字データも一緒に保存します（<span class="knowSize"></span>。元のファイルと、フォルダの登録は含まれません）。</div>
+          </div>
+          <h4 class="gsub">まとめてバックアップ</h4>
           <div class="field">
             <label>アシスタントと会話履歴をまとめて（JSON）</label>
             <div class="row" style="margin:0">
@@ -1034,7 +1049,7 @@
               <input type="file" id="allImportFile" accept=".json,application/json" hidden>
             </div>
             <label class="check" style="margin-top:4px"><input type="checkbox" id="fExpKnowAll" class="fExpKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
-            <div class="note">別のパソコンやブラウザへの移動、バックアップに。ダウンロード済みのモデルは含まれません。ナレッジは、チェックを入れたときだけ変換済みの文字データを含めます（<span class="knowSize"></span>。元のファイルと、フォルダの登録は含まれません）。下の「アシスタントのバックアップ」と同じ設定です。</div>
+            <div class="note">別のパソコンやブラウザへの移動、バックアップに。ダウンロード済みのモデルは含まれません。ナレッジは、チェックを入れたときだけ変換済みの文字データを含めます（<span class="knowSize"></span>。元のファイルと、フォルダの登録は含まれません）。上の「アシスタントのバックアップ」と同じ設定です。</div>
           </div>
           <div class="field" id="localSaveGroup" hidden>
             <label class="check"><input type="checkbox" id="fLocalSave"> フォルダに自動保存する（ファイルから開いているときだけ）</label>
@@ -1047,28 +1062,13 @@
             <div class="note">ナレッジが多いと保存するファイルが大きくなり、保存に時間がかかります（<span class="knowSize"></span>）。</div>
             <div class="note" id="lsNote"></div>
           </div>
-        </div>
-
-        <div class="setGroup">
-          <h3 class="gtitle">アシスタント</h3>
-          <div class="field">
-            <label>アシスタントのバックアップ（JSON）</label>
-            <div class="row" style="margin:0">
-              <button id="asExport" title="すべてのアシスタントの設定を JSON ファイルに保存します">エクスポート</button>
-              <button id="asImport" title="JSON ファイルからアシスタントを読み込みます（同じものは上書き）">インポート</button>
-              <input type="file" id="importFile" accept=".json,application/json" hidden>
-            </div>
-            <label class="check" style="margin-top:4px"><input type="checkbox" id="fExpKnowA" class="fExpKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
-            <div class="note">名前・モデル・システムプロンプトなどの設定を保存します。チェックを入れると、ナレッジの変換済みの文字データも一緒に保存します（<span class="knowSize"></span>。元のファイルと、フォルダの登録は含まれません）。</div>
-          </div>
-        </div>
-
-        <div class="setGroup">
-          <h3 class="gtitle">更新</h3>
+        </details>
+        <details class="setGroup" data-aset="update">
+          <summary class="gtitle">更新</summary>
           <div class="field">
             <label class="check"><input type="checkbox" id="fCheckUpdate"> 起動時に新しいバージョンがないか確認する</label>
           </div>
-        </div>
+        </details>
         <div class="note">アプリの設定は変更するとすぐに保存されます。</div>
       </section>
 
@@ -1443,12 +1443,12 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <p>アシスタントの設定はブラウザ内（localStorage）、会話履歴はブラウザ内（IndexedDB）に保存されます。ブラウザのデータを消したり、別のパソコンで使ったりするときは、バックアップを取っておきましょう。どれも JSON ファイルで、同じものは上書き、新しいものは追加されます。</p>
 <table>
   <tr><th>バックアップ</th><th>場所</th></tr>
-  <tr><td>アシスタントと会話履歴をまとめて</td><td><span class="ui">アプリ設定</span> →「まとめてバックアップ」の <span class="ui">すべてエクスポート</span>／<span class="ui">すべてインポート</span></td></tr>
-  <tr><td>アシスタントだけ</td><td>右の設定パネルの「アシスタント」の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（エクスポート）／<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（インポート）。アプリ設定の「アシスタント」にもあります</td></tr>
-  <tr><td>会話履歴だけ</td><td><span class="ui">アプリ設定</span> →「会話履歴のバックアップ」</td></tr>
+  <tr><td>アシスタントと会話履歴をまとめて</td><td><span class="ui">アプリ設定</span> →「会話履歴・アシスタントのバックアップ」→「まとめてバックアップ」の <span class="ui">すべてエクスポート</span>／<span class="ui">すべてインポート</span></td></tr>
+  <tr><td>アシスタントだけ</td><td>右の設定パネルの「アシスタント」の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（エクスポート）／<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（インポート）。アプリ設定の「会話履歴・アシスタントのバックアップ」→「アシスタント」にもあります</td></tr>
+  <tr><td>会話履歴だけ</td><td><span class="ui">アプリ設定</span> →「会話履歴・アシスタントのバックアップ」→「会話履歴」</td></tr>
 </table>
 <h4 id="g-localsave">フォルダに自動保存（ファイルから開いているときだけ）</h4>
-<p>HTML ファイルをパソコンに保存して直接開いている（file://）ときは、<span class="ui">アプリ設定</span> →「まとめてバックアップ」に <b>フォルダに自動保存する</b> が出ます。</p>
+<p>HTML ファイルをパソコンに保存して直接開いている（file://）ときは、<span class="ui">アプリ設定</span> →「会話履歴・アシスタントのバックアップ」→「まとめてバックアップ」に <b>フォルダに自動保存する</b> が出ます。</p>
 <ol>
   <li>オンにして <span class="ui">保存先フォルダを選ぶ</span> で、保存先（この HTML ファイルがあるフォルダなど）を選びます。ブラウザの仕組み上、HTML ファイルの場所は自動では分からないため、最初に一度選んでください。</li>
   <li>以後、アシスタントや会話が変わるたびに、数秒後にそのフォルダの <code>local-llm-data.json</code> に保存します（アシスタントと会話履歴をまとめたもの）。</li>
@@ -1456,7 +1456,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li>別のパソコンや、ブラウザのデータを消したあとは、<span class="ui">保存先フォルダを選ぶ</span> で同じフォルダを選ぶと、保存データを読み込むか聞かれます（<span class="ui">フォルダから復元</span> でも読み込めます）。</li>
 </ol>
 <h4 id="g-backupknow">ナレッジも含める</h4>
-<p>ナレッジは、登録したファイルを文字に変換してブラウザ内に保存しています。<span class="ui">アプリ設定</span> の「アシスタントのバックアップ」または「まとめてバックアップ」の <b>ナレッジ（登録したファイルを変換した文字データ）も含める</b> にチェックを入れると、アシスタントのエクスポートと すべてエクスポート に、この文字データも入ります（2か所のチェックは同じ設定です。右の設定パネルのエクスポートにも効きます）。フォルダに自動保存するときは、<b>自動保存にナレッジ（変換済みの文字データ）も含める</b> で別に選べます。</p>
+<p>ナレッジは、登録したファイルを文字に変換してブラウザ内に保存しています。<span class="ui">アプリ設定</span> →「会話履歴・アシスタントのバックアップ」の中の「アシスタント」または「まとめてバックアップ」の <b>ナレッジ（登録したファイルを変換した文字データ）も含める</b> にチェックを入れると、アシスタントのエクスポートと すべてエクスポート に、この文字データも入ります（2か所のチェックは同じ設定です。右の設定パネルのエクスポートにも効きます）。フォルダに自動保存するときは、<b>自動保存にナレッジ（変換済みの文字データ）も含める</b> で別に選べます。</p>
 <ul>
   <li>インポート・復元すると、ナレッジも取り込まれ、ファイルを登録し直さなくても使えます（同じファイルは上書き）。</li>
   <li>含まれるのは変換済みの文字だけです。<b>元のファイル（Excel・PDF など）と、フォルダの登録は含まれません</b>。フォルダを読み直したいときは、フォルダを登録し直してください。</li>
@@ -1530,6 +1530,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.28", "date": "2026-12-06", "changes": [
+    "アプリ設定の「アプリ」タブの項目（モデルの読み込み・表示・入力・Web検索・会話履歴・アシスタントのバックアップ・更新）を、見出しをクリックして開け閉めできるようにした。初めは閉じた状態で、開け閉めの状態は保存",
+    "アプリ設定の「会話履歴」「アシスタント」「まとめてバックアップ」を、「会話履歴・アシスタントのバックアップ」の1つの項目にまとめ、その中を 会話履歴 → アシスタント → まとめてバックアップ の順に並べた"
+  ] },
   { "version": "R0.10.27", "date": "2026-12-06", "changes": [
     "アシスタントのエクスポート・すべてエクスポートに、ナレッジ（登録したファイルを変換した文字データ）を含めるか選べるようにした（アプリ設定のチェック。右の設定パネルのエクスポートにも効く）。インポートするとナレッジも取り込む",
     "フォルダへの自動保存（ファイルから開いているとき）にも、ナレッジを含めるかを別に選べるようにした",
@@ -1725,7 +1729,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.27
+ *  ローカルLLM_R0.10.28
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1734,7 +1738,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.27', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.28', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3602,6 +3606,7 @@ const S = {
   settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter',
     theme: 'system', webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3,
     panelOpen: {},
+    appSecOpen: {}, // アプリ設定の項目の開け閉め（初期は閉じる）
     noticeSeen: [], noticeClosed: [], compressLog: [], // 通知を見た・閉じた記録（通知の id）       // 右パネルで開いている項目（初期は全部閉じる。開け閉めを覚える）
     localSave: false,          // ファイルから開いたとき、選んだフォルダに会話とアシスタントを自動保存する
     exportKnowledge: false,    // アシスタントのエクスポート・すべてエクスポートにナレッジ（変換済みの文字）を含める
@@ -3641,13 +3646,17 @@ function persist() { Store.save({ assistants: S.assistants, currentId: S.current
 
 // 右パネルの項目（システムプロンプト・生成の設定など）の開け閉め。初期は閉じておき、開け閉めを覚える
 function applyPanelSections() {
-  for (const d of document.querySelectorAll('#panelBody details[data-sec]')) {
-    d.open = !!S.settings.panelOpen[d.dataset.sec];
+  bindSections('#panelBody details[data-sec]', 'sec', 'panelOpen');
+  bindSections('.settings details[data-aset]', 'aset', 'appSecOpen'); // アプリ設定の項目も同じ
+}
+function bindSections(sel, key, store) {
+  for (const d of document.querySelectorAll(sel)) {
+    d.open = !!S.settings[store][d.dataset[key]];
     if (!d.dataset.bound) {
       d.dataset.bound = '1';
       d.addEventListener('toggle', () => {
-        if (!!S.settings.panelOpen[d.dataset.sec] === d.open) return;
-        S.settings.panelOpen = { ...S.settings.panelOpen, [d.dataset.sec]: d.open };
+        if (!!S.settings[store][d.dataset[key]] === d.open) return;
+        S.settings[store] = { ...S.settings[store], [d.dataset[key]]: d.open };
         persist();
       });
     }
@@ -6652,6 +6661,7 @@ async function init() {
     if (typeof saved.settings.searxUrl === 'string') S.settings.searxUrl = saved.settings.searxUrl;
     if ([2, 3, 5].includes(Number(saved.settings.webCount))) S.settings.webCount = Number(saved.settings.webCount);
     if (saved.settings.panelOpen && typeof saved.settings.panelOpen === 'object') S.settings.panelOpen = { ...saved.settings.panelOpen };
+    if (saved.settings.appSecOpen && typeof saved.settings.appSecOpen === 'object') S.settings.appSecOpen = { ...saved.settings.appSecOpen };
     if (typeof saved.settings.localSave === 'boolean') S.settings.localSave = saved.settings.localSave;
     for (const k of ['exportKnowledge', 'localSaveKnowledge']) if (typeof saved.settings[k] === 'boolean') S.settings[k] = saved.settings[k];
     for (const k of ['noticeSeen', 'noticeClosed']) if (Array.isArray(saved.settings[k])) S.settings[k] = saved.settings[k].filter(x => typeof x === 'string').slice(-50);
