@@ -264,8 +264,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.5.6';
+const APP_VERSION='0.5.7';
 const CHANGELOG=[
+  {v:'0.5.7',d:'2026-12-06',items:[
+    '確認クイズ：不正解がある時に「もう一度解く」ボタンを表示'
+  ]},
   {v:'0.5.6',d:'2026-12-06',items:[
     '第0章「自動で学習」「手動で調整」：メールの点を広く散らし、境目の近くにも点があるように変更（手動での調整に工夫が要るように）'
   ]},
@@ -2537,8 +2540,12 @@ function viewQuiz(ch,fromG){
   function finish(){
     const sc=ans.filter((a,k)=>a===Q[k].a).length;
     S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); touch(); renderSide(['ch',ch.id]);
+    /* 不正解がある時は「もう一度解く」を目立つボタンにし、次の章へは控えめに */
+    const miss=sc<Q.length;
     $('#res').innerHTML=`<article class="card"><p class="kicker">結果</p><h2>${Q.length}問中 ${sc}問 正解</h2><p class="muted">${sc===Q.length?'すべて正解です。この章の内容をしっかり理解できています。':'解説を読み返して、気になるページをもう一度見てみましょう。'}この章を「完了」として記録しました。</p>
-      ${next?`<button class="btn pri" id="nxch" style="width:100%">次の章へ：${chLabel(next)} ${esc(next.short)}</button>`:'<p>これで全章完了です。今後のアップデートで追加される章もお楽しみに。</p>'}</article>`;
+      ${miss?`<button class="btn pri" id="retry" style="width:100%;margin-bottom:8px">もう一度解く</button>`:''}
+      ${next?`<button class="btn ${miss?'':'pri'}" id="nxch" style="width:100%">次の章へ：${chLabel(next)} ${esc(next.short)}</button>`:'<p>これで全章完了です。今後のアップデートで追加される章もお楽しみに。</p>'}</article>`;
+    if(miss) $('#retry').onclick=()=>{viewQuiz(ch,fromG);window.scrollTo(0,0)};
     if(next) $('#nxch').onclick=()=>fromG?goNextFromG(ch.id,'quiz',next.id,0):goReplace(`#/ch/${next.id}/0`);
     $('#res').scrollIntoView({behavior:'smooth',block:'start'});
   }
