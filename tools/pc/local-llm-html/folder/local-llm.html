@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.22</title>
+<title>ローカルLLM_R0.10.23</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -399,7 +399,7 @@
   /* アイコンだけのボタン（コピー・パネルの切り替え） */
   .iconBtn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 6px; line-height: 0; }
   .iconBtn svg { display: block; }
-  .iconBtn[hidden] { display: none; }
+  .iconBtn[hidden], #updDownload[hidden] { display: none; }
   .codeHead .iconBtn { padding: 2px 5px; }
   .iconBtn.done { color: var(--ok) !important; }
   /* 右パネルのHTMLプレビュー */
@@ -427,6 +427,12 @@
   .sumBar { height: 3px; margin-top: 7px; background: var(--panel3); border-radius: 2px; overflow: hidden; }
   .sumBar::after { content: ""; display: block; width: 35%; height: 100%; background: var(--accent); border-radius: 2px; animation: sumSlide 1.3s ease-in-out infinite; }
   @keyframes sumSlide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  /* 要約中に会話のいちばん下に出す状態表示（要約する位置が上のほうで、画面に見えないときのため） */
+  .compactStatus { align-self: center; width: min(860px, 100%); display: flex; align-items: center; gap: 8px; padding: 2px 4px; font-size: 13px; color: var(--muted); }
+  .compactStatus .csText { font-weight: 600; background: linear-gradient(90deg, var(--muted) 0 40%, var(--text) 50%, var(--muted) 60% 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: csShimmer 2.2s linear infinite; }
+  .compactStatus .csSub { font-size: 12px; white-space: nowrap; }
+  @keyframes csShimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .compactStatus .csText { animation: none; color: var(--text); background: none; } }
   /* 要約が終わった直後は、区切りを少しの間だけ光らせる */
   .sumline.done details { border-style: solid; border-color: var(--ok); animation: sumFlash 2.4s ease-out; }
   @keyframes sumFlash { from { background: color-mix(in srgb, var(--ok) 22%, transparent); } to { background: transparent; } }
@@ -642,7 +648,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.22</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.23</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1307,6 +1313,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>それまでの会話を要約して圧縮する（初期設定）</td><td>入力欄の下のバーの使用量が「要約を始めるタイミング」（30％〜75％。初期設定・おすすめは 30％。入力欄の下のバーに縦線で表示）を超えたら、<b>回答が終わったあとに続けて</b>、直近の1往復を残して、それより前の会話をAIに要約させ、以後は<b>要約＋そのあとの会話</b>を送ります。古い内容も要約として覚えておけます。要約している間は、チャットに回るアイコンと流れるバー・経過秒数が出て、入力欄の下のバーが点滅します。終わると区切りとお知らせに「約 2,800 → 約 250 トークン（91% 削減）」のように圧縮できた量を表示します。早めに要約すると、要約のときにAIへ渡す量が少なくて済み、GPUメモリ不足でモデルが外れにくくなります（使用量が多くなってからだと、要約そのものが実行できなくなることがあるため、初期設定は 30％ にしています）。直近の1往復だけでコンテキストの大部分を使うとき（数千字の回答など）は、それも含めて要約します。ページの再読み込みや更新のあとに会話を開いても働きます</td></tr>
 </table>
 <ul>
+  <li>要約しているあいだは、要約する位置に進み具合のバーが出るほか、<b>会話のいちばん下にも「会話のコンテキストを要約して圧縮しています…」と経過秒数</b>が出ます。</li>
   <li>要約したところには「ここまでの会話（N往復）を要約して圧縮しました」という区切りが出ます。クリックすると要約の中身を確認できます。2回目以降の要約も、前の要約の区切りを消さずに「【2回目の要約・時刻】」のように会話の中へ履歴として残ります（AIに送るのは最新の要約だけです）。要約は会話履歴にも保存され（エクスポートにも含まれます）、あとで開いても続きから話せます。</li>
   <li><b>要約するタイミング</b>：回答が最後まで出終わったあとです（回答の途中では要約しません）。読んでいる間に要約が終わるので、次の質問をすぐに送れます。要約中に入力して送信すると、要約が終わってから自動で送ります。要約中に <span class="ui">停止</span> を押したときや失敗したときは、次の送信の前に改めて要約します。</li>
   <li>会話がさらに長くなると、前の要約と新しいやり取りをまとめて、もう一度要約します。</li>
@@ -1422,7 +1429,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li><span class="ui">更新する</span>：最新版を読み込み直して切り替えます。アシスタントの設定やダウンロード済みのモデルはそのまま残ります（会話は消えます）。</li>
   <li><b>バージョン履歴</b>：これまでの変更内容の一覧です。</li>
 </ul>
-<p><span class="ui">HTMLファイルを保存</span>：このアプリを1つの HTML ファイル（単体版 local-llm.html）としてパソコンに保存します。Webで開いているときは今使っている版を、ファイルから開いているときは公開中の最新版を保存します。保存したファイルをダブルクリックすると Edge・Chrome で開いて使えます（モデルの初回ダウンロードにはネット接続が必要です）。</p>
+<p><span class="ui">HTMLファイルを保存</span>（Webで開いているときだけ）：このアプリを1つの HTML ファイル（単体版 local-llm.html）としてパソコンに保存します。今使っている版を保存します。保存したファイルをダブルクリックすると Edge・Chrome で開いて使えます（モデルの初回ダウンロードにはネット接続が必要です）。</p>
 <p><b>ファイルから直接開いているとき</b>（パソコンに保存した local-llm.html を開いているとき）は、更新の確認とバージョン履歴は見られますが、<b>アプリの中から自動で更新することはできません</b>。新しい版があるときは、<span class="ui">更新する</span> の代わりに <span class="ui">新しい版をダウンロード</span> が出ます。押すと保存先を選ぶ画面が出るので、今の local-llm.html を選んで上書き保存し、開き直してください（保存先を選べないときは、ダウンロードフォルダに保存されるので、今のファイルと置き換えてください）。アシスタントの設定・会話履歴・ダウンロード済みのモデルはブラウザに残っているので、ファイルを置き換えてもそのまま使えます。フォルダ版は、公開ページから local-llm.html と lib フォルダをダウンロードし直してください。</p>
 <p>版数は <b>R0.3.1</b> のように表します。細かい修正では末尾の数字、機能追加では真ん中の数字が上がります。</p>
 <p><span class="ui">アプリ</span> タブで「起動時に新しいバージョンがないか確認する」をオンにしておくと、新しいバージョンがあるときに画面上部にお知らせが出ます。</p>
@@ -1511,6 +1518,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.23", "date": "2026-12-06", "changes": [
+    "会話の要約・圧縮中は、会話のいちばん下にも「会話のコンテキストを要約して圧縮しています…」と経過秒数を表示（Claude Code の圧縮中の表示のように、文字を光が流れる）",
+    "ファイルから直接開いているときは、更新・履歴タブの「HTMLファイルを保存」を表示しないようにした（新しい版は「新しい版をダウンロード」で保存）"
+  ] },
   { "version": "R0.10.22", "date": "2026-12-06", "changes": [
     "回答・モデルの読み込み・会話の要約の間、停止ボタンのふちを光がゆっくり回り続けるアニメーションを追加（OS の「視覚効果を減らす」設定がオンのときは止まった表示）"
   ] },
@@ -1682,7 +1693,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.22
+ *  ローカルLLM_R0.10.23
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1691,7 +1702,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.22', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.23', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -4386,9 +4397,18 @@ async function compressConversation(a, eng, trigger = '手動') {
   const before = convTokensEstimate(a);
   const line = summaryNode(null, { turns: Math.ceil((upto - from) / 2), before });
   placeBefore(line, upto);
+  // 会話のいちばん下にも「圧縮中」を出す（Claude Code の Compacting… のような表示。要約する位置が上のほうで見えないときも分かるように）
+  const bottom = el('div', { class: 'compactStatus', role: 'status' }, el('span', { class: 'spinner' }),
+    el('span', { class: 'csText', text: '会話のコンテキストを要約して圧縮しています…' }),
+    el('span', { class: 'csSub', text: '0秒・停止 または Esc で中止' }));
+  $.chat.append(bottom);
   scrollBottom(true);
   const t0 = Date.now();
-  const tick = setInterval(() => { line.sub.textContent = Math.floor((Date.now() - t0) / 1000) + '秒'; }, 500);
+  const tick = setInterval(() => {
+    const sec = Math.floor((Date.now() - t0) / 1000);
+    line.sub.textContent = sec + '秒';
+    bottom.lastChild.textContent = sec + '秒・停止 または Esc で中止';
+  }, 500);
   S.compressing = true;
   setBusy(true);
   const turns = Math.ceil((upto - from) / 2);
@@ -4430,6 +4450,7 @@ async function compressConversation(a, eng, trigger = '手動') {
     return false;
   } finally {
     clearInterval(tick);
+    bottom.remove();
     S.compressing = false;
     setBusy(false);
   }
@@ -5909,6 +5930,7 @@ function renderVersionInfo() {
   $.updApply.disabled = !S.pendingUpdate;
   $.updApply.textContent = UPDATE_APPLY_LABEL;
   $.updLocalNote.hidden = !IS_LOCAL_FILE;
+  $.updDownload.hidden = IS_LOCAL_FILE; // ファイルから開いているときは、新しい版の保存は「新しい版をダウンロード」で行う
   if (IS_LOCAL_FILE) $.updLocalNote.textContent = 'ファイルから直接開いているため、ここでは「更新を確認」とバージョン履歴の確認だけができます。このアプリの中からは自動で更新できないので、新しい版があるときはソフトをダウンロードし直してください。' + localUpdateHint();
 }
 
