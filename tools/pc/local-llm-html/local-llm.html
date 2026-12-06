@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.17</title>
+<title>ローカルLLM_R0.10.18</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -610,7 +610,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.17</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.18</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -706,6 +706,9 @@
           <button id="asNew" title="新しいアシスタントを作ります">新規</button>
           <button id="asDup" title="今のアシスタントを複製します（ナレッジも複製）">複製</button>
           <button id="asDel" class="danger" title="今のアシスタントを削除します">削除</button>
+          <span class="spacer"></span>
+          <button id="asExport2" class="ghost iconBtn" title="エクスポート：すべてのアシスタントの設定を JSON ファイルに保存します（ナレッジは含みません）" aria-label="アシスタントをエクスポート"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg></button>
+          <button id="asImport2" class="ghost iconBtn" title="インポート：JSON ファイルからアシスタントを読み込みます（同じものは上書き）" aria-label="アシスタントをインポート"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg></button>
         </div>
         <div class="field">
           <label for="fName">名前</label>
@@ -714,12 +717,12 @@
         <div class="note" id="modelNote"></div>
       </section>
 
-      <details class="psec" open>
+      <details class="psec" data-sec="system">
         <summary>システムプロンプト</summary>
         <textarea id="fSystem" rows="4" placeholder="アシスタントの役割・口調など"></textarea>
       </details>
 
-      <details class="psec" open>
+      <details class="psec" data-sec="gen">
         <summary>生成の設定</summary>
         <div class="field">
           <label for="fTemp" class="lrow"><span>温度（ランダムさ）</span><span id="tempVal"></span></label>
@@ -753,7 +756,7 @@
         <div class="note" id="genNote"></div>
       </details>
 
-      <details class="psec" open>
+      <details class="psec" data-sec="ctx">
         <summary>コンテキスト（会話の記憶）</summary>
         <div class="field" id="ctxField">
           <label for="fCtx">コンテキスト長（一度に覚えておける量）</label>
@@ -801,13 +804,13 @@
         <div class="note" id="overflowNote"></div>
       </details>
 
-      <details class="psec">
+      <details class="psec" data-sec="ref">
         <summary>参考資料（テキスト）</summary>
         <textarea id="fRef" rows="4" placeholder="毎回そのまま資料として送ります"></textarea>
         <div class="note" id="refNote"></div>
       </details>
 
-      <details class="psec" open>
+      <details class="psec" data-sec="kb">
         <summary>ナレッジ（ファイル・フォルダ）</summary>
         <div class="note" style="margin:0 0 6px">質問に関係する部分を自動で探して資料として使います。</div>
         <div class="row tight">
@@ -977,6 +980,28 @@
               <button id="histClearAll" class="danger">会話履歴をすべて削除</button>
             </div>
             <div class="note">1件だけを読みやすい形で保存したいときは、サイドバーの会話を右クリック →「テキストで保存」または「HTMLで保存」。</div>
+          </div>
+        </div>
+
+        <div class="setGroup">
+          <h3 class="gtitle">まとめてバックアップ</h3>
+          <div class="field">
+            <label>アシスタントと会話履歴をまとめて（JSON）</label>
+            <div class="row" style="margin:0">
+              <button id="allExport" title="すべてのアシスタントの設定と、保存されているすべての会話を1つの JSON ファイルに書き出します">すべてエクスポート</button>
+              <button id="allImport" title="「すべてエクスポート」したファイルから、アシスタントと会話を読み込みます（同じものは上書き）">すべてインポート</button>
+              <input type="file" id="allImportFile" accept=".json,application/json" hidden>
+            </div>
+            <div class="note">別のパソコンやブラウザへの移動、バックアップに。ナレッジ（登録したファイル）とダウンロード済みのモデルは含まれません。</div>
+          </div>
+          <div class="field" id="localSaveGroup" hidden>
+            <label class="check"><input type="checkbox" id="fLocalSave"> フォルダに自動保存する（ファイルから開いているときだけ）</label>
+            <div class="row" style="margin:4px 0 0">
+              <button id="lsPick" title="保存先のフォルダを選びます（この HTML ファイルがあるフォルダを選ぶと、ファイルと一緒に持ち運べます）">保存先フォルダを選ぶ</button>
+              <button id="lsRestore" title="保存先フォルダの local-llm-data.json から、アシスタントと会話を読み込みます（同じものは上書き）">フォルダから復元</button>
+            </div>
+            <div class="note">アシスタントと会話履歴を、選んだフォルダの <code>local-llm-data.json</code> に自動で保存します（変更のたびに数秒後）。ブラウザの仕組み上、HTML ファイルの場所を自動では知ることができないため、最初に保存先フォルダ（この HTML ファイルがあるフォルダなど）を選んでください。</div>
+            <div class="note" id="lsNote"></div>
           </div>
         </div>
 
@@ -1163,6 +1188,7 @@
   <li>右の設定パネル（出ていなければ右上の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg> ボタン）で <span class="ui">新規</span> を押します（今のアシスタントを元にするなら <span class="ui">複製</span>）。</li>
   <li>名前・システムプロンプトなどを入力し、上の中央のモデル選択バーでモデルを選びます。</li>
   <li>変更はその場で保存されます（保存ボタンはありません）。</li>
+  <li>右の設定パネルの項目（システムプロンプト・生成の設定・コンテキスト・参考資料・ナレッジ）は、初めは閉じています。見出しをクリックすると開き、開け閉めの状態は保存されます。</li>
 </ol>
 <table>
   <tr><th>項目</th><th>説明</th></tr>
@@ -1363,12 +1389,22 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <p><span class="ui">アプリ</span> タブで「起動時に新しいバージョンがないか確認する」をオンにしておくと、新しいバージョンがあるときに画面上部にお知らせが出ます。</p>
 
 <h3 id="g-backup">15. 設定のバックアップ</h3>
-<p>アシスタントの設定はブラウザ内（localStorage）に保存されます。ブラウザのデータを消したり、別のパソコンで使ったりするときは、バックアップを取っておきましょう。</p>
-<ul>
-  <li><span class="ui">アプリ設定</span> → <span class="ui">エクスポート</span>：すべてのアシスタントを JSON ファイルに保存します。</li>
-  <li><span class="ui">インポート</span>：JSON ファイルから読み込みます。同じアシスタントは上書き、新しいものは追加されます。</li>
-</ul>
-<div class="box warn"><b>注意</b>アシスタントのエクスポートにはナレッジ（登録したファイル）と会話履歴は含まれません。会話履歴は アプリ設定 の「会話履歴のバックアップ」で別に書き出せます。Edge と Chrome では保存場所が別なので、設定・ナレッジ・ダウンロード済みモデルは共有されません。</div>
+<p>アシスタントの設定はブラウザ内（localStorage）、会話履歴はブラウザ内（IndexedDB）に保存されます。ブラウザのデータを消したり、別のパソコンで使ったりするときは、バックアップを取っておきましょう。どれも JSON ファイルで、同じものは上書き、新しいものは追加されます。</p>
+<table>
+  <tr><th>バックアップ</th><th>場所</th></tr>
+  <tr><td>アシスタントと会話履歴をまとめて</td><td><span class="ui">アプリ設定</span> →「まとめてバックアップ」の <span class="ui">すべてエクスポート</span>／<span class="ui">すべてインポート</span></td></tr>
+  <tr><td>アシスタントだけ</td><td>右の設定パネルの「アシスタント」の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（エクスポート）／<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（インポート）。アプリ設定の「アシスタント」にもあります</td></tr>
+  <tr><td>会話履歴だけ</td><td><span class="ui">アプリ設定</span> →「会話履歴のバックアップ」</td></tr>
+</table>
+<h4 id="g-localsave">フォルダに自動保存（ファイルから開いているときだけ）</h4>
+<p>HTML ファイルをパソコンに保存して直接開いている（file://）ときは、<span class="ui">アプリ設定</span> →「まとめてバックアップ」に <b>フォルダに自動保存する</b> が出ます。</p>
+<ol>
+  <li>オンにして <span class="ui">保存先フォルダを選ぶ</span> で、保存先（この HTML ファイルがあるフォルダなど）を選びます。ブラウザの仕組み上、HTML ファイルの場所は自動では分からないため、最初に一度選んでください。</li>
+  <li>以後、アシスタントや会話が変わるたびに、数秒後にそのフォルダの <code>local-llm-data.json</code> に保存します（アシスタントと会話履歴をまとめたもの）。</li>
+  <li>ブラウザを開き直したときに、書き込みの許可が切れていることがあります。そのときは画面上部のお知らせの <span class="ui">自動保存を再開</span> を押してください（ブラウザの確認で「毎回許可する」を選ぶと、次からは聞かれなくなります）。</li>
+  <li>別のパソコンや、ブラウザのデータを消したあとは、<span class="ui">保存先フォルダを選ぶ</span> で同じフォルダを選ぶと、保存データを読み込むか聞かれます（<span class="ui">フォルダから復元</span> でも読み込めます）。</li>
+</ol>
+<div class="box warn"><b>注意</b>ナレッジ（登録したファイル）とダウンロード済みのモデルは、どのバックアップにも含まれません。Edge と Chrome では保存場所が別なので、設定・会話・ナレッジ・ダウンロード済みモデルは共有されません。</div>
 
 <h3 id="g-trouble">16. 困ったとき</h3>
 <table>
@@ -1436,6 +1472,12 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.18", "date": "2026-12-06", "changes": [
+    "右の設定パネルの項目（システムプロンプト・生成の設定・コンテキスト・参考資料・ナレッジ）を、初めは閉じた状態にした。開け閉めの状態は保存",
+    "右の設定パネルの「アシスタント」に、エクスポート／インポートのボタン（アイコン）を追加",
+    "アプリ設定に「まとめてバックアップ」を追加（アシスタントと会話履歴を1つの JSON ファイルにエクスポート／インポート）",
+    "ファイルから直接開いているとき（file://）だけ、アシスタントと会話履歴を選んだフォルダ（HTML ファイルのあるフォルダなど）の local-llm-data.json に自動保存できるようにした（復元も可能）"
+  ] },
   { "version": "R0.10.17", "date": "2026-12-05", "changes": [
     "スマートフォン・タブレットや、Edge／Chrome 以外のブラウザで開いたときは、起動せずに「この環境では起動できません」と表示するようにした（「それでも開く」で起動も可能）",
     "単体版（local-llm.html 1ファイル）に加えて、ライブラリを lib フォルダに分けたフォルダ版（folder/local-llm.html）を用意した。内容は同じで、更新の確認はそれぞれの公開ページと比べる"
@@ -1583,7 +1625,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.17
+ *  ローカルLLM_R0.10.18
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1592,7 +1634,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.17', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.18', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3052,9 +3094,10 @@ const Convs = {
     return all.sort((x, y) => y.updatedAt - x.updatedAt);
   },
   get(id) { return KDB.run('convs', 'readonly', st => st.get(id)); },
-  put(c) { return KDB.run('convs', 'readwrite', st => st.put(c)); },
-  remove(id) { return KDB.run('convs', 'readwrite', st => st.delete(id)); },
-  clear() { return KDB.run('convs', 'readwrite', st => st.clear()); },
+  // 変わったら、ローカルフォルダへの自動保存（設定したときだけ）を予約する
+  put(c) { LocalSave.schedule(); return KDB.run('convs', 'readwrite', st => st.put(c)); },
+  remove(id) { LocalSave.schedule(); return KDB.run('convs', 'readwrite', st => st.delete(id)); },
+  clear() { LocalSave.schedule(); return KDB.run('convs', 'readwrite', st => st.clear()); },
 };
 
 /* =====================================================================
@@ -3455,7 +3498,9 @@ const S = {
   lastError: false,
   // アプリ全体の設定
   settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter',
-    theme: 'system', webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3 },
+    theme: 'system', webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3,
+    panelOpen: {},       // 右パネルで開いている項目（初期は全部閉じる。開け閉めを覚える）
+    localSave: false },  // ファイルから開いたとき、選んだフォルダに会話とアシスタントを自動保存する
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
   attachments: [],     // 次の質問に添付するファイル（文字に変換済み）
@@ -3469,7 +3514,8 @@ function cacheElements() {
     'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
     'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
-    'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile',
+    'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile', 'asExport2', 'asImport2',
+    'allExport', 'allImport', 'allImportFile', 'localSaveGroup', 'fLocalSave', 'lsPick', 'lsRestore', 'lsNote',
     'fName', 'modelNote',
     'fTemp', 'tempVal', 'tempNote', 'fSystem', 'fRef', 'refNote', 'setCancel',
     'diagBody', 'diagRefresh', 'toast', 'pipPlaceholder', 'pipBack',
@@ -3485,7 +3531,22 @@ const cur = () => S.assistants.find(a => a.id === S.currentId) || S.assistants[0
 const curEngine = () => Engines[cur().engine];
 const appWin = () => S.pipWin || window; // confirm 等を出すウィンドウ
 
-function persist() { Store.save({ assistants: S.assistants, currentId: S.currentId, settings: S.settings }); }
+function persist() { Store.save({ assistants: S.assistants, currentId: S.currentId, settings: S.settings }); LocalSave.schedule(); }
+
+// 右パネルの項目（システムプロンプト・生成の設定など）の開け閉め。初期は閉じておき、開け閉めを覚える
+function applyPanelSections() {
+  for (const d of document.querySelectorAll('#panelBody details[data-sec]')) {
+    d.open = !!S.settings.panelOpen[d.dataset.sec];
+    if (!d.dataset.bound) {
+      d.dataset.bound = '1';
+      d.addEventListener('toggle', () => {
+        if (!!S.settings.panelOpen[d.dataset.sec] === d.open) return;
+        S.settings.panelOpen = { ...S.settings.panelOpen, [d.dataset.sec]: d.open };
+        persist();
+      });
+    }
+  }
+}
 
 let toastTimer = null;
 function toast(msg, ms = 3500) {
@@ -3823,11 +3884,13 @@ function renderNotices() {
   const list = [];
   if (location.protocol === 'file:') {
     list.push(el('div', { class: 'notice' },
-      'file:// で開いています。モデルのキャッシュや WebGPU・内蔵AIが正しく動かない場合があります。',
-      el('a', { href: PUBLIC_URL, target: '_blank', rel: 'noopener' }, '公開ページ'), ' から開いてください。'));
+      EDITION === 'single' ? 'ファイルから直接開いています。うまく動かないときは、' : 'file:// で開いています。フォルダ版はこの開き方ではライブラリを読み込めません。',
+      el('a', { href: PUBLIC_URL, target: '_blank', rel: 'noopener' }, '公開ページ'), ' から開いてください。' + (LocalSave.available() ? '（アプリ設定で、会話とアシスタントをフォルダに自動保存できます）' : '')));
   } else if (!window.isSecureContext) {
     list.push(el('div', { class: 'notice' }, 'https ではないため、WebGPU や内蔵AIが使えません。https で開いてください。'));
   }
+  const ls = LocalSave.notice();
+  if (ls) list.push(ls);
   if (S.pendingUpdate) {
     list.push(el('div', { class: 'notice info' },
       `新しいバージョン ${S.pendingUpdate.latest} があります（現在 ${APP_VERSION}）。 `,
@@ -5105,16 +5168,8 @@ async function importConversations(file) {
     if (data && Array.isArray(data.assistants) && !data.conversations) throw new Error('アシスタントのバックアップファイルです（「アシスタント」のインポートを使ってください）');
     const raw = Array.isArray(data) ? data : data && data.conversations;
     if (!Array.isArray(raw)) throw new Error('会話履歴のデータが見つかりません');
-    const items = raw.map(normalizeConv).filter(Boolean);
-    if (!items.length) throw new Error('読み込める会話がありません');
-    const existing = new Set((await Convs.list()).map(c => c.id));
-    let added = 0, replaced = 0;
-    for (const c of items) {
-      await Convs.put(c);
-      if (existing.has(c.id)) replaced++; else added++;
-    }
-    await loadConvList();
-    renderHistInfo();
+    if (!raw.map(normalizeConv).filter(Boolean).length) throw new Error('読み込める会話がありません');
+    const { added, replaced } = await mergeConversations(raw);
     toast(`会話履歴をインポートしました（追加 ${added} 件／上書き ${replaced} 件）` + (S.settings.saveHistory ? '' : '。表示するには「会話履歴を保存する」をオンにしてください'), 5000);
   } catch (e) {
     toast('インポートに失敗しました：' + e.message, 5000);
@@ -5194,22 +5249,186 @@ async function exportConversationText(id) {
   downloadFile(`local-llm-chat_${ymd}-${hm}.md`, lines.join('\n'), 'text/markdown');
 }
 
+// アシスタントの一覧を取り込む（同じIDは上書き、新しいものは追加）。戻り値：{ added, replaced, firstId }
+function mergeAssistants(list) {
+  const items = list.map(normalizeAssistant);
+  let added = 0, replaced = 0;
+  for (const it of items) {
+    const i = S.assistants.findIndex(x => x.id === it.id);
+    if (i >= 0) { S.assistants[i] = it; replaced++; } else { S.assistants.push(it); added++; }
+  }
+  persist();
+  return { added, replaced, firstId: items[0] && items[0].id };
+}
+// 会話の一覧を取り込む（同じIDは上書き）。戻り値：{ added, replaced }
+async function mergeConversations(raw) {
+  const items = raw.map(normalizeConv).filter(Boolean);
+  const existing = new Set((await Convs.list()).map(c => c.id));
+  let added = 0, replaced = 0;
+  for (const c of items) {
+    await Convs.put(c);
+    if (existing.has(c.id)) replaced++; else added++;
+  }
+  await loadConvList();
+  renderHistInfo();
+  return { added, replaced };
+}
+
+/* ---------- まとめてバックアップ（アシスタント＋会話履歴） ---------- */
+async function allData() {
+  let conversations = [];
+  try { conversations = await Convs.list(); } catch (_) {}
+  return { app: 'local-llm-html', kind: 'all', version: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString(),
+    currentId: S.currentId, assistants: S.assistants, conversations };
+}
+async function exportAll() {
+  const data = await allData();
+  downloadFile(`local-llm-all_${dateStamp()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  toast(`アシスタント ${data.assistants.length} 件と会話 ${data.conversations.length} 件を書き出しました`);
+}
+// まとめてバックアップのデータを取り込む。戻り値：結果の文
+async function importAllData(data) {
+  const as = Array.isArray(data && data.assistants) ? data.assistants : [];
+  const cs = Array.isArray(data && data.conversations) ? data.conversations : [];
+  if (!as.length && !cs.length) throw new Error('アシスタントも会話も見つかりません');
+  const ra = as.length ? mergeAssistants(as) : null;
+  const rc = cs.length ? await mergeConversations(cs) : null;
+  if (ra) await selectAssistant(S.assistants.some(a => a.id === data.currentId) ? data.currentId : ra.firstId);
+  return [ra ? `アシスタント 追加 ${ra.added} 件／上書き ${ra.replaced} 件` : '', rc ? `会話 追加 ${rc.added} 件／上書き ${rc.replaced} 件` : ''].filter(Boolean).join('、');
+}
+async function importAll(file) {
+  try {
+    const msg = await importAllData(JSON.parse(await file.text()));
+    toast('インポートしました（' + msg + '）' + (S.settings.saveHistory ? '' : '。会話を表示するには「会話履歴を保存する」をオンにしてください'), 5000);
+  } catch (e) {
+    toast('インポートに失敗しました：' + e.message, 5000);
+  }
+}
+
+/* ---------- ローカルフォルダへの自動保存（file:// で開いているときだけ） ----------
+ *  選んだフォルダの local-llm-data.json に、アシスタントと会話履歴を書き出す（変更のたびに数秒後）
+ *  フォルダの許可はブラウザが管理する。再び開いたときに許可が切れていたら、お知らせから再開してもらう */
+const LocalSave = {
+  FILE: 'local-llm-data.json',
+  KEY: '__localSave', // フォルダの情報を入れておく場所（handles ストア）
+  handle: null,
+  state: 'off',       // off／need-folder／need-permission／ok／error
+  timer: null,
+  lastSaved: 0,
+  lastError: '',
+  available() { return location.protocol === 'file:' && 'showDirectoryPicker' in window; },
+  async init() {
+    if (!this.available()) return;
+    $.localSaveGroup.hidden = false;
+    $.fLocalSave.checked = S.settings.localSave;
+    try { const r = await KDB.run('handles', 'readonly', st => st.get(this.KEY)); this.handle = r ? r.handle : null; } catch (_) {}
+    await this.check();
+    if (this.state === 'ok') this.schedule(500);
+  },
+  async check() {
+    if (!S.settings.localSave) this.state = 'off';
+    else if (!this.handle) this.state = 'need-folder';
+    else {
+      let p = 'prompt';
+      try { p = await this.handle.queryPermission({ mode: 'readwrite' }); } catch (_) {}
+      this.state = p === 'granted' ? 'ok' : 'need-permission';
+    }
+    this.render();
+  },
+  render() {
+    if (!this.available()) return;
+    const name = this.handle ? this.handle.name : '';
+    $.lsRestore.disabled = !this.handle;
+    $.lsNote.className = 'note' + (this.state === 'need-folder' || this.state === 'need-permission' || this.state === 'error' ? ' warn' : '');
+    $.lsNote.textContent =
+      this.state === 'off' ? (name ? `保存先：${name}（自動保存はオフ）` : '') :
+      this.state === 'need-folder' ? '「保存先フォルダを選ぶ」で保存先を選んでください。' :
+      this.state === 'need-permission' ? `保存先「${name}」への書き込みの許可が必要です（画面上部のお知らせの「自動保存を再開」を押してください）。` :
+      this.state === 'error' ? `保存できませんでした：${this.lastError}` :
+      `保存先：${name}／${this.FILE}` + (this.lastSaved ? `（最終保存 ${new Date(this.lastSaved).toLocaleTimeString('ja-JP')}）` : '');
+    renderNotices();
+  },
+  // お知らせに出す内容（許可が切れているとき）
+  notice() {
+    if (!this.available() || this.state !== 'need-permission') return null;
+    return el('div', { class: 'notice info' }, `フォルダ「${this.handle.name}」への自動保存を続けるには、許可が必要です。 `,
+      el('button', { class: 'primary', onclick: () => this.resume() }, '自動保存を再開'));
+  },
+  async resume() {
+    try {
+      const p = await this.handle.requestPermission({ mode: 'readwrite' });
+      if (p !== 'granted') { toast('許可されませんでした'); return; }
+    } catch (e) { toast('許可を求められませんでした：' + e.message, 5000); return; }
+    await this.check();
+    this.schedule(0);
+  },
+  async pickFolder() {
+    let h;
+    try { h = await appWin().showDirectoryPicker({ id: 'local-llm-data', mode: 'readwrite' }); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return; }
+    this.handle = h;
+    try { await KDB.run('handles', 'readwrite', st => st.put({ assistantId: this.KEY, handle: h, name: h.name })); } catch (_) {}
+    if (!S.settings.localSave) { S.settings.localSave = true; $.fLocalSave.checked = true; Store.save({ assistants: S.assistants, currentId: S.currentId, settings: S.settings }); }
+    await this.check();
+    // すでに保存データがあるフォルダなら、復元するか聞く
+    let exists = false;
+    try { await h.getFileHandle(this.FILE); exists = true; } catch (_) {}
+    if (exists && appWin().confirm(`このフォルダには保存データ（${this.FILE}）があります。
+読み込んで、今のアシスタントと会話に取り込みますか？
+（「キャンセル」なら、今の内容でこのファイルを上書きして保存を始めます）`)) await this.restore();
+    this.schedule(0);
+  },
+  async setEnabled(on) {
+    S.settings.localSave = on;
+    Store.save({ assistants: S.assistants, currentId: S.currentId, settings: S.settings });
+    if (on && !this.handle) { await this.check(); await this.pickFolder(); return; }
+    await this.check();
+    if (on) this.schedule(0);
+  },
+  schedule(ms = 3000) {
+    if (!this.available() || this.state !== 'ok') return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.save(), ms);
+  },
+  async save() {
+    if (this.state !== 'ok') return;
+    try {
+      const data = await allData();
+      const fh = await this.handle.getFileHandle(this.FILE, { create: true });
+      const w = await fh.createWritable();
+      await w.write(JSON.stringify(data, null, 1));
+      await w.close();
+      this.lastSaved = Date.now();
+      this.lastError = '';
+    } catch (e) {
+      if (e && e.name === 'NotAllowedError') this.state = 'need-permission';
+      else { this.state = 'error'; this.lastError = (e && e.message) || String(e); }
+    }
+    this.render();
+    if (this.state === 'error') this.state = 'ok'; // 次の変更でもう一度試す
+  },
+  async restore() {
+    if (!this.handle) return;
+    try {
+      if ((await this.handle.queryPermission({ mode: 'read' })) !== 'granted' && (await this.handle.requestPermission({ mode: 'read' })) !== 'granted') throw new Error('フォルダを読む許可がありません');
+      const f = await (await this.handle.getFileHandle(this.FILE)).getFile();
+      const msg = await importAllData(JSON.parse(await f.text()));
+      toast(`フォルダから復元しました（${msg}）`, 5000);
+    } catch (e) {
+      toast('復元できませんでした：' + (e && e.name === 'NotFoundError' ? `${this.FILE} がありません` : e.message), 5000);
+    }
+  },
+};
+
 async function importAssistants(file) {
   try {
     const text = await file.text();
     const data = JSON.parse(text);
     const list = Array.isArray(data) ? data : data && data.assistants;
     if (!Array.isArray(list) || !list.length) throw new Error('アシスタントのデータが見つかりません');
-    const items = list.map(normalizeAssistant);
-    // 同じIDは上書き、新しいものは追加
-    let added = 0, replaced = 0;
-    for (const it of items) {
-      const i = S.assistants.findIndex(x => x.id === it.id);
-      if (i >= 0) { S.assistants[i] = it; replaced++; } else { S.assistants.push(it); added++; }
-    }
-    persist();
-    await selectAssistant(items[0].id);
-    toast(`インポートしました（追加 ${added} 件／上書き ${replaced} 件）`);
+    const r = mergeAssistants(list);
+    await selectAssistant(r.firstId);
+    toast(`インポートしました（追加 ${r.added} 件／上書き ${r.replaced} 件）`);
   } catch (e) {
     toast('インポートに失敗しました：' + e.message, 5000);
   }
@@ -6027,6 +6246,20 @@ function bindEvents() {
   $.asDel.addEventListener('click', deleteAssistant);
   $.asExport.addEventListener('click', exportAssistants);
   $.asImport.addEventListener('click', () => $.importFile.click());
+  $.asExport2.addEventListener('click', exportAssistants);
+  $.asImport2.addEventListener('click', () => $.importFile.click());
+  // まとめてバックアップ（アシスタント＋会話履歴）
+  $.allExport.addEventListener('click', exportAll);
+  $.allImport.addEventListener('click', () => $.allImportFile.click());
+  $.allImportFile.addEventListener('change', () => {
+    const f = $.allImportFile.files && $.allImportFile.files[0];
+    if (f) importAll(f);
+    $.allImportFile.value = '';
+  });
+  // ローカルフォルダへの自動保存（ファイルから開いたときだけ）
+  $.fLocalSave.addEventListener('change', () => LocalSave.setEnabled($.fLocalSave.checked));
+  $.lsPick.addEventListener('click', () => LocalSave.pickFolder());
+  $.lsRestore.addEventListener('click', () => LocalSave.restore());
   $.importFile.addEventListener('change', () => {
     const f = $.importFile.files && $.importFile.files[0];
     if (f) importAssistants(f);
@@ -6089,6 +6322,8 @@ async function init() {
     if (['wikipedia', 'wikipedia_en', 'stackoverflow', 'searxng'].includes(saved.settings.webProvider)) S.settings.webProvider = saved.settings.webProvider;
     if (typeof saved.settings.searxUrl === 'string') S.settings.searxUrl = saved.settings.searxUrl;
     if ([2, 3, 5].includes(Number(saved.settings.webCount))) S.settings.webCount = Number(saved.settings.webCount);
+    if (saved.settings.panelOpen && typeof saved.settings.panelOpen === 'object') S.settings.panelOpen = { ...saved.settings.panelOpen };
+    if (typeof saved.settings.localSave === 'boolean') S.settings.localSave = saved.settings.localSave;
   }
   persist();
 
@@ -6097,6 +6332,8 @@ async function init() {
   renderEmpty();
   applySidebar();
   applyPanelVisibility();
+  applyPanelSections();
+  LocalSave.init();
   applySendKey();
   applyTheme();
   renderWebToggle();
