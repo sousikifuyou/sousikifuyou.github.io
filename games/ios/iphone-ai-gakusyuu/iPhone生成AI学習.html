@@ -264,8 +264,17 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.5.3';
+const APP_VERSION='0.5.4';
 const CHANGELOG=[
+  {v:'0.5.4',d:'2026-12-06',items:[
+    '発展3「学習曲線と過学習」：評価用データの誤差が「ここで止める」の位置で最小になるように修正',
+    '第4章「10回生成して比べる」：低い温度の初期値を0.1に変更（0.3では違いが分かりにくかったため）',
+    '第4章「温度で確率の形が変わる」：温度ごとの説明を実際の確率の形に合わせて修正',
+    '第2章「トークンに区切る」：再生中にボタンを押すと表示が乱れる不具合を修正',
+    '実践3「量子化」：最初に4ビットを表示するように修正',
+    '応用5「文書の整理」：整理前の資料に版（2021年版・2024年版）を表示',
+    '応用6「プロンプトで絵を作る」・発展2「ガードレール」：開いた時にアニメーションが自動で流れないように変更'
+  ]},
   {v:'0.5.3',d:'2026-12-06',items:[
     '応用4「上位k件と近似検索」：どの質問で取りこぼしが起きるかを説明に追記'
   ]},
@@ -748,7 +757,7 @@ D.tokanim=el=>{
     <div class="sent" id="sv" style="min-height:64px"></div>
     <div class="mono" id="ar" style="min-height:40px"></div>
     <div class="row fill" style="margin-top:8px"><button class="btn pri" id="pl">再生</button><button class="btn" id="st">1ステップ進める</button></div>`;
-  let stage=0,alive=true; onLeave(()=>alive=false);
+  let stage=0,alive=true,run=0; onLeave(()=>alive=false);
   const sv=$('#sv',el),lb=$('#lb',el),ar=$('#ar',el);
   const show=()=>{
     if(stage===0){lb.textContent='① 元の文章（このままではコンピュータは計算できません）';sv.innerHTML=esc(text);ar.textContent=''}
@@ -756,8 +765,8 @@ D.tokanim=el=>{
     if(stage===2){lb.textContent='③ それぞれに番号（トークンID）をつける';sv.innerHTML=`<div class="toks">${tokChips(toks,true)}</div>`;ar.textContent=''}
     if(stage===3){lb.textContent='④ AIが受け取るのは、この「数字の列」です';sv.innerHTML=`<div class="toks">${tokChips(toks,true)}</div>`;ar.textContent='['+toks.map(tokId).join(', ')+']'}
   };
-  $('#st',el).onclick=()=>{stage=(stage+1)%4;show()};
-  $('#pl',el).onclick=async()=>{for(stage=0;stage<4;stage++){if(!alive)return;show();await sleep(1500)}stage=3};
+  $('#st',el).onclick=()=>{run++;stage=(stage+1)%4;show()};
+  $('#pl',el).onclick=async()=>{const my=++run;for(stage=0;stage<4;stage++){if(!alive||my!==run)return;show();await sleep(1500)}if(my===run)stage=3};
   show();
 };
 
@@ -861,7 +870,7 @@ D.temp=el=>{
     const c=cands(ctxs[c0],T);
     if(!$('#bs .pb',el)||$('#bs',el).dataset.c!=c0){$('#bs',el).innerHTML=bars(c,{max:1});$('#bs',el).dataset.c=c0}
     else $$('#bs .pb',el).forEach((b,i)=>{$('.f',b).style.width=(c[i][1]*100)+'%';$('.v',b).textContent=pct(c[i][1])});
-    $('#cm',el).textContent=T<0.5?'一番高い候補にほぼ集中しています。毎回ほぼ同じ言葉が選ばれます。':T<=1.2?'元の確率に近い状態です（1.0 がそのまま）。':'確率の差が縮まり、低かった候補も選ばれやすくなっています。';
+    $('#cm',el).textContent=T<=0.2?'一番高い候補にほぼ集中しています。毎回ほぼ同じ言葉が選ばれます。':T<0.8?'確率の高い候補が、より選ばれやすくなっています。':T<=1.2?'元の確率に近い状態です（1.0 がそのまま）。':'確率の差が縮まり、低かった候補も選ばれやすくなっています。';
   };
   $('#tr',el).oninput=upd; $$('#sg button',el).forEach(b=>b.onclick=()=>{c0=+b.dataset.i;upd()});
   upd();
@@ -869,7 +878,7 @@ D.temp=el=>{
 
 /* --- 第4章: Temperature で10回生成 --- */
 D.tgen=el=>{
-  el.innerHTML=`${tempSlider('tg',0.3)}<button class="btn pri" id="go" style="width:100%;margin:8px 0">この温度で10回生成する</button><div class="stat" id="ct"></div><div id="ls"></div>`;
+  el.innerHTML=`${tempSlider('tg',0.1)}<button class="btn pri" id="go" style="width:100%;margin:8px 0">この温度で10回生成する</button><div class="stat" id="ct"></div><div id="ls"></div>`;
   const tv=()=>{$('#tgv',el).textContent=(+$('#tg',el).value).toFixed(1)};
   $('#tg',el).oninput=tv; tv();
   $('#go',el).onclick=()=>{
@@ -1274,8 +1283,8 @@ D.docprep=el=>{
       <div class="msg"><span class="who">[1]</span><span class="bd">在宅勤務規程（2024年4月改定）：在宅勤務は週3日までとする。<br><span class="small muted">更新日：2024-04-01／対象：全社員／状態：有効</span></span></div>
       <p class="small" style="margin:10px 0 4px;color:var(--sub)">AIの回答</p><div class="panel">在宅勤務は週3日までです［1］。</div><div class="pt"><b>改善</b>古い版を検索対象から外し、更新日などの情報を付けたことで、正しい最新の答えになりました。</div>`
     :`<p class="small" style="margin:0 0 4px;color:var(--sub)">検索された資料</p>
-      <div class="msg"><span class="who">[1]</span><span class="bd">在宅勤務規程：在宅勤務は週2日までとする。</span></div>
-      <div class="msg"><span class="who">[2]</span><span class="bd">在宅勤務規程：在宅勤務は週3日までとする。</span></div>
+      <div class="msg"><span class="who">[1]</span><span class="bd">在宅勤務規程（2021年版）：在宅勤務は週2日までとする。</span></div>
+      <div class="msg"><span class="who">[2]</span><span class="bd">在宅勤務規程（2024年版）：在宅勤務は週3日までとする。</span></div>
       <p class="small" style="margin:10px 0 4px;color:var(--sub)">AIの回答</p><div class="panel">在宅勤務は週2日までです［1］。ただし、週3日までとする資料もあります［2］。</div><div class="nt"><b>問題</b>古い版（2021年）と新しい版（2024年）が両方残っており、どちらが正しいか区別できません。</div>`;
   });
 };
@@ -1330,14 +1339,16 @@ function diffuser(el,withPrompt){
       for(let ch=0;ch<3;ch++){const v=((c[ch]+(ch===0?tint:ch===2?-tint:0))/127.5-1);im.data[o+ch]=Math.max(0,Math.min(255,(sa*v+sn*noise[ni+ch])*127.5+127.5))}im.data[o+3]=255}
     oc.putImageData(im,0,0);ctx.imageSmoothingEnabled=false;const S=Math.min(w,h);ctx.drawImage(off,(w-S)/2,0,S,S);
     $('#tv',el).textContent=Math.round(t*100)+'%';$('#tr',el).value=Math.round(t*50);
-    $('#cm',el).textContent=t>.95?'完全なノイズ（砂嵐）の状態です。':t<.02?(withPrompt?`「${NAMES[kind]}」の絵ができました。`:'元の画像です。'):'ノイズの中から、少しずつ形が現れてきます。';
+    $('#cm',el).textContent=t>.95?'完全なノイズ（砂嵐）の状態です。'+(withPrompt?'「絵を作る」を押すと、ノイズを少しずつ取り除いて絵を作ります。':''):t<.02?(withPrompt?`「${NAMES[kind]}」の絵ができました。`:'元の画像です。'):'ノイズの中から、少しずつ形が現れてきます。';
   };
   const run=(from,to)=>{cancelAnimationFrame(anim);const t0=performance.now(),D=2200;
     const f=now=>{const p=Math.min(1,(now-t0)/D);t=from+(to-from)*p;draw();if(p<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)};
   onLeave(()=>cancelAnimationFrame(anim));
   $('#tr',el).oninput=()=>{cancelAnimationFrame(anim);t=+$('#tr',el).value/50;draw()};
   $('#gen',el).onclick=()=>run(1,0);
-  if(withPrompt){$('#sd',el).onclick=()=>{seed++;mkNoise();t=1;run(1,0)};segBind(el,'sg',i=>{kind=i;t=1;run(1,0)})}
+  /* 開いた時は自動で動かさない（プロンプトを選び直した時と「絵を作る」で生成） */
+  let ready=false;
+  if(withPrompt){$('#sd',el).onclick=()=>{seed++;mkNoise();t=1;run(1,0)};segBind(el,'sg',i=>{kind=i;t=1;if(ready)run(1,0);else draw()});ready=true}
   else $('#fw',el).onclick=()=>run(t,1);
   redraws.push(draw);draw();
 }
@@ -1521,7 +1532,8 @@ D.guard=el=>{
   const run=async i=>{const my=++gen,c=CS[i];$$('#cb button',el).forEach((b,j)=>b.classList.toggle('pri',j===i));$('#in',el).textContent='入力：'+c.in;$('#fl',el).innerHTML='';
     for(let k=0;k<ST.length;k++){if(my!==gen||!el.isConnected)return;const [st,tx]=c.r[k];
       $('#fl',el).insertAdjacentHTML('beforeend',`<div class="msg anim-in"><span class="who" style="color:${col[st]};font-weight:600;width:84px">${ST[k]}<br><span class="small">${mark[st]}</span></span><span class="bd" style="${st==='bad'?'background:var(--bad-soft)':st==='warn'?'background:var(--warn-soft)':''}">${esc(tx)}</span></div>`);await sleep(650)}};
-  $$('#cb button',el).forEach(b=>b.onclick=()=>run(+b.dataset.i));run(0);
+  $$('#cb button',el).forEach(b=>b.onclick=()=>run(+b.dataset.i));
+  $('#in',el).innerHTML='<span class="small muted">上のボタンから入力を選ぶと、チェックの流れが順に表示されます。</span>';
 };
 
 /* --- 発展3: どの方法を選ぶか --- */
@@ -1570,7 +1582,7 @@ D.dataset=el=>{
 
 /* --- 発展3: 学習曲線と過学習 --- */
 D.overfit=el=>{
-  const E=30,tr=e=>2.2*Math.exp(-e/6)+.12,va=e=>2.2*Math.exp(-e/6)+.32+Math.max(0,e-10)**1.6*.006;
+  const E=30,tr=e=>2.2*Math.exp(-e/6)+.12,va=e=>2.2*Math.exp(-e/6)+.32+Math.max(0,e-10)*.07; /* 評価用データの誤差は10エポックで最小 */
   let ep=0,anim=null;
   el.innerHTML=`<div class="row small" style="gap:14px;margin:0 0 6px"><span style="color:var(--accent-text)">― 学習データでの誤差</span><span style="color:var(--warn)">― 評価用データでの誤差</span></div><div id="cw"></div>
     <div class="rl" style="margin-top:8px"><span>学習の回数（エポック）</span><b id="ev"></b></div><input type="range" id="er" min="0" max="${E}" value="0">
@@ -1582,7 +1594,7 @@ D.overfit=el=>{
     ctx.setLineDash([4,4]);ctx.strokeStyle=cv('--sub');ctx.beginPath();ctx.moveTo(px(10),10);ctx.lineTo(px(10),h-B);ctx.stroke();ctx.setLineDash([]);ctx.fillText('ここで止める',px(10),22);
     [[tr,'--accent-text'],[va,'--warn']].forEach(([f,c])=>{ctx.strokeStyle=cv(c);ctx.lineWidth=2;ctx.beginPath();for(let e=0;e<=ep;e+=.25){const x=px(e),y=py(f(e));e?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()});
     $('#ev',el).textContent=Math.round(ep);$('#er',el).value=Math.round(ep);
-    $('#st',el).innerHTML=ep<4?'<p class="small">学習の始め：まだ出力の形式も安定していません。</p>':ep<=12?'<div class="pt"><b>ちょうど良い</b>どちらの誤差も下がっています。新しい問い合わせにもうまく対応できる状態です。</div>':'<div class="nt"><b>過学習</b>学習データでの誤差は下がり続けていますが、評価用データでの誤差は上がっています。学習データを丸暗記してしまい、新しい問い合わせに弱くなった状態です。</div>';};
+    $('#st',el).innerHTML=ep<4?'<p class="small">学習の始め：まだ出力の形式も安定していません。</p>':ep<=11?'<div class="pt"><b>ちょうど良い</b>どちらの誤差も下がっています。新しい問い合わせにもうまく対応できる状態です。</div>':'<div class="nt"><b>過学習</b>学習データでの誤差は下がり続けていますが、評価用データでの誤差は上がっています。学習データを丸暗記してしまい、新しい問い合わせに弱くなった状態です。</div>';};
   $('#er',el).oninput=()=>{cancelAnimationFrame(anim);ep=+$('#er',el).value;draw()};
   $('#pl',el).onclick=()=>{cancelAnimationFrame(anim);const s0=ep>=E?0:ep,t0=performance.now();const f=now=>{ep=Math.min(E,s0+(now-t0)/150);draw();if(ep<E)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)};
   onLeave(()=>cancelAnimationFrame(anim));redraws.push(draw);draw();
@@ -1748,7 +1760,7 @@ D.quant=el=>{
       <div class="stat">表せる値の段階：<b>${BITS[b]===16?'約6.5万':(2**BITS[b])}</b>　平均のずれ：<b>${err.toFixed(3)}</b>　大きさ：<b>16ビットの ${Math.round(BITS[b]/16*100)}%</b></div>
       <p class="small" style="margin:0">${['ほぼ元のまま。ただし大きさも元のままです。','ずれはごくわずか。大きさは半分になります。','少しずれますが、大きさは4分の1。品質と大きさのバランスが良く、ローカルLLMでよく使われます。','段階が4つしかなく、ずれが大きくなります。品質の低下が目立ちます。'][b]}</p>`;
   };
-  segBind(el,'sg',i=>{b=i;if(cn)draw()});redraws.push(draw);draw();
+  segBind(el,'sg',i=>{b=i;if(cn)draw()});redraws.push(draw);$$('#sg button',el)[2].click();
 };
 
 /* =========================================================
@@ -1868,7 +1880,7 @@ const CHAPTERS=[
    <p>スライダーを動かして、確率の形が変わる様子を見てみましょう。</p>`,
    demo:'temp',demoTitle:'模擬体験：温度で確率の形が変わる'},
   {h:'温度を変えて生成してみる',body:`
-   <p>同じ温度で10回文章を作り、何種類の文ができるか比べてみましょう。低い温度（0.1〜0.3）と高い温度（1.5〜2.0）を試してみてください。</p>`,
+   <p>同じ温度で10回文章を作り、何種類の文ができるか比べてみましょう。低い温度（0.1）と高い温度（1.5〜2.0）を試してみてください。</p>`,
    demo:'tgen',demoTitle:'模擬体験：10回生成して比べる',
    after:`<table class="t"><tr><th>温度</th><th>向いている使い方</th></tr>
    <tr><td>低め</td><td>事実の確認、要約、翻訳、決まった形式の出力</td></tr>
