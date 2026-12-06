@@ -1,8 +1,8 @@
 /* 生成AI 学習ノート オフライン対応（サービスワーカー）
    ・オンライン時: 常にネットワークから最新を取得し、キャッシュも更新（ネットワーク優先）
    ・オフライン時／通信が遅い時: キャッシュから表示 */
-const CACHE = 'aigaku-v1';
-const ASSETS = ['./iPhone生成AI学習.html', './apple-touch-icon.png'];
+const CACHE = 'aigaku-v2';
+const ASSETS = ['./iPhone生成AI学習.html', './apple-touch-icon.png', './lib/qrcode.min.js', './lib/jsqr.min.js'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
