@@ -76,8 +76,20 @@ input[type=text]{
 }
 input[type=text]::placeholder{color:var(--faint);letter-spacing:.06em;}
 input[type=text]:focus{border-color:var(--ink);}
+/* 開け閉めできる設定 */
+.fold{margin:28px 20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
+.fold summary{list-style:none;display:flex;align-items:center;gap:10px;padding:16px 2px;cursor:pointer;}
+.fold summary::-webkit-details-marker{display:none;}
+.fold .fl{font-size:15px;letter-spacing:.08em;flex:none;}
+.fold .fs{flex:1;text-align:right;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fold .chev{color:var(--sub);transition:transform .2s;}
+.fold[open] .chev{transform:rotate(90deg);}
+.foldBody{padding:2px 0 22px;}
+.foldBody .sub{margin-top:16px;}
+.foldBody .sub:first-child{margin-top:4px;}
+.foldBody h3{margin:0 0 10px;font-size:11px;color:var(--sub);font-weight:500;letter-spacing:.2em;}
 /* おまかせの文字数 */
-.lenRow{margin-top:12px;}
+.lenRow{margin-top:14px;}
 .lenRow>span{display:block;font-size:11px;color:var(--sub);letter-spacing:.12em;margin-bottom:6px;}
 .lenSeg button{height:46px;font-size:13px;line-height:1.25;padding:0 2px;}
 .lenSeg button small{display:block;font-size:10px;opacity:.7;letter-spacing:.04em;}
@@ -251,40 +263,50 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
         <button class="btn" id="randBtn" style="flex:1"><svg class="i"><use href="#i-shuffle"/></svg>おまかせで出題</button>
         <button class="btn" id="clearBtn" style="width:90px">クリア</button>
       </div>
+      <p class="hint" id="wordHint"></p>
       <div class="lenRow">
         <span>おまかせの文字数</span>
         <div class="seg lenSeg" id="lenSeg"></div>
       </div>
-      <p class="hint" id="wordHint"></p>
+      <button class="btn primary" id="startBtn" style="width:100%;height:54px;margin-top:22px;font-size:16px;letter-spacing:.2em">スキャン開始</button>
     </div>
 
-    <div class="sec">
-      <h3>上から下まで通過する時間</h3>
-      <div class="row"><input type="range" id="dur" min="3" max="60" step="1" value="15"><div class="val" id="durVal">15秒</div></div>
-    </div>
-
-    <div class="sec">
-      <h3>はじめのモード</h3>
-      <div class="seg" id="modeSeg">
-        <button data-v="q">問題　断面のみ</button>
-        <button data-v="a">答え　文字も表示</button>
+    <!-- 表示・設定（開け閉めできる） -->
+    <details class="fold" id="optFold">
+      <summary>
+        <span class="fl">表示・設定</span>
+        <span class="fs" id="optSummary"></span>
+        <svg class="i chev"><use href="#i-chev"/></svg>
+      </summary>
+      <div class="foldBody">
+        <div class="sub">
+          <h3>上から下まで通過する時間</h3>
+          <div class="row"><input type="range" id="dur" min="3" max="60" step="1" value="15"><div class="val" id="durVal">15秒</div></div>
+        </div>
+        <div class="sub">
+          <h3>はじめのモード</h3>
+          <div class="seg" id="modeSeg">
+            <button data-v="q">問題　断面のみ</button>
+            <button data-v="a">答え　文字も表示</button>
+          </div>
+        </div>
+        <div class="sub">
+          <h3>表示</h3>
+          <div class="toggle">文字の区切り線を表示 <button class="sw" id="swSep" aria-label="区切り線"></button></div>
+          <div class="toggle">最後まで行ったらくり返す <button class="sw" id="swLoop" aria-label="くり返し"></button></div>
+        </div>
+        <div class="sub">
+          <h3>画面の色</h3>
+          <div class="seg themeSeg">
+            <button data-v="auto">自動</button>
+            <button data-v="light">ライト</button>
+            <button data-v="dark">ダーク</button>
+          </div>
+        </div>
       </div>
-    </div>
+    </details>
 
-    <div class="sec">
-      <h3>表示</h3>
-      <div class="toggle">文字の区切り線を表示 <button class="sw" id="swSep" aria-label="区切り線"></button></div>
-      <div class="toggle">最後まで行ったらくり返す <button class="sw" id="swLoop" aria-label="くり返し"></button></div>
-      <h3 style="margin-top:20px">画面の色</h3>
-      <div class="seg themeSeg">
-        <button data-v="auto">自動</button>
-        <button data-v="light">ライト</button>
-        <button data-v="dark">ダーク</button>
-      </div>
-    </div>
-
-    <div class="sec" style="margin-top:28px;margin-bottom:34px">
-      <button class="btn primary" id="startBtn" style="width:100%;height:54px;font-size:16px;letter-spacing:.2em">スキャン開始</button>
+    <div class="sec" style="margin-top:8px;margin-bottom:34px">
       <p class="credit">元ネタ：QuizKnock の動画「【なぜわかる】文字を輪切りにして順に出してみた【なぜかわかる】」（<a href="https://youtu.be/08iPkX_g7i8" target="_blank" rel="noopener">youtu.be/08iPkX_g7i8</a>）を参考にした非公式のファンメイドです。</p>
     </div>
   </div>
@@ -337,7 +359,7 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
    ========================================================= */
 const $ = id => document.getElementById(id);
 const SAVE_KEY = 'kanjietc-v1';
-const save = {dur:15, mode:'q', sep:true, loop:false, theme:'auto', randLen:'0'};
+const save = {dur:15, mode:'q', sep:true, loop:false, theme:'auto', randLen:'0', optOpen:false};
 try{Object.assign(save, JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'));}catch(e){}
 const persist = () => {try{localStorage.setItem(SAVE_KEY, JSON.stringify(save));}catch(e){}};
 
@@ -789,8 +811,9 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); 
    バージョン表示・更新確認・更新履歴
    ========================================================= */
 // ※更新のたびに APP_VERSION と HISTORY の先頭を書き足す
-const APP_VERSION = 'R0.8';
+const APP_VERSION = 'R0.9';
 const HISTORY = [
+  {v:'R0.9', d:'2026-12-06', n:['設定画面の並びを変更：スキャン開始ボタンをおまかせの文字数のすぐ下に','通過時間・モード・表示・画面の色を、開け閉めできる「表示・設定」にまとめた']},
   {v:'R0.8', d:'2026-12-06', n:['おまかせで出題するときの文字数（指定なし／1〜4文字）を選べるように','おまかせのお題を121語から343語に増量（特に1文字・4文字）','おまかせで同じお題が続けて出にくいように']},
   {v:'R0.7', d:'2026-12-05', n:['ホーム画面にバージョン表示・更新の確認・更新履歴を追加']},
   {v:'R0.6', d:'2026-12-05', n:['お題と答えの入力欄に×ボタンを追加（中身を一気に消せる）']},
@@ -865,6 +888,16 @@ $('histBg').addEventListener('click',()=>openHistory(false));
 // 起動時に一度だけ、そっと確認
 setVerStatus('');
 setTimeout(()=>checkUpdate(false), 800);
+
+/* ---------- 表示・設定（開け閉め）と、閉じているときの要約 ---------- */
+function updOptSummary(){
+  const theme={auto:'色 自動',light:'ライト',dark:'ダーク'}[save.theme];
+  $('optSummary').textContent=[save.dur+'秒', save.mode==='a'?'答えから':'問題から', theme].join('・');
+}
+$('optFold').open=!!save.optOpen;
+$('optFold').addEventListener('toggle',()=>{ save.optOpen=$('optFold').open; persist(); });
+['click','input'].forEach(ev=>$('optFold').addEventListener(ev,()=>setTimeout(updOptSummary,0)));
+updOptSummary();
 
 /* ---------- オフライン対応 ---------- */
 if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
