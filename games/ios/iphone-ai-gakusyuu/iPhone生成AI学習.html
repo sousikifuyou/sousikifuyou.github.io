@@ -264,8 +264,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.5.5';
+const APP_VERSION='0.5.6';
 const CHANGELOG=[
+  {v:'0.5.6',d:'2026-12-06',items:[
+    '第0章「自動で学習」「手動で調整」：メールの点を広く散らし、境目の近くにも点があるように変更（手動での調整に工夫が要るように）'
+  ]},
   {v:'0.5.5',d:'2026-12-06',items:[
     '第0章「手動で調整」：最初から正しく分けられていたため、まちがいがある状態から始まるように修正'
   ]},
@@ -621,9 +624,12 @@ D.circles=el=>{
 /* --- 第0章: 学習（散布図） --- */
 function mailData(){
   const r=rng(11),g=()=>{let u=0;for(let k=0;k<6;k++)u+=r();return(u-3)/1.6};
-  const P=[];
-  for(let k=0;k<14;k++)P.push({x:Math.min(.95,Math.max(.05,.3+g()*.11)),y:Math.min(.95,Math.max(.05,.32+g()*.11)),c:0});
-  for(let k=0;k<14;k++)P.push({x:Math.min(.95,Math.max(.05,.68+g()*.11)),y:Math.min(.95,Math.max(.05,.66+g()*.11)),c:1});
+  /* 2つのまとまりを広く散らし、境目付近まで点がある状態にする。
+     境界（0.8x＋0.6y＝0.7）の反対側に出た点は、少しだけ正しい側へ戻す（線1本で分けられるようにするため） */
+  const P=[],cl=v=>Math.min(.95,Math.max(.05,v)),n=[.8,.6],c0=.7,m=.02;
+  for(let c=0;c<2;c++)for(let k=0;k<14;k++){let x=cl((c?.66:.34)+g()*.25),y=cl((c?.62:.38)+g()*.25);
+    const d=n[0]*x+n[1]*y-c0,want=c?1:-1;if(d*want<m){const sh=want*m-d+want*r()*.03;x+=n[0]*sh;y+=n[1]*sh}
+    P.push({x:cl(x),y:cl(y),c})}
   return P;
 }
 function scatter(el,mode){
