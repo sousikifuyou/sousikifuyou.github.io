@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.28</title>
+<title>ローカルLLM_R0.10.29</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -543,6 +543,11 @@
   .settings h3.gtitle, .settings summary.gtitle { font-size: 15px; color: var(--accent); font-weight: 700; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
   /* アプリ設定の項目は開け閉めできる（初期は閉じる。開け閉めを覚える） */
   details.setGroup { padding-bottom: 4px; }
+  .partChecks { display: flex; flex-direction: column; gap: 0; margin: 6px 0 2px; }
+  .partChecks label.check { display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 0; font-size: 13px; }
+  .partChecks label.check.sub { margin-left: 22px; font-weight: normal; font-size: 13px; }
+  .partChecks label.check.dis { opacity: .5; }
+  details.setGroup[hidden] { display: none; }
   .settings h4.gsub { font-size: 14px; font-weight: 700; margin: 14px 0 6px; padding-left: 8px; border-left: 3px solid var(--accent2); }
   .settings summary.gtitle + h4.gsub { margin-top: 4px; }
   details.setGroup:not([open]) { padding-bottom: 10px; }
@@ -659,7 +664,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.28</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.29</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -758,7 +763,7 @@
           <button id="asDup" title="今のアシスタントを複製します（ナレッジも複製）">複製</button>
           <button id="asDel" class="danger" title="今のアシスタントを削除します">削除</button>
           <span class="spacer"></span>
-          <button id="asExport2" class="ghost iconBtn" title="エクスポート：すべてのアシスタントの設定を JSON ファイルに保存します（ナレッジを含めるかは、アプリ設定の「会話履歴・アシスタントのバックアップ」で選べます）" aria-label="アシスタントをエクスポート"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg></button>
+          <button id="asExport2" class="ghost iconBtn" title="エクスポート：すべてのアシスタントの設定を JSON ファイルに保存します（ナレッジを含めるかは、アプリ設定の「バックアップ」で選べます）" aria-label="アシスタントをエクスポート"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg></button>
           <button id="asImport2" class="ghost iconBtn" title="インポート：JSON ファイルからアシスタントを読み込みます（同じものは上書き）" aria-label="アシスタントをインポート"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg></button>
         </div>
         <div class="field">
@@ -1011,7 +1016,7 @@
           </div>
         </details>
         <details class="setGroup" data-aset="data">
-          <summary class="gtitle">会話履歴・アシスタントのバックアップ</summary>
+          <summary class="gtitle">バックアップ（会話履歴・アシスタント・アプリ設定）</summary>
           <h4 class="gsub">会話履歴</h4>
           <div class="field">
             <label class="check"><input type="checkbox" id="fSaveHistory"> 会話履歴を保存する</label>
@@ -1042,23 +1047,37 @@
           </div>
           <h4 class="gsub">まとめてバックアップ</h4>
           <div class="field">
-            <label>アシスタントと会話履歴をまとめて（JSON）</label>
+            <label>会話履歴・アシスタント設定・アプリ設定をまとめて（JSON）</label>
             <div class="row" style="margin:0">
-              <button id="allExport" title="すべてのアシスタントの設定と、保存されているすべての会話を1つの JSON ファイルに書き出します">すべてエクスポート</button>
-              <button id="allImport" title="「すべてエクスポート」したファイルから、アシスタントと会話を読み込みます（同じものは上書き）">すべてインポート</button>
+              <button id="allExport" title="下でチェックしたもの（会話履歴・アシスタント設定・アプリ設定）を1つの JSON ファイルに書き出します">すべてエクスポート</button>
+              <button id="allImport" title="「すべてエクスポート」したファイルから、入っているもの（会話履歴・アシスタント設定・アプリ設定）を読み込みます（同じものは上書き）">すべてインポート</button>
               <input type="file" id="allImportFile" accept=".json,application/json" hidden>
             </div>
-            <label class="check" style="margin-top:4px"><input type="checkbox" id="fExpKnowAll" class="fExpKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
-            <div class="note">別のパソコンやブラウザへの移動、バックアップに。ダウンロード済みのモデルは含まれません。ナレッジは、チェックを入れたときだけ変換済みの文字データを含めます（<span class="knowSize"></span>。元のファイルと、フォルダの登録は含まれません）。上の「アシスタントのバックアップ」と同じ設定です。</div>
+            <div class="partChecks">
+              <label class="check"><input type="checkbox" id="fBkConv"> 会話履歴</label>
+              <label class="check"><input type="checkbox" id="fBkAssist"> アシスタント設定</label>
+              <label class="check sub"><input type="checkbox" id="fExpKnowAll" class="fExpKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
+              <label class="check"><input type="checkbox" id="fBkApp"> アプリ設定（この画面の設定。テーマ・送信キー・Web検索・モデルの読み込みなど）</label>
+            </div>
+            <div class="note">別のパソコンやブラウザへの移動、バックアップに。チェックしたものだけを書き出します。ダウンロード済みのモデルは含まれません。ナレッジは変換済みの文字データだけで、元のファイルとフォルダの登録は含まれません（<span class="knowSize"></span>。上の「アシスタントのバックアップ」のナレッジと同じ設定です）。インポートでは、ファイルに入っているものをすべて読み込みます。</div>
           </div>
-          <div class="field" id="localSaveGroup" hidden>
-            <label class="check"><input type="checkbox" id="fLocalSave"> フォルダに自動保存する（ファイルから開いているときだけ）</label>
+        </details>
+        <details class="setGroup" data-aset="autosave" id="localSaveGroup" hidden>
+          <summary class="gtitle">設定自動保存（ファイルから開いているとき）</summary>
+          <div class="field">
+            <label class="check"><input type="checkbox" id="fLocalSave"> フォルダに自動保存する</label>
             <div class="row" style="margin:4px 0 0">
               <button id="lsPick" title="保存先のフォルダを選びます（この HTML ファイルがあるフォルダを選ぶと、ファイルと一緒に持ち運べます）">保存先フォルダを選ぶ</button>
-              <button id="lsRestore" title="保存先フォルダの local-llm-data.json から、アシスタントと会話を読み込みます（同じものは上書き）">フォルダから復元</button>
+              <button id="lsRestore" title="保存先フォルダの local-llm-data.json から、入っているもの（会話履歴・アシスタント設定・アプリ設定）を読み込みます（同じものは上書き）">フォルダから復元</button>
             </div>
-            <div class="note">アシスタントと会話履歴を、選んだフォルダの <code>local-llm-data.json</code> に自動で保存します（変更のたびに数秒後）。ブラウザの仕組み上、HTML ファイルの場所を自動では知ることができないため、最初に保存先フォルダ（この HTML ファイルがあるフォルダなど）を選んでください。</div>
-            <label class="check" style="margin-top:4px"><input type="checkbox" id="fLsKnow"> 自動保存にナレッジ（変換済みの文字データ）も含める</label>
+            <div class="note">下でチェックしたものを、選んだフォルダの <code>local-llm-data.json</code> に自動で保存します（変更のたびに数秒後）。ブラウザの仕組み上、HTML ファイルの場所を自動では知ることができないため、最初に保存先フォルダ（この HTML ファイルがあるフォルダなど）を選んでください。</div>
+            <label style="margin-top:6px">保存するもの</label>
+            <div class="partChecks">
+              <label class="check"><input type="checkbox" id="fLsConv"> 会話履歴</label>
+              <label class="check"><input type="checkbox" id="fLsAssist"> アシスタント設定</label>
+              <label class="check sub"><input type="checkbox" id="fLsKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
+              <label class="check"><input type="checkbox" id="fLsApp"> アプリ設定（この画面の設定。テーマ・送信キー・Web検索・モデルの読み込みなど）</label>
+            </div>
             <div class="note">ナレッジが多いと保存するファイルが大きくなり、保存に時間がかかります（<span class="knowSize"></span>）。</div>
             <div class="note" id="lsNote"></div>
           </div>
@@ -1435,28 +1454,28 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li><b>バージョン履歴</b>：これまでの変更内容の一覧です。</li>
 </ul>
 <p><span class="ui">HTMLファイルを保存</span>（Webで開いているときだけ）：このアプリを1つの HTML ファイル（単体版 local-llm.html）としてパソコンに保存します。今使っている版を保存します。保存したファイルをダブルクリックすると Edge・Chrome で開いて使えます（モデルの初回ダウンロードにはネット接続が必要です）。</p>
-<p><b>ファイルから直接開いているとき</b>（パソコンに保存した local-llm.html を開いているとき）は、更新の確認とバージョン履歴は見られますが、<b>アプリの中から自動で更新することはできません</b>。新しい版があるときは、<span class="ui">更新する</span> の代わりに <span class="ui">新しい版をダウンロード</span> が出ます。押すと保存先を選ぶ画面が出るので、今の local-llm.html を選んで上書き保存し、開き直してください（保存先を選べないときは、ダウンロードフォルダに保存されるので、今のファイルと置き換えてください）。アシスタントの設定・会話履歴・ダウンロード済みのモデルはブラウザに残っているので、ファイルを置き換えてもそのまま使えます。フォルダ版は、公開ページから local-llm.html と lib フォルダをダウンロードし直してください。</p>
+<p><b>ファイルから直接開いているとき</b>（パソコンに保存した local-llm.html を開いているとき）は、更新の確認とバージョン履歴は見られますが、<b>アプリの中から自動で更新することはできません</b>。新しい版があるときは、<span class="ui">更新する</span> の代わりに <span class="ui">新しい版をダウンロード</span> が出ます。押すと保存先を選ぶ画面が出るので、今の local-llm.html を選んで上書き保存し、開き直してください。<b>前に保存したフォルダを覚えているので、2回目からはそのフォルダで保存の画面が開きます</b>（保存先を選べないときは、ダウンロードフォルダに保存されるので、今のファイルと置き換えてください）。アシスタントの設定・会話履歴・ダウンロード済みのモデルはブラウザに残っているので、ファイルを置き換えてもそのまま使えます。フォルダ版は、公開ページから local-llm.html と lib フォルダをダウンロードし直してください。</p>
 <p>版数は <b>R0.3.1</b> のように表します。細かい修正では末尾の数字、機能追加では真ん中の数字が上がります。</p>
 <p><span class="ui">アプリ</span> タブで「起動時に新しいバージョンがないか確認する」をオンにしておくと、新しいバージョンがあるときに画面上部にお知らせが出ます。</p>
 
 <h3 id="g-backup">15. 設定のバックアップ</h3>
-<p>アシスタントの設定はブラウザ内（localStorage）、会話履歴はブラウザ内（IndexedDB）に保存されます。ブラウザのデータを消したり、別のパソコンで使ったりするときは、バックアップを取っておきましょう。どれも JSON ファイルで、同じものは上書き、新しいものは追加されます。</p>
+<p>アシスタントの設定とアプリ設定はブラウザ内（localStorage）、会話履歴はブラウザ内（IndexedDB）に保存されます。ブラウザのデータを消したり、別のパソコンで使ったりするときは、バックアップを取っておきましょう。どれも JSON ファイルで、同じものは上書き、新しいものは追加されます。</p>
 <table>
   <tr><th>バックアップ</th><th>場所</th></tr>
-  <tr><td>アシスタントと会話履歴をまとめて</td><td><span class="ui">アプリ設定</span> →「会話履歴・アシスタントのバックアップ」→「まとめてバックアップ」の <span class="ui">すべてエクスポート</span>／<span class="ui">すべてインポート</span></td></tr>
-  <tr><td>アシスタントだけ</td><td>右の設定パネルの「アシスタント」の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（エクスポート）／<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（インポート）。アプリ設定の「会話履歴・アシスタントのバックアップ」→「アシスタント」にもあります</td></tr>
-  <tr><td>会話履歴だけ</td><td><span class="ui">アプリ設定</span> →「会話履歴・アシスタントのバックアップ」→「会話履歴」</td></tr>
+  <tr><td>会話履歴・アシスタント設定・アプリ設定をまとめて</td><td><span class="ui">アプリ設定</span> →「バックアップ」→「まとめてバックアップ」の <span class="ui">すべてエクスポート</span>／<span class="ui">すべてインポート</span>。書き出すもの（会話履歴・アシスタント設定〔とナレッジ〕・アプリ設定）をチェックで選べます</td></tr>
+  <tr><td>アシスタントだけ</td><td>右の設定パネルの「アシスタント」の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（エクスポート）／<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（インポート）。アプリ設定の「バックアップ」→「アシスタント」にもあります</td></tr>
+  <tr><td>会話履歴だけ</td><td><span class="ui">アプリ設定</span> →「バックアップ」→「会話履歴」</td></tr>
 </table>
 <h4 id="g-localsave">フォルダに自動保存（ファイルから開いているときだけ）</h4>
-<p>HTML ファイルをパソコンに保存して直接開いている（file://）ときは、<span class="ui">アプリ設定</span> →「会話履歴・アシスタントのバックアップ」→「まとめてバックアップ」に <b>フォルダに自動保存する</b> が出ます。</p>
+<p>HTML ファイルをパソコンに保存して直接開いている（file://）ときは、<span class="ui">アプリ設定</span> に <b>設定自動保存</b> の項目が出ます。</p>
 <ol>
   <li>オンにして <span class="ui">保存先フォルダを選ぶ</span> で、保存先（この HTML ファイルがあるフォルダなど）を選びます。ブラウザの仕組み上、HTML ファイルの場所は自動では分からないため、最初に一度選んでください。</li>
-  <li>以後、アシスタントや会話が変わるたびに、数秒後にそのフォルダの <code>local-llm-data.json</code> に保存します（アシスタントと会話履歴をまとめたもの）。</li>
+  <li>以後、変更のたびに、数秒後にそのフォルダの <code>local-llm-data.json</code> に保存します。保存するもの（会話履歴・アシスタント設定〔とナレッジ〕・アプリ設定）はチェックで選べます。</li>
   <li>ブラウザを開き直したときに、書き込みの許可が切れていることがあります。そのときは画面上部のお知らせの <span class="ui">自動保存を再開</span> を押してください（ブラウザの確認で「毎回許可する」を選ぶと、次からは聞かれなくなります）。</li>
   <li>別のパソコンや、ブラウザのデータを消したあとは、<span class="ui">保存先フォルダを選ぶ</span> で同じフォルダを選ぶと、保存データを読み込むか聞かれます（<span class="ui">フォルダから復元</span> でも読み込めます）。</li>
 </ol>
 <h4 id="g-backupknow">ナレッジも含める</h4>
-<p>ナレッジは、登録したファイルを文字に変換してブラウザ内に保存しています。<span class="ui">アプリ設定</span> →「会話履歴・アシスタントのバックアップ」の中の「アシスタント」または「まとめてバックアップ」の <b>ナレッジ（登録したファイルを変換した文字データ）も含める</b> にチェックを入れると、アシスタントのエクスポートと すべてエクスポート に、この文字データも入ります（2か所のチェックは同じ設定です。右の設定パネルのエクスポートにも効きます）。フォルダに自動保存するときは、<b>自動保存にナレッジ（変換済みの文字データ）も含める</b> で別に選べます。</p>
+<p>ナレッジは、登録したファイルを文字に変換してブラウザ内に保存しています。<span class="ui">アプリ設定</span> →「バックアップ」の中の「アシスタント」または「まとめてバックアップ」の <b>ナレッジ（登録したファイルを変換した文字データ）も含める</b> にチェックを入れると、アシスタントのエクスポートと すべてエクスポート に、この文字データも入ります（2か所のチェックは同じ設定です。右の設定パネルのエクスポートにも効きます）。設定自動保存では、「保存するもの」のナレッジのチェックで別に選べます。ナレッジは、アシスタント設定を含めるときだけ選べます。</p>
 <ul>
   <li>インポート・復元すると、ナレッジも取り込まれ、ファイルを登録し直さなくても使えます（同じファイルは上書き）。</li>
   <li>含まれるのは変換済みの文字だけです。<b>元のファイル（Excel・PDF など）と、フォルダの登録は含まれません</b>。フォルダを読み直したいときは、フォルダを登録し直してください。</li>
@@ -1530,6 +1549,12 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.29", "date": "2026-12-06", "changes": [
+    "ファイルから開いているときの「新しい版をダウンロード」で、前に保存したフォルダを覚えておき、次からはそのフォルダで保存の画面を開くようにした",
+    "フォルダへの自動保存を、アプリ設定の新しい項目「設定自動保存」に移した。保存するもの（会話履歴・アシスタント設定〔とナレッジ〕・アプリ設定）をチェックで選べる",
+    "まとめてバックアップで、書き出すもの（会話履歴・アシスタント設定〔とナレッジ〕・アプリ設定）をチェックで選べるようにした。アプリ設定（テーマ・送信キー・Web検索・モデルの読み込みなど）も書き出し・読み込みできる",
+    "アプリ設定の「会話履歴・アシスタントのバックアップ」の名前を「バックアップ（会話履歴・アシスタント・アプリ設定）」に変更"
+  ] },
   { "version": "R0.10.28", "date": "2026-12-06", "changes": [
     "アプリ設定の「アプリ」タブの項目（モデルの読み込み・表示・入力・Web検索・会話履歴・アシスタントのバックアップ・更新）を、見出しをクリックして開け閉めできるようにした。初めは閉じた状態で、開け閉めの状態は保存",
     "アプリ設定の「会話履歴」「アシスタント」「まとめてバックアップ」を、「会話履歴・アシスタントのバックアップ」の1つの項目にまとめ、その中を 会話履歴 → アシスタント → まとめてバックアップ の順に並べた"
@@ -1729,7 +1754,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.28
+ *  ローカルLLM_R0.10.29
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1738,7 +1763,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.28', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.29', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3414,17 +3439,17 @@ const Knowledge = {
     };
     await KDB.run('docs', 'readwrite', st => st.put(doc));
     this.invalidate(aid);
-    if (S.settings.localSaveKnowledge) LocalSave.schedule();
+    if (S.settings.localSaveKnowledge && S.settings.localSaveParts.assist) LocalSave.schedule();
     return doc;
   },
 
-  async remove(aid, id) { await KDB.run('docs', 'readwrite', st => st.delete(id)); this.invalidate(aid); if (S.settings.localSaveKnowledge) LocalSave.schedule(); },
+  async remove(aid, id) { await KDB.run('docs', 'readwrite', st => st.delete(id)); this.invalidate(aid); if (S.settings.localSaveKnowledge && S.settings.localSaveParts.assist) LocalSave.schedule(); },
 
   async clear(aid) {
     for (const d of await this.docsFor(aid)) await KDB.run('docs', 'readwrite', st => st.delete(d.id));
     await KDB.run('handles', 'readwrite', st => st.delete(aid));
     this.invalidate(aid);
-    if (S.settings.localSaveKnowledge) LocalSave.schedule();
+    if (S.settings.localSaveKnowledge && S.settings.localSaveParts.assist) LocalSave.schedule();
   },
 
   // アシスタントを複製したときにナレッジもコピーする
@@ -3611,6 +3636,8 @@ const S = {
     localSave: false,          // ファイルから開いたとき、選んだフォルダに会話とアシスタントを自動保存する
     exportKnowledge: false,    // アシスタントのエクスポート・すべてエクスポートにナレッジ（変換済みの文字）を含める
     localSaveKnowledge: false, // フォルダへの自動保存にナレッジを含める
+    backupParts: { conv: true, assist: true, app: true },    // すべてエクスポートに含めるもの
+    localSaveParts: { conv: true, assist: true, app: true }, // フォルダへの自動保存に含めるもの
   },
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
@@ -3622,7 +3649,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
-    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'fExpKnowA', 'fExpKnowAll', 'fLsKnow', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
+    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'fExpKnowA', 'fExpKnowAll', 'fLsKnow', 'fBkConv', 'fBkAssist', 'fBkApp', 'fLsConv', 'fLsAssist', 'fLsApp', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
     'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile', 'asExport2', 'asImport2',
@@ -3641,6 +3668,46 @@ function cacheElements() {
 const cur = () => S.assistants.find(a => a.id === S.currentId) || S.assistants[0];
 const curEngine = () => Engines[cur().engine];
 const appWin = () => S.pipWin || window; // confirm 等を出すウィンドウ
+
+// 保存してある設定（src）を、形を確かめてから S.settings に入れる。
+//  appOnly：バックアップから「アプリ設定」として取り込むとき（画面の開け閉め・通知・要約の履歴・自動保存のオン／オフは取り込まない）
+const APP_SETTING_KEYS = ['autoLoad', 'checkUpdate', 'gpuLimit', 'idleRelease', 'saveHistory', 'sidebar', 'panel', 'sendKey', 'webSearch', 'webAgreed', 'theme',
+  'webProvider', 'searxUrl', 'webCount', 'exportKnowledge', 'localSaveKnowledge', 'backupParts', 'localSaveParts'];
+function loadSettings(src, appOnly) {
+  if (!src || typeof src !== 'object') return;
+  if (appOnly) src = Object.fromEntries(APP_SETTING_KEYS.filter(k => k in src).map(k => [k, src[k]]));
+  if (['off', 'cached', 'always'].includes(src.autoLoad)) S.settings.autoLoad = src.autoLoad;
+  if (typeof src.checkUpdate === 'boolean') S.settings.checkUpdate = src.checkUpdate;
+  if (src.gpuLimit != null) S.settings.gpuLimit = String(src.gpuLimit);
+  if ([0, 5, 10, 30, 60].includes(Number(src.idleRelease))) S.settings.idleRelease = Number(src.idleRelease);
+  if (typeof src.saveHistory === 'boolean') S.settings.saveHistory = src.saveHistory;
+  if (typeof src.sidebar === 'boolean') S.settings.sidebar = src.sidebar;
+  if (typeof src.panel === 'boolean') S.settings.panel = src.panel;
+  if (['enter', 'shift'].includes(src.sendKey)) S.settings.sendKey = src.sendKey;
+  if (typeof src.webSearch === 'boolean') S.settings.webSearch = src.webSearch;
+  if (typeof src.webAgreed === 'boolean') S.settings.webAgreed = src.webAgreed;
+  if (['system', 'light', 'dark'].includes(src.theme)) S.settings.theme = src.theme;
+  if (['wikipedia', 'wikipedia_en', 'stackoverflow', 'searxng'].includes(src.webProvider)) S.settings.webProvider = src.webProvider;
+  if (typeof src.searxUrl === 'string') S.settings.searxUrl = src.searxUrl;
+  if ([2, 3, 5].includes(Number(src.webCount))) S.settings.webCount = Number(src.webCount);
+  if (src.panelOpen && typeof src.panelOpen === 'object') S.settings.panelOpen = { ...src.panelOpen };
+  if (src.appSecOpen && typeof src.appSecOpen === 'object') S.settings.appSecOpen = { ...src.appSecOpen };
+  if (typeof src.localSave === 'boolean') S.settings.localSave = src.localSave;
+  for (const k of ['exportKnowledge', 'localSaveKnowledge']) if (typeof src[k] === 'boolean') S.settings[k] = src[k];
+  for (const k of ['noticeSeen', 'noticeClosed']) if (Array.isArray(src[k])) S.settings[k] = src[k].filter(x => typeof x === 'string').slice(-50);
+  if (Array.isArray(src.compressLog)) S.settings.compressLog = src.compressLog.filter(x => x && typeof x === 'object' && x.at).slice(-30);
+  for (const k of ['backupParts', 'localSaveParts']) {
+    const v = src[k];
+    if (v && typeof v === 'object') S.settings[k] = { conv: v.conv !== false, assist: v.assist !== false, app: v.app !== false };
+  }
+}
+// バックアップから読み込んだアプリ設定を画面に反映する
+function applyAppSettings(src) {
+  loadSettings(src, true);
+  persist();
+  applySidebar(); applyPanelVisibility(); applySendKey(); applyTheme(); renderWebToggle();
+  if ($.settingsOverlay.classList.contains('show')) { showTab('app'); renderBackupChecks(); }
+}
 
 function persist() { Store.save({ assistants: S.assistants, currentId: S.currentId, settings: S.settings }); LocalSave.schedule(); }
 
@@ -5379,8 +5446,18 @@ async function renderKnowledgeSize() {
   try { for (const a of S.assistants) for (const d of await Knowledge.docsFor(a.id)) { files++; chars += enc.encode(d.text).length; } } catch (_) {}
   const t = files ? `今のナレッジ：${files} ファイル・約 ${fmtBytes(chars)}` : '今のナレッジ：なし';
   document.querySelectorAll('.knowSize').forEach(x => { x.textContent = t; });
+  renderBackupChecks();
+}
+// まとめてバックアップ・設定自動保存の「含めるもの」のチェック
+function renderBackupChecks() {
+  const bp = S.settings.backupParts, lp = S.settings.localSaveParts;
+  $.fBkConv.checked = bp.conv; $.fBkAssist.checked = bp.assist; $.fBkApp.checked = bp.app;
+  $.fLsConv.checked = lp.conv; $.fLsAssist.checked = lp.assist; $.fLsApp.checked = lp.app;
   $.fExpKnowA.checked = $.fExpKnowAll.checked = !!S.settings.exportKnowledge;
   $.fLsKnow.checked = !!S.settings.localSaveKnowledge;
+  // ナレッジは、アシスタント設定を含めるときだけ選べる
+  $.fExpKnowAll.disabled = !bp.assist; $.fExpKnowAll.closest('label').classList.toggle('dis', !bp.assist);
+  $.fLsKnow.disabled = !lp.assist; $.fLsKnow.closest('label').classList.toggle('dis', !lp.assist);
 }
 
 /* ---------- 会話履歴のエクスポート・インポート ---------- */
@@ -5539,29 +5616,42 @@ async function mergeConversations(raw) {
 }
 
 /* ---------- まとめてバックアップ（アシスタント＋会話履歴） ---------- */
-async function allData(withKnowledge) {
-  let conversations = [];
-  try { conversations = await Convs.list(); } catch (_) {}
-  const data = { app: 'local-llm-html', kind: 'all', version: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString(),
-    currentId: S.currentId, assistants: S.assistants, conversations };
-  if (withKnowledge) data.knowledge = await knowledgeData();
+// parts：{ conv, assist, app }（入れるもの）、knowledge：アシスタント設定と一緒にナレッジも入れるか
+async function allData(parts, knowledge) {
+  const data = { app: 'local-llm-html', kind: 'all', version: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString() };
+  if (parts.conv) { data.conversations = []; try { data.conversations = await Convs.list(); } catch (_) {} }
+  if (parts.assist) {
+    data.currentId = S.currentId;
+    data.assistants = S.assistants;
+    if (knowledge) data.knowledge = await knowledgeData();
+  }
+  if (parts.app) data.appSettings = Object.fromEntries(APP_SETTING_KEYS.map(k => [k, S.settings[k]]));
   return data;
 }
+// 書き出した中身の説明（トースト用）
+function dataSummary(d) {
+  return [d.conversations ? `会話 ${d.conversations.length} 件` : '', d.assistants ? `アシスタント ${d.assistants.length} 件` : '',
+    d.knowledge ? `ナレッジ ${d.knowledge.length} ファイル分` : '', d.appSettings ? 'アプリ設定' : ''].filter(Boolean).join('・');
+}
 async function exportAll() {
-  const data = await allData(S.settings.exportKnowledge);
+  const p = S.settings.backupParts;
+  if (!p.conv && !p.assist && !p.app) { toast('書き出すもの（会話履歴・アシスタント設定・アプリ設定）にチェックを入れてください', 5000); return; }
+  const data = await allData(p, S.settings.exportKnowledge);
   downloadFile(`local-llm-all_${dateStamp()}.json`, JSON.stringify(data, null, 2), 'application/json');
-  toast(`アシスタント ${data.assistants.length} 件と会話 ${data.conversations.length} 件${data.knowledge ? `、ナレッジ ${data.knowledge.length} ファイル分` : ''}を書き出しました`);
+  toast(`${dataSummary(data)}を書き出しました`);
 }
 // まとめてバックアップのデータを取り込む。戻り値：結果の文
 async function importAllData(data) {
   const as = Array.isArray(data && data.assistants) ? data.assistants : [];
   const cs = Array.isArray(data && data.conversations) ? data.conversations : [];
-  if (!as.length && !cs.length) throw new Error('アシスタントも会話も見つかりません');
+  const app = data && data.appSettings && typeof data.appSettings === 'object' ? data.appSettings : null;
+  if (!as.length && !cs.length && !app) throw new Error('会話・アシスタント・アプリ設定のどれも見つかりません');
+  if (app) applyAppSettings(app);
   const ra = as.length ? mergeAssistants(as) : null;
   const rc = cs.length ? await mergeConversations(cs) : null;
   const rk = await mergeKnowledge(data.knowledge);
   if (ra) await selectAssistant(S.assistants.some(a => a.id === data.currentId) ? data.currentId : ra.firstId);
-  return [ra ? `アシスタント 追加 ${ra.added} 件／上書き ${ra.replaced} 件` : '', rc ? `会話 追加 ${rc.added} 件／上書き ${rc.replaced} 件` : '', rk ? `ナレッジ ${rk} ファイル` : ''].filter(Boolean).join('、');
+  return [ra ? `アシスタント 追加 ${ra.added} 件／上書き ${ra.replaced} 件` : '', rc ? `会話 追加 ${rc.added} 件／上書き ${rc.replaced} 件` : '', rk ? `ナレッジ ${rk} ファイル` : '', app ? 'アプリ設定' : ''].filter(Boolean).join('、');
 }
 async function importAll(file) {
   try {
@@ -5641,7 +5731,7 @@ const LocalSave = {
     let exists = false;
     try { await h.getFileHandle(this.FILE); exists = true; } catch (_) {}
     if (exists && appWin().confirm(`このフォルダには保存データ（${this.FILE}）があります。
-読み込んで、今のアシスタントと会話に取り込みますか？
+読み込んで、今の会話・アシスタント・アプリ設定に取り込みますか？
 （「キャンセル」なら、今の内容でこのファイルを上書きして保存を始めます）`)) await this.restore();
     this.schedule(0);
   },
@@ -5660,7 +5750,7 @@ const LocalSave = {
   async save() {
     if (this.state !== 'ok') return;
     try {
-      const data = await allData(S.settings.localSaveKnowledge);
+      const data = await allData(S.settings.localSaveParts, S.settings.localSaveKnowledge);
       const fh = await this.handle.getFileHandle(this.FILE, { create: true });
       const w = await fh.createWritable();
       await w.write(JSON.stringify(data, null, 1));
@@ -6113,7 +6203,15 @@ async function saveHtmlFile(latest) {
   const name = ver ? `${ver} を` : 'HTMLファイルを';
   if ('showSaveFilePicker' in window) {
     try {
-      const h = await appWin().showSaveFilePicker({ suggestedName: 'local-llm.html', types: [{ description: 'HTML ファイル', accept: { 'text/html': ['.html'] } }] });
+      // 前に保存した場所を覚えておき、次は同じフォルダで保存の画面を開く
+      let last = null;
+      try { const r = await KDB.run('handles', 'readonly', st => st.get('__htmlSave')); last = r ? r.handle : null; } catch (_) {}
+      const opts = { id: 'local-llm-html', suggestedName: 'local-llm.html', types: [{ description: 'HTML ファイル', accept: { 'text/html': ['.html'] } }] };
+      if (last) opts.startIn = last;
+      let h;
+      try { h = await appWin().showSaveFilePicker(opts); }
+      catch (e) { if (!last || (e && e.name === 'AbortError')) throw e; delete opts.startIn; h = await appWin().showSaveFilePicker(opts); } // 前の場所がもうないとき
+      try { await KDB.run('handles', 'readwrite', st => st.put({ assistantId: '__htmlSave', handle: h, name: h.name })); } catch (_) {}
       const w = await h.createWritable();
       await w.write(blob); await w.close();
       toast(latest ? `${name}保存しました。保存したファイルを開き直すと、新しい版で起動します。` : `${name}保存しました。保存したファイルをダブルクリックすると、Edge・Chrome で開いて使えます。`, 9000);
@@ -6595,6 +6693,15 @@ function bindEvents() {
   $.fLocalSave.addEventListener('change', () => LocalSave.setEnabled($.fLocalSave.checked));
   for (const cb of [$.fExpKnowA, $.fExpKnowAll]) cb.addEventListener('change', () => { S.settings.exportKnowledge = cb.checked; $.fExpKnowA.checked = $.fExpKnowAll.checked = cb.checked; persist(); });
   $.fLsKnow.addEventListener('change', () => { S.settings.localSaveKnowledge = $.fLsKnow.checked; persist(); LocalSave.schedule(0); });
+  for (const [cb, store, part] of [[$.fBkConv, 'backupParts', 'conv'], [$.fBkAssist, 'backupParts', 'assist'], [$.fBkApp, 'backupParts', 'app'],
+    [$.fLsConv, 'localSaveParts', 'conv'], [$.fLsAssist, 'localSaveParts', 'assist'], [$.fLsApp, 'localSaveParts', 'app']]) {
+    cb.addEventListener('change', () => {
+      S.settings[store] = { ...S.settings[store], [part]: cb.checked };
+      persist();
+      renderBackupChecks();
+      if (store === 'localSaveParts') LocalSave.schedule(0);
+    });
+  }
   $.lsPick.addEventListener('click', () => LocalSave.pickFolder());
   $.lsRestore.addEventListener('click', () => LocalSave.restore());
   $.importFile.addEventListener('change', () => {
@@ -6645,28 +6752,7 @@ async function init() {
   S.assistants = saved ? saved.assistants.map(normalizeAssistant) : [];
   if (!S.assistants.length) S.assistants.push(defaultAssistant());
   S.currentId = (saved && S.assistants.some(a => a.id === saved.currentId)) ? saved.currentId : S.assistants[0].id;
-  if (saved && saved.settings) {
-    if (['off', 'cached', 'always'].includes(saved.settings.autoLoad)) S.settings.autoLoad = saved.settings.autoLoad;
-    if (typeof saved.settings.checkUpdate === 'boolean') S.settings.checkUpdate = saved.settings.checkUpdate;
-    if (saved.settings.gpuLimit != null) S.settings.gpuLimit = String(saved.settings.gpuLimit);
-    if ([0, 5, 10, 30, 60].includes(Number(saved.settings.idleRelease))) S.settings.idleRelease = Number(saved.settings.idleRelease);
-    if (typeof saved.settings.saveHistory === 'boolean') S.settings.saveHistory = saved.settings.saveHistory;
-    if (typeof saved.settings.sidebar === 'boolean') S.settings.sidebar = saved.settings.sidebar;
-    if (typeof saved.settings.panel === 'boolean') S.settings.panel = saved.settings.panel;
-    if (['enter', 'shift'].includes(saved.settings.sendKey)) S.settings.sendKey = saved.settings.sendKey;
-    if (typeof saved.settings.webSearch === 'boolean') S.settings.webSearch = saved.settings.webSearch;
-    if (typeof saved.settings.webAgreed === 'boolean') S.settings.webAgreed = saved.settings.webAgreed;
-    if (['system', 'light', 'dark'].includes(saved.settings.theme)) S.settings.theme = saved.settings.theme;
-    if (['wikipedia', 'wikipedia_en', 'stackoverflow', 'searxng'].includes(saved.settings.webProvider)) S.settings.webProvider = saved.settings.webProvider;
-    if (typeof saved.settings.searxUrl === 'string') S.settings.searxUrl = saved.settings.searxUrl;
-    if ([2, 3, 5].includes(Number(saved.settings.webCount))) S.settings.webCount = Number(saved.settings.webCount);
-    if (saved.settings.panelOpen && typeof saved.settings.panelOpen === 'object') S.settings.panelOpen = { ...saved.settings.panelOpen };
-    if (saved.settings.appSecOpen && typeof saved.settings.appSecOpen === 'object') S.settings.appSecOpen = { ...saved.settings.appSecOpen };
-    if (typeof saved.settings.localSave === 'boolean') S.settings.localSave = saved.settings.localSave;
-    for (const k of ['exportKnowledge', 'localSaveKnowledge']) if (typeof saved.settings[k] === 'boolean') S.settings[k] = saved.settings[k];
-    for (const k of ['noticeSeen', 'noticeClosed']) if (Array.isArray(saved.settings[k])) S.settings[k] = saved.settings[k].filter(x => typeof x === 'string').slice(-50);
-    if (Array.isArray(saved.settings.compressLog)) S.settings.compressLog = saved.settings.compressLog.filter(x => x && typeof x === 'object' && x.at).slice(-30);
-  }
+  if (saved && saved.settings) loadSettings(saved.settings);
   persist();
 
   renderAssistantSelect();
