@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.18</title>
+<title>ローカルLLM_R0.10.19</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -288,6 +288,26 @@
   #notices:empty { display: none; }
   .notice { margin: 8px 12px 0; padding: 8px 10px; border-radius: 6px; font-size: 13px; background: var(--noticeBg); border: 1px solid var(--noticeBorder); }
   .notice.info { background: var(--infoBg); border-color: var(--infoBorder); }
+  /* 画面上部のお知らせは × で閉じられる（閉じたものは通知ボタンの中に残る） */
+  #notices .notice { display: flex; align-items: flex-start; gap: 8px; }
+  #notices .notice .nBody { flex: 1; min-width: 0; }
+  #notices .notice .nClose { flex: none; padding: 0 6px; line-height: 1.4; font-size: 15px; color: var(--muted); }
+  /* 通知ボタン（赤いバッジは、まだ見ていない通知の数） */
+  #btnNotice { position: relative; }
+  #noticeBadge { position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #e5484d; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; box-sizing: border-box; }
+  #noticeBadge[hidden] { display: none; }
+  #noticePop { position: fixed; z-index: 30; width: min(420px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px var(--shadow); padding: 10px 12px; font-size: 13px; color: var(--text); }
+  #noticePop[hidden] { display: none; }
+  #noticePop .npTitle { font-weight: 600; margin: 2px 0 6px; }
+  #noticePop .npSub { font-weight: 600; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+  #noticePop .notice { margin: 0 0 6px; }
+  #noticePop .npEmpty { color: var(--muted); font-size: 12px; }
+  #noticePop .npLog { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+  #noticePop .npLog li { padding: 4px 0; border-top: 1px solid var(--border); }
+  #noticePop .npLog .npMeta { color: var(--muted); font-size: 11px; margin-top: 1px; overflow-wrap: anywhere; }
+  #noticePop .npLog .npRes { font-weight: 600; }
+  #noticePop .npLog .r-fail .npRes { color: #e5484d; }
+  #noticePop .npLog time { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
 
   /* チャット：中央に読みやすい幅で並べる */
   #chat { flex: 1; overflow-y: auto; padding: 18px 16px 8px; display: flex; flex-direction: column; gap: 18px; }
@@ -610,7 +630,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.18</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.19</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -619,6 +639,8 @@
       </button>
       <button id="btnEject" class="ghost" title="モデルを解放してGPUメモリを空けます（次の送信で読み込み直します）" hidden>解放</button>
     </div>
+    <button id="btnNotice" class="ghost iconBtn" title="通知" aria-label="通知"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.25 8.25a4.75 4.75 0 0 1 9.5 0v3.25l1.5 2.25H3.75l1.5-2.25z"/><path d="M8.25 16.25a1.9 1.9 0 0 0 3.5 0"/></svg><span id="noticeBadge" hidden></span></button>
+    <div id="noticePop" hidden></div>
     <button id="btnPip" class="ghost iconBtn" title="フロート：小さな別ウィンドウで最前面に表示" aria-label="フロート表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><rect x="9.75" y="9.75" width="5.5" height="4.5" rx="1"/></svg></button>
     <button id="btnPanel" class="ghost iconBtn" title="右側のアシスタント設定パネルの表示／非表示" aria-label="設定パネルの表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg></button>
   </header>
@@ -1106,6 +1128,7 @@
   <li><b>左端のボタン</b>（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg>）：左の会話履歴（サイドバー）を表示／非表示にします（<a href="#" data-goto="g-history">5章</a>）。</li>
   <li><b>モデルの選択バー</b>（上の中央）：今のモデルと状態（未読み込み／読み込み中／準備完了／生成中）を表示します。<b>クリックするとモデルの一覧が開き、選ぶとすぐに読み込みます</b>（<a href="#" data-goto="g-engine">6章</a>）。読み込み済みのときは右に <span class="ui">解放</span> が出て、押すとGPUメモリを空けられます。</li>
   <li><b>フロート</b>（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><rect x="9.75" y="9.75" width="5.5" height="4.5" rx="1"/></svg>：小さな別ウィンドウで表示）と、右端のボタン（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg>：右側のアシスタント設定パネルの表示／非表示）。</li>
+  <li><b>通知</b>（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M5.25 8.25a4.75 4.75 0 0 1 9.5 0v3.25l1.5 2.25H3.75l1.5-2.25z"/><path d="M8.25 16.25a1.9 1.9 0 0 0 3.5 0"/></svg>）：フロートボタンの左にあります。注意書き（ファイルから直接開いている、新しいバージョンがある、など）があると<b>赤いバッジ</b>で件数を表示します。押すと通知ウィンドウが開き、冒頭に今の通知をいつも表示します。その下に<b>会話の要約・圧縮の履歴</b>（いつ・自動か手動か・何往復を何秒で・何%削減したか、失敗や中止も）と、画面の下に一時的に出た<b>最近のお知らせ</b>が並びます。画面上部に出る通知は右の × で閉じられます（閉じても通知ウィンドウには残ります）。</li>
 </ol>
 <table>
   <tr><th>場所</th><th>あるもの</th></tr>
@@ -1472,6 +1495,13 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.19", "date": "2026-12-06", "changes": [
+    "右上に通知ボタン（ベルのアイコン）を追加。まだ見ていない通知があると赤いバッジで件数を表示し、押すと通知ウィンドウが開く",
+    "通知ウィンドウの冒頭に、今の通知（ファイルから直接開いている・新しいバージョン・自動保存の再開など）をいつも表示",
+    "通知ウィンドウに、会話の要約・圧縮の履歴（日時・自動／手動・往復数・かかった時間・削減量・失敗や中止の理由・会話名）を表示。最新30件を保存",
+    "通知ウィンドウに、画面の下に一時的に出たメッセージ（最近のお知らせ）を表示",
+    "画面上部の通知に × を付け、閉じられるようにした（閉じた通知は通知ウィンドウに残る）"
+  ] },
   { "version": "R0.10.18", "date": "2026-12-06", "changes": [
     "右の設定パネルの項目（システムプロンプト・生成の設定・コンテキスト・参考資料・ナレッジ）を、初めは閉じた状態にした。開け閉めの状態は保存",
     "右の設定パネルの「アシスタント」に、エクスポート／インポートのボタン（アイコン）を追加",
@@ -1625,7 +1655,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.18
+ *  ローカルLLM_R0.10.19
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1634,7 +1664,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.18', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.19', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3499,7 +3529,8 @@ const S = {
   // アプリ全体の設定
   settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter',
     theme: 'system', webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3,
-    panelOpen: {},       // 右パネルで開いている項目（初期は全部閉じる。開け閉めを覚える）
+    panelOpen: {},
+    noticeSeen: [], noticeClosed: [], compressLog: [], // 通知を見た・閉じた記録（通知の id）       // 右パネルで開いている項目（初期は全部閉じる。開け閉めを覚える）
     localSave: false },  // ファイルから開いたとき、選んだフォルダに会話とアシスタントを自動保存する
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
@@ -3511,7 +3542,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
-    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
+    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
     'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile', 'asExport2', 'asImport2',
@@ -3553,6 +3584,13 @@ function toast(msg, ms = 3500) {
   if (!$.toast) return;
   $.toast.textContent = msg;
   $.toast.classList.add('show');
+  // 通知ボタンの「最近のお知らせ」に残す（同じ文が続いたら1つにまとめる）
+  const last = toastLog[toastLog.length - 1];
+  if (!last || last.msg !== msg) {
+    toastLog.push({ msg, time: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) });
+    if (toastLog.length > 30) toastLog.shift();
+    if ($.noticePop && !$.noticePop.hidden) renderNoticePop();
+  }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $.toast.classList.remove('show'), ms);
 }
@@ -3879,30 +3917,99 @@ function showProgress(p, text) {
 }
 function hideProgress() { $.progressWrap.classList.remove('show'); }
 
-/* ---------- 環境の注意書き ---------- */
-function renderNotices() {
+/* ---------- 通知（環境の注意書き・更新など） ----------
+ *  今ある通知は、通知ボタン（右上のベル）の中の冒頭にいつも表示する。まだ見ていないものの数を赤いバッジで出す
+ *  画面上部にも出すが、× で閉じられる（閉じたものは通知ボタンの中にだけ残る）
+ *  通知の id ごとに「見た」「閉じた」を覚えておく（内容が変わる通知は id に版数などを含める） */
+function currentNotices() {
   const list = [];
   if (location.protocol === 'file:') {
-    list.push(el('div', { class: 'notice' },
+    list.push({ id: 'file:' + EDITION, make: () => el('div', { class: 'notice' },
       EDITION === 'single' ? 'ファイルから直接開いています。うまく動かないときは、' : 'file:// で開いています。フォルダ版はこの開き方ではライブラリを読み込めません。',
-      el('a', { href: PUBLIC_URL, target: '_blank', rel: 'noopener' }, '公開ページ'), ' から開いてください。' + (LocalSave.available() ? '（アプリ設定で、会話とアシスタントをフォルダに自動保存できます）' : '')));
+      el('a', { href: PUBLIC_URL, target: '_blank', rel: 'noopener' }, '公開ページ'), ' から開いてください。' + (LocalSave.available() ? '（アプリ設定で、会話とアシスタントをフォルダに自動保存できます）' : '')) });
   } else if (!window.isSecureContext) {
-    list.push(el('div', { class: 'notice' }, 'https ではないため、WebGPU や内蔵AIが使えません。https で開いてください。'));
+    list.push({ id: 'insecure', make: () => el('div', { class: 'notice' }, 'https ではないため、WebGPU や内蔵AIが使えません。https で開いてください。') });
   }
-  const ls = LocalSave.notice();
-  if (ls) list.push(ls);
+  if (LocalSave.notice()) list.push({ id: 'localsave-permission', make: () => LocalSave.notice() });
   if (S.pendingUpdate) {
-    list.push(el('div', { class: 'notice info' },
+    list.push({ id: 'update:' + S.pendingUpdate.latest, make: () => el('div', { class: 'notice info' },
       `新しいバージョン ${S.pendingUpdate.latest} があります（現在 ${APP_VERSION}）。 `,
-      el('button', { onclick: () => openSettings('update') }, '内容を見る'), ' ',
-      el('button', { class: 'primary', onclick: applyUpdate }, '更新する')));
+      el('button', { onclick: () => { hideNoticePop(); openSettings('update'); } }, '内容を見る'), ' ',
+      el('button', { class: 'primary', onclick: applyUpdate }, '更新する')) });
   }
   const a = cur();
   const eng = Engines[a.engine];
   if (!eng.supported().ok) {
-    list.push(el('div', { class: 'notice' }, `このアシスタントのエンジン（${eng.label}）はこの環境で使えません：${eng.supported().reason}。上の中央のモデル選択で、別のモデルを選んでください。`));
+    list.push({ id: 'engine:' + eng.id, make: () => el('div', { class: 'notice' }, `このアシスタントのエンジン（${eng.label}）はこの環境で使えません：${eng.supported().reason}。上の中央のモデル選択で、別のモデルを選んでください。`) });
   }
-  $.notices.replaceChildren(...list);
+  return list;
+}
+// 「見た」「閉じた」の記録（今ない通知の記録は消して、増え続けないようにする）
+function noticeMarks(kind) { return Array.isArray(S.settings[kind]) ? S.settings[kind] : []; }
+function setNoticeMarks(kind, ids) { S.settings[kind] = [...new Set(ids)].slice(-50); persist(); }
+function renderNotices() {
+  const list = currentNotices();
+  const closed = new Set(noticeMarks('noticeClosed'));
+  const seen = new Set(noticeMarks('noticeSeen'));
+  $.notices.replaceChildren(...list.filter(n => !closed.has(n.id)).map(n => {
+    const node = n.make();
+    const body = el('div', { class: 'nBody' }, ...node.childNodes);
+    node.replaceChildren(body, el('button', { class: 'ghost nClose', title: '閉じる（右上の通知ボタンからいつでも見られます）', 'aria-label': 'この通知を閉じる',
+      onclick: () => { setNoticeMarks('noticeClosed', [...noticeMarks('noticeClosed'), n.id]); setNoticeMarks('noticeSeen', [...noticeMarks('noticeSeen'), n.id]); renderNotices(); } }, '×'));
+    return node;
+  }));
+  const unseen = list.filter(n => !seen.has(n.id) && !closed.has(n.id)).length;
+  $.noticeBadge.hidden = !unseen;
+  $.noticeBadge.textContent = unseen > 9 ? '9+' : String(unseen);
+  $.btnNotice.title = '通知' + (list.length ? `（${list.length} 件）` : '');
+  if (!$.noticePop.hidden) renderNoticePop();
+}
+// 最近のお知らせ（画面下に一時的に出たメッセージ）の記録。このページを開いている間だけ
+const toastLog = [];
+function renderNoticePop() {
+  const list = currentNotices();
+  const box = [el('div', { class: 'npTitle', text: '通知' })];
+  if (list.length) box.push(...list.map(n => n.make()));
+  else box.push(el('div', { class: 'npEmpty', text: '今の通知はありません。' }));
+  const clog = Array.isArray(S.settings.compressLog) ? S.settings.compressLog : [];
+  box.push(el('div', { class: 'npSub', text: '会話の要約・圧縮の履歴' }));
+  const fmt = (t) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const RES = { ok: '圧縮しました', fail: '失敗（古いやり取りを省いて送信）', abort: '中止' };
+  box.push(clog.length
+    ? el('ul', { class: 'npLog' }, clog.slice().reverse().map(x => el('li', { class: 'r-' + x.result },
+        el('time', { text: fmt(x.at) }),
+        el('span', { class: 'npRes', text: RES[x.result] || x.result }),
+        `　${x.trigger}・${x.turns}往復・${x.secs}秒`,
+        x.gain ? el('div', { class: 'npMeta', text: x.gain }) : null,
+        x.error ? el('div', { class: 'npMeta', text: '理由：' + x.error }) : null,
+        el('div', { class: 'npMeta', text: '会話：' + x.conv }))))
+    : el('div', { class: 'npEmpty', text: 'まだありません（会話を要約して圧縮すると、ここに記録します）。' }));
+  box.push(el('div', { class: 'npSub', text: '最近のお知らせ' }));
+  box.push(toastLog.length
+    ? el('ul', { class: 'npLog' }, toastLog.slice().reverse().map(t => el('li', null, el('time', { text: t.time }), t.msg)))
+    : el('div', { class: 'npEmpty', text: 'まだありません（画面の下に一時的に出たメッセージを、ここに残します）。' }));
+  $.noticePop.replaceChildren(...box);
+}
+function placeNoticePop() {
+  const r = $.btnNotice.getBoundingClientRect();
+  const w = appWin();
+  const pw = $.noticePop.offsetWidth || 420;
+  $.noticePop.style.left = Math.max(8, Math.min(r.right - pw, w.innerWidth - pw - 8)) + 'px';
+  $.noticePop.style.top = (r.bottom + 6) + 'px';
+}
+function toggleNoticePop() {
+  if (!$.noticePop.hidden) { hideNoticePop(); return; }
+  renderNoticePop();
+  $.noticePop.hidden = false;
+  $.btnNotice.classList.add('on');
+  placeNoticePop();
+  // 開いたら、今の通知は「見た」にする（バッジを消す）
+  setNoticeMarks('noticeSeen', [...noticeMarks('noticeSeen'), ...currentNotices().map(n => n.id)]);
+  renderNotices();
+}
+function hideNoticePop() {
+  $.noticePop.hidden = true;
+  $.btnNotice.classList.remove('on');
 }
 
 /* ---------- チャット表示 ---------- */
@@ -4216,7 +4323,14 @@ function compressUpto(a) {
 }
 
 // それまでの会話を要約して圧縮する。戻り値：圧縮したか。停止されたら AbortError を投げる
-async function compressConversation(a, eng) {
+// 要約・圧縮の実行履歴（通知ボタンの中に出す。新しい順に最大30件を保存）
+function logCompress(entry) {
+  const log = Array.isArray(S.settings.compressLog) ? S.settings.compressLog : [];
+  S.settings.compressLog = log.concat({ at: Date.now(), conv: String((S.conv && (S.conv.title || (S.history[0] && S.history[0].content))) || '（無題）').replace(/\s+/g, ' ').slice(0, 40), ...entry }).slice(-30);
+  persist();
+  renderNotices();
+}
+async function compressConversation(a, eng, trigger = '手動') {
   const sum = S.conv && S.conv.summary;
   const { from, upto, ok } = compressUpto(a);
   if (!ok) return false;
@@ -4249,6 +4363,8 @@ async function compressConversation(a, eng) {
   const tick = setInterval(() => { line.sub.textContent = Math.floor((Date.now() - t0) / 1000) + '秒'; }, 500);
   S.compressing = true;
   setBusy(true);
+  const turns = Math.ceil((upto - from) / 2);
+  const secs = () => Math.round((Date.now() - t0) / 1000);
   try {
     const req = [{ role: 'system', content: sys }, { role: 'user', content: prompt }];
     let text;
@@ -4273,12 +4389,14 @@ async function compressConversation(a, eng) {
     done.classList.add('done');
     line.replaceWith(done);
     toast(`会話を要約して圧縮しました：${sumGainText(S.conv.summary)}`, 5000);
+    logCompress({ result: 'ok', trigger, turns, secs: secs(), gain: sumGainText(S.conv.summary) });
     await eng.resetConversation(); // 内蔵AIは次の準備で「要約＋残りの会話」からセッションを作り直す
     if (S.settings.saveHistory) { try { await Convs.put(S.conv); } catch (e) { console.warn(e); } }
     return true;
   } catch (e) {
     line.remove();
-    if (isAbort(e) || S.stopRequested) throw abortError();
+    if (isAbort(e) || S.stopRequested) { logCompress({ result: 'abort', trigger, turns, secs: secs() }); throw abortError(); }
+    logCompress({ result: 'fail', trigger, turns, secs: secs(), error: String(e && e.message || e).slice(0, 120) });
     console.warn(e);
     toast('要約できなかったため、古いやり取りを省いて送ります（' + (e && e.message || e) + '）', 5000);
     return false;
@@ -4457,7 +4575,7 @@ async function autoCompressAfterAnswer(a, eng) {
   S.stopRequested = false;
   setBusy(false);
   try {
-    if (await compressConversation(a, eng)) updateStatusBar(); // 結果はトーストと区切りに出る
+    if (await compressConversation(a, eng, '自動（回答のあと）')) updateStatusBar(); // 結果はトーストと区切りに出る
   } catch (e) {
     if (isAbort(e)) toast('要約を中止しました（次の送信のときに改めて要約します）', 4000);
     else { console.warn('自動の要約に失敗', e); toast('自動の要約に失敗しました。次の送信のときに改めて要約します', 5000); }
@@ -4519,7 +4637,7 @@ async function send() {
     // コンテキストに余裕がなくなってきたら、それまでの会話を要約して圧縮する（設定したときだけ）
     if (a.overflow === 'summarize' && a.historyTurns !== 0 && eng.complete && contextRatio(a, full) >= a.compressAt) {
       try {
-        await compressConversation(a, eng);
+        await compressConversation(a, eng, '自動（送信のとき）');
         if (!(await prepareCurrent())) { restore(); return; } // 要約中にモデルが外れていたら読み込み直す
       } catch (e) {
         if (isAbort(e)) { toast('中止しました'); restore(); return; }
@@ -6107,6 +6225,8 @@ function bindEvents() {
   $.ctxBtn.addEventListener('click', toggleCtxPop);
   $.ctxBtn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleCtxPop(); } });
   $.app.addEventListener('mousedown', (e) => { if (!$.ctxPop.hidden && !e.target.closest('#ctxPop, #ctxBtn')) hideCtxPop(); });
+  $.app.addEventListener('mousedown', (e) => { if (!$.noticePop.hidden && !e.target.closest('#noticePop, #btnNotice')) hideNoticePop(); });
+  $.btnNotice.addEventListener('click', toggleNoticePop);
   // 会話履歴のサイドバー
   $.btnSide.addEventListener('click', toggleSidebar);
   $.sideScrim.addEventListener('click', closeSidebarIfOverlay);
@@ -6275,6 +6395,7 @@ function bindEvents() {
   $.app.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (!$.ctxPop.hidden) hideCtxPop();
+    else if (!$.noticePop.hidden) hideNoticePop();
     else if (!$.convMenu.hidden) hideConvMenu();
     else if ($.pickerOverlay.classList.contains('show')) closePicker();
     else if ($.settingsOverlay.classList.contains('show')) $.settingsOverlay.classList.remove('show');
@@ -6324,6 +6445,8 @@ async function init() {
     if ([2, 3, 5].includes(Number(saved.settings.webCount))) S.settings.webCount = Number(saved.settings.webCount);
     if (saved.settings.panelOpen && typeof saved.settings.panelOpen === 'object') S.settings.panelOpen = { ...saved.settings.panelOpen };
     if (typeof saved.settings.localSave === 'boolean') S.settings.localSave = saved.settings.localSave;
+    for (const k of ['noticeSeen', 'noticeClosed']) if (Array.isArray(saved.settings[k])) S.settings[k] = saved.settings[k].filter(x => typeof x === 'string').slice(-50);
+    if (Array.isArray(saved.settings.compressLog)) S.settings.compressLog = saved.settings.compressLog.filter(x => x && typeof x === 'object' && x.at).slice(-30);
   }
   persist();
 
