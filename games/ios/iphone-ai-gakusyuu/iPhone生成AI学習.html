@@ -264,8 +264,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.5.1';
+const APP_VERSION='0.5.2';
 const CHANGELOG=[
+  {v:'0.5.2',d:'2026-12-06',items:[
+    '応用4「上位k件と近似検索」：近似検索で取りこぼしが起きるように修正し、調べるグループの数を変えられるように'
+  ]},
   {v:'0.5.1',d:'2026-12-06',items:[
     'iPad・PC のホーム画面で、発展編・実践編の左側に空白ができていたのを修正（基礎編と応用編、発展編と実践編を左右に並べる配置に変更）'
   ]},
@@ -1187,28 +1190,34 @@ D.topk=el=>{
   const TP=[['休暇',.2,.25],['経費',.75,.2],['IT',.8,.72],['人事評価',.25,.75],['福利厚生',.48,.5]];
   const r=rng(5),PTS=[];TP.forEach(([n,x,y],ci)=>{for(let k=0;k<9;k++)PTS.push({ci,x:x+(r()-.5)*.24,y:y+(r()-.5)*.24})});
   const QS=[['有給休暇の申請方法',.24,.28],['社員食堂の割引',.43,.43],['経費精算のシステム',.68,.42]];
-  let qi=0,k=3,mode=0;
-  el.innerHTML=`<div class="row" id="qb" style="gap:6px;margin-bottom:8px">${QS.map((q,i)=>`<button class="btn sm" data-i="${i}">${q[0]}</button>`).join('')}</div>
-    ${segUI(['全件と比べる','近似検索'])}<div class="rl" style="margin-top:10px"><span>取り出す件数 k</span><b id="kv"></b></div><input type="range" id="kr" min="1" max="8" value="3"><div id="cw"></div><div class="stat" id="ct"></div>`;
+  let qi=0,k=3,mode=0,np=1;
+  el.innerHTML=`<p class="small muted" style="margin:0 0 8px"><b style="color:var(--warn)">◆</b>が質問、点が文書のチャンクです。質問に近い順にk件を取り出します（線でつないだ点）。</p>
+    <div class="row" id="qb" style="gap:6px;margin-bottom:8px">${QS.map((q,i)=>`<button class="btn sm" data-i="${i}">${q[0]}</button>`).join('')}</div>
+    ${segUI(['全件と比べる','近似検索'])}<div class="rl" style="margin-top:10px"><span>取り出す件数 k</span><b id="kv"></b></div><input type="range" id="kr" min="1" max="8" value="3">
+    <div id="npw" hidden><div class="rl"><span>調べるグループの数</span><b id="nv"></b></div><input type="range" id="nr" min="1" max="3" value="1"></div>
+    <div id="cw"></div><div class="stat" id="ct"></div><p class="small muted" id="hint" style="margin:6px 0 0"></p>`;
   const cn=canvasIn($('#cw',el),280);
   const draw=()=>{
     cn.fit();const {ctx,w,h}=cn,px=x=>16+x*(w-32),py=y=>16+y*(h-32);ctx.clearRect(0,0,w,h);
     const q={x:QS[qi][1],y:QS[qi][2]};
     const exact=PTS.map(p=>({p,d:dist(p,q)})).sort((a,b)=>a.d-b.d).slice(0,k).map(o=>o.p);
     let res=exact,cmp=PTS.length,cand=null;
-    if(mode){const cs=TP.map(([n,x,y],ci)=>({ci,d:Math.hypot(x-q.x,y-q.y)})).sort((a,b)=>a.d-b.d).slice(0,2).map(o=>o.ci);cand=new Set(cs);
+    if(mode){const cs=TP.map(([n,x,y],ci)=>({ci,d:Math.hypot(x-q.x,y-q.y)})).sort((a,b)=>a.d-b.d).slice(0,np).map(o=>o.ci);cand=new Set(cs);
       const C=PTS.filter(p=>cand.has(p.ci));cmp=TP.length+C.length;res=C.map(p=>({p,d:dist(p,q)})).sort((a,b)=>a.d-b.d).slice(0,k).map(o=>o.p)}
     TP.forEach(([n,x,y],ci)=>{if(cand&&cand.has(ci)){ctx.fillStyle=cv('--accent-soft');ctx.beginPath();ctx.arc(px(x),py(y),Math.min(w,h)*.17,0,7);ctx.fill()}
       ctx.fillStyle=cv('--sub');ctx.font='11px '+FONT;ctx.textAlign='center';ctx.fillText('〔'+n+'〕',px(x),py(y)-Math.min(w,h)*.15)});
     const R=new Set(res);ctx.strokeStyle=cv('--accent-text');ctx.lineWidth=1.4;res.forEach(p=>{ctx.beginPath();ctx.moveTo(px(q.x),py(q.y));ctx.lineTo(px(p.x),py(p.y));ctx.stroke()});
     PTS.forEach(p=>{ctx.fillStyle=R.has(p)?cv('--accent-text'):cv('--sub');ctx.globalAlpha=R.has(p)?1:.55;ctx.beginPath();ctx.arc(px(p.x),py(p.y),R.has(p)?5:3.5,0,7);ctx.fill()});ctx.globalAlpha=1;
+    if(mode){ctx.strokeStyle=cv('--warn');ctx.lineWidth=2;exact.filter(p=>!R.has(p)).forEach(p=>{ctx.beginPath();ctx.arc(px(p.x),py(p.y),7,0,7);ctx.stroke()})}
     ctx.fillStyle=cv('--warn');const x=px(q.x),y=py(q.y);ctx.beginPath();ctx.moveTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.lineTo(x-7,y);ctx.closePath();ctx.fill();
     const miss=exact.filter(p=>!R.has(p)).length;
-    $('#kv',el).textContent=k;
+    $('#kv',el).textContent=k;$('#nv',el).textContent=np;$('#npw',el).hidden=!mode;
+    $('#hint',el).innerHTML=mode?'近似検索は、質問に近いグループ（丸）の中だけを調べます。質問がグループの境目にあると、隣のグループにある近いチャンクを取りこぼします（<b style="color:var(--warn)">○</b>で囲んだ点）。「経費精算のシステム」で試してみましょう。':'全件と比べると取りこぼしはありませんが、毎回すべてのチャンクと比べる必要があります。';
     $('#ct',el).innerHTML=`比較した回数 <b>${cmp}</b> 回（全${PTS.length}件）`+(mode?`<br>${miss?`<span style="color:var(--warn)">本当の上位${k}件のうち <b>${miss}</b> 件を取りこぼしました</span>`:'<span style="color:var(--ok)">取りこぼしはありません</span>'}`:'');
   };
   $$('#qb button',el).forEach(b=>b.onclick=()=>{qi=+b.dataset.i;$$('#qb button',el).forEach((x,j)=>x.classList.toggle('pri',j===qi));draw()});$$('#qb button',el)[0].classList.add('pri');
   $('#kr',el).oninput=()=>{k=+$('#kr',el).value;draw()};
+  $('#nr',el).oninput=()=>{np=+$('#nr',el).value;draw()};
   segBind(el,'sg',i=>{mode=i;draw()});redraws.push(draw);
 };
 
@@ -2019,7 +2028,7 @@ const CHAPTERS=[
    after:`<p class="small muted">実際には、文字数だけでなく見出し・段落・条文などの<b>文書の構造</b>に沿って区切ると、意味のまとまりを保ちやすくなります。</p>`},
   {h:'上位k件と、速く探す工夫',body:`
    <p>検索では、質問に近い順に<b class="em">上位k件</b>（Top-k）を取り出します。kが小さいと必要な情報を取りこぼし、大きいと関係の薄いものまで混ざります。</p>
-   <p>また、数百万件のチャンクと毎回すべて比べるのは時間がかかります。そこで、あらかじめグループ分けしておき、近いグループの中だけを調べる<b class="em">近似最近傍探索</b>という工夫が使われます。速くなる代わりに、まれに取りこぼしが起きます。</p>`,
+   <p>また、数百万件のチャンクと毎回すべて比べるのは時間がかかります。そこで、あらかじめグループ分けしておき、近いグループの中だけを調べる<b class="em">近似最近傍探索</b>という工夫が使われます。速くなる代わりに、まれに取りこぼしが起きます。調べるグループを増やすと取りこぼしは減りますが、そのぶん比べる回数が増えます。</p>`,
    demo:'topk',demoTitle:'模擬体験：上位k件と近似検索'},
   {h:'キーワード検索と組み合わせる',body:`
    <p>ベクトル検索は言い換えに強い一方、<b>型番・エラーコード・人名</b>のように文字の完全一致が大事な検索は苦手です。そこで、キーワード検索とベクトル検索の結果を合わせる<b class="em">ハイブリッド検索</b>がよく使われます。</p>`,
