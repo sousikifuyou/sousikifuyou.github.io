@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.23</title>
+<title>ローカルLLM_R0.10.24</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -213,6 +213,10 @@
   .tag { font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; color: var(--muted); white-space: nowrap; }
   .tag.ok { color: var(--ok); border-color: var(--okBorder); }
   .tag.acc { color: var(--accent); border-color: var(--accent2); }
+  .tag.warn { color: var(--warn); border-color: var(--warn); }
+  .pitem .psave { padding: 2px 4px; flex: none; }
+  .msBar { height: 4px; margin-top: 6px; background: var(--panel3); border-radius: 2px; overflow: hidden; }
+  .msProg { height: 100%; background: var(--accent); transition: width .5s; }
   #app.side-hidden #sidebar { display: none; }
   .sideHead { display: flex; gap: 6px; }
   .sideHead button { flex: 1; }
@@ -648,7 +652,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.23</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.24</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1068,10 +1072,12 @@
       </section>
 
       <section class="tabpane" data-pane="cache">
+        <div class="note" id="msFolderNote"></div>
         <div class="row">
           <button id="cacheRefresh">再計算</button>
           <button id="cachePersist" title="ブラウザがストレージ不足のときにキャッシュを自動削除しにくくします">キャッシュを消されにくくする</button>
           <button id="cacheImport" title="パソコンのフォルダに置いたモデルのファイル（と実行ファイル .wasm）を、ダウンロードせずに読み込みます">フォルダからモデルを読み込む</button>
+          <button id="msPick" title="モデルの一覧の保存ボタンで、モデルを保存するフォルダを選びます">モデルの保存先を選ぶ</button>
           <span class="spacer"></span>
           <button id="cacheClearAll" class="danger">WebLLM のキャッシュをすべて削除</button>
         </div>
@@ -1378,6 +1384,20 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 </ul>
 <h4>キャッシュ・メモリのタブ</h4>
 <p><span class="ui">アプリ設定</span> → <span class="ui">キャッシュ・メモリ</span> で、ダウンロード済みのモデルごとのサイズを確認・削除できます。</p>
+<h4 id="g-modelsave">モデルをパソコンに保存する</h4>
+<p>ダウンロードしたモデルはブラウザのキャッシュに入っていて、2回目からはダウンロードせずに使えます。ただし、このキャッシュは<b>ディスクが足りなくなったときや「閲覧データを削除」をしたときに消えることがあり</b>、Edge と Chrome、Web と ファイルから開いたときでも別々です。消えても困らないように、モデルをパソコンのフォルダに保存しておけます。</p>
+<ol>
+  <li>上の中央のモデル選択を開き、モデルの行の右端の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg> を押します。<b>まだ読み込んでいないモデルも保存できます</b>（ダウンロードしながらフォルダに書きます。GPUは使いません）。</li>
+  <li>初めてのときは、保存先のフォルダを選びます（例：ドキュメントの中に作った「LLMモデル」フォルダ）。その中にモデルIDの名前のフォルダができます。保存先は <span class="ui">アプリ設定</span> → <span class="ui">キャッシュ・メモリ</span> の <span class="ui">モデルの保存先を選ぶ</span> で変えられます。</li>
+  <li>保存中は、画面上部と通知に進み具合が出ます（<span class="ui">中止</span> もできます。もう一度保存すると続きから保存します）。終わると一覧に <span class="ui">PCに保存済み</span> が付きます。</li>
+  <li>次からは、ブラウザのキャッシュにそのモデルがないとき、<b>ダウンロードせずに保存先のフォルダから読み込みます</b>。ブラウザがフォルダの読み取りの許可を求めたら「許可」を押してください。許可が切れているときは、画面上部（と通知）に <span class="ui">保存先から読み込む</span> が出るので、押してください（勝手にダウンロードはしません）。</li>
+</ol>
+<ul>
+  <li>モデル1つで約1〜5GBあります。保存先とブラウザのキャッシュの両方に入るので、ディスクの空きに注意してください。</li>
+  <li>保存したフォルダには、モデルの情報（<code>model-info.json</code>）とライセンスの案内（<code>LICENSE_INFO.txt</code>）も入ります。<b>ほかの人やパソコンにコピーして渡すときは、各モデルのライセンス（利用規約・禁止用途）に従ってください</b>。一覧で <span class="ui">非商用</span> が付いたモデル（Qwen2.5-3B）は非商用ライセンスのため、業務での利用には権利者の許可が必要な場合があります。会社の情報管理のルール（外部媒体・ソフトの持ち込みなど）も確認してください。</li>
+  <li>このアプリの更新で WebLLM の版が変わると、保存した実行ファイル（.wasm）は使わず、新しいものをダウンロードします（モデル本体はそのまま使えます）。</li>
+  <li>保存したフォルダは、別のパソコンで下の「フォルダから読み込む」にもそのまま使えます。</li>
+</ul>
 <h4 id="g-modelfolder">モデルをフォルダから読み込む（ダウンロードできないパソコン向け）</h4>
 <p>会社のネットワークなどでモデルをダウンロードできないときは、モデルのファイルをパソコンのフォルダに置いて、そこから読み込めます（一度読み込めば、次からはダウンロード済みと同じように使えます）。</p>
 <ol>
@@ -1518,6 +1538,13 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.24", "date": "2026-12-06", "changes": [
+    "モデルの一覧の各行に「パソコンのフォルダに保存」ボタンを追加。読み込む前のモデルも、ダウンロードしながらフォルダに保存できる（中止・続きからの再開に対応。進み具合は画面上部と通知に表示）",
+    "保存したモデルは、ブラウザのキャッシュから消えていても、ダウンロードせずに保存先のフォルダから読み込む（フォルダの許可が切れていたら、通知の「保存先から読み込む」で許可）",
+    "保存したフォルダに、モデルの情報（model-info.json）とライセンスの案内（LICENSE_INFO.txt）を入れるようにした。WebLLM の版が違う実行ファイル（.wasm）は読み込まないようにした",
+    "モデルの一覧に「PCに保存済み」と、非商用ライセンスのモデル（Qwen2.5-3B）に「非商用」の表示を追加",
+    "アプリ設定のキャッシュ・メモリに「モデルの保存先を選ぶ」と保存先の表示を追加"
+  ] },
   { "version": "R0.10.23", "date": "2026-12-06", "changes": [
     "会話の要約・圧縮中は、会話のいちばん下にも「会話のコンテキストを要約して圧縮しています…」と経過秒数を表示（Claude Code の圧縮中の表示のように、文字を光が流れる）",
     "ファイルから直接開いているときは、更新・履歴タブの「HTMLファイルを保存」を表示しないようにした（新しい版は「新しい版をダウンロード」で保存）"
@@ -1693,7 +1720,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.23
+ *  ローカルLLM_R0.10.24
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1702,7 +1729,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.23', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.24', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3568,7 +3595,8 @@ const S = {
   settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter',
     theme: 'system', webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3,
     panelOpen: {},
-    noticeSeen: [], noticeClosed: [], compressLog: [], // 通知を見た・閉じた記録（通知の id）       // 右パネルで開いている項目（初期は全部閉じる。開け閉めを覚える）
+    noticeSeen: [], noticeClosed: [], compressLog: [],
+    savedModels: {}, // パソコンのフォルダに保存したモデル（モデルID → { at, bytes, lib, dir }） // 通知を見た・閉じた記録（通知の id）       // 右パネルで開いている項目（初期は全部閉じる。開け閉めを覚える）
     localSave: false },  // ファイルから開いたとき、選んだフォルダに会話とアシスタントを自動保存する
   idleTimer: null,
   pendingUpdate: null, // 見つかった新しいバージョン
@@ -3580,7 +3608,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
-    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
+    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'msPick', 'msFolderNote', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
     'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile', 'asExport2', 'asImport2',
@@ -3797,7 +3825,12 @@ function renderPicker() {
         el('span', { class: 'pn', text: shortModel(m.id) }),
         isCur ? el('span', { class: 'tag acc', text: '選択中' }) : null,
         loaded ? el('span', { class: 'tag ok', text: '読み込み済み' }) : isCached ? el('span', { class: 'tag ok', text: 'ダウンロード済み' }) : null,
-        el('span', { class: 'pm', text: meta.join(' ・ ') })));
+        ModelSave.has(m.id) ? el('span', { class: 'tag ok', text: 'PCに保存済み', title: `パソコンのフォルダ「${ModelSave.saved()[m.id].dir || ''}」に保存してあります。ブラウザのキャッシュから消えても、ダウンロードせずにそこから読み込みます` }) : null,
+        rec && ModelSave.license(rec).nc ? el('span', { class: 'tag warn', text: '非商用', title: `${ModelSave.license(rec).name}：業務（商用）での利用には権利者の許可が必要な場合があります` }) : null,
+        el('span', { class: 'pm', text: meta.join(' ・ ') }),
+        ModelFolder.supported() ? iconButton('save', ModelSave.has(m.id) ? 'パソコンのフォルダに保存し直す（足りないファイルだけ保存します）' : 'このモデルをパソコンのフォルダに保存（読み込む前でも保存できます。次からは、ブラウザのキャッシュから消えても、ダウンロードせずにそこから読み込みます）', {
+          class: 'ghost iconBtn psave', onclick: (e) => { e.stopPropagation(); closePicker(); ModelSave.save(m.id); },
+        }) : null));
     }
   }
   if (!nodes.length) nodes.push(el('div', { class: 'convEmpty', text: '見つかりませんでした。' }));
@@ -3853,6 +3886,10 @@ async function autoLoad() {
   const a = cur();
   const eng = Engines[a.engine];
   if (S.busy || S.preparing || eng.isReady(a) || !eng.supported().ok) return;
+  // パソコンのフォルダに保存したモデルで、許可が切れていれば、通知で許可を求めて待つ（ダウンロードはしない）
+  if (a.engine === 'webllm' && ModelSave.has(WebLLMEngine.adjustModelId(a.model)) && !(await eng.isCached(a))) {
+    if (!(await ModelSave.permitted('read', false))) { ModelSave.needPerm = WebLLMEngine.adjustModelId(a.model); renderNotices(); return; }
+  }
   // 「キャッシュ済みのみ」または自動ダウンロードできないエンジンは、ダウンロード済みのときだけ
   if (mode === 'cached' || eng.autoDownload === false) {
     if (!(await eng.isCached(a))) return;
@@ -3969,6 +4006,7 @@ function currentNotices() {
     list.push({ id: 'insecure', make: () => el('div', { class: 'notice' }, 'https ではないため、WebGPU や内蔵AIが使えません。https で開いてください。') });
   }
   if (LocalSave.notice()) list.push({ id: 'localsave-permission', make: () => LocalSave.notice() });
+  if (ModelSave.noticeId()) list.push({ id: ModelSave.noticeId(), make: () => ModelSave.notice() });
   if (S.pendingUpdate) {
     list.push({ id: 'update:' + S.pendingUpdate.latest, make: () => el('div', { class: 'notice info' },
       `新しいバージョン ${S.pendingUpdate.latest} があります（現在 ${APP_VERSION}）。 `,
@@ -4578,6 +4616,11 @@ async function prepareCurrent() {
   setBusy(S.busy);
   showProgress(0, '準備しています…');
   try {
+    // ブラウザのキャッシュになく、パソコンのフォルダに保存してあるモデルは、ダウンロードせずにそこから戻す
+    if (a.engine === 'webllm' && await ModelSave.beforeLoad(a, true, (t) => showProgress(0, '保存先のフォルダから読み込んでいます… ' + t)) === 'wait') {
+      toast('このモデルはパソコンのフォルダに保存してあります。画面上部（または通知）の「保存先から読み込む」を押してください', 8000);
+      return false;
+    }
     // 会話をエンジン側で持つ方式（内蔵AI）では、表示中の会話を最初に入れておく
     await eng.prepare(a, ({ progress, text }) => { showProgress(progress, text); refreshBadge(); }, historyFor(a));
     touchActivity();
@@ -5731,7 +5774,10 @@ const ModelFolder = {
       await c.put(url, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'content-length': String(f.size) } }));
       return f.size;
     };
-    const list = names.filter(n => !/\.(wasm|md)$/i.test(n) && !/(^|\/)\.|gitattributes|LICENSE/i.test(n));
+    const list = names.filter(n => !/\.(wasm|md|txt)$/i.test(n) && n !== 'model-info.json' && !/(^|\/)\.|gitattributes|LICENSE/i.test(n));
+    // このアプリで保存したフォルダなら、実行ファイルがどの版の WebLLM 用か分かる（版が違えば使わない）
+    let savedLib = null;
+    if (files.has('model-info.json')) { try { savedLib = JSON.parse(await (await files.get('model-info.json').getFile()).text()).model_lib || ''; } catch (_) {} }
     let done = 0, bytes = 0;
     for (const n of list) {
       onProgress && onProgress(`${rec.model_id}：${++done} / ${list.length} ファイル（${n}）`);
@@ -5742,7 +5788,8 @@ const ModelFolder = {
     if (tcName === 'ndarray-cache.json') await put('webllm/model', base + 'tensor-cache.json', files.get(tcName));
     // 実行ファイル：モデルに合う名前のもの（なければフォルダに1つだけあるもの）
     let wasm = false;
-    const w = wasms.find(x => x.split('/').pop() === this.libName(rec)) || (wasms.length === 1 ? wasms[0] : null);
+    let w = wasms.find(x => x.split('/').pop() === this.libName(rec)) || (wasms.length === 1 ? wasms[0] : null);
+    if (savedLib != null && savedLib !== rec.model_lib) w = null; // 別の版の WebLLM 用の実行ファイル
     if (w && rec.model_lib) { bytes += await put('webllm/wasm', rec.model_lib, files.get(w)); wasm = true; }
     else if (rec.model_lib) {
       const c = await caches.open('webllm/wasm');
@@ -5816,8 +5863,246 @@ const ModelFolder = {
   },
 };
 
+/* -------------------------------------------------------------------
+ *  モデルをパソコンに保存する（ModelSave）
+ *  ・モデルの一覧の保存ボタンで、選んだフォルダ（モデルの保存先）に「モデルID」のフォルダを作って保存する
+ *    読み込む前のモデルも保存できる（ダウンロードして、ブラウザのキャッシュには入れずにフォルダへ書く）
+ *    キャッシュにあるファイルは、ダウンロードせずにキャッシュから書き出す
+ *  ・保存したモデルは S.settings.savedModels に記録し、ブラウザのキャッシュから消えていたら、
+ *    読み込むときにダウンロードせずに保存先のフォルダから戻す（ModelFolder.importDir を使う）
+ *  ・フォルダを読むにはブラウザの許可が要る。許可が切れていたら通知の「保存先から読み込む」で許可してもらう
+ * ------------------------------------------------------------------- */
+const ModelSave = {
+  KEY: '__modelDir',  // 保存先フォルダの情報（handles ストア）
+  handle: null,
+  job: null,          // 保存中：{ id, done, total, files, nFiles, ctrl }
+  needPerm: null,     // 許可が要るため読み込めなかったモデルID（通知に出す）
+  async init() {
+    try { const r = await KDB.run('handles', 'readonly', st => st.get(this.KEY)); this.handle = r ? r.handle : null; } catch (_) {}
+  },
+  saved() { return S.settings.savedModels && typeof S.settings.savedModels === 'object' ? S.settings.savedModels : (S.settings.savedModels = {}); },
+  has(id) { return !!this.saved()[id]; },
+  // モデルのライセンス（保存したフォルダに LICENSE_INFO.txt として書く・一覧の注意書き）
+  license(rec) {
+    const id = rec.model_id;
+    if (/^Qwen2\.5-3B/i.test(id)) return { name: 'Qwen Research License（非商用）', url: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE', nc: true };
+    if (/^Qwen/i.test(id)) return { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' };
+    if (/^Llama-3\.2/i.test(id)) return { name: 'Llama 3.2 Community License', url: 'https://www.llama.com/llama3_2/license/' };
+    if (/^Llama-3\.1/i.test(id)) return { name: 'Llama 3.1 Community License', url: 'https://www.llama.com/llama3_1/license/' };
+    if (/^Llama-3/i.test(id)) return { name: 'Meta Llama 3 Community License', url: 'https://www.llama.com/llama3/license/' };
+    if (/^gemma/i.test(id)) return { name: 'Gemma Terms of Use', url: 'https://ai.google.dev/gemma/terms' };
+    if (/^Phi/i.test(id)) return { name: 'MIT License', url: 'https://opensource.org/license/mit' };
+    if (/^SmolLM/i.test(id)) return { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' };
+    return { name: '元のモデルのライセンスを確認してください', url: rec.model };
+  },
+  async storeHandle(h) {
+    this.handle = h;
+    try { await KDB.run('handles', 'readwrite', st => st.put({ assistantId: this.KEY, handle: h, name: h.name })); } catch (_) {}
+  },
+  async pickFolder() {
+    const h = await appWin().showDirectoryPicker({ id: 'llm-models', mode: 'readwrite' });
+    await this.storeHandle(h);
+    renderCacheFolderNote();
+    return h;
+  },
+  // 保存先フォルダの許可。interactive ならボタン操作の続きとして許可を求める
+  async permitted(mode, interactive) {
+    if (!this.handle) return false;
+    try {
+      if ((await this.handle.queryPermission({ mode })) === 'granted') return true;
+      if (interactive) return (await this.handle.requestPermission({ mode })) === 'granted';
+    } catch (e) { console.warn(e); }
+    return false;
+  },
+  // 書き込み先のモデルのフォルダ（保存先がなければ選んでもらう）
+  async targetDir(rec) {
+    if (!this.handle || !(await this.permitted('readwrite', true))) await this.pickFolder();
+    return this.handle.getDirectoryHandle(rec.model_id, { create: true });
+  },
+  // 保存する（モデルの一覧のボタン）
+  async save(id) {
+    if (!ModelFolder.supported()) { toast('このブラウザはフォルダの選択に対応していません（Edge・Chrome で使えます）', 5000); return; }
+    if (this.job) { toast(`「${shortModel(this.job.id)}」を保存しています。終わってから保存してください`, 4000); return; }
+    let rec;
+    try { rec = (await ModelFolder.records()).find(r => r.model_id === id); } catch (e) { toast('モデルの一覧を読み込めませんでした：' + e.message, 5000); return; }
+    if (!rec) { toast('このモデルの情報が見つかりません', 4000); return; }
+    let dir;
+    try { dir = await this.targetDir(rec); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return; }
+    const ctrl = new AbortController();
+    this.job = { id, done: 0, total: 0, files: 0, nFiles: 0, ctrl, name: '' };
+    this.update(true);
+    const base = ModelFolder.baseUrl(rec);
+    try {
+      // 1) 設定とファイルの一覧（キャッシュにあればそこから）
+      const cfgText = await this.text(base + 'mlc-chat-config.json', 'webllm/config', ctrl.signal);
+      const cfg = JSON.parse(cfgText);
+      const tcText = await this.text(base + 'tensor-cache.json', 'webllm/model', ctrl.signal);
+      const tc = JSON.parse(tcText);
+      const shards = new Map();
+      for (const r of tc.records || []) if (r.dataPath && !shards.has(r.dataPath)) shards.set(r.dataPath, Number(r.nbytes) || 0);
+      const toks = [...new Set(cfg.tokenizer_files || [])];
+      const jobs = [
+        ...[...shards].map(([n, size]) => ({ name: n, url: base + n.split('/').map(encodeURIComponent).join('/'), cache: 'webllm/model', size, need: true })),
+        ...toks.map(n => ({ name: n, url: base + encodeURIComponent(n), cache: 'webllm/model', size: 0, need: /^tokenizer\.(json|model)$/.test(n) })),
+      ];
+      if (rec.model_lib) jobs.push({ name: ModelFolder.libName(rec), url: rec.model_lib, cache: 'webllm/wasm', size: 0, need: false });
+      this.job.total = [...shards.values()].reduce((s, n) => s + n, 0);
+      this.job.nFiles = jobs.length + 2;
+      // 2) 小さいファイルを先に書く
+      await this.writeText(dir, 'mlc-chat-config.json', cfgText);
+      await this.writeText(dir, 'tensor-cache.json', tcText);
+      this.job.files = 2;
+      // 3) 1つずつ（キャッシュにあればキャッシュから、なければダウンロードして）書く。同じ大きさのファイルがすでにあれば飛ばす（途中から再開できる）
+      let wasm = false;
+      const skipped = [];
+      for (const j of jobs) {
+        this.job.name = j.name;
+        this.update();
+        try {
+          const wrote = await this.copy(dir, j, ctrl.signal);
+          if (j.cache === 'webllm/wasm') wasm = wrote;
+        } catch (e) {
+          if (isAbort(e)) throw e;
+          if (j.need) throw new Error(`${j.name} を保存できませんでした（${e.message}）`);
+          skipped.push(j.name);
+        }
+        this.job.files++;
+      }
+      // 4) モデルの情報とライセンスの案内
+      const lic = this.license(rec);
+      await this.writeText(dir, 'model-info.json', JSON.stringify({ model_id: rec.model_id, model: rec.model, model_lib: rec.model_lib || '', saved_at: new Date().toISOString(), app_version: APP_VERSION, license: lic.name, license_url: lic.url }, null, 2));
+      await this.writeText(dir, 'LICENSE_INFO.txt',
+        `このフォルダは「${rec.model_id}」のモデルのファイルです（ローカルLLM ${APP_VERSION} で保存）。\r\n` +
+        `元のモデル：${rec.model}\r\nライセンス：${lic.name}\r\n${lic.url}\r\n\r\n` +
+        `モデルの利用・再配布は、上のライセンス（利用規約・禁止用途を含む）に従ってください。\r\n` +
+        `ほかの人やパソコンにコピーして渡すときは、このファイルも一緒に渡し、ライセンス原文を確認してください。\r\n` +
+        (lic.nc ? '※ このモデルは非商用ライセンスです。業務（商用）での利用には、権利者の許可が必要な場合があります。\r\n' : ''));
+      this.saved()[id] = { at: Date.now(), bytes: this.job.done, lib: wasm ? rec.model_lib : '', dir: this.handle.name };
+      persist();
+      toast(`「${shortModel(id)}」をパソコンのフォルダ「${this.handle.name}／${rec.model_id}」に保存しました（${fmtBytes(this.job.done)}）。` +
+        (wasm ? '' : '実行ファイル（.wasm）は保存できなかったため、読み込むときにダウンロードします。'), 9000);
+      if (skipped.length) console.info('取得できなかった（なくても動く）ファイル：', skipped);
+    } catch (e) {
+      if (isAbort(e)) toast('モデルの保存を中止しました（もう一度保存すると、続きから保存します）', 6000);
+      else { console.warn(e); toast('モデルを保存できませんでした：' + e.message, 7000); }
+    } finally {
+      this.job = null;
+      this.update(true);
+      renderModelQuick();
+    }
+  },
+  async text(url, cacheName, signal) {
+    try { const c = await caches.open(cacheName); const r = await c.match(url); if (r) return await r.text(); } catch (_) {}
+    const res = await fetch(url, { signal });
+    if (!res.ok) throw new Error(`${url.split('/').pop()} を取得できませんでした（HTTP ${res.status}）`);
+    return res.text();
+  },
+  async writeText(dir, name, text) {
+    const fh = await dir.getFileHandle(name, { create: true });
+    const w = await fh.createWritable();
+    await w.write(new Blob([text])); await w.close();
+  },
+  // 1ファイル：キャッシュ → なければダウンロード。戻り値：書いたか
+  async copy(dir, j, signal) {
+    const parts = j.name.split('/');
+    let d = dir;
+    for (const sub of parts.slice(0, -1)) d = await d.getDirectoryHandle(sub, { create: true });
+    const fname = parts[parts.length - 1];
+    if (j.size) {
+      try { const f = await (await d.getFileHandle(fname)).getFile(); if (f.size === j.size) { this.job.done += j.size; return true; } } catch (_) {}
+    }
+    let res = null;
+    try { const c = await caches.open(j.cache); res = await c.match(j.url); } catch (_) {}
+    if (!res) {
+      res = await fetch(j.url, { signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+    }
+    const fh = await d.getFileHandle(fname, { create: true });
+    const ws = await fh.createWritable();
+    const self = this;
+    const count = new TransformStream({ transform(chunk, ctl) { if (j.size) { self.job.done += chunk.byteLength; self.update(); } ctl.enqueue(chunk); } });
+    try { await res.body.pipeThrough(count).pipeTo(ws, { signal }); }
+    catch (e) { try { await ws.abort(); } catch (_) {} throw e; }
+    return true;
+  },
+  // 進み具合を通知とトーストに出す（1秒に1回まで）
+  update(force) {
+    const now = Date.now();
+    if (!force && now - (this.lastUpd || 0) < 1000) return;
+    this.lastUpd = now;
+    renderNotices();
+    if (this.job && this.job.total) {
+      const p = Math.min(100, Math.floor(this.job.done / this.job.total * 100));
+      document.querySelectorAll('.msProg').forEach(b => { b.style.width = p + '%'; });
+    }
+  },
+  notice() {
+    const j = this.job;
+    if (j) {
+      const p = j.total ? Math.min(100, Math.floor(j.done / j.total * 100)) : 0;
+      return el('div', { class: 'notice info' },
+        `モデル「${shortModel(j.id)}」をパソコンのフォルダに保存しています… ${j.total ? `${fmtBytes(j.done)} / ${fmtBytes(j.total)}（${p}%）` : '準備中'}・${j.files} / ${j.nFiles || '?'} ファイル `,
+        el('button', { onclick: () => j.ctrl.abort() }, '中止'),
+        el('div', { class: 'msBar' }, el('div', { class: 'msProg', style: `width:${p}%` })));
+    }
+    if (this.needPerm) {
+      const id = this.needPerm;
+      return el('div', { class: 'notice info' },
+        `モデル「${shortModel(id)}」は、ブラウザのキャッシュにはありませんが、パソコンのフォルダ「${(this.saved()[id] || {}).dir || ''}」に保存してあります。ダウンロードせずに使うには、フォルダの読み取りを許可してください。 `,
+        el('button', { class: 'primary', onclick: async () => { if (await this.restore(id, true)) { hideNoticePop(); prepareCurrent(); } } }, '保存先から読み込む'));
+    }
+    return null;
+  },
+  noticeId() { return this.job ? 'modelsave:' + this.job.id : this.needPerm ? 'modelperm:' + this.needPerm : ''; },
+  // 保存先のフォルダから、ブラウザのキャッシュへ戻す。戻り値：戻せたか
+  async restore(id, interactive, onProgress) {
+    const info = this.saved()[id];
+    if (!info) return false;
+    if (!this.handle || !(await this.permitted('read', interactive))) {
+      this.needPerm = id; renderNotices();
+      return false;
+    }
+    this.needPerm = null;
+    let dir;
+    try { dir = await this.handle.getDirectoryHandle(id); }
+    catch (_) {
+      delete this.saved()[id]; persist(); renderNotices();
+      toast(`保存先のフォルダに「${id}」が見つからないため、ダウンロードして読み込みます`, 6000);
+      return false;
+    }
+    try {
+      const r = await ModelFolder.importDir(dir, await ModelFolder.records(), onProgress);
+      toast(`パソコンのフォルダ「${this.handle.name}」からモデルを読み込みました（${fmtBytes(r.bytes)}）`, 5000);
+      renderNotices();
+      return true;
+    } catch (e) {
+      console.warn(e);
+      toast('保存先のフォルダから読み込めませんでした：' + e.message, 7000);
+      return false;
+    }
+  },
+  // 読み込む前に：キャッシュになく、パソコンに保存してあれば戻す。
+  //  戻り値 'ok'（そのまま読み込んでよい）／'wait'（許可待ち。ダウンロードはしない）
+  async beforeLoad(a, interactive, onProgress) {
+    const id = WebLLMEngine.adjustModelId(a.model);
+    if (a.engine !== 'webllm' || !this.has(id) || await WebLLMEngine.isCached(a)) return 'ok';
+    if (await this.restore(id, interactive, onProgress)) return 'ok';
+    return this.needPerm === id ? 'wait' : 'ok';
+  },
+};
+// 「キャッシュ・メモリ」タブの、モデルの保存先の表示
+function renderCacheFolderNote() {
+  if (!$.msFolderNote) return;
+  const n = Object.keys(ModelSave.saved()).length;
+  $.msFolderNote.textContent = ModelSave.handle
+    ? `モデルの保存先：${ModelSave.handle.name}（保存したモデル ${n} 件）。モデルの一覧の保存ボタンで保存したモデルは、ブラウザのキャッシュから消えても、ダウンロードせずにここから読み込みます。`
+    : 'モデルの保存先：未設定（モデルの一覧の保存ボタンを押すと選べます）';
+}
+
 // 設定の「キャッシュ・メモリ」タブを描画する
 async function renderCache() {
+  renderCacheFolderNote();
   $.cacheBody.textContent = '計算中…（モデルが多いと少し時間がかかります）';
   await refreshStorageEstimate();
   const box = [];
@@ -6440,6 +6725,10 @@ function bindEvents() {
   // キャッシュ
   $.cacheRefresh.addEventListener('click', renderCache);
   $.cacheImport.addEventListener('click', () => ModelFolder.importFromFolder());
+  $.msPick.addEventListener('click', async () => {
+    try { await ModelSave.pickFolder(); toast(`モデルの保存先を「${ModelSave.handle.name}」にしました`); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); }
+  });
   $.cachePersist.addEventListener('click', async () => {
     try {
       const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false;
@@ -6560,6 +6849,7 @@ async function init() {
     if (saved.settings.panelOpen && typeof saved.settings.panelOpen === 'object') S.settings.panelOpen = { ...saved.settings.panelOpen };
     if (typeof saved.settings.localSave === 'boolean') S.settings.localSave = saved.settings.localSave;
     for (const k of ['noticeSeen', 'noticeClosed']) if (Array.isArray(saved.settings[k])) S.settings[k] = saved.settings[k].filter(x => typeof x === 'string').slice(-50);
+    if (saved.settings.savedModels && typeof saved.settings.savedModels === 'object' && !Array.isArray(saved.settings.savedModels)) S.settings.savedModels = saved.settings.savedModels;
     if (Array.isArray(saved.settings.compressLog)) S.settings.compressLog = saved.settings.compressLog.filter(x => x && typeof x === 'object' && x.at).slice(-30);
   }
   persist();
@@ -6571,6 +6861,7 @@ async function init() {
   applyPanelVisibility();
   applyPanelSections();
   LocalSave.init();
+  ModelSave.init();
   applySendKey();
   applyTheme();
   renderWebToggle();
