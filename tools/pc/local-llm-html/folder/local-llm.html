@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.29</title>
+<title>ローカルLLM_R0.10.30</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -664,7 +664,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.29</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.30</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -917,8 +917,8 @@
         <h2>アプリ設定</h2>
         <div class="tabs" id="setTabs">
           <button data-tab="app" class="active">アプリ</button>
-          <button data-tab="cache">キャッシュ・メモリ</button>
-          <button data-tab="diag">診断</button>
+          <button data-tab="model">モデル</button>
+          <button data-tab="diag">状態・診断</button>
           <button data-tab="guide">使い方</button>
           <button data-tab="update">更新・履歴</button>
         </div>
@@ -926,45 +926,6 @@
       <div class="setBody" id="setBody">
 
       <section class="tabpane active" data-pane="app">
-        <details class="setGroup" data-aset="model">
-          <summary class="gtitle">モデルの読み込み</summary>
-          <div class="field">
-            <label for="fAutoLoad">起動時のモデル自動読み込み</label>
-            <select id="fAutoLoad">
-              <option value="off">しない（送信時またはモデルを選んだときに読み込む）</option>
-              <option value="cached">ダウンロード済み（キャッシュあり）のときだけ読み込む</option>
-              <option value="always">常に読み込む（未ダウンロードならダウンロードも行う）</option>
-            </select>
-            <div class="note">ページを開いたとき、最後に使ったアシスタントのモデルを読み込みます。アシスタントやモデルを切り替えたときも同じ設定で読み込みます。ブラウザ内蔵AIは「利用可能」状態のときだけ自動で準備します。</div>
-          </div>
-          <div class="field">
-            <label for="fIdle">使わないときのモデル解放</label>
-            <select id="fIdle">
-              <option value="0">しない</option>
-              <option value="5">5分使わなかったら解放する</option>
-              <option value="10">10分使わなかったら解放する</option>
-              <option value="30">30分使わなかったら解放する</option>
-              <option value="60">60分使わなかったら解放する</option>
-            </select>
-            <div class="note">解放すると他のアプリがGPUメモリを使えるようになります。次に送信したときにキャッシュから読み込み直します（数秒〜数十秒）。</div>
-          </div>
-          <div class="field">
-            <label for="fGpuLimit">GPUメモリの上限</label>
-            <select id="fGpuLimit">
-              <option value="auto">自動（推定）</option>
-              <option value="2048">2GB</option>
-              <option value="3072">3GB</option>
-              <option value="4096">4GB</option>
-              <option value="6144">6GB</option>
-              <option value="8192">8GB</option>
-              <option value="12288">12GB</option>
-              <option value="16384">16GB</option>
-              <option value="24576">24GB</option>
-              <option value="0">制限なし（すべて表示）</option>
-            </select>
-            <div class="note">これを超えるモデルはモデル一覧に表示しません。<span id="gpuNote"></span></div>
-          </div>
-        </details>
         <details class="setGroup" data-aset="view">
           <summary class="gtitle">表示</summary>
           <div class="field">
@@ -1015,22 +976,27 @@
             <div class="note">多いほど詳しくなりますが、コンテキストを多く使い、回答が遅くなります。</div>
           </div>
         </details>
-        <details class="setGroup" data-aset="data">
-          <summary class="gtitle">バックアップ（会話履歴・アシスタント・アプリ設定）</summary>
-          <h4 class="gsub">会話履歴</h4>
+        <details class="setGroup" data-aset="history">
+          <summary class="gtitle">会話履歴</summary>
           <div class="field">
             <label class="check"><input type="checkbox" id="fSaveHistory"> 会話履歴を保存する</label>
             <div class="note">左のサイドバーから過去の会話を開いて続きを話せます。保存先はこのパソコンのブラウザの中（IndexedDB）だけで、外部には送られません。</div>
             <div class="note" id="histInfo"></div>
+            <div class="row" style="margin:6px 0 0">
+              <span class="spacer"></span>
+              <button id="histClearAll" class="danger">会話履歴をすべて削除</button>
+            </div>
           </div>
+        </details>
+        <details class="setGroup" data-aset="data">
+          <summary class="gtitle">バックアップ（会話履歴・アシスタント・アプリ設定）</summary>
+          <h4 class="gsub">会話履歴</h4>
           <div class="field">
             <label>会話履歴のバックアップ（JSON）</label>
             <div class="row" style="margin:0">
               <button id="histExport" title="保存されているすべての会話を JSON ファイルに書き出します">エクスポート</button>
               <button id="histImport" title="書き出した JSON ファイルから会話を読み込みます（同じ会話は上書き）">インポート</button>
               <input type="file" id="histImportFile" accept=".json,application/json" hidden>
-              <span class="spacer"></span>
-              <button id="histClearAll" class="danger">会話履歴をすべて削除</button>
             </div>
             <div class="note">1件だけを読みやすい形で保存したいときは、サイドバーの会話を右クリック →「テキストで保存」または「HTMLで保存」。</div>
           </div>
@@ -1082,16 +1048,51 @@
             <div class="note" id="lsNote"></div>
           </div>
         </details>
-        <details class="setGroup" data-aset="update">
-          <summary class="gtitle">更新</summary>
-          <div class="field">
-            <label class="check"><input type="checkbox" id="fCheckUpdate"> 起動時に新しいバージョンがないか確認する</label>
-          </div>
-        </details>
         <div class="note">アプリの設定は変更するとすぐに保存されます。</div>
       </section>
 
-      <section class="tabpane" data-pane="cache">
+      <section class="tabpane" data-pane="model">
+        <div class="setGroup">
+          <h3 class="gtitle">モデルの読み込み</h3>
+          <div class="field">
+            <label for="fAutoLoad">起動時のモデル自動読み込み</label>
+            <select id="fAutoLoad">
+              <option value="off">しない（送信時またはモデルを選んだときに読み込む）</option>
+              <option value="cached">ダウンロード済み（キャッシュあり）のときだけ読み込む</option>
+              <option value="always">常に読み込む（未ダウンロードならダウンロードも行う）</option>
+            </select>
+            <div class="note">ページを開いたとき、最後に使ったアシスタントのモデルを読み込みます。アシスタントやモデルを切り替えたときも同じ設定で読み込みます。ブラウザ内蔵AIは「利用可能」状態のときだけ自動で準備します。</div>
+          </div>
+          <div class="field">
+            <label for="fIdle">使わないときのモデル解放</label>
+            <select id="fIdle">
+              <option value="0">しない</option>
+              <option value="5">5分使わなかったら解放する</option>
+              <option value="10">10分使わなかったら解放する</option>
+              <option value="30">30分使わなかったら解放する</option>
+              <option value="60">60分使わなかったら解放する</option>
+            </select>
+            <div class="note">解放すると他のアプリがGPUメモリを使えるようになります。次に送信したときにキャッシュから読み込み直します（数秒〜数十秒）。</div>
+          </div>
+          <div class="field">
+            <label for="fGpuLimit">GPUメモリの上限</label>
+            <select id="fGpuLimit">
+              <option value="auto">自動（推定）</option>
+              <option value="2048">2GB</option>
+              <option value="3072">3GB</option>
+              <option value="4096">4GB</option>
+              <option value="6144">6GB</option>
+              <option value="8192">8GB</option>
+              <option value="12288">12GB</option>
+              <option value="16384">16GB</option>
+              <option value="24576">24GB</option>
+              <option value="0">制限なし（すべて表示）</option>
+            </select>
+            <div class="note">これを超えるモデルはモデル一覧に表示しません。<span id="gpuNote"></span></div>
+          </div>
+        </div>
+        <div class="setGroup">
+          <h3 class="gtitle">ダウンロード済みのモデル</h3>
         <div class="row">
           <button id="cacheRefresh">再計算</button>
           <button id="cachePersist" title="ブラウザがストレージ不足のときにキャッシュを自動削除しにくくします">キャッシュを消されにくくする</button>
@@ -1100,6 +1101,8 @@
           <button id="cacheClearAll" class="danger">WebLLM のキャッシュをすべて削除</button>
         </div>
         <div id="cacheBody">-</div>
+        </div>
+        <div class="note">モデルの設定は変更するとすぐに保存されます。</div>
       </section>
 
       <section class="tabpane" data-pane="update">
@@ -1112,13 +1115,17 @@
         </div>
         <div class="note" id="updResult"></div>
         <div class="note warn" id="updLocalNote" hidden></div>
+        <div class="field" style="margin:4px 0 8px">
+          <label class="check"><input type="checkbox" id="fCheckUpdate"> 起動時に新しいバージョンがないか確認する（新しいバージョンがあると、画面上部と通知に出ます）</label>
+        </div>
+
         <h3>バージョン履歴</h3>
         <div id="verHistory" class="ver"></div>
       </section>
 
       <section class="tabpane" data-pane="diag">
         <div class="row">
-          <span class="note">このパソコン・ブラウザで使える機能を確認します。</span>
+          <span class="note">このパソコン・ブラウザで使える機能と、今の状態（メモリ・コンテキスト・保存領域）を確認します。</span>
           <span class="spacer"></span>
           <button id="diagRefresh">再確認</button>
         </div>
@@ -1159,7 +1166,7 @@
   <li>読み込みが終わると、AIの回答が少しずつ表示されます。</li>
 </ol>
 <div class="box tip"><b>ヒント</b>まずはサンプルの質問ボタン（<span class="ui">自己紹介</span> <span class="ui">要約</span> <span class="ui">JSON抽出</span> など）を押して試してみてください。ボタンを押すと入力欄に文章が入るので、<span class="ui">送信</span>を押します。</div>
-<div class="box"><b>うまく動かないときは</b>左下の <span class="ui">アプリ設定</span> → <span class="ui">診断</span> タブで、このパソコンで何が使えるかを確認できます（<a href="#" data-goto="g-diag">13章</a>）。</div>
+<div class="box"><b>うまく動かないときは</b>左下の <span class="ui">アプリ設定</span> → <span class="ui">状態・診断</span> タブで、このパソコンで何が使えるかを確認できます（<a href="#" data-goto="g-diag">13章</a>）。</div>
 
 <h3 id="g-screen">4. 画面の見かた</h3>
 <p>画面は左・中央・右の3つに分かれています。</p>
@@ -1176,7 +1183,7 @@
 </ol>
 <table>
   <tr><th>場所</th><th>あるもの</th></tr>
-  <tr><td>左：サイドバー</td><td><span class="ui">新しい会話</span>、会話履歴の一覧と検索。いちばん下に <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="10" cy="10" r="2.5"/><path d="M10 2.75v2M10 15.25v2M2.75 10h2M15.25 10h2M4.87 4.87l1.42 1.42M13.71 13.71l1.42 1.42M4.87 15.13l1.42-1.42M13.71 6.29l1.42-1.42"/><circle cx="10" cy="10" r="5.25"/></svg> <span class="ui">アプリ設定</span>（アプリ・キャッシュ・診断・更新）と <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="10" cy="10" r="7.25"/><path d="M7.9 7.9a2.15 2.15 0 0 1 4.2.6c0 1.45-2.1 1.9-2.1 3.1"/><path d="M10 14.25v.01" stroke-width="2"/></svg> <span class="ui">使い方</span>（このページ）</td></tr>
+  <tr><td>左：サイドバー</td><td><span class="ui">新しい会話</span>、会話履歴の一覧と検索。いちばん下に <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="10" cy="10" r="2.5"/><path d="M10 2.75v2M10 15.25v2M2.75 10h2M15.25 10h2M4.87 4.87l1.42 1.42M13.71 13.71l1.42 1.42M4.87 15.13l1.42-1.42M13.71 6.29l1.42-1.42"/><circle cx="10" cy="10" r="5.25"/></svg> <span class="ui">アプリ設定</span>（アプリ・モデル・状態と診断・更新）と <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="10" cy="10" r="7.25"/><path d="M7.9 7.9a2.15 2.15 0 0 1 4.2.6c0 1.45-2.1 1.9-2.1 3.1"/><path d="M10 14.25v.01" stroke-width="2"/></svg> <span class="ui">使い方</span>（このページ）</td></tr>
   <tr><td>中央：チャット</td><td>会話。下の入力欄の中に <span class="ui">ファイルを添付</span>、<b>思考モード</b>（Qwen3系のときだけ）、<b>Web検索</b>、<span class="ui">送信</span>（回答中は <span class="ui">停止</span> に変わり、ふちを光がゆっくり回ります）。入力欄の下にコンテキスト（会話の記憶）の使用量</td></tr>
   <tr><td>右：設定パネル</td><td>アシスタントの切り替え・作成と、システムプロンプト・生成の設定・コンテキスト・参考資料・ナレッジ。<b>変更はすぐに保存され、次の送信から使われます</b>（会話はそのまま続きます）。見出しをクリックすると折りたためます</td></tr>
 </table>
@@ -1239,7 +1246,7 @@
 </ol>
 <p>一覧には、<b>GPUメモリの目安</b>・最大コンテキスト長・圧縮方式と、<span class="ui">ダウンロード済み</span> <span class="ui">読み込み済み</span> <span class="ui">選択中</span> の印が出ます。選んだモデルは今のアシスタントに保存されます。会話の途中でモデルを替えても、会話はそのまま続けられます。</p>
 <h4>GPUメモリの上限（大きすぎるモデルを隠す）</h4>
-<p>このパソコンのGPUメモリでは動かない大きなモデルは、一覧に表示しないようになっています。上限は <span class="ui">アプリ設定</span> の「GPUメモリの上限」で変えられます。</p>
+<p>このパソコンのGPUメモリでは動かない大きなモデルは、一覧に表示しないようになっています。上限は <span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブの「GPUメモリの上限」で変えられます。</p>
 <ul>
   <li><b>自動（推定）</b>：GPUの種類とパソコンのメモリから推定します（初期設定）。ブラウザからはGPUメモリの量を正確に取得できないため、あくまで目安です。</li>
   <li><b>手動（2GB〜24GB）</b>：Windows のタスクマネージャー → パフォーマンス → GPU の「専用GPUメモリ」を目安に選びます。内蔵GPUの場合は「共有GPUメモリ」の半分くらいが目安です。</li>
@@ -1381,7 +1388,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <p>入力欄の中の <b>思考モード</b> で切り替えます（Qwen3系のモデルを選んでいるときだけ表示。設定はアシスタントごとに保存）。オンにすると、AIが回答の前に「考える過程」を出力してから答えます。計算や推論の問題で正確になりやすい一方、回答までの時間が長くなります。考える過程は回答の上の「思考の過程」に表示され（回答が終わると折りたたまれ、クリックで開けます）、会話の記憶には含まれません。</p>
 
 <h3 id="g-autoload">10. 自動読み込み・解放</h3>
-<p>左下の <span class="ui">アプリ設定</span> の「起動時のモデル自動読み込み」で、ページを開いたときに<b>最後に使ったアシスタントのモデル</b>を自動で読み込むかどうかを選べます。</p>
+<p>左下の <span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブの「起動時のモデル自動読み込み」で、ページを開いたときに<b>最後に使ったアシスタントのモデル</b>を自動で読み込むかどうかを選べます。</p>
 <table>
   <tr><th>設定</th><th>動き</th></tr>
   <tr><td>しない</td><td>最初に送信したとき（またはモデル選択バーでモデルを選んだとき）に読み込みます</td></tr>
@@ -1400,17 +1407,17 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li><b>JSメモリ</b>：このページが使っているメモリ</li>
   <li><b>保存領域</b>：ダウンロード済みモデルなど、このサイトがパソコンに保存している容量</li>
 </ul>
-<h4>キャッシュ・メモリのタブ</h4>
-<p><span class="ui">アプリ設定</span> → <span class="ui">キャッシュ・メモリ</span> で、ダウンロード済みのモデルごとのサイズを確認・削除できます。</p>
+<h4>モデルのタブ</h4>
+<p><span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ で、ダウンロード済みのモデルごとのサイズを確認・削除できます。</p>
 <h4 id="g-modelfolder">モデルをフォルダから読み込む（ダウンロードできないパソコン向け）</h4>
 <p>会社のネットワークなどでモデルをダウンロードできないときは、モデルのファイルをパソコンのフォルダに置いて、そこから読み込めます（一度読み込めば、次からはダウンロード済みと同じように使えます）。</p>
 <ol>
   <li><b>ファイルを用意する</b>（どちらか）
     <ul>
-      <li><b>ダウンロードできるパソコンで書き出す</b>：そのパソコンで一度モデルを読み込み、<span class="ui">アプリ設定</span> → <span class="ui">キャッシュ・メモリ</span> のモデルの行の <span class="ui">フォルダに書き出す</span> を押します。モデルIDの名前のフォルダ（例：<code>Qwen3-1.7B-q4f16_1-MLC</code>）ができるので、USBメモリや共有フォルダでコピーします。</li>
+      <li><b>ダウンロードできるパソコンで書き出す</b>：そのパソコンで一度モデルを読み込み、<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ のモデルの行の <span class="ui">フォルダに書き出す</span> を押します。モデルIDの名前のフォルダ（例：<code>Qwen3-1.7B-q4f16_1-MLC</code>）ができるので、USBメモリや共有フォルダでコピーします。</li>
       <li><b>配布元から直接ダウンロードする</b>：Hugging Face の <code>https://huggingface.co/mlc-ai/モデルID</code> のファイル一式（<code>mlc-chat-config.json</code>・<code>tensor-cache.json</code>・<code>params_shard_*.bin</code>・<code>tokenizer.json</code> など）と、実行ファイル（<code>https://github.com/mlc-ai/binary-mlc-llm-libs</code> の <code>web-llm-models</code> にある、そのモデル用の <code>.wasm</code>）を、モデルIDの名前のフォルダに入れます。</li>
     </ul></li>
-  <li><b>読み込む</b>：<span class="ui">アプリ設定</span> → <span class="ui">キャッシュ・メモリ</span> → <span class="ui">フォルダからモデルを読み込む</span> を押して、そのフォルダ（または、いくつかのモデルのフォルダが入った親のフォルダ）を選びます。</li>
+  <li><b>読み込む</b>：<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ → <span class="ui">フォルダからモデルを読み込む</span> を押して、そのフォルダ（または、いくつかのモデルのフォルダが入った親のフォルダ）を選びます。</li>
   <li>上の中央のモデル選択でそのモデルを選ぶと、ダウンロードせずに読み込みます。</li>
 </ol>
 <ul>
@@ -1433,7 +1440,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 </ul>
 
 <h3 id="g-diag">13. 動作環境の診断</h3>
-<p><span class="ui">アプリ設定</span> → <span class="ui">診断</span> タブで次の項目を確認できます。</p>
+<p><span class="ui">アプリ設定</span> → <span class="ui">状態・診断</span> タブで次の項目を確認できます。</p>
 <table>
   <tr><th>項目</th><th>見るポイント</th></tr>
   <tr><td>ブラウザ</td><td>Edge または Chrome か</td></tr>
@@ -1456,7 +1463,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <p><span class="ui">HTMLファイルを保存</span>（Webで開いているときだけ）：このアプリを1つの HTML ファイル（単体版 local-llm.html）としてパソコンに保存します。今使っている版を保存します。保存したファイルをダブルクリックすると Edge・Chrome で開いて使えます（モデルの初回ダウンロードにはネット接続が必要です）。</p>
 <p><b>ファイルから直接開いているとき</b>（パソコンに保存した local-llm.html を開いているとき）は、更新の確認とバージョン履歴は見られますが、<b>アプリの中から自動で更新することはできません</b>。新しい版があるときは、<span class="ui">更新する</span> の代わりに <span class="ui">新しい版をダウンロード</span> が出ます。押すと保存先を選ぶ画面が出るので、今の local-llm.html を選んで上書き保存し、開き直してください。<b>前に保存したフォルダを覚えているので、2回目からはそのフォルダで保存の画面が開きます</b>（保存先を選べないときは、ダウンロードフォルダに保存されるので、今のファイルと置き換えてください）。アシスタントの設定・会話履歴・ダウンロード済みのモデルはブラウザに残っているので、ファイルを置き換えてもそのまま使えます。フォルダ版は、公開ページから local-llm.html と lib フォルダをダウンロードし直してください。</p>
 <p>版数は <b>R0.3.1</b> のように表します。細かい修正では末尾の数字、機能追加では真ん中の数字が上がります。</p>
-<p><span class="ui">アプリ</span> タブで「起動時に新しいバージョンがないか確認する」をオンにしておくと、新しいバージョンがあるときに画面上部にお知らせが出ます。</p>
+<p>このタブの「起動時に新しいバージョンがないか確認する」をオンにしておくと、新しいバージョンがあるときに画面上部にお知らせが出ます。</p>
 
 <h3 id="g-backup">15. 設定のバックアップ</h3>
 <p>アシスタントの設定とアプリ設定はブラウザ内（localStorage）、会話履歴はブラウザ内（IndexedDB）に保存されます。ブラウザのデータを消したり、別のパソコンで使ったりするときは、バックアップを取っておきましょう。どれも JSON ファイルで、同じものは上書き、新しいものは追加されます。</p>
@@ -1487,8 +1494,8 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <table>
   <tr><th>症状</th><th>原因と対処</th></tr>
   <tr><td>「WebGPU が使えません」と出る</td><td>GPUドライバが古いか、ブラウザでWebGPUが無効の可能性があります。Windows Update・GPUドライバの更新、ブラウザの更新を試してください。Chrome で内蔵AIが使えるならそちらも使えます</td></tr>
-  <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ、コンテキスト長を小さくする、他のタブやアプリを閉じる、を試してください。何度も起きる場合は アプリ設定 の「GPUメモリの上限」を下げてください</td></tr>
-  <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 の「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
+  <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ、コンテキスト長を小さくする、他のタブやアプリを閉じる、を試してください。何度も起きる場合は アプリ設定 → モデル タブの「GPUメモリの上限」を下げてください</td></tr>
+  <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 → モデル タブの「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
   <tr><td>Excel・Word・PDF を読み込めない</td><td>変換ライブラリは同梱しています（外部から読み込みません）。単体版はファイルが途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。フォルダ版は <code>local-llm.html</code> と同じ場所に <code>lib</code> フォルダが必要で、パソコンのファイルを直接開く（file://）と読み込めません。それでも読めない形式は、CSV やテキストで保存し直して登録してください</td></tr>
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください</td></tr>
   <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルをフォルダから読み込む</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリは同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
@@ -1517,7 +1524,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h4>Q. 会話は保存されますか？</h4>
 <p>A. 初期設定では、このブラウザの中（IndexedDB）に保存され、左のサイドバーから開けます。外部には送られません。保存したくない場合は アプリ設定 でオフにできます。Edge と Chrome では別々に保存されます。</p>
 <h4>Q. ダウンロードしたモデルはどこにありますか？</h4>
-<p>A. ブラウザのキャッシュ（サイトデータ）に保存されています。アプリ設定 → キャッシュ・メモリで確認・削除できます。</p>
+<p>A. ブラウザのキャッシュ（サイトデータ）に保存されています。アプリ設定 → モデル タブで確認・削除できます。</p>
 <h4>Q. どのモデルが一番いいですか？</h4>
 <p>A. パソコンの性能によります。まず Qwen3-1.7B で試し、速さに余裕があれば Qwen3-4B や Qwen2.5-7B を試してください。</p>
 
@@ -1549,6 +1556,13 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.30", "date": "2026-12-06", "changes": [
+    "アプリ設定のタブを アプリ／モデル／状態・診断／使い方／更新・履歴 に整理",
+    "「モデル」タブ（旧キャッシュ・メモリ）に、モデルの読み込みの設定（自動読み込み・使わないときの解放・GPUメモリの上限）と、ダウンロード済みのモデル・フォルダから読み込み・キャッシュの保護をまとめた",
+    "メモリ・現在のモデルのGPUメモリ目安・コンテキストは「状態・診断」タブ（旧診断）にまとめた",
+    "「起動時に新しいバージョンがないか確認する」を「更新・履歴」タブに移した",
+    "「会話履歴を保存する」と「会話履歴をすべて削除」を、バックアップから独立した「会話履歴」の項目に移した"
+  ] },
   { "version": "R0.10.29", "date": "2026-12-06", "changes": [
     "ファイルから開いているときの「新しい版をダウンロード」で、前に保存したフォルダを覚えておき、次からはそのフォルダで保存の画面を開くようにした",
     "フォルダへの自動保存を、アプリ設定の新しい項目「設定自動保存」に移した。保存するもの（会話履歴・アシスタント設定〔とナレッジ〕・アプリ設定）をチェックで選べる",
@@ -1754,7 +1768,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.29
+ *  ローカルLLM_R0.10.30
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1763,7 +1777,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.29', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.30', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3920,7 +3934,7 @@ function renderPicker() {
   if (!WebLLMEngine.env.ok) notes.push('WebLLM はこの環境では使えません：' + WebLLMEngine.env.reason);
   else {
     notes.push(`GPUメモリの上限：${gpuLimitText()}`);
-    if (WebLLMEngine.hiddenCount) notes.push(`上限を超える ${WebLLMEngine.hiddenCount} 件は非表示（アプリ設定で変更できます）`);
+    if (WebLLMEngine.hiddenCount) notes.push(`上限を超える ${WebLLMEngine.hiddenCount} 件は非表示（アプリ設定のモデル タブで変更できます）`);
     if (!WebLLMEngine.env.hasF16) notes.push('このGPUは shader-f16 非対応のため q4f32 版を表示');
     notes.push('ダウンロード済みでないモデルは、選ぶとダウンロードが始まります');
   }
@@ -5192,9 +5206,10 @@ async function selectAssistant(id) {
  *  設定モーダル
  * ===================================================================== */
 function showTab(name) {
+  if (name === 'cache') name = 'model'; // 以前の名前
   for (const b of $.setTabs.querySelectorAll('button')) b.classList.toggle('active', b.dataset.tab === name);
   for (const p of $.settingsOverlay.querySelectorAll('.tabpane')) p.classList.toggle('active', p.dataset.pane === name);
-  if (name === 'app') {
+  {
     $.fAutoLoad.value = S.settings.autoLoad;
     $.fCheckUpdate.checked = !!S.settings.checkUpdate;
     $.fGpuLimit.value = S.settings.gpuLimit;
@@ -5212,7 +5227,7 @@ function showTab(name) {
     $.gpuNote.textContent = 'ブラウザからはGPUメモリの量を正確に取得できないため推定しています' + (WebLLMEngine.env.ok ? `（${e.basis}）` : '') +
       '。表示されるモデルが少なすぎる・大きすぎる場合は手動で指定してください（Windows のタスクマネージャー → パフォーマンス → GPU の「専用GPUメモリ」が目安）。';
   }
-  if (name === 'cache') renderCache();
+  if (name === 'model') renderCache();
   if (name === 'update') renderVersionInfo();
   if (name === 'diag') runDiagnostics();
   $.setBody.scrollTop = 0;
@@ -6007,7 +6022,7 @@ const ModelFolder = {
   },
 };
 
-// 設定の「キャッシュ・メモリ」タブを描画する
+// 設定の「モデル」タブ（ダウンロード済みのモデル）を描画する
 async function renderCache() {
   $.cacheBody.textContent = '計算中…（モデルが多いと少し時間がかかります）';
   await refreshStorageEstimate();
@@ -6031,19 +6046,8 @@ async function renderCache() {
     }
   } catch (_) {}
 
-  // メモリ
-  const a = cur();
-  const eng = Engines[a.engine];
-  if (performance.memory) {
-    info.push(el('tr', null, el('th', { text: 'JSメモリ（このページ）' }), el('td', { class: 'num', text: `${fmtBytes(performance.memory.usedJSHeapSize)} ／ 上限 ${fmtBytes(performance.memory.jsHeapSizeLimit)}` })));
-  }
-  if (navigator.deviceMemory) info.push(el('tr', null, el('th', { text: 'PCのメモリ（目安）' }), el('td', { class: 'num', text: navigator.deviceMemory + 'GB 以上' })));
-  const mem = eng.memoryInfo ? eng.memoryInfo(a) : null;
-  info.push(el('tr', null, el('th', { text: '現在のモデルのGPUメモリ目安' }), el('td', { class: 'num', text: mem && mem.gpuMB ? `${fmtGB(mem.gpuMB)}${mem.loaded ? '（読み込み済み）' : '（未読み込み）'}` : (eng.id === 'chrome' ? 'ブラウザが管理（不明）' : '不明（一覧未読み込み）') })));
-  const ctx = eng.contextInfo ? eng.contextInfo(a) : null;
-  info.push(el('tr', null, el('th', { text: 'コンテキストウインドウ' }), el('td', { class: 'num', text: ctx && ctx.total ? `${ctx.used != null ? ctx.used.toLocaleString() + ' / ' : '最大 '}${ctx.total.toLocaleString()} トークン` : '不明（モデル未準備）' })));
   box.push(el('table', { class: 'list' }, info));
-  box.push(el('div', { class: 'note', text: '※ GPUメモリの実際の使用量はWebページからは取得できないため、モデルごとの目安を表示しています。' }));
+  box.push(el('div', { class: 'note', text: '※ メモリ・GPUメモリの目安・コンテキストは「状態・診断」タブにあります。' }));
 
   // モデルごとのキャッシュ
   box.push(el('h3', { text: 'ダウンロード済みのファイル（WebLLM）' }));
@@ -6435,7 +6439,9 @@ async function runDiagnostics() {
     const a = cur();
     const eng = Engines[a.engine];
     const ctx = eng.contextInfo ? eng.contextInfo(a) : null;
-    row('コンテキストウインドウ', ctx && ctx.total ? `${ctx.total.toLocaleString()} トークン（現在のモデル）` : '不明（モデル未準備）');
+    row('コンテキストウインドウ', ctx && ctx.total ? `${ctx.used != null ? ctx.used.toLocaleString() + ' / ' : ''}${ctx.total.toLocaleString()} トークン（現在のモデル）` : '不明（モデル未準備）');
+    const mem = eng.memoryInfo ? eng.memoryInfo(a) : null;
+    row('現在のモデルのGPUメモリ目安', mem && mem.gpuMB ? `${fmtGB(mem.gpuMB)}${mem.loaded ? '（読み込み済み）' : '（未読み込み）'}` : (eng.id === 'chrome' ? 'ブラウザが管理（不明）' : '不明（一覧未読み込み）'), el('br'), el('span', { class: 'note', text: '実際の使用量はWebページからは取得できないため、モデルごとの目安です' }));
     if (performance.memory) row('JSメモリ', `${fmtBytes(performance.memory.usedJSHeapSize)} ／ 上限 ${fmtBytes(performance.memory.jsHeapSizeLimit)}`);
     await refreshStorageEstimate();
     if (storageEstimate) row('保存領域（キャッシュ）', `${fmtBytes(storageEstimate.usage)} ／ 上限 ${fmtBytes(storageEstimate.quota)}`);
