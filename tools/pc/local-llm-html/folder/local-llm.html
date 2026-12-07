@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.30</title>
+<title>ローカルLLM_R0.10.31</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -664,7 +664,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.30</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.31</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -869,6 +869,16 @@
       <details class="psec" data-sec="kb">
         <summary>ナレッジ（ファイル・フォルダ）</summary>
         <div class="note" style="margin:0 0 6px">質問に関係する部分を自動で探して資料として使います。</div>
+        <div class="field" style="margin:0 0 6px">
+          <label for="fKbLimit">ナレッジに使う量（1回の質問あたり）</label>
+          <select id="fKbLimit">
+            <option value="0.15">少なめ：コンテキストの 15% まで</option>
+            <option value="0.25">コンテキストの 25% まで</option>
+            <option value="0.5">コンテキストの 50% まで（初期設定）</option>
+            <option value="0">空いている分すべて（会話が短いと多く使う）</option>
+          </select>
+          <div class="note" id="kbLimitNote"></div>
+        </div>
         <div class="row tight">
           <button id="kbAddFiles" title="CSV・Excel・Word・PDF・テキストを登録します">ファイルを追加</button>
           <button id="kbAddFolder" title="フォルダ内の対応ファイルをまとめて登録します（Edge・Chrome）">フォルダを登録</button>
@@ -1029,7 +1039,7 @@
           </div>
         </details>
         <details class="setGroup" data-aset="autosave" id="localSaveGroup" hidden>
-          <summary class="gtitle">設定自動保存（ファイルから開いているとき）</summary>
+          <summary class="gtitle">設定自動保存（パソコンのフォルダへ）</summary>
           <div class="field">
             <label class="check"><input type="checkbox" id="fLocalSave"> フォルダに自動保存する</label>
             <div class="row" style="margin:4px 0 0">
@@ -1298,7 +1308,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li>ブラウザによっては、開くたびに読み取りの許可が必要です。その場合は <span class="ui">フォルダを再読み込み</span> を押して許可してください（許可するまでは前回読み込んだ内容を使います）。ブラウザの許可の画面で「毎回許可する」を選ぶと、次からは自動で確認します。</li>
   <li>Excel を開いている間にできる一時ファイル（~$ で始まるもの）は読み込みません。</li>
 </ul>
-<div class="box"><b>一度に使える量について</b>AIが一度に読める量（コンテキスト）には限りがあるため、ナレッジ全体が入りきらないときは、質問に関係する部分だけを選んで使います（目安はナレッジ欄の下に表示）。うまく見つからないときは、資料に出てくる言葉（機械名・型番・項目名など）を質問に入れてください。コンテキスト長を大きくすると、一度に使える量が増えます。</div>
+<div class="box"><b>一度に使える量について</b>AIが一度に読める量（コンテキスト）には限りがあるため、ナレッジ全体が「ナレッジに使う量」に収まるときは全部を、収まらないときは質問に関係する部分だけを選んで使います（目安はナレッジ欄の下に表示）。<b>ナレッジに使う量</b>（右の設定パネルのナレッジ。初期設定はコンテキストの 50%）を少なくすると、会話を長く続けやすくなりますが、資料の見落としが増えます。ナレッジは質問のたびに選び直して付けるもので、会話履歴にはたまりません。うまく見つからないときは、資料に出てくる言葉（機械名・型番・項目名など）を質問に入れてください。コンテキスト長を大きくすると、一度に使える量が増えます。</div>
 <h4>参考資料（テキスト）</h4>
 <p>右の設定パネルの「参考資料（テキスト）」欄に文章を貼り付けると、AIは<b>その資料だけを根拠に</b>答えるようになります。資料に書かれていないことを聞くと「資料に記載がありません」と答えます。</p>
 <ul>
@@ -1473,8 +1483,8 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>アシスタントだけ</td><td>右の設定パネルの「アシスタント」の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（エクスポート）／<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（インポート）。アプリ設定の「バックアップ」→「アシスタント」にもあります</td></tr>
   <tr><td>会話履歴だけ</td><td><span class="ui">アプリ設定</span> →「バックアップ」→「会話履歴」</td></tr>
 </table>
-<h4 id="g-localsave">フォルダに自動保存（ファイルから開いているときだけ）</h4>
-<p>HTML ファイルをパソコンに保存して直接開いている（file://）ときは、<span class="ui">アプリ設定</span> に <b>設定自動保存</b> の項目が出ます。</p>
+<h4 id="g-localsave">フォルダに自動保存（設定自動保存）</h4>
+<p><span class="ui">アプリ設定</span> の <b>設定自動保存</b> で、会話履歴・アシスタント設定・アプリ設定を、パソコンのフォルダに自動で保存できます。ファイルから開いたとき（file://）も、Web（公開ページなど https）で開いたときも使えます（Edge・Chrome）。ファイルから開いたときとWebで開いたときはブラウザの中の保存場所が別なので、自動保存の設定もそれぞれで行います。同じフォルダを選ぶと、片方の保存データをもう片方で「フォルダから復元」できます。</p>
 <ol>
   <li>オンにして <span class="ui">保存先フォルダを選ぶ</span> で、保存先（この HTML ファイルがあるフォルダなど）を選びます。ブラウザの仕組み上、HTML ファイルの場所は自動では分からないため、最初に一度選んでください。</li>
   <li>以後、変更のたびに、数秒後にそのフォルダの <code>local-llm-data.json</code> に保存します。保存するもの（会話履歴・アシスタント設定〔とナレッジ〕・アプリ設定）はチェックで選べます。</li>
@@ -1556,6 +1566,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.31", "date": "2026-12-07", "changes": [
+    "設定自動保存（パソコンのフォルダへの自動保存）を、Web（https）で開いたときにも使えるようにした",
+    "右の設定パネルのナレッジに「ナレッジに使う量（1回の質問あたり）」を追加（コンテキストの 15%／25%／50%（初期設定）／空いている分すべて）。ナレッジがこの量に収まらないときは、キーワードで探した関係する部分だけを送る"
+  ] },
   { "version": "R0.10.30", "date": "2026-12-06", "changes": [
     "アプリ設定のタブを アプリ／モデル／状態・診断／使い方／更新・履歴 に整理",
     "「モデル」タブ（旧キャッシュ・メモリ）に、モデルの読み込みの設定（自動読み込み・使わないときの解放・GPUメモリの上限）と、ダウンロード済みのモデル・フォルダから読み込み・キャッシュの保護をまとめた",
@@ -1768,7 +1782,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.30
+ *  ローカルLLM_R0.10.31
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1777,7 +1791,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.30', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.31', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3534,7 +3548,10 @@ const Knowledge = {
     else { const ci = eng.contextInfo && eng.contextInfo(); if (ci && ci.total) ctx = ci.total; }
     const reserve = answerReserve(a, ctx) + estTokens(systemFor(a)) + estTokens(a.reference) + 300;
     const hist = Math.min(histTok || 0, Math.floor((ctx - reserve) * 0.5));
-    return Math.max(500, Math.floor((ctx - reserve - hist) * 0.8));
+    const room = Math.max(500, Math.floor((ctx - reserve - hist) * 0.8));
+    // ナレッジに使う量の上限（コンテキスト長に対する割合。auto は空いている分を使う）
+    const lim = Number(a.kbLimit);
+    return lim > 0 ? Math.max(300, Math.min(room, Math.floor(ctx * lim))) : room;
   },
 
   // 質問に関係する部分を選ぶ。全部入りきるなら全部、入りきらなければキーワードが多く合う順に
@@ -3603,6 +3620,8 @@ function normalizeAssistant(a) {
     // Markdown形式で答えるよう指示する（古いデータには項目がないので、ないときはオン）
     markdown: !(a && a.markdown === false),
     contextWindow: [2048, 4096, 8192, 16384, 32768].includes(Number(a && a.contextWindow)) ? Number(a.contextWindow) : 0,
+    // ナレッジに使う量の上限（コンテキスト長に対する割合）。0 は「空いている分を使う」（R0.10.30 までの動き）。初期設定は 50%
+    kbLimit: [0, 0.15, 0.25, 0.5].includes(Number(a && a.kbLimit)) ? Number(a.kbLimit) : 0.5,
     // コンテキストに余裕がなくなったとき：trim＝古いやり取りから省く／summarize＝要約して圧縮
     // 初期設定は「古いやり取りから省く」（R0.10.26 から。それまでに保存したアシスタントは、今の設定のまま）
     overflow: (a && a.overflow === 'summarize') ? 'summarize' : 'trim',
@@ -3671,7 +3690,7 @@ function cacheElements() {
     'fName', 'modelNote',
     'fTemp', 'tempVal', 'tempNote', 'fSystem', 'fRef', 'refNote', 'setCancel',
     'diagBody', 'diagRefresh', 'toast', 'pipPlaceholder', 'pipBack',
-    'fCtx', 'ctxNote', 'ctxField', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'guideToc', 'guideBody', 'setBody',
+    'fCtx', 'ctxNote', 'ctxField', 'fKbLimit', 'kbLimitNote', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'guideToc', 'guideBody', 'setBody',
     'btnAttach', 'attachInput', 'attachList', 'thinkQuick', 'thinkToggle', 'inputArea',
     'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote',
     'ctxMeter', 'ctxFill', 'ctxMark', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
@@ -4092,7 +4111,7 @@ function currentNotices() {
   if (location.protocol === 'file:') {
     list.push({ id: 'file:' + EDITION, make: () => el('div', { class: 'notice' },
       EDITION === 'single' ? 'ファイルから直接開いています。うまく動かないときは、' : 'file:// で開いています。フォルダ版はこの開き方ではライブラリを読み込めません。',
-      el('a', { href: PUBLIC_URL, target: '_blank', rel: 'noopener' }, '公開ページ'), ' から開いてください。' + (LocalSave.available() ? '（アプリ設定で、会話とアシスタントをフォルダに自動保存できます）' : '')) });
+      el('a', { href: PUBLIC_URL, target: '_blank', rel: 'noopener' }, '公開ページ'), ' から開いてください。' + (LocalSave.available() ? '（アプリ設定の「設定自動保存」で、会話やアシスタントをフォルダに自動保存できます）' : '')) });
   } else if (!window.isSecureContext) {
     list.push({ id: 'insecure', make: () => el('div', { class: 'notice' }, 'https ではないため、WebGPU や内蔵AIが使えません。https で開いてください。') });
   }
@@ -5250,6 +5269,8 @@ function fillPanel(a) {
   $.fMaxTokens.value = String(a.maxTokens);
   $.fRepeat.value = a.repetition;
   $.fHistory.value = String(a.historyTurns);
+  $.fKbLimit.value = String(a.kbLimit);
+  renderKbLimitNote(a);
   $.fJson.checked = !!a.jsonMode;
   $.fMarkdown.checked = !!a.markdown;
   $.fTemp.value = a.temperature;
@@ -5311,6 +5332,19 @@ function updatePanelUI() {
   $.refNote.textContent = len ? `${len.toLocaleString()} 文字（長すぎるとコンテキストに入りきらないことがあります）` : '';
 }
 
+// ナレッジに使う量の説明（今のコンテキスト長でのおおよそのトークン数）
+function renderKbLimitNote(a) {
+  if (!$.kbLimitNote) return;
+  const eng = Engines[a.engine];
+  let ctx = 0;
+  if (eng.id === 'webllm') ctx = WebLLMEngine.contextWindow(WebLLMEngine.adjustModelId(a.model), a) || 0;
+  else { const ci = eng.contextInfo && eng.contextInfo(); if (ci && ci.total) ctx = ci.total; }
+  const lim = Number(a.kbLimit);
+  $.kbLimitNote.textContent = (lim > 0
+    ? `ナレッジ全体がこの量に収まるときは全部を、収まらないときはキーワードで探した関係する部分だけを送ります${ctx ? `（今のコンテキスト長 ${ctx.toLocaleString()} では約 ${Math.floor(ctx * lim).toLocaleString()} トークンまで）` : ''}。少なくすると会話を長く続けられますが、資料の見落としが増えます。`
+    : 'システムプロンプト・回答・会話履歴の分を除いて、空いている分の8割まで使います。会話が短いうちはナレッジで大きく埋まります。');
+}
+
 // パネルの内容をアシスタントに反映して保存する（会話はリセットしない）
 function applyPanel() {
   const a = cur();
@@ -5323,6 +5357,7 @@ function applyPanel() {
     maxTokens: Number($.fMaxTokens.value),
     repetition: $.fRepeat.value,
     historyTurns: Number($.fHistory.value),
+    kbLimit: Number($.fKbLimit.value),
     jsonMode: $.fJson.checked,
     markdown: $.fMarkdown.checked,
     temperature: Number($.fTemp.value),
@@ -5677,7 +5712,7 @@ async function importAll(file) {
   }
 }
 
-/* ---------- ローカルフォルダへの自動保存（file:// で開いているときだけ） ----------
+/* ---------- ローカルフォルダへの自動保存（ファイルから開いたとき・Web で開いたとき） ----------
  *  選んだフォルダの local-llm-data.json に、アシスタントと会話履歴を書き出す（変更のたびに数秒後）
  *  フォルダの許可はブラウザが管理する。再び開いたときに許可が切れていたら、お知らせから再開してもらう */
 const LocalSave = {
@@ -5688,7 +5723,8 @@ const LocalSave = {
   timer: null,
   lastSaved: 0,
   lastError: '',
-  available() { return location.protocol === 'file:' && 'showDirectoryPicker' in window; },
+  // ファイルから開いたときも、Web（https）で開いたときも使える（フォルダの選択は Edge・Chrome のみ）
+  available() { return (location.protocol === 'file:' || window.isSecureContext) && 'showDirectoryPicker' in window; },
   async init() {
     if (!this.available()) return;
     $.localSaveGroup.hidden = false;
@@ -6537,7 +6573,7 @@ function bindEvents() {
   window.addEventListener('resize', applyPanelVisibility);
   // 右パネル：変更したらすぐ保存（文字入力は少し待ってから）
   for (const id of ['fName', 'fSystem', 'fRef']) $[id].addEventListener('input', () => { applyPanelSoon(); if (id === 'fRef') updatePanelUI(); });
-  for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fMarkdown', 'fTemp', 'fOverflow', 'fCompressAt']) $[id].addEventListener('change', applyPanel);
+  for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fMarkdown', 'fTemp', 'fOverflow', 'fCompressAt', 'fKbLimit']) $[id].addEventListener('change', applyPanel);
   $.fTemp.addEventListener('input', () => { $.tempVal.textContent = Number($.fTemp.value).toFixed(2); });
   $.compressNow.addEventListener('click', compressNow);
   $.ctxBtn.addEventListener('click', toggleCtxPop);
