@@ -264,8 +264,32 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='0.5.1';
+const APP_VERSION='0.5.7';
 const CHANGELOG=[
+  {v:'0.5.7',d:'2026-12-06',items:[
+    '確認クイズ：不正解がある時に「もう一度解く」ボタンを表示'
+  ]},
+  {v:'0.5.6',d:'2026-12-06',items:[
+    '第0章「自動で学習」「手動で調整」：メールの点を広く散らし、境目の近くにも点があるように変更（手動での調整に工夫が要るように）'
+  ]},
+  {v:'0.5.5',d:'2026-12-06',items:[
+    '第0章「手動で調整」：最初から正しく分けられていたため、まちがいがある状態から始まるように修正'
+  ]},
+  {v:'0.5.4',d:'2026-12-06',items:[
+    '発展3「学習曲線と過学習」：評価用データの誤差が「ここで止める」の位置で最小になるように修正',
+    '第4章「10回生成して比べる」：低い温度の初期値を0.1に変更（0.3では違いが分かりにくかったため）',
+    '第4章「温度で確率の形が変わる」：温度ごとの説明を実際の確率の形に合わせて修正',
+    '第2章「トークンに区切る」：再生中にボタンを押すと表示が乱れる不具合を修正',
+    '実践3「量子化」：最初に4ビットを表示するように修正',
+    '応用5「文書の整理」：整理前の資料に版（2021年版・2024年版）を表示',
+    '応用6「プロンプトで絵を作る」・発展2「ガードレール」：開いた時にアニメーションが自動で流れないように変更'
+  ]},
+  {v:'0.5.3',d:'2026-12-06',items:[
+    '応用4「上位k件と近似検索」：どの質問で取りこぼしが起きるかを説明に追記'
+  ]},
+  {v:'0.5.2',d:'2026-12-06',items:[
+    '応用4「上位k件と近似検索」：近似検索で取りこぼしが起きるように修正し、調べるグループの数を変えられるように'
+  ]},
   {v:'0.5.1',d:'2026-12-06',items:[
     'iPad・PC のホーム画面で、発展編・実践編の左側に空白ができていたのを修正（基礎編と応用編、発展編と実践編を左右に並べる配置に変更）'
   ]},
@@ -603,16 +627,19 @@ D.circles=el=>{
 /* --- 第0章: 学習（散布図） --- */
 function mailData(){
   const r=rng(11),g=()=>{let u=0;for(let k=0;k<6;k++)u+=r();return(u-3)/1.6};
-  const P=[];
-  for(let k=0;k<14;k++)P.push({x:Math.min(.95,Math.max(.05,.3+g()*.11)),y:Math.min(.95,Math.max(.05,.32+g()*.11)),c:0});
-  for(let k=0;k<14;k++)P.push({x:Math.min(.95,Math.max(.05,.68+g()*.11)),y:Math.min(.95,Math.max(.05,.66+g()*.11)),c:1});
+  /* 2つのまとまりを広く散らし、境目付近まで点がある状態にする。
+     境界（0.8x＋0.6y＝0.7）の反対側に出た点は、少しだけ正しい側へ戻す（線1本で分けられるようにするため） */
+  const P=[],cl=v=>Math.min(.95,Math.max(.05,v)),n=[.8,.6],c0=.7,m=.02;
+  for(let c=0;c<2;c++)for(let k=0;k<14;k++){let x=cl((c?.66:.34)+g()*.25),y=cl((c?.62:.38)+g()*.25);
+    const d=n[0]*x+n[1]*y-c0,want=c?1:-1;if(d*want<m){const sh=want*m-d+want*r()*.03;x+=n[0]*sh;y+=n[1]*sh}
+    P.push({x:cl(x),y:cl(y),c})}
   return P;
 }
 function scatter(el,mode){
   const P=mailData();
   el.insertAdjacentHTML('beforeend',`<div class="row small" style="gap:14px;margin:0 0 8px;color:var(--sub)"><span>○ 普通のメール</span><span style="color:var(--warn)">■ 迷惑メール</span><span>— 境界線</span></div>`);
   const cn=canvasIn(el,270);
-  let W=[-2,1,0.3],steps=0,ang=20,off=0.15;
+  let W=[-2,1,0.3],steps=0,ang=120,off=0.1; /* 手動は、まちがいがある状態から始める（向きと位置の両方を動かす必要がある） */
   const weights=()=>{ if(mode==='auto') return W; const a=ang*Math.PI/180; return [Math.cos(a)*6,Math.sin(a)*6,-off*6]; };
   const pred=(w,p)=>w[0]*(p.x-.5)+w[1]*(p.y-.5)+w[2]>0?1:0;
   const errs=w=>P.filter(p=>pred(w,p)!==p.c);
@@ -742,7 +769,7 @@ D.tokanim=el=>{
     <div class="sent" id="sv" style="min-height:64px"></div>
     <div class="mono" id="ar" style="min-height:40px"></div>
     <div class="row fill" style="margin-top:8px"><button class="btn pri" id="pl">再生</button><button class="btn" id="st">1ステップ進める</button></div>`;
-  let stage=0,alive=true; onLeave(()=>alive=false);
+  let stage=0,alive=true,run=0; onLeave(()=>alive=false);
   const sv=$('#sv',el),lb=$('#lb',el),ar=$('#ar',el);
   const show=()=>{
     if(stage===0){lb.textContent='① 元の文章（このままではコンピュータは計算できません）';sv.innerHTML=esc(text);ar.textContent=''}
@@ -750,8 +777,8 @@ D.tokanim=el=>{
     if(stage===2){lb.textContent='③ それぞれに番号（トークンID）をつける';sv.innerHTML=`<div class="toks">${tokChips(toks,true)}</div>`;ar.textContent=''}
     if(stage===3){lb.textContent='④ AIが受け取るのは、この「数字の列」です';sv.innerHTML=`<div class="toks">${tokChips(toks,true)}</div>`;ar.textContent='['+toks.map(tokId).join(', ')+']'}
   };
-  $('#st',el).onclick=()=>{stage=(stage+1)%4;show()};
-  $('#pl',el).onclick=async()=>{for(stage=0;stage<4;stage++){if(!alive)return;show();await sleep(1500)}stage=3};
+  $('#st',el).onclick=()=>{run++;stage=(stage+1)%4;show()};
+  $('#pl',el).onclick=async()=>{const my=++run;for(stage=0;stage<4;stage++){if(!alive||my!==run)return;show();await sleep(1500)}if(my===run)stage=3};
   show();
 };
 
@@ -855,7 +882,7 @@ D.temp=el=>{
     const c=cands(ctxs[c0],T);
     if(!$('#bs .pb',el)||$('#bs',el).dataset.c!=c0){$('#bs',el).innerHTML=bars(c,{max:1});$('#bs',el).dataset.c=c0}
     else $$('#bs .pb',el).forEach((b,i)=>{$('.f',b).style.width=(c[i][1]*100)+'%';$('.v',b).textContent=pct(c[i][1])});
-    $('#cm',el).textContent=T<0.5?'一番高い候補にほぼ集中しています。毎回ほぼ同じ言葉が選ばれます。':T<=1.2?'元の確率に近い状態です（1.0 がそのまま）。':'確率の差が縮まり、低かった候補も選ばれやすくなっています。';
+    $('#cm',el).textContent=T<=0.2?'一番高い候補にほぼ集中しています。毎回ほぼ同じ言葉が選ばれます。':T<0.8?'確率の高い候補が、より選ばれやすくなっています。':T<=1.2?'元の確率に近い状態です（1.0 がそのまま）。':'確率の差が縮まり、低かった候補も選ばれやすくなっています。';
   };
   $('#tr',el).oninput=upd; $$('#sg button',el).forEach(b=>b.onclick=()=>{c0=+b.dataset.i;upd()});
   upd();
@@ -863,7 +890,7 @@ D.temp=el=>{
 
 /* --- 第4章: Temperature で10回生成 --- */
 D.tgen=el=>{
-  el.innerHTML=`${tempSlider('tg',0.3)}<button class="btn pri" id="go" style="width:100%;margin:8px 0">この温度で10回生成する</button><div class="stat" id="ct"></div><div id="ls"></div>`;
+  el.innerHTML=`${tempSlider('tg',0.1)}<button class="btn pri" id="go" style="width:100%;margin:8px 0">この温度で10回生成する</button><div class="stat" id="ct"></div><div id="ls"></div>`;
   const tv=()=>{$('#tgv',el).textContent=(+$('#tg',el).value).toFixed(1)};
   $('#tg',el).oninput=tv; tv();
   $('#go',el).onclick=()=>{
@@ -1187,28 +1214,34 @@ D.topk=el=>{
   const TP=[['休暇',.2,.25],['経費',.75,.2],['IT',.8,.72],['人事評価',.25,.75],['福利厚生',.48,.5]];
   const r=rng(5),PTS=[];TP.forEach(([n,x,y],ci)=>{for(let k=0;k<9;k++)PTS.push({ci,x:x+(r()-.5)*.24,y:y+(r()-.5)*.24})});
   const QS=[['有給休暇の申請方法',.24,.28],['社員食堂の割引',.43,.43],['経費精算のシステム',.68,.42]];
-  let qi=0,k=3,mode=0;
-  el.innerHTML=`<div class="row" id="qb" style="gap:6px;margin-bottom:8px">${QS.map((q,i)=>`<button class="btn sm" data-i="${i}">${q[0]}</button>`).join('')}</div>
-    ${segUI(['全件と比べる','近似検索'])}<div class="rl" style="margin-top:10px"><span>取り出す件数 k</span><b id="kv"></b></div><input type="range" id="kr" min="1" max="8" value="3"><div id="cw"></div><div class="stat" id="ct"></div>`;
+  let qi=0,k=3,mode=0,np=1;
+  el.innerHTML=`<p class="small muted" style="margin:0 0 8px"><b style="color:var(--warn)">◆</b>が質問、点が文書のチャンクです。質問に近い順にk件を取り出します（線でつないだ点）。</p>
+    <div class="row" id="qb" style="gap:6px;margin-bottom:8px">${QS.map((q,i)=>`<button class="btn sm" data-i="${i}">${q[0]}</button>`).join('')}</div>
+    ${segUI(['全件と比べる','近似検索'])}<div class="rl" style="margin-top:10px"><span>取り出す件数 k</span><b id="kv"></b></div><input type="range" id="kr" min="1" max="8" value="3">
+    <div id="npw" hidden><div class="rl"><span>調べるグループの数</span><b id="nv"></b></div><input type="range" id="nr" min="1" max="3" value="1"></div>
+    <div id="cw"></div><div class="stat" id="ct"></div><p class="small muted" id="hint" style="margin:6px 0 0"></p>`;
   const cn=canvasIn($('#cw',el),280);
   const draw=()=>{
     cn.fit();const {ctx,w,h}=cn,px=x=>16+x*(w-32),py=y=>16+y*(h-32);ctx.clearRect(0,0,w,h);
     const q={x:QS[qi][1],y:QS[qi][2]};
     const exact=PTS.map(p=>({p,d:dist(p,q)})).sort((a,b)=>a.d-b.d).slice(0,k).map(o=>o.p);
     let res=exact,cmp=PTS.length,cand=null;
-    if(mode){const cs=TP.map(([n,x,y],ci)=>({ci,d:Math.hypot(x-q.x,y-q.y)})).sort((a,b)=>a.d-b.d).slice(0,2).map(o=>o.ci);cand=new Set(cs);
+    if(mode){const cs=TP.map(([n,x,y],ci)=>({ci,d:Math.hypot(x-q.x,y-q.y)})).sort((a,b)=>a.d-b.d).slice(0,np).map(o=>o.ci);cand=new Set(cs);
       const C=PTS.filter(p=>cand.has(p.ci));cmp=TP.length+C.length;res=C.map(p=>({p,d:dist(p,q)})).sort((a,b)=>a.d-b.d).slice(0,k).map(o=>o.p)}
     TP.forEach(([n,x,y],ci)=>{if(cand&&cand.has(ci)){ctx.fillStyle=cv('--accent-soft');ctx.beginPath();ctx.arc(px(x),py(y),Math.min(w,h)*.17,0,7);ctx.fill()}
       ctx.fillStyle=cv('--sub');ctx.font='11px '+FONT;ctx.textAlign='center';ctx.fillText('〔'+n+'〕',px(x),py(y)-Math.min(w,h)*.15)});
     const R=new Set(res);ctx.strokeStyle=cv('--accent-text');ctx.lineWidth=1.4;res.forEach(p=>{ctx.beginPath();ctx.moveTo(px(q.x),py(q.y));ctx.lineTo(px(p.x),py(p.y));ctx.stroke()});
     PTS.forEach(p=>{ctx.fillStyle=R.has(p)?cv('--accent-text'):cv('--sub');ctx.globalAlpha=R.has(p)?1:.55;ctx.beginPath();ctx.arc(px(p.x),py(p.y),R.has(p)?5:3.5,0,7);ctx.fill()});ctx.globalAlpha=1;
+    if(mode){ctx.strokeStyle=cv('--warn');ctx.lineWidth=2;exact.filter(p=>!R.has(p)).forEach(p=>{ctx.beginPath();ctx.arc(px(p.x),py(p.y),7,0,7);ctx.stroke()})}
     ctx.fillStyle=cv('--warn');const x=px(q.x),y=py(q.y);ctx.beginPath();ctx.moveTo(x,y-7);ctx.lineTo(x+7,y);ctx.lineTo(x,y+7);ctx.lineTo(x-7,y);ctx.closePath();ctx.fill();
     const miss=exact.filter(p=>!R.has(p)).length;
-    $('#kv',el).textContent=k;
+    $('#kv',el).textContent=k;$('#nv',el).textContent=np;$('#npw',el).hidden=!mode;
+    $('#hint',el).innerHTML=mode?'近似検索は、質問に近いグループ（丸）の中だけを調べます。質問がグループの境目にあると、隣のグループにある近いチャンクを取りこぼします（<b style="color:var(--warn)">○</b>で囲んだ点）。<br>この例で境目にあるのは「経費精算のシステム」で、調べるグループが1つの時に取りこぼしが起きます。ほかの2つはグループの中ほどにあるため起きません。':'全件と比べると取りこぼしはありませんが、毎回すべてのチャンクと比べる必要があります。';
     $('#ct',el).innerHTML=`比較した回数 <b>${cmp}</b> 回（全${PTS.length}件）`+(mode?`<br>${miss?`<span style="color:var(--warn)">本当の上位${k}件のうち <b>${miss}</b> 件を取りこぼしました</span>`:'<span style="color:var(--ok)">取りこぼしはありません</span>'}`:'');
   };
   $$('#qb button',el).forEach(b=>b.onclick=()=>{qi=+b.dataset.i;$$('#qb button',el).forEach((x,j)=>x.classList.toggle('pri',j===qi));draw()});$$('#qb button',el)[0].classList.add('pri');
   $('#kr',el).oninput=()=>{k=+$('#kr',el).value;draw()};
+  $('#nr',el).oninput=()=>{np=+$('#nr',el).value;draw()};
   segBind(el,'sg',i=>{mode=i;draw()});redraws.push(draw);
 };
 
@@ -1262,8 +1295,8 @@ D.docprep=el=>{
       <div class="msg"><span class="who">[1]</span><span class="bd">在宅勤務規程（2024年4月改定）：在宅勤務は週3日までとする。<br><span class="small muted">更新日：2024-04-01／対象：全社員／状態：有効</span></span></div>
       <p class="small" style="margin:10px 0 4px;color:var(--sub)">AIの回答</p><div class="panel">在宅勤務は週3日までです［1］。</div><div class="pt"><b>改善</b>古い版を検索対象から外し、更新日などの情報を付けたことで、正しい最新の答えになりました。</div>`
     :`<p class="small" style="margin:0 0 4px;color:var(--sub)">検索された資料</p>
-      <div class="msg"><span class="who">[1]</span><span class="bd">在宅勤務規程：在宅勤務は週2日までとする。</span></div>
-      <div class="msg"><span class="who">[2]</span><span class="bd">在宅勤務規程：在宅勤務は週3日までとする。</span></div>
+      <div class="msg"><span class="who">[1]</span><span class="bd">在宅勤務規程（2021年版）：在宅勤務は週2日までとする。</span></div>
+      <div class="msg"><span class="who">[2]</span><span class="bd">在宅勤務規程（2024年版）：在宅勤務は週3日までとする。</span></div>
       <p class="small" style="margin:10px 0 4px;color:var(--sub)">AIの回答</p><div class="panel">在宅勤務は週2日までです［1］。ただし、週3日までとする資料もあります［2］。</div><div class="nt"><b>問題</b>古い版（2021年）と新しい版（2024年）が両方残っており、どちらが正しいか区別できません。</div>`;
   });
 };
@@ -1318,14 +1351,16 @@ function diffuser(el,withPrompt){
       for(let ch=0;ch<3;ch++){const v=((c[ch]+(ch===0?tint:ch===2?-tint:0))/127.5-1);im.data[o+ch]=Math.max(0,Math.min(255,(sa*v+sn*noise[ni+ch])*127.5+127.5))}im.data[o+3]=255}
     oc.putImageData(im,0,0);ctx.imageSmoothingEnabled=false;const S=Math.min(w,h);ctx.drawImage(off,(w-S)/2,0,S,S);
     $('#tv',el).textContent=Math.round(t*100)+'%';$('#tr',el).value=Math.round(t*50);
-    $('#cm',el).textContent=t>.95?'完全なノイズ（砂嵐）の状態です。':t<.02?(withPrompt?`「${NAMES[kind]}」の絵ができました。`:'元の画像です。'):'ノイズの中から、少しずつ形が現れてきます。';
+    $('#cm',el).textContent=t>.95?'完全なノイズ（砂嵐）の状態です。'+(withPrompt?'「絵を作る」を押すと、ノイズを少しずつ取り除いて絵を作ります。':''):t<.02?(withPrompt?`「${NAMES[kind]}」の絵ができました。`:'元の画像です。'):'ノイズの中から、少しずつ形が現れてきます。';
   };
   const run=(from,to)=>{cancelAnimationFrame(anim);const t0=performance.now(),D=2200;
     const f=now=>{const p=Math.min(1,(now-t0)/D);t=from+(to-from)*p;draw();if(p<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)};
   onLeave(()=>cancelAnimationFrame(anim));
   $('#tr',el).oninput=()=>{cancelAnimationFrame(anim);t=+$('#tr',el).value/50;draw()};
   $('#gen',el).onclick=()=>run(1,0);
-  if(withPrompt){$('#sd',el).onclick=()=>{seed++;mkNoise();t=1;run(1,0)};segBind(el,'sg',i=>{kind=i;t=1;run(1,0)})}
+  /* 開いた時は自動で動かさない（プロンプトを選び直した時と「絵を作る」で生成） */
+  let ready=false;
+  if(withPrompt){$('#sd',el).onclick=()=>{seed++;mkNoise();t=1;run(1,0)};segBind(el,'sg',i=>{kind=i;t=1;if(ready)run(1,0);else draw()});ready=true}
   else $('#fw',el).onclick=()=>run(t,1);
   redraws.push(draw);draw();
 }
@@ -1509,7 +1544,8 @@ D.guard=el=>{
   const run=async i=>{const my=++gen,c=CS[i];$$('#cb button',el).forEach((b,j)=>b.classList.toggle('pri',j===i));$('#in',el).textContent='入力：'+c.in;$('#fl',el).innerHTML='';
     for(let k=0;k<ST.length;k++){if(my!==gen||!el.isConnected)return;const [st,tx]=c.r[k];
       $('#fl',el).insertAdjacentHTML('beforeend',`<div class="msg anim-in"><span class="who" style="color:${col[st]};font-weight:600;width:84px">${ST[k]}<br><span class="small">${mark[st]}</span></span><span class="bd" style="${st==='bad'?'background:var(--bad-soft)':st==='warn'?'background:var(--warn-soft)':''}">${esc(tx)}</span></div>`);await sleep(650)}};
-  $$('#cb button',el).forEach(b=>b.onclick=()=>run(+b.dataset.i));run(0);
+  $$('#cb button',el).forEach(b=>b.onclick=()=>run(+b.dataset.i));
+  $('#in',el).innerHTML='<span class="small muted">上のボタンから入力を選ぶと、チェックの流れが順に表示されます。</span>';
 };
 
 /* --- 発展3: どの方法を選ぶか --- */
@@ -1558,7 +1594,7 @@ D.dataset=el=>{
 
 /* --- 発展3: 学習曲線と過学習 --- */
 D.overfit=el=>{
-  const E=30,tr=e=>2.2*Math.exp(-e/6)+.12,va=e=>2.2*Math.exp(-e/6)+.32+Math.max(0,e-10)**1.6*.006;
+  const E=30,tr=e=>2.2*Math.exp(-e/6)+.12,va=e=>2.2*Math.exp(-e/6)+.32+Math.max(0,e-10)*.07; /* 評価用データの誤差は10エポックで最小 */
   let ep=0,anim=null;
   el.innerHTML=`<div class="row small" style="gap:14px;margin:0 0 6px"><span style="color:var(--accent-text)">― 学習データでの誤差</span><span style="color:var(--warn)">― 評価用データでの誤差</span></div><div id="cw"></div>
     <div class="rl" style="margin-top:8px"><span>学習の回数（エポック）</span><b id="ev"></b></div><input type="range" id="er" min="0" max="${E}" value="0">
@@ -1570,7 +1606,7 @@ D.overfit=el=>{
     ctx.setLineDash([4,4]);ctx.strokeStyle=cv('--sub');ctx.beginPath();ctx.moveTo(px(10),10);ctx.lineTo(px(10),h-B);ctx.stroke();ctx.setLineDash([]);ctx.fillText('ここで止める',px(10),22);
     [[tr,'--accent-text'],[va,'--warn']].forEach(([f,c])=>{ctx.strokeStyle=cv(c);ctx.lineWidth=2;ctx.beginPath();for(let e=0;e<=ep;e+=.25){const x=px(e),y=py(f(e));e?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()});
     $('#ev',el).textContent=Math.round(ep);$('#er',el).value=Math.round(ep);
-    $('#st',el).innerHTML=ep<4?'<p class="small">学習の始め：まだ出力の形式も安定していません。</p>':ep<=12?'<div class="pt"><b>ちょうど良い</b>どちらの誤差も下がっています。新しい問い合わせにもうまく対応できる状態です。</div>':'<div class="nt"><b>過学習</b>学習データでの誤差は下がり続けていますが、評価用データでの誤差は上がっています。学習データを丸暗記してしまい、新しい問い合わせに弱くなった状態です。</div>';};
+    $('#st',el).innerHTML=ep<4?'<p class="small">学習の始め：まだ出力の形式も安定していません。</p>':ep<=11?'<div class="pt"><b>ちょうど良い</b>どちらの誤差も下がっています。新しい問い合わせにもうまく対応できる状態です。</div>':'<div class="nt"><b>過学習</b>学習データでの誤差は下がり続けていますが、評価用データでの誤差は上がっています。学習データを丸暗記してしまい、新しい問い合わせに弱くなった状態です。</div>';};
   $('#er',el).oninput=()=>{cancelAnimationFrame(anim);ep=+$('#er',el).value;draw()};
   $('#pl',el).onclick=()=>{cancelAnimationFrame(anim);const s0=ep>=E?0:ep,t0=performance.now();const f=now=>{ep=Math.min(E,s0+(now-t0)/150);draw();if(ep<E)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)};
   onLeave(()=>cancelAnimationFrame(anim));redraws.push(draw);draw();
@@ -1736,7 +1772,7 @@ D.quant=el=>{
       <div class="stat">表せる値の段階：<b>${BITS[b]===16?'約6.5万':(2**BITS[b])}</b>　平均のずれ：<b>${err.toFixed(3)}</b>　大きさ：<b>16ビットの ${Math.round(BITS[b]/16*100)}%</b></div>
       <p class="small" style="margin:0">${['ほぼ元のまま。ただし大きさも元のままです。','ずれはごくわずか。大きさは半分になります。','少しずれますが、大きさは4分の1。品質と大きさのバランスが良く、ローカルLLMでよく使われます。','段階が4つしかなく、ずれが大きくなります。品質の低下が目立ちます。'][b]}</p>`;
   };
-  segBind(el,'sg',i=>{b=i;if(cn)draw()});redraws.push(draw);draw();
+  segBind(el,'sg',i=>{b=i;if(cn)draw()});redraws.push(draw);$$('#sg button',el)[2].click();
 };
 
 /* =========================================================
@@ -1856,7 +1892,7 @@ const CHAPTERS=[
    <p>スライダーを動かして、確率の形が変わる様子を見てみましょう。</p>`,
    demo:'temp',demoTitle:'模擬体験：温度で確率の形が変わる'},
   {h:'温度を変えて生成してみる',body:`
-   <p>同じ温度で10回文章を作り、何種類の文ができるか比べてみましょう。低い温度（0.1〜0.3）と高い温度（1.5〜2.0）を試してみてください。</p>`,
+   <p>同じ温度で10回文章を作り、何種類の文ができるか比べてみましょう。低い温度（0.1）と高い温度（1.5〜2.0）を試してみてください。</p>`,
    demo:'tgen',demoTitle:'模擬体験：10回生成して比べる',
    after:`<table class="t"><tr><th>温度</th><th>向いている使い方</th></tr>
    <tr><td>低め</td><td>事実の確認、要約、翻訳、決まった形式の出力</td></tr>
@@ -2019,7 +2055,7 @@ const CHAPTERS=[
    after:`<p class="small muted">実際には、文字数だけでなく見出し・段落・条文などの<b>文書の構造</b>に沿って区切ると、意味のまとまりを保ちやすくなります。</p>`},
   {h:'上位k件と、速く探す工夫',body:`
    <p>検索では、質問に近い順に<b class="em">上位k件</b>（Top-k）を取り出します。kが小さいと必要な情報を取りこぼし、大きいと関係の薄いものまで混ざります。</p>
-   <p>また、数百万件のチャンクと毎回すべて比べるのは時間がかかります。そこで、あらかじめグループ分けしておき、近いグループの中だけを調べる<b class="em">近似最近傍探索</b>という工夫が使われます。速くなる代わりに、まれに取りこぼしが起きます。</p>`,
+   <p>また、数百万件のチャンクと毎回すべて比べるのは時間がかかります。そこで、あらかじめグループ分けしておき、近いグループの中だけを調べる<b class="em">近似最近傍探索</b>という工夫が使われます。速くなる代わりに、まれに取りこぼしが起きます。調べるグループを増やすと取りこぼしは減りますが、そのぶん比べる回数が増えます。</p>`,
    demo:'topk',demoTitle:'模擬体験：上位k件と近似検索'},
   {h:'キーワード検索と組み合わせる',body:`
    <p>ベクトル検索は言い換えに強い一方、<b>型番・エラーコード・人名</b>のように文字の完全一致が大事な検索は苦手です。そこで、キーワード検索とベクトル検索の結果を合わせる<b class="em">ハイブリッド検索</b>がよく使われます。</p>`,
@@ -2504,8 +2540,12 @@ function viewQuiz(ch,fromG){
   function finish(){
     const sc=ans.filter((a,k)=>a===Q[k].a).length;
     S.done[ch.id]=true; S.quiz[ch.id]=Math.max(S.quiz[ch.id]||0,sc); touch(); renderSide(['ch',ch.id]);
+    /* 不正解がある時は「もう一度解く」を目立つボタンにし、次の章へは控えめに */
+    const miss=sc<Q.length;
     $('#res').innerHTML=`<article class="card"><p class="kicker">結果</p><h2>${Q.length}問中 ${sc}問 正解</h2><p class="muted">${sc===Q.length?'すべて正解です。この章の内容をしっかり理解できています。':'解説を読み返して、気になるページをもう一度見てみましょう。'}この章を「完了」として記録しました。</p>
-      ${next?`<button class="btn pri" id="nxch" style="width:100%">次の章へ：${chLabel(next)} ${esc(next.short)}</button>`:'<p>これで全章完了です。今後のアップデートで追加される章もお楽しみに。</p>'}</article>`;
+      ${miss?`<button class="btn pri" id="retry" style="width:100%;margin-bottom:8px">もう一度解く</button>`:''}
+      ${next?`<button class="btn ${miss?'':'pri'}" id="nxch" style="width:100%">次の章へ：${chLabel(next)} ${esc(next.short)}</button>`:'<p>これで全章完了です。今後のアップデートで追加される章もお楽しみに。</p>'}</article>`;
+    if(miss) $('#retry').onclick=()=>{viewQuiz(ch,fromG);window.scrollTo(0,0)};
     if(next) $('#nxch').onclick=()=>fromG?goNextFromG(ch.id,'quiz',next.id,0):goReplace(`#/ch/${next.id}/0`);
     $('#res').scrollIntoView({behavior:'smooth',block:'start'});
   }
