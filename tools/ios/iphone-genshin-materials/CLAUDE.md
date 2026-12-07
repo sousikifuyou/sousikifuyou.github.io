@@ -8,4 +8,4 @@
   - データ：`.github/workflows/update-genshin-data.yml` が毎日 06:17 (JST) に、npm の [genshin-db](https://github.com/theBowja/genshin-db) 最新版から `scripts/build_genshin_data.py` で `genshin-data.json` を生成し、変更があればコミット（Actions タブの「原神素材データ自動更新」から手動実行も可）。genshin-db のコードは実行せず、データだけを使う
   - アプリ：`genshin-data.json` を読み込んで localStorage に保存。画像は Project Amber / Enka.Network から読み込み、設定により `sw.js` でキャッシュ
   - 起動時に更新を確認し、新しい版があれば読み込み直す
-- **今の状態**（2026-12-07 時点）：R0.69、運用中。キャラの天賦本などをローカル JSON で手動上書きする機能あり
+- **今の状態**（2026-12-07 時点）：R0.6.9（旧表記 R0.69）、運用中。キャラの天賦本などをローカル JSON で手動上書きする機能あり
