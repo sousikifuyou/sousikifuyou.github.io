@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.36</title>
+<title>ローカルLLM_R0.11.0</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -214,6 +214,10 @@
   .tag.ok { color: var(--ok); border-color: var(--okBorder); }
   .tag.acc { color: var(--accent); border-color: var(--accent2); }
   /* ナレッジの登録・読み込みの進み具合 */
+  .kbProgRow { display: flex; align-items: center; gap: 6px; }
+  .kbProgRow .note { flex: 1; min-width: 0; }
+  #kbStop { padding: 1px 8px; font-size: 12px; }
+  #kbList select.kbSplit { font-size: 11.5px; padding: 0 2px; width: 76px; }
   #kbProg { margin: 6px 0 2px; }
   #kbProg[hidden] { display: none; }
   .kbBar { position: relative; height: 6px; background: var(--panel3); border-radius: 3px; overflow: hidden; }
@@ -674,7 +678,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.36</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.11.0</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -896,6 +900,16 @@
           </select>
           <div class="note" id="kbLimitNote"></div>
         </div>
+        <label class="check"><input type="checkbox" id="fKbSemantic"> 意味でも探す（ベクトル検索）</label>
+        <div class="note" id="kbSemNote"></div>
+        <div class="field" style="margin:6px 0">
+          <label for="fKbTableSplit">表（CSV・Excel）の分け方（新しく登録するファイル）</label>
+          <select id="fKbTableSplit">
+            <option value="row">1行ずつ（1行が1件の表。初期設定）</option>
+            <option value="chars">約500字ずつ（1件が何行にもまたがる表）</option>
+          </select>
+          <div class="note">登録済みのファイルは、下の一覧の「分け方」で変えられます。</div>
+        </div>
         <div class="row tight">
           <button id="kbAddFiles" title="CSV・Excel・Word・PDF・テキストを登録します">ファイルを追加</button>
           <button id="kbAddFolder" title="フォルダ内の対応ファイルをまとめて登録します（Edge・Chrome）">フォルダを登録</button>
@@ -911,7 +925,7 @@
         </div>
         <div id="kbProg" hidden>
           <div class="kbBar"><div id="kbProgFill"></div></div>
-          <div class="note" id="kbProgText"></div>
+          <div class="kbProgRow"><div class="note" id="kbProgText"></div><button id="kbStop" class="ghost" hidden>中止</button></div>
         </div>
         <div class="note" id="kbNote"></div>
       </details>
@@ -1323,6 +1337,24 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li>質問すると、ナレッジの中から質問の言葉と多く一致する部分を選び、資料として一緒に送ります。回答の下に「参照したナレッジ：ファイル名」が表示されます。</li>
   <li>登録・読み込みの間は、ナレッジ欄に進み具合のバー（何件目か・%・PDF はページ数）が表示されます。終わるまでナレッジのボタンは押せません。</li>
 </ol>
+<h4>表（CSV・Excel）の分け方</h4>
+<ul>
+  <li>表は、検索しやすいように小さく分けて登録します。ナレッジ欄の <span class="ui">表（CSV・Excel）の分け方</span> で、新しく登録するファイルの分け方を選べます。
+    <ul>
+      <li><b>1行ずつ</b>（初期設定）：1行が1件の表（不具合一覧・設備台帳など）。質問に合う行だけを、見出し行といっしょに送ります。</li>
+      <li><b>約500字ずつ</b>：1件が何行にもまたがる表（記入用の様式・手順を行に分けて書いた表など）。続けて書かれた行をまとめて送ります。</li>
+    </ul>
+  </li>
+  <li>登録済みのファイルは、ナレッジの一覧の各ファイルの横のメニュー（1行ずつ／約500字）で変えられます。</li>
+</ul>
+<h4 id="g-semantic">意味でも探す（ベクトル検索）</h4>
+<ul>
+  <li>ナレッジ欄の <span class="ui">意味でも探す（ベクトル検索）</span> をオンにすると、質問と言い回しが違っても意味の近い部分を探します（例：「エアコンが効かない」を「クーラーが冷えない」で探す）。型番などの文字の一致も合わせて点数を付けます。</li>
+  <li>オンにすると、初回だけ意味検索用のモデル（multilingual-e5-small・約120MB）を huggingface.co からダウンロードし、ブラウザに保存します。そのあと、登録したファイルの各部分を数値化（ベクトル化）して、ブラウザの中に保存します。外部には送信されません。</li>
+  <li>数値化はパソコンの CPU で行い、1秒に数件〜十数件ほどです（数千行の Excel だと数分〜十数分）。進み具合はナレッジ欄のバーに出ます。<span class="ui">中止</span> で止められ、終わっていないファイルは文字の一致だけで探します。ファイルの追加・変更・分け方の変更のあとは、その分だけ数値化し直します。</li>
+  <li>小さなモデルのため、意味の近さの判定はおおまかです。関係しそうな部分を少し多めに送り、どれを使うかは回答するAIが判断します。</li>
+  <li>オフのとき・モデルをダウンロードできないときは、これまでどおり文字の一致で探します。</li>
+</ul>
 <h4>フォルダの登録</h4>
 <ul>
   <li><span class="ui">フォルダを登録</span> で選んだフォルダの中の対応ファイル（サブフォルダは3階層、最大500件まで）をまとめて読み込みます。</li>
@@ -1529,6 +1561,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ、コンテキスト長を小さくする、他のタブやアプリを閉じる、を試してください。何度も起きる場合は アプリ設定 → モデル タブの「GPUメモリの上限」を下げてください</td></tr>
   <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 → モデル タブの「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
   <tr><td>Excel・Word・PDF を読み込めない</td><td>変換ライブラリは同梱しています（外部から読み込みません）。単体版はファイルが途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。フォルダ版は <code>local-llm.html</code> と同じ場所に <code>lib</code> フォルダが必要で、パソコンのファイルを直接開く（file://）と読み込めません。それでも読めない形式は、CSV やテキストで保存し直して登録してください</td></tr>
+  <tr><td>「意味検索の準備ができませんでした」と出る</td><td>意味検索のモデル（約120MB）を huggingface.co からダウンロードできていません。会社のプロキシやフィルタで遮断されている可能性があります。その間は文字の一致だけで探します。別のネットワークで一度ダウンロードすると、次からはブラウザに保存したものを使います</td></tr>
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください。資料全体について聞きたいときは、ナレッジの送り方を「下の量に収まるときは全部送る」にしてください</td></tr>
   <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルをフォルダから読み込む</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリは同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
   <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください。長い会話を続けたいときは「要約して圧縮」（<a href="#" data-goto="g-compress">9章</a>）を使ってください</td></tr>
@@ -1564,7 +1597,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h3 id="g-future">18. 今後の予定</h3>
 <ul>
   <li><b>フェーズ2</b>（R0.5.0 で対応）：ナレッジのファイル・フォルダ登録、キーワードでの検索、出典の表示</li>
-  <li><b>フェーズ3</b>：意味の近さで探す検索（ベクトル検索）を追加し、言い回しが違っても関係する部分を見つけられるようにする</li>
+  <li><b>フェーズ3</b>（R0.11.0 で対応）：意味の近さで探す検索（ベクトル検索）。文字の一致と合わせて探す</li>
   <li><b>フェーズ4</b>：Ollama（PCにインストールするAI）との連携（会話履歴の保存は R0.6.0 で対応）</li>
 </ul>
         </div>
@@ -1589,6 +1622,12 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.0", "date": "2026-12-08", "changes": [
+    "ナレッジに「意味でも探す（ベクトル検索）」を追加（初期設定はオフ）。オンにすると、言い回しが違っても意味の近い部分を探す（multilingual-e5-small。初回だけ約120MBのモデルをダウンロード。数値化はブラウザ内・CPU で行い、結果もブラウザ内に保存）。型番などの文字の一致と合わせて点数を付ける",
+    "数値化の進み具合をナレッジ欄のバーに表示（残り時間の目安・中止ボタンつき）。ファイルの追加・変更・分け方の変更のあと、その分だけ数値化し直す",
+    "表（CSV・Excel）の分け方を選べるようにした（1行ずつ／約500字ずつ）。新しく登録するファイルの分け方をナレッジ欄で選び、登録済みのファイルは一覧で変えられる",
+    "意味検索用のライブラリ（Transformers.js 4.3.2・onnxruntime-web）を同梱。単体版のファイルは約11MBになった"
+  ] },
   { "version": "R0.10.36", "date": "2026-12-08", "changes": [
     "ナレッジに「ナレッジの送り方」を追加。初期設定は「質問に関係する部分だけ送る」にし、ナレッジ全体が少なくても毎回全部は送らないようにした（コンテキストの節約）。これまでの動き（収まるときは全部送る）も選べる",
     "CSV・Excel のナレッジを1行ずつに分けて登録し、質問に合う行だけを見出し行といっしょに送るようにした（登録済みのものも自動で分け直す）",
@@ -1824,7 +1863,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.36
+ *  ローカルLLM_R0.11.0
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1833,7 +1872,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.36', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.0', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -1845,12 +1884,14 @@ const APP_VERSION = VERSION_HISTORY[0].version;
  *    pdf / pdfworker / cmaps … pdfjs-dist 4.10.38（Apache-2.0）。cmaps は日本語などの文字対応表
  *    mammoth  … mammoth 1.8.0（BSD-2-Clause）
  *    xlsx / cpexcel … SheetJS CE 0.20.3（Apache-2.0）
+ *    transformers / ortmjs / ortwasm … @huggingface/transformers 4.3.2（Apache-2.0）と onnxruntime-web（MIT）。ナレッジの意味検索（数値化）に使う
  *  このファイルはフォルダ版。単体版は build.py で作る（EDITION を書き換え、ライブラリを埋め込む）
  * ------------------------------------------------------------------- */
 const EDITION = 'folder'; // build.py が単体版では 'single' に書き換える
 const LIB_FILES = {
   webllm: 'web-llm/web-llm.min.js', pdf: 'pdfjs/pdf.min.mjs', pdfworker: 'pdfjs/pdf.worker.min.mjs',
   mammoth: 'mammoth/mammoth.browser.min.js', xlsx: 'sheetjs/xlsx.mjs', cpexcel: 'sheetjs/cpexcel.full.mjs',
+  transformers: 'transformers/transformers.min.js', ortmjs: 'transformers/ort-wasm-simd-threaded.mjs', ortwasm: 'transformers/ort-wasm-simd-threaded.wasm',
 };
 const libFileUrl = (path) => new URL('lib/' + path, document.baseURI).href;
 const domReady = new Promise(r => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', r, { once: true }) : r());
@@ -1880,10 +1921,10 @@ const Bundled = {
     return url;
   },
   // JavaScript のライブラリのURL（import や Worker に渡す）
-  url(name) {
+  url(name, type = 'text/javascript') {
     if (!this.cache[name]) {
       this.cache[name] = EDITION === 'single'
-        ? this.embedded(name).then(b => URL.createObjectURL(new Blob([b], { type: 'text/javascript' })))
+        ? this.embedded(name).then(b => URL.createObjectURL(new Blob([b], { type })))
         : this.fileUrl(LIB_FILES[name]);
       this.cache[name].catch(() => { delete this.cache[name]; });
     }
@@ -1990,7 +2031,7 @@ class StatsTimer {
 
 /* ---------------------------------------------------------------------
  *  プロンプトの組み立て（全エンジン共通）
- *  将来（フェーズ3）は retrieveKnowledge() でナレッジ検索結果を足す
+ *  ナレッジの検索結果は retrieveKnowledge() で足す
  * ------------------------------------------------------------------- */
 
 // 繰り返しを抑える強さ → repetition_penalty の値（model は送らない＝モデルの既定値）
@@ -3432,10 +3473,27 @@ const FileText = {
  *  表（CSV・Excel）は見出し行を各チャンクの先頭に付けて、行の意味が分かるようにする
  * ------------------------------------------------------------------- */
 const CHUNK_VER = 2;   // 分け方を変えたら上げる（古い分け方のものは読み込むときに分け直す）
-function chunkText(text, kind, maxLen = 500) {
+//  split：表（CSV・Excel）の分け方。'row'＝1行ずつ／'chars'＝約500字ずつ（1件が何行にもまたがる表向け）
+function chunkText(text, kind, maxLen = 500, split = 'row') {
   const chunks = [];
   const lines = text.split(/\r?\n/);
-  if (kind === 'table') {
+  if (kind === 'table' && split === 'chars') {
+    // 見出し行を各まとまりの先頭に付けて、約500字ずつに分ける
+    let sheet = '', header = null, rows = [], size = 0;
+    const flush = () => {
+      if (rows.length) chunks.push([sheet, header, ...rows].filter(Boolean).join('\n'));
+      rows = []; size = 0;
+    };
+    for (const line of lines) {
+      if (/^【シート：/.test(line)) { flush(); if (header != null && !chunks.length) chunks.push([sheet, header].filter(Boolean).join('\n')); sheet = line; header = null; continue; }
+      if (!line.replace(/[,\t]/g, '').trim()) continue;
+      if (header == null) { header = line; continue; }
+      if (size + line.length > maxLen && rows.length) flush();
+      rows.push(line); size += line.length + 1;
+    }
+    flush();
+    if (!chunks.length && header) chunks.push([sheet, header].filter(Boolean).join('\n'));
+  } else if (kind === 'table') {
     // 表は1行ずつ（シート名と見出し行を先頭に付ける）。関係する行だけを送れるように
     let sheet = '', header = null, rows = 0;
     for (const line of lines) {
@@ -3461,7 +3519,7 @@ function chunkText(text, kind, maxLen = 500) {
 
 /* ---------------------------------------------------------------------
  *  キーワード検索（日本語は単語の区切りがないので、2文字ずつの組み合わせで比べる）
- *  将来（フェーズ3）はベクトル検索と組み合わせる
+ *  意味検索（ベクトル）がオンのときは Knowledge.retrieveHybrid で組み合わせる
  * ------------------------------------------------------------------- */
 const QUERY_NOISE = /(を教えて(ください)?|教えて(ください)?|ください|でしょうか|ですか|ますか|ありますか|について|とは|何ですか|なんですか|してください)/g;
 
@@ -3500,7 +3558,9 @@ function scoreChunk(norm, grams) {
 function weighGrams(question, grams, norms) {
   const N = norms.length || 1;
   const out = new Map();
+  out.total = 0;   // 質問の言葉の重みの合計（資料に出てこない言葉も含める。一致の割合を出すときに使う）
   for (const [g, w] of grams) {
+    out.total += w * (/^[0-9]+$/.test(g) ? 0.3 : 1);
     let df = 0;
     for (const n of norms) if (n.includes(g)) df++;
     if (!df) continue;
@@ -3510,10 +3570,174 @@ function weighGrams(question, grams, norms) {
   const words = (question || '').normalize('NFKC').toLowerCase().match(/[a-z0-9][a-z0-9\-_.]*[a-z0-9]/g) || [];
   for (const wd of new Set(words)) {
     const n = normalizeForSearch(wd);
-    if (n.length >= 3 && /[0-9]/.test(n) || n.length >= 4) out.set(n, Math.max(out.get(n) || 0, 3));
+    if (n.length >= 3 && /[0-9]/.test(n) || n.length >= 4) { out.total += 3; if (norms.some(x => x.includes(n))) out.set(n, Math.max(out.get(n) || 0, 3)); }
   }
   return out;
 }
+
+/* ---------------------------------------------------------------------
+ *  意味検索の数値化（Transformers.js ＋ multilingual-e5-small、CPU で動かす）
+ *  Web から開いたときは Worker の中で動かす（画面が固まらない）。
+ *  ファイルを直接開いたとき（file://）は Chrome が Worker でのライブラリ読み込みを許さないので、画面と同じところで動かす
+ *  モデル（約120MB）は初回に huggingface.co から取得し、ブラウザに保存する
+ * ------------------------------------------------------------------- */
+const EMB_MODEL = 'Xenova/multilingual-e5-small';
+const EMB_DTYPE = 'q8';      // onnx/model_quantized.onnx
+const EMB_DIM = 384;
+const EMB_BATCH = 8;
+const SEM_KW = 0.25;         // 文字の一致の重み
+const SEM_GAP = 0.03;        // いちばん合う部分（類似度＋文字の一致）からこの差までを使う
+const SEM_SIM_GAP = 0.015;   // 類似度だけで見て、いちばん近い部分からこの差までも使う（最大3つ）
+const SEM_FLOOR = 0.80;      // これより似ていない部分は、文字が合わない限り使わない
+const SEM_MAX = 20;          // 1回に送る部分の上限
+
+// 文字のかんたんな指紋（ファイルの内容・分け方が変わったかを見る）
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36) + ':' + str.length;
+}
+// CSV の1行を項目に分ける（"…" の中のカンマは区切りとみなさない）
+function splitCsvLine(line) {
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+// 数値化に渡す文：表の1行は「見出し:値、見出し:値」にすると意味が伝わりやすい（長すぎる分は切る）
+function embedInput(c, kind) {
+  if (kind === 'table') {
+    const lines = c.split('\n');
+    const sheet = /^【シート：/.test(lines[0]) ? lines.shift() : '';
+    if (lines.length === 2) {
+      const h = splitCsvLine(lines[0]), v = splitCsvLine(lines[1]);
+      const pairs = v.map(x => x.trim()).filter(Boolean);
+      return pairs.join('、').slice(0, 600);
+    }
+  }
+  return c.slice(0, 600);
+}
+
+// モデルを読み込む（Worker と画面の両方で使う。Worker には関数の文字をそのまま渡すので、外の変数は使わない）
+async function loadExtractor(m, onProgress) {
+  const { env, pipeline } = await import(m.transformersUrl);
+  env.allowLocalModels = false;           // モデルは huggingface.co から取得（ブラウザに保存）
+  env.useWasmCache = false;               // WASM は同梱のものを使う
+  const ort = env.backends.onnx;
+  ort.wasm.wasmPaths = { mjs: m.mjsUrl, wasm: m.wasmUrl };
+  ort.wasm.numThreads = 1;
+  const opts = { dtype: m.dtype, device: 'wasm', progress_callback: onProgress };
+  try {
+    return await pipeline('feature-extraction', m.model, opts);
+  } catch (e) {
+    // ブラウザのキャッシュが使えない開き方のときは、キャッシュなしでもう一度
+    if (env.useBrowserCache && /cache/i.test(String(e && e.message))) {
+      env.useBrowserCache = false;
+      return await pipeline('feature-extraction', m.model, opts);
+    }
+    throw e;
+  }
+}
+const EMB_WORKER_SRC = `const loadExtractor = ${loadExtractor.toString()};
+let extractor = null;
+self.onmessage = async ev => {
+  const m = ev.data;
+  try {
+    if (m.type === 'init') {
+      extractor = await loadExtractor(m, p => self.postMessage({ type: 'progress', p }));
+      self.postMessage({ type: 'ready', id: m.id });
+    } else if (m.type === 'embed') {
+      const out = await extractor(m.texts, { pooling: 'mean', normalize: true });
+      const data = new Float32Array(out.data);
+      self.postMessage({ type: 'result', id: m.id, data, dims: out.dims }, [data.buffer]);
+    }
+  } catch (e) {
+    self.postMessage({ type: 'error', id: m.id, message: (e && e.message) || String(e) });
+  }
+};`;
+
+const Embedder = {
+  ready: null, loaded: false, onProgress: null,
+  worker: null, seq: 0, pending: new Map(),   // Worker で動かすとき
+  local: null,                                // 画面で動かすとき
+  where: '',
+  init(onProgress) {
+    if (onProgress) this.onProgress = onProgress;
+    if (window.LLM_TEST_EMBED) return Promise.resolve();   // 動作確認用（数値化を差し替える）
+    if (this.ready) return this.ready;
+    this.ready = (async () => {
+      const [transformersUrl, mjsUrl, wasmUrl] = await Promise.all([
+        Bundled.url('transformers'), Bundled.url('ortmjs'), Bundled.url('ortwasm', 'application/wasm'),
+      ]);
+      const m = { transformersUrl, mjsUrl, wasmUrl, model: EMB_MODEL, dtype: EMB_DTYPE };
+      if (location.protocol !== 'file:') {
+        try { await this.startWorker(m); this.where = 'worker'; return; }
+        catch (e) {
+          if (!e.workerStart) throw e;                     // ダウンロードの失敗などはそのまま
+          console.warn('Worker を使えないため、画面で数値化します', e);
+        }
+      }
+      this.local = await loadExtractor(m, p => this.onProgress && this.onProgress(p))
+        .catch(e => { throw this.friendly(e.message || String(e)); });
+      this.where = 'page';
+    })();
+    this.ready.then(() => { this.loaded = true; }, () => { this.ready = null; });
+    return this.ready;
+  },
+  startWorker(m) {
+    this.worker = new Worker(URL.createObjectURL(new Blob([EMB_WORKER_SRC], { type: 'text/javascript' })), { type: 'module' });
+    this.worker.onmessage = ev => this.onMessage(ev.data);
+    this.worker.onerror = ev => {
+      const err = new Error(ev.message || 'Worker を起動できません');
+      err.workerStart = !this.loaded;
+      for (const p of this.pending.values()) p.reject(err);
+      this.pending.clear();
+    };
+    return this.call({ type: 'init', ...m }).catch(e => { this.worker.terminate(); this.worker = null; throw e; });
+  },
+  call(msg) {
+    return new Promise((resolve, reject) => {
+      const id = ++this.seq;
+      this.pending.set(id, { resolve, reject });
+      this.worker.postMessage({ ...msg, id });
+    });
+  },
+  friendly(message) {
+    return new Error(/fetch|network|load/i.test(message) && !this.loaded
+      ? `意味検索のモデルをダウンロードできませんでした（${message}）。huggingface.co につながるか確認してください`
+      : message);
+  },
+  onMessage(m) {
+    if (m.type === 'progress') { if (this.onProgress) this.onProgress(m.p); return; }
+    const p = this.pending.get(m.id);
+    if (!p) return;
+    this.pending.delete(m.id);
+    if (m.type === 'error') p.reject(this.friendly(m.message));
+    else if (m.type === 'ready') p.resolve();
+    else p.resolve(this.split(m.data, m.dims));
+  },
+  split(data, dims) {
+    const dim = dims[dims.length - 1], n = data.length / dim, out = [];
+    for (let i = 0; i < n; i++) out.push(data.slice(i * dim, (i + 1) * dim));
+    return out;
+  },
+  // 資料には「passage: 」、質問には「query: 」を付ける（multilingual-e5 の決まり）
+  async embed(texts, prefix) {
+    const input = texts.map(t => prefix + t);
+    if (window.LLM_TEST_EMBED) return window.LLM_TEST_EMBED(input);
+    await this.ready;
+    if (this.worker) return this.call({ type: 'embed', texts: input });
+    const out = await this.local(input, { pooling: 'mean', normalize: true });
+    await sleep(0);   // 画面を描き直す間をあける
+    return this.split(new Float32Array(out.data), out.dims);
+  },
+};
 
 // 選んだ部分を、ファイルごとに1つにまとめて送る形にする
 //  表：シート名・見出し行は1回だけ書き、そのあとに選んだ行を並べる
@@ -3547,7 +3771,10 @@ const Knowledge = {
       const docs = (await KDB.run('docs', 'readonly', st => st.index('assistantId').getAll(aid))) || [];
       docs.sort((x, y) => x.path.localeCompare(y.path, 'ja'));
       // 古い分け方で保存したものは、ここで分け直す（保存し直しはしない）
-      for (const d of docs) if (d.cv !== CHUNK_VER) { d.chunks = chunkText(d.text, d.kind); d.cv = CHUNK_VER; }
+      for (const d of docs) {
+        const split = d.split === 'chars' ? 'chars' : 'row';
+        if (d.cv !== CHUNK_VER || d.cs !== split) { d.chunks = chunkText(d.text, d.kind, 500, split); d.cv = CHUNK_VER; d.cs = split; d.norm = null; }
+      }
       this.cache.set(aid, docs);
     }
     return this.cache.get(aid);
@@ -3555,17 +3782,76 @@ const Knowledge = {
   invalidate(aid) { this.cache.delete(aid); },
 
   // ファイルを文字にして保存する（同じ名前・パスは上書き）
-  async addFile(aid, file, path, source, onFrac) {
+  async addFile(aid, file, path, source, onFrac, split) {
     const { text, kind } = await FileText.extract(file, onFrac);
+    split = split === 'chars' ? 'chars' : 'row';
     const doc = {
       id: `${aid}:${source}:${path}`, assistantId: aid, name: file.name, path, source,
-      size: file.size, lastModified: file.lastModified, kind, text,
-      chunks: chunkText(text, kind), cv: CHUNK_VER, addedAt: Date.now(),
+      size: file.size, lastModified: file.lastModified, kind, text, split,
+      chunks: chunkText(text, kind, 500, split), cv: CHUNK_VER, cs: split, addedAt: Date.now(),
     };
     await KDB.run('docs', 'readwrite', st => st.put(doc));
     this.invalidate(aid);
     if (S.settings.localSaveKnowledge && S.settings.localSaveParts.assist) LocalSave.schedule();
     return doc;
+  },
+
+  // 表の分け方を変える（登録済みのファイル）
+  async setSplit(aid, id, split) {
+    const d = (await this.docsFor(aid)).find(x => x.id === id);
+    if (!d) return;
+    d.split = split === 'chars' ? 'chars' : 'row';
+    await this.saveDoc(d);
+    this.invalidate(aid);
+  },
+  // キャッシュの内容（検索用の正規化文字を除く）を保存し直す
+  async saveDoc(d) {
+    const { norm, tokens, _ek, ...rec } = d;
+    await KDB.run('docs', 'readwrite', st => st.put(rec));
+  },
+
+  /* ---- 意味検索（ベクトル）----
+   *  各部分を multilingual-e5-small で数値化（384個の数字）して、ファイルの記録（emb）に保存する。
+   *  emb.key が今の分け方と合わないもの（未数値化・ファイルが変わった・分け方を変えた）だけ数値化し直す */
+  embKey(d) { return d._ek || (d._ek = EMB_MODEL + '|' + fnv1a(d.chunks.join('\u0001'))); },
+  needsEmbed(d) { return !d.emb || d.emb.key !== this.embKey(d); },
+  async embedStatus(aid) {
+    const docs = await this.docsFor(aid);
+    const chunks = docs.reduce((t, d) => t + d.chunks.length, 0);
+    const pend = docs.filter(d => this.needsEmbed(d));
+    return { docs: docs.length, pendDocs: pend.length, chunks, pendChunks: pend.reduce((t, d) => t + d.chunks.length, 0) };
+  },
+  embedding: null,   // 数値化の途中（同時に2つ動かさない）
+  lastEmbedError: '',
+  embedStop: false,
+  async embedPending(aid, onProgress) {
+    if (this.embedding) return this.embedding;
+    this.embedStop = false;
+    this.embedding = (async () => {
+      const docs = (await this.docsFor(aid)).filter(d => this.needsEmbed(d));
+      if (!docs.length) return { done: 0 };
+      const total = docs.reduce((t, d) => t + d.chunks.length, 0);
+      await Embedder.init(p => onProgress && onProgress({ phase: 'model', p }));
+      let n = 0;
+      const t0 = performance.now();
+      for (const d of docs) {
+        const key = this.embKey(d), dim = EMB_DIM;
+        const data = new Float32Array(d.chunks.length * dim);
+        for (let k = 0; k < d.chunks.length; k += EMB_BATCH) {
+          if (this.embedStop) return { done: n, stopped: true };
+          const part = d.chunks.slice(k, k + EMB_BATCH).map(c => embedInput(c, d.kind));
+          const vecs = await Embedder.embed(part, 'passage: ');
+          vecs.forEach((v, j) => data.set(v, (k + j) * dim));
+          n += part.length;
+          const sec = (performance.now() - t0) / 1000;
+          onProgress && onProgress({ phase: 'embed', done: n, total, name: d.path, eta: n ? sec / n * (total - n) : 0 });
+        }
+        d.emb = { key, dim, data };
+        await this.saveDoc(d);
+      }
+      return { done: n };
+    })();
+    try { return await this.embedding; } finally { this.embedding = null; }
   },
 
   async remove(aid, id) { await KDB.run('docs', 'readwrite', st => st.delete(id)); this.invalidate(aid); if (S.settings.localSaveKnowledge && S.settings.localSaveParts.assist) LocalSave.schedule(); },
@@ -3627,7 +3913,8 @@ const Knowledge = {
       existing.delete(path);
       if (old && old.lastModified === file.lastModified && old.size === file.size) { result.unchanged++; onProgress && onProgress({ i: i - 1, total: found.length, name: path, check: true }); continue; }
       onProgress && onProgress({ i: i - 1, total: found.length, name: path });
-      try { await this.addFile(aid, file, path, 'folder', (f, sub) => onProgress && onProgress({ i: i - 1, total: found.length, name: path, frac: f, sub })); old ? result.updated++ : result.added++; }
+      const split = old ? old.split : (S.assistants.find(x => x.id === aid) || {}).kbTableSplit;
+      try { await this.addFile(aid, file, path, 'folder', (f, sub) => onProgress && onProgress({ i: i - 1, total: found.length, name: path, frac: f, sub }), split); old ? result.updated++ : result.added++; }
       catch (e) { result.failed.push(`${path}（${e.message}）`); }
     }
     for (const d of existing.values()) { await this.remove(aid, d.id); result.removed++; } // フォルダから消えたファイル
@@ -3654,7 +3941,7 @@ const Knowledge = {
 
   // 質問に関係する部分を選ぶ。全部入りきるなら全部、入りきらなければキーワードが多く合う順に
   async retrieve(a, question, histTok = 0) {
-    this.lastUsed = []; this.lastNoMatch = false;
+    this.lastUsed = []; this.lastNoMatch = false; this.lastSemantic = false;
     const docs = await this.docsFor(a.id);
     if (!docs.length) return [];
     const budget = this.budget(a, histTok);
@@ -3669,6 +3956,13 @@ const Knowledge = {
         if (!d.norm || d.norm.length !== d.chunks.length) d.norm = d.chunks.map(c => normalizeForSearch(d.kind === 'table' ? stripTableHead(c) : c));
       }
       const grams = weighGrams(question, queryGrams(question), docs.flatMap(d => d.norm));
+      // 意味検索：質問を数値化して、数値化済みの部分との近さ（コサイン類似度）を出す
+      let qv = null;
+      if (a.kbSemantic && docs.some(d => !this.needsEmbed(d))) {
+        try { await Embedder.init(); [qv] = await Embedder.embed([question], 'query: '); }
+        catch (e) { console.warn('意味検索を使えないため、文字の一致だけで探します', e); this.lastSemanticError = (e && e.message) || String(e); }
+      }
+      if (qv) return this.retrieveHybrid(a, docs, grams, qv, budget);
       const cands = [];
       for (const d of docs) {
         d.chunks.forEach((c, i) => {
@@ -3698,6 +3992,53 @@ const Knowledge = {
       picked.sort((x, y) => x.source.localeCompare(y.source, 'ja') || x.i - y.i);
     }
     this.lastUsed = picked;
+    return mergePicked(picked);
+  },
+
+  // 意味の近さ＋文字の一致で選ぶ
+  //  点数＝類似度（0〜1）＋ 文字の一致（質問の言葉のうち含まれる割合）× SEM_KW。数値化していないファイルは文字の一致だけで数える
+  //  いちばん点数の高い部分から一定の差（SEM_GAP）までを、ナレッジに使う量まで選ぶ
+  retrieveHybrid(a, docs, grams, qv, budget) {
+    const cands = [];
+    // 文字の一致は「質問の言葉のうち、どれだけ含まれるか」（0〜1）。型番などのまとまりは重みが大きい
+    const maxKw = grams.total || 0;
+    for (const d of docs) {
+      const emb = this.needsEmbed(d) ? null : d.emb;
+      d.chunks.forEach((c, i) => {
+        const kw = maxKw ? scoreChunk(d.norm[i], grams) / maxKw : 0;
+        let sim = 0;
+        if (emb) { const off = i * emb.dim; for (let j = 0; j < emb.dim; j++) sim += qv[j] * emb.data[off + j]; }
+        else if (!kw) return;
+        else sim = SEM_FLOOR;   // 数値化していないファイル：文字が合えば、似ている下限として数える
+        const sc = sim + SEM_KW * kw;
+        const head = d.kind === 'table' ? c.slice(0, c.length - stripTableHead(c).length) : '';
+        cands.push({ sc, sim, kw, source: d.path, text: c, docId: d.id, i, table: d.kind === 'table', head, t: estTokens(c.slice(head.length)) });
+      });
+    }
+    cands.sort((x, y) => y.sc - x.sc);
+    const top = cands.length ? cands[0].sc : 0;
+    // 文字の一致が強い部分に押されて、意味だけが近い部分が漏れないように、類似度が上位の部分（最大3つ）も候補に入れる
+    const bySim = cands.filter(c => c.sim >= SEM_FLOOR).sort((x, y) => y.sim - x.sim);
+    const simTop = bySim.length ? bySim[0].sim : 1;
+    const order = [...cands.filter(c => c.sc >= top - SEM_GAP && !(c.sim < SEM_FLOOR && c.kw === 0)),
+      ...bySim.slice(0, 3).filter(c => c.sim >= simTop - SEM_SIM_GAP)];
+    const picked = [];
+    let used = 0;
+    const heads = new Set(), seen = new Set();
+    for (const c of order) {
+      if (seen.has(c)) continue;
+      seen.add(c);
+      const key = c.docId + '\n' + c.head;
+      const t = c.t + (c.head && !heads.has(key) ? estTokens(c.head) : 0);
+      if (used + t > budget) continue;
+      picked.push(c); used += t; if (c.head) heads.add(key);
+      if (picked.length >= SEM_MAX || used > budget * 0.95) break;
+    }
+    this.lastNoMatch = !picked.length;
+    picked.sort((x, y) => x.source.localeCompare(y.source, 'ja') || x.i - y.i);
+    this.lastUsed = picked;
+    this.lastSemantic = true;
+    this.lastCands = cands.slice(0, 12);   // 動作確認用
     return mergePicked(picked);
   },
 };
@@ -3730,6 +4071,8 @@ function normalizeAssistant(a) {
     // ナレッジに使う量の上限（コンテキスト長に対する割合）。0 は「空いている分を使う」（R0.10.30 までの動き）。初期設定は 50%
     kbLimit: [0, 0.15, 0.25, 0.5].includes(Number(a && a.kbLimit)) ? Number(a.kbLimit) : 0.5,
     kbMode: (a && a.kbMode === 'fit') ? 'fit' : 'relevant',   // relevant：関係する部分だけ／fit：収まるなら全部
+    kbSemantic: !!(a && a.kbSemantic),                         // 意味でも探す（ベクトル検索）
+    kbTableSplit: (a && a.kbTableSplit === 'chars') ? 'chars' : 'row',   // 新しく登録する表の分け方
     // コンテキストに余裕がなくなったとき：trim＝古いやり取りから省く／summarize＝要約して圧縮
     // 初期設定は「古いやり取りから省く」（R0.10.26 から。それまでに保存したアシスタントは、今の設定のまま）
     overflow: (a && a.overflow === 'summarize') ? 'summarize' : 'trim',
@@ -3800,7 +4143,7 @@ function cacheElements() {
     'diagBody', 'diagRefresh', 'toast', 'pipPlaceholder', 'pipBack',
     'fCtx', 'ctxNote', 'ctxField', 'fKbLimit', 'kbLimitNote', 'fKbMode', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'guideToc', 'guideBody', 'setBody',
     'btnAttach', 'attachInput', 'attachList', 'thinkQuick', 'thinkToggle', 'inputArea',
-    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText',
+    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText', 'kbStop', 'fKbSemantic', 'kbSemNote', 'fKbTableSplit',
     'ctxMeter', 'ctxFill', 'ctxMark', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
     'cacheRefresh', 'cachePersist', 'cacheImport', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
   ].forEach(id => { $[id] = document.getElementById(id); });
@@ -5415,7 +5758,10 @@ function fillPanel(a) {
   $.fHistory.value = String(a.historyTurns);
   $.fKbLimit.value = String(a.kbLimit);
   $.fKbMode.value = a.kbMode;
+  $.fKbSemantic.checked = a.kbSemantic;
+  $.fKbTableSplit.value = a.kbTableSplit;
   renderKbLimitNote(a);
+  renderKbSemNote();
   $.fJson.checked = !!a.jsonMode;
   $.fMarkdown.checked = !!a.markdown;
   $.fTemp.value = a.temperature;
@@ -5490,7 +5836,7 @@ function renderKbLimitNote(a) {
     : '会話などの分を除いて、空いている分の8割まで。';
   $.kbLimitNote.textContent = a.kbMode === 'fit'
     ? `${amount}ナレッジ全体がこの量に収まるときは全部を、収まらないときはキーワードで探した関係する部分だけを送ります。`
-    : `${amount}質問の言葉と合う部分（表は行ごと）だけを、この量まで送ります。合う部分がなければ送りません。少なくすると会話を長く続けられますが、資料の見落としが増えます。`;
+    : `${amount}質問に合う部分だけを、この量まで送ります（「意味でも探す」がオフのときは、文字が合う部分がなければ送りません）。少なくすると会話を長く続けられますが、資料の見落としが増えます。`;
 }
 
 // パネルの内容をアシスタントに反映して保存する（会話はリセットしない）
@@ -5507,6 +5853,8 @@ function applyPanel() {
     historyTurns: Number($.fHistory.value),
     kbLimit: Number($.fKbLimit.value),
     kbMode: $.fKbMode.value === 'fit' ? 'fit' : 'relevant',
+    kbSemantic: $.fKbSemantic.checked,
+    kbTableSplit: $.fKbTableSplit.value === 'chars' ? 'chars' : 'row',
     jsonMode: $.fJson.checked,
     markdown: $.fMarkdown.checked,
     temperature: Number($.fTemp.value),
@@ -5611,7 +5959,7 @@ async function knowledgeData() {
   for (const a of S.assistants) {
     try {
       for (const d of await Knowledge.docsFor(a.id)) {
-        const { chunks, norm, ...rest } = d;
+        const { chunks, norm, emb, ...rest } = d;   // 検索用の分割・数値化（ベクトル）は書き出さない（取り込むときに作り直す）
         out.push(rest);
       }
     } catch (e) { console.warn(e); }
@@ -5630,7 +5978,8 @@ async function mergeKnowledge(list) {
     const doc = {
       id: String(d.id || `${d.assistantId}:${source}:${path}`), assistantId: d.assistantId, name: String(d.name || path.split('/').pop()), path, source,
       size: Number(d.size) || d.text.length, lastModified: Number(d.lastModified) || 0, kind: String(d.kind || 'text'), text: d.text,
-      chunks: chunkText(d.text, d.kind), cv: CHUNK_VER, addedAt: Number(d.addedAt) || Date.now(),
+      split: d.split === 'chars' ? 'chars' : 'row',
+      chunks: chunkText(d.text, d.kind, 500, d.split === 'chars' ? 'chars' : 'row'), cv: CHUNK_VER, cs: d.split === 'chars' ? 'chars' : 'row', addedAt: Number(d.addedAt) || Date.now(),
     };
     await KDB.run('docs', 'readwrite', st => st.put(doc));
     Knowledge.invalidate(d.assistantId);
@@ -6458,6 +6807,13 @@ async function renderKnowledge(msg) {
     $.kbList.replaceChildren(el('table', { class: 'list' },
       docs.map(d => el('tr', null,
         el('td', { text: d.path, title: d.path }),
+        el('td', { class: 'num' }, d.kind === 'table'
+          ? el('select', { class: 'kbSplit', title: '表の分け方', onchange: async (ev) => {
+              await Knowledge.setSplit(a.id, d.id, ev.target.value);
+              await renderKnowledge();
+              kbEmbedPending(false);
+            } }, el('option', { value: 'row', text: '1行ずつ', selected: d.split !== 'chars' }), el('option', { value: 'chars', text: '約500字', selected: d.split === 'chars' }))
+          : null),
         el('td', { class: 'num', text: d.source === 'folder' ? 'フォルダ' : 'ファイル' }),
         el('td', { class: 'num', text: fmtChars(d.text.length) }),
         el('td', { class: 'num' }, d.source === 'folder'
@@ -6469,7 +6825,7 @@ async function renderKnowledge(msg) {
   const budget = Knowledge.budget(a);
   $.kbNote.textContent = msg || (docs.length
     ? `${docs.length}件・${fmtChars(chars)}（約${tokens.toLocaleString()}トークン）。` + (a.kbMode !== 'fit'
-        ? `質問のたびに、関係する部分（表は行ごと）だけを約${budget.toLocaleString()}トークンまで選んで送ります。`
+        ? `質問のたびに、関係する部分だけを約${budget.toLocaleString()}トークンまで選んで送ります。`
         : tokens <= budget
         ? `すべて資料として送ります（1回に使える量 約${budget.toLocaleString()}トークン）。`
         : `1回の質問で使えるのは約${budget.toLocaleString()}トークンまでなので、質問に関係する部分を自動で選んで使います（コンテキスト長を大きくすると増えます）。`)
@@ -6481,9 +6837,29 @@ async function renderKnowledge(msg) {
 function kbProgress(p) {
   $.kbProg.hidden = false;
   for (const b of [$.kbAddFiles, $.kbAddFolder, $.kbRescan, $.kbClear]) b.disabled = true;
+  $.kbStop.hidden = !(p.phase === 'embed' || p.phase === 'model');
   if (p.phase === 'scan') {
     $.kbProg.classList.add('indet');
     $.kbProgText.textContent = 'フォルダの中のファイルを調べています…';
+    return;
+  }
+  if (p.phase === 'model') {
+    // 意味検索のモデルの読み込み（初回はダウンロード）。p.p は Transformers.js の進み具合
+    const q = p.p || {};
+    const big = q.file && /\.onnx$/.test(q.file);
+    $.kbProg.classList.toggle('indet', !(big && q.status === 'progress'));
+    if (big && q.status === 'progress') $.kbProgFill.style.width = Math.floor(q.progress || 0) + '%';
+    $.kbProgText.textContent = big && q.status === 'progress'
+      ? `意味検索のモデルを準備中（${Math.floor(q.progress || 0)}%${q.total ? `・${(q.total / 1048576).toFixed(0)}MB` : ''}）…初回だけダウンロードします`
+      : '意味検索のモデルを準備しています…';
+    return;
+  }
+  if (p.phase === 'embed') {
+    $.kbProg.classList.remove('indet');
+    const pct = Math.min(100, Math.floor(p.done / Math.max(1, p.total) * 100));
+    $.kbProgFill.style.width = pct + '%';
+    $.kbProgText.textContent = `数値化中（${p.done.toLocaleString()}/${p.total.toLocaleString()}件・${pct}%${p.eta > 5 ? `・残り約${fmtEta(p.eta)}` : ''}）：${p.name}`;
+    $.kbProgText.title = p.name;
     return;
   }
   $.kbProg.classList.remove('indet');
@@ -6494,9 +6870,50 @@ function kbProgress(p) {
 }
 function kbProgressEnd() {
   $.kbProg.hidden = true;
+  $.kbStop.hidden = true;
   $.kbProg.classList.remove('indet');
   $.kbProgFill.style.width = '0';
   $.kbAddFiles.disabled = $.kbAddFolder.disabled = $.kbClear.disabled = false;
+}
+
+const fmtEta = (sec) => sec < 60 ? `${Math.ceil(sec)}秒` : sec < 3600 ? `${Math.floor(sec / 60)}分${Math.round(sec % 60)}秒` : `${Math.floor(sec / 3600)}時間${Math.round((sec % 3600) / 60)}分`;
+// 意味検索：まだ数値化していない部分を数値化する（オンのときだけ）
+async function kbEmbedPending(interactive) {
+  const a = cur();
+  if (!a.kbSemantic) { renderKbSemNote(); return; }
+  if (Knowledge.embedding) return;
+  const aid = a.id;
+  let r = null;
+  try {
+    const st = await Knowledge.embedStatus(aid);
+    if (!st.pendChunks) { renderKbSemNote(); return; }
+    r = await Knowledge.embedPending(aid, kbProgress);
+  } catch (e) {
+    console.warn(e);
+    Knowledge.lastEmbedError = (e && e.message) || String(e);
+    // 自動（開いたとき・ファイル追加のあと）の失敗は、毎回出さずに意味検索の欄に書くだけにする
+    if (interactive) toast('意味検索の準備ができませんでした：' + Knowledge.lastEmbedError + '（文字の一致だけで探します）', 8000);
+  } finally {
+    kbProgressEnd();
+    if (cur().id === aid) { renderKbSemNote(); renderKnowledge().catch(() => {}); }
+  }
+  if (r && r.done) {
+    Knowledge.lastEmbedError = '';
+    toast(r.stopped ? '数値化を中止しました。終わっていないファイルは文字の一致だけで探します（次に開いたときや「フォルダを再読み込み」で続きを数値化します）' : `意味検索の準備ができました（${r.done.toLocaleString()}件を数値化）`, 5000);
+  }
+}
+// 意味検索の状態（数値化済みの件数）
+async function renderKbSemNote() {
+  const a = cur();
+  if (!a.kbSemantic) {
+    $.kbSemNote.textContent = '質問と言い回しが違っても、意味の近い部分を探します（例：「オイルが漏れる」で「油漏れ」）。初回だけ約120MBのモデルをダウンロードし、登録したファイルを数値化します（1秒に数件〜十数件）。';
+    return;
+  }
+  let st;
+  try { st = await Knowledge.embedStatus(a.id); } catch (_) { return; }
+  $.kbSemNote.textContent = !st.docs ? 'オン：ファイルを登録すると数値化します。'
+    : st.pendChunks ? `オン：数値化済み ${(st.chunks - st.pendChunks).toLocaleString()}/${st.chunks.toLocaleString()}件（終わっていないファイルは文字の一致だけで探します）` + (Knowledge.lastEmbedError ? `。準備できませんでした：${Knowledge.lastEmbedError}` : '')
+    : `オン：${st.chunks.toLocaleString()}件すべて数値化済み。意味の近さと文字の一致を合わせて探します。`;
 }
 
 // ファイルを追加（ボタン・ドラッグ＆ドロップ）
@@ -6507,12 +6924,13 @@ async function kbAddFiles(files) {
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
     kbProgress({ i, total: files.length, name: f.name });
-    try { await Knowledge.addFile(a.id, f, f.name, 'file', (fr, sub) => kbProgress({ i, total: files.length, name: f.name, frac: fr, sub })); ok++; }
+    try { await Knowledge.addFile(a.id, f, f.name, 'file', (fr, sub) => kbProgress({ i, total: files.length, name: f.name, frac: fr, sub }), a.kbTableSplit); ok++; }
     catch (e) { failed.push(`${f.name}（${e.message}）`); }
   }
   kbProgressEnd();
   await renderKnowledge();
   toast(`${ok}件を登録しました` + (failed.length ? `。読み込めなかったファイル：${failed.join('、')}` : ''), failed.length ? 8000 : 3500);
+  kbEmbedPending(true);
 }
 
 // フォルダを登録（File System Access API）。許可は次回以降も使えるようブラウザに保存される
@@ -6535,6 +6953,7 @@ async function kbRescan(interactive) {
     try { r = await Knowledge.scanFolder(a.id, interactive, kbProgress); }
     finally { kbProgressEnd(); await renderKnowledge().catch(() => {}); }
     if (!r) return;
+    if (!r.needPermission) kbEmbedPending(interactive);
     if (r.needPermission) {
       if ($.settingsOverlay.classList.contains('show')) renderKnowledge('フォルダの変更を確認するには「フォルダを再読み込み」を押して、読み取りを許可してください（前回読み込んだ内容はそのまま使えます）。');
       return;
@@ -6751,7 +7170,7 @@ function bindEvents() {
   window.addEventListener('resize', applyPanelVisibility);
   // 右パネル：変更したらすぐ保存（文字入力は少し待ってから）
   for (const id of ['fName', 'fSystem', 'fRef']) $[id].addEventListener('input', () => { applyPanelSoon(); if (id === 'fRef') updatePanelUI(); });
-  for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fMarkdown', 'fTemp', 'fOverflow', 'fCompressAt', 'fKbLimit', 'fKbMode']) $[id].addEventListener('change', applyPanel);
+  for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fMarkdown', 'fTemp', 'fOverflow', 'fCompressAt', 'fKbLimit', 'fKbMode', 'fKbTableSplit']) $[id].addEventListener('change', applyPanel);
   $.fTemp.addEventListener('input', () => { $.tempVal.textContent = Number($.fTemp.value).toFixed(2); });
   $.compressNow.addEventListener('click', compressNow);
   $.ctxBtn.addEventListener('click', toggleCtxPop);
@@ -6836,6 +7255,12 @@ function bindEvents() {
   $.kbFileInput.addEventListener('change', () => { kbAddFiles([...$.kbFileInput.files]); $.kbFileInput.value = ''; });
   $.kbAddFolder.addEventListener('click', kbAddFolder);
   $.kbRescan.addEventListener('click', () => kbRescan(true));
+  $.kbStop.addEventListener('click', () => { Knowledge.embedStop = true; $.kbProgText.textContent = '中止しています…'; });
+  $.fKbSemantic.addEventListener('change', async () => {
+    applyPanel();
+    renderKbSemNote();
+    if ($.fKbSemantic.checked) kbEmbedPending(true);
+  });
   $.kbClear.addEventListener('click', kbClear);
   bindDrop($.kbDrop, (files) => kbAddFiles(files));
   $.fIdle.addEventListener('change', () => {

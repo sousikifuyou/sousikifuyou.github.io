@@ -23,12 +23,17 @@ LIBS = [
     ('mammoth', 'mammoth/mammoth.browser.min.js'),
     ('xlsx', 'sheetjs/xlsx.mjs'),
     ('cpexcel', 'sheetjs/cpexcel.full.mjs'),
+    ('transformers', 'transformers/transformers.min.js'),
+    ('ortmjs', 'transformers/ort-wasm-simd-threaded.mjs'),
+    ('ortwasm', 'transformers/ort-wasm-simd-threaded.wasm'),
 ]
 LICENSES = [
     ('@mlc-ai/web-llm 0.2.85 (Apache-2.0)', 'web-llm/LICENSE'),
     ('pdfjs-dist 4.10.38 (Apache-2.0)', 'pdfjs/LICENSE'),
     ('mammoth 1.8.0 (BSD-2-Clause)', 'mammoth/LICENSE'),
     ('SheetJS CE 0.20.3 (Apache-2.0)', 'sheetjs/LICENSE'),
+    ('@huggingface/transformers 4.3.2 (Apache-2.0)', 'transformers/LICENSE'),
+    ('onnxruntime-web 1.31.0-dev.20260914-8d85527a0 (MIT)', 'transformers/LICENSE-onnxruntime-web'),
 ]
 EDITION_LINE = "const EDITION = 'folder'; // build.py が単体版では 'single' に書き換える"
 
