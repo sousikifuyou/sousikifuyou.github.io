@@ -8,7 +8,32 @@
 <meta name="apple-mobile-web-app-title" content="Multi Tool">
 <meta name="theme-color" content="#1c2330">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<title>Multi Tool_R0.3.1</title>
+<title>Multi Tool_R0.3.2</title>
+<!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
+<script type="application/json" id="versionHistory">
+[
+  { "version": "R0.3.2", "date": "2026-12-08", "changes": [
+    "「更新を確認」で新しい版があるとき、今の版より新しい版の更新内容を一覧で表示するようにした",
+    "ファイルとして開いているときも、公開中の版と比べて更新の確認ができるようにした（新しい版は「新しい版をダウンロード」で保存し直す）"
+  ] },
+  { "version": "R0.3.1", "date": "2026-12-08", "changes": [
+    "iPhone で操作ボタンを長押しすると文字選択・メニューが出てしまう不具合を修正"
+  ] },
+  { "version": "R0.3.0", "date": "2026-12-08", "changes": [
+    "起動時は 3D 建機（初回のみ、以降は最後に開いたタブ）、タブの並びを変更",
+    "iPhone 向け表示（縦：3D＋下に操作パッド、横：全画面＋操作パッド重ね、設定は下から出るシート）",
+    "2本指の拡大縮小・移動、ホーム画面用アイコン",
+    "オフライン対応（sw.js）と「更新を確認」"
+  ] },
+  { "version": "R0.2.0", "date": "2026-11-28", "changes": [
+    "3D 建機：ホイールローダ、アタッチメント・クイックヒッチ、ジャッキアップ、干渉判定、操作パターン切替",
+    "作業範囲・主要寸法をカタログ値程度に合わせ込み"
+  ] },
+  { "version": "R0.1", "date": "2026-11-28", "changes": [
+    "初版：油圧シリンダ推力・エンジン音周波数・FFT（試作）・3D 油圧ショベル"
+  ] }
+]
+</script>
 <style>
 :root{
   --bg:#eef1f5; --panel:#fff; --text:#1d2430; --muted:#6a7687; --line:#d5dbe3;
@@ -93,7 +118,9 @@ details>summary{cursor:pointer;color:#334;font-weight:600;margin:6px 0}
 #verdlg .vbox{background:#fff;border-radius:10px;max-width:520px;width:100%;max-height:85%;overflow:auto;padding:14px 16px}
 #verdlg .vhead{display:flex;align-items:center;gap:8px;font-size:15px} #verdlg .vhead button{margin-left:auto;border:none;background:none;font-size:18px}
 #vmsg{margin-top:8px;font-size:13px;color:#0b3d91;min-height:1.2em}
-#vhist div{border-top:1px solid #e4e8ee;padding:5px 0;font-size:12px;line-height:1.5} #vhist b{margin-right:6px}
+#vhist>div,.vnews>div{border-top:1px solid #e4e8ee;padding:5px 0;font-size:12px;line-height:1.5;color:#1d2430} #vhist b,.vnews>div>b{margin-right:6px}
+#vhist ul,.vnews ul{margin:3px 0 0;padding-left:1.3em}
+.vnews{margin-top:8px;background:#fff8dc;border:1px solid #f0d77a;border-radius:6px;padding:6px 10px}
 /* ===== スマホ（iPhone）向け ===== */
 button{touch-action:manipulation}
 #ex-canvas{touch-action:none}
@@ -163,7 +190,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1>Multi Tool<small>R0.3.1</small></h1>
+  <h1>Multi Tool<small>R0.3.2</small></h1>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
     <button data-tab="cyl">油圧シリンダ推力</button>
@@ -428,14 +455,8 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.3.1';
-/* 更新履歴（新しいものを先頭に追記） */
-const VERSION_HISTORY=[
-  {v:'R0.3.1',d:'2026-12-08',t:'iPhone で操作ボタンを長押しすると文字選択・メニューが出てしまう不具合を修正'},
-  {v:'R0.3.0',d:'2026-12-08',t:'起動時は 3D 建機（初回のみ、以降は最後に開いたタブ）、タブの並びを変更。iPhone 向け表示（縦：3D＋下に操作パッド、横：全画面＋操作パッド重ね、設定は下から出るシート）、2本指の拡大縮小・移動、ホーム画面用アイコン、オフライン対応（sw.js）と「更新を確認」'},
-  {v:'R0.2.0',d:'2026-11-28',t:'3D 建機：ホイールローダ、アタッチメント・クイックヒッチ、ジャッキアップ、干渉判定、操作パターン切替、作業範囲をカタログ値程度に合わせ込み'},
-  {v:'R0.1',d:'2026-11-28',t:'初版：油圧シリンダ推力・エンジン音周波数・FFT（試作）・3D 油圧ショベル'},
-];
+const VERSION='R0.3.2';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
    ================================================================== */
@@ -2489,37 +2510,57 @@ showTab(lsGet('tab')||'ex');
 // 版数を比べる（R0.3.0 形式。旧形式 R0.2 などは 0.2.0 として扱う）
 const verNum=v=>{ const m=String(v).match(/(\d+)\.(\d+)(?:\.(\d+))?/); if(!m) return 0; let a=+m[1],b=+m[2],c=m[3]!=null?+m[3]:0; if(m[3]==null&&m[2].length===2){ b=+m[2][0]; c=+m[2][1]; } return a*1e6+b*1e3+c; };
 const WEB=/^https?:/.test(location.protocol);
-let latest=null;
-async function latestVersion(){
-  const url=location.href.split('#')[0].split('?')[0];
-  const r=await fetch(url+'?v='+Date.now(),{cache:'reload'}); if(!r.ok) throw new Error('http');
-  const m=/const VERSION='([^']+)'/.exec(await r.text()); if(!m) throw new Error('ver');
-  return m[1];
+const PUBLIC_URL='https://sousikifuyou.github.io/tools/pc/multi-tool/Multi%20Tool.html';
+let latest=null, news=[];
+// 公開中の HTML から版数と更新履歴を読む（versionHistory が無い古い版は const VERSION だけ読む）
+async function latestInfo(){
+  const url=WEB?location.href.split('#')[0].split('?')[0]:PUBLIC_URL;
+  const r=await fetch(url+'?v='+Date.now(),{cache:WEB?'reload':'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+  const html=await r.text();
+  const m=/<script type="application\/json" id="versionHistory">([\s\S]*?)<\/script>/.exec(html);
+  if(m){ const hist=JSON.parse(m[1]); return {ver:hist[0].version,hist}; }
+  const v=/const VERSION='([^']+)'/.exec(html); if(!v) throw new Error('バージョン情報が見つかりません');
+  return {ver:v[1],hist:[]};
+}
+function renderVersionList(list){
+  return list.map(h=>`<div><b>${esc(h.version)}</b><span class="note">${esc(h.date||'')}</span>${h.version===VERSION?'<span class="note">（使用中）</span>':''}<ul>${(h.changes||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`).join('');
+}
+function showNews(){
+  $('vmsg').innerHTML=`新しいバージョン ${esc(latest)} があります。`+(WEB?'「更新する」で最新版に切り替わります。':'ファイルとして開いているため自動では更新できません。「新しい版をダウンロード」で保存し、今のファイルと置き換えてください（設定はブラウザに残っているので、そのまま使えます）。')
+    +(news.length?`<div class="vnews"><b>更新内容</b>${renderVersionList(news)}</div>`:'');
+  $('vapply').hidden=false; $('vapply').textContent=WEB?`更新する（${VERSION} → ${latest}）`:'新しい版をダウンロード';
 }
 async function checkUpdate(byUser){
-  const msg=t=>{ if(byUser) $('vmsg').textContent=t; };
-  if(!WEB){ msg('ファイルとして開いた場合は、更新を確認できません（'+VERSION+'）'); return; }
-  msg('確認しています…');
+  if(byUser) $('vmsg').textContent='確認しています…';
   try{
-    const v=await latestVersion();
-    if(verNum(v)>verNum(VERSION)){ latest=v; $('upd').classList.add('new'); $('upd').textContent='新しい版あり';
-      $('vapply').hidden=false; $('vapply').textContent=`更新する（${VERSION} → ${v}）`; msg(`最新版 ${v} があります。「更新する」で読み込み直します。`); }
-    else msg(`✓ 最新版です（${VERSION}）`);
-  }catch(e){ msg(`更新を確認できませんでした（ネットにつながらない等）。${VERSION} のまま使えます。`); }
+    const info=await latestInfo();
+    if(verNum(info.ver)>verNum(VERSION)){
+      latest=info.ver; news=info.hist.filter(h=>verNum(h.version)>verNum(VERSION));
+      $('upd').classList.add('new'); $('upd').textContent='新しい版あり';
+      if(byUser||!$('verdlg').hidden) showNews();
+    } else if(byUser) $('vmsg').textContent=`✓ 最新版です（公開中のバージョン：${info.ver}）`;
+  }catch(e){ if(byUser) $('vmsg').textContent=`更新を確認できませんでした：${e.message}（ネットにつながらない等）。${VERSION} のまま使えます。`; }
 }
 function openVersion(){
-  $('vcur').textContent=VERSION; $('vmsg').textContent=latest?`最新版 ${latest} があります。「更新する」で読み込み直します。`:'';
-  $('vapply').hidden=!latest; if(latest) $('vapply').textContent=`更新する（${VERSION} → ${latest}）`;
-  $('vhist').innerHTML=VERSION_HISTORY.map(h=>`<div><b>${esc(h.v)}</b><span class="note">${esc(h.d)}</span><br>${esc(h.t)}</div>`).join('');
+  $('vcur').textContent=VERSION; $('vmsg').textContent=''; $('vapply').hidden=true;
+  if(latest) showNews();
+  else if(!WEB) $('vmsg').textContent='ファイルとして開いているため、「更新を確認する」は公開中の版と比べます（自動では更新できません）。';
+  $('vhist').innerHTML=renderVersionList(VERSION_HISTORY);
   $('verdlg').hidden=false;
 }
 $('upd').addEventListener('click',openVersion);
 $('vclose').addEventListener('click',()=>$('verdlg').hidden=true);
 $('verdlg').addEventListener('click',e=>{ if(e.target.id==='verdlg') $('verdlg').hidden=true; });
 $('vcheck').addEventListener('click',()=>checkUpdate(true));
-$('vapply').addEventListener('click',()=>{ $('vmsg').textContent=`新しい版 ${latest} を読み込みます…`; setTimeout(()=>location.reload(),300); });
+$('vapply').addEventListener('click',async()=>{
+  if(WEB){ $('vmsg').textContent=`新しい版 ${latest} を読み込みます…`; setTimeout(()=>location.reload(),300); return; }
+  // ファイルとして開いているとき：公開中の最新版をダウンロードしてもらう
+  try{ const r=await fetch(PUBLIC_URL+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+    download('Multi Tool.html',await r.blob()); $('vmsg').textContent='ダウンロードしました。今の Multi Tool.html と置き換えて開き直してください。'; }
+  catch(e){ window.open(PUBLIC_URL,'_blank'); }
+});
 // 開いた時・アプリに戻った時に確認（新しい版があればボタンで知らせる。勝手に読み込み直さない）
-if(WEB){ checkUpdate(false); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); }); }
+checkUpdate(false); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); });
 if('serviceWorker' in navigator&&WEB) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body>
