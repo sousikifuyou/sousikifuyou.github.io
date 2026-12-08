@@ -20,7 +20,10 @@
 [
   { "version": "R0.4.0", "date": "2026-12-08", "changes": [
     "タイトルの「Multi Tool」を押すと「全般の設定」を表示するようにした（テーマの切り替え、バージョン情報・更新の確認と更新）",
-    "ライトテーマ・ダークテーマを用意。初期は OS の設定に合わせ、全般の設定で「ライト」「ダーク」に固定できる（グラフ・図・3D の背景も切り替わる）"
+    "ライトテーマ・ダークテーマを用意。初期は OS の設定に合わせ、全般の設定で「ライト」「ダーク」に固定できる（グラフ・図・3D の背景も切り替わる）",
+    "3D 建機：画面の操作レバーをジョイスティックに切り替えられるようにした（機種・操作の「画面の操作レバー」。作業レバーはスティック、走行は左右の縦スライダー。倒した量で速さが変わる）",
+    "3D 建機：操作レバーのパターンに「日立、コマツ」「三菱」「神鋼」を追加し、ISO（JIS）を「JIS標準操作方式（クボタ、ヤンマー）」に改名",
+    "iPhone：操作レバーの部分で画面がスクロールしないように、ボタンを続けて押したときに虫眼鏡が出ないようにした"
   ] },
   { "version": "R0.3.2", "date": "2026-12-08", "changes": [
     "「更新を確認」で新しい版があるとき、今の版より新しい版の更新内容を一覧で表示するようにした",
@@ -137,6 +140,23 @@ details>summary{cursor:pointer;color:var(--sub);font-weight:600;margin:6px 0}
 .crawl .ttl{grid-column:1/-1;text-align:center;font-size:11px;font-weight:600;color:var(--sub)}
 #ex-err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--ng);font-weight:700;background:var(--panel)}
 
+/* ジョイスティック・走行スライダー */
+#ex-pads,#ex-pads *{touch-action:none}
+body.tab-ex{overscroll-behavior:none} body.tab-ex main{overflow:hidden}
+.stick2d,.sliders{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--pad-bg);padding:5px 6px 6px;border-radius:10px}
+.sttl{font-size:11px;font-weight:600;color:var(--sub)}
+.stick{position:relative;width:140px;height:140px;border-radius:50%;background:var(--key-bg);border:1px solid var(--key-bd)}
+.stick .knob,.vslide .knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:var(--btn-bg);border:2px solid var(--key-bd);box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none}
+.stick.act .knob,.vslide.act .knob{background:#ffd34d;border-color:#b58a00}
+.sl{position:absolute;font-size:9px;line-height:1.1;color:var(--muted);pointer-events:none;text-align:center;width:60px}
+.stick .sl.u{top:4px;left:50%;margin-left:-30px} .stick .sl.d{bottom:4px;left:50%;margin-left:-30px}
+.stick .sl.l{left:3px;top:50%;width:34px;transform:translateY(-50%)} .stick .sl.r{right:3px;top:50%;width:34px;transform:translateY(-50%)}
+.srow{display:flex;gap:8px}
+.vslide{position:relative;width:54px;height:140px;border-radius:27px;background:var(--key-bg);border:1px solid var(--key-bd)}
+.vslide .knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+.vslide .sl{width:54px;left:0} .vslide .sl.u{top:5px} .vslide .sl.d{bottom:5px}
+.vslide .sn{position:absolute;left:0;right:0;top:50%;margin-top:30px;text-align:center;font-size:10px;font-weight:600;color:var(--sub);pointer-events:none}
+
 /* ===== FFT ===== */
 #ff-wave{height:120px;cursor:crosshair}
 #ff-spec{height:340px}
@@ -205,6 +225,10 @@ button{touch-action:manipulation}
   #ex-pads .crawl{grid-template-columns:repeat(2,42px);grid-template-rows:14px 42px 42px;gap:3px;padding:4px}
   #ex-pads button{font-size:9px;line-height:1.1}
   #ex-pads .ttl{font-size:9px}
+  #ex-pads .stick{width:118px;height:118px} #ex-pads .stick .knob{width:46px;height:46px;margin:-23px 0 0 -23px}
+  #ex-pads .vslide{width:42px;height:118px} #ex-pads .vslide .knob{width:38px;height:38px;margin:-19px 0 0 -19px} #ex-pads .vslide .sl{width:42px}
+  #ex-pads .stick2d,#ex-pads .sliders{background:var(--side-bg);padding:4px}
+  #ex-pads .vslide .sn{display:none}
   /* アタッチ操作（R/F）はブレーカ・破砕機の装着時だけ、3D の右下に重ねて表示 */
   #ex-pads .attpad{display:none;position:absolute;right:8px;bottom:calc(100% + 8px);background:var(--pad-bg)}
   body.hasatt #ex-pads .attpad{display:grid}
@@ -391,6 +415,7 @@ button{touch-action:manipulation}
    <div class="form">
     <label>機種</label><select id="ex-mach" data-persist><option value="ex">油圧ショベル</option><option value="wl">ホイールローダ</option></select><span></span>
     <label>操作速度</label><input id="ex-speed" type="number" step="0.1" min="0.1" value="1" data-persist><span class="u">倍</span>
+    <label>画面の操作レバー</label><select id="ex-stick" data-persist><option value="btn">ボタン</option><option value="stick">ジョイスティック</option></select><span></span>
     <label class="full"><input type="checkbox" id="ex-jack" data-persist> フロントが地面に当たったら機械をジャッキアップする</label>
     <label class="full"><input type="checkbox" id="ex-coll" checked data-persist> フロントが車体と干渉する動きを止める</label>
    </div>
@@ -400,7 +425,7 @@ button{touch-action:manipulation}
   <div class="card" id="ex-levercard">
    <h3>操作パターン（油圧ショベル）</h3>
    <div class="form">
-    <label>パターン</label><select id="ex-pattern"><option value="iso">ISO（JIS）</option><option value="sae">SAE（BHL）</option><option value="custom">カスタム</option></select><span></span>
+    <label>パターン</label><select id="ex-pattern"><option value="iso">JIS標準操作方式（クボタ、ヤンマー）</option><option value="hk">日立、コマツ</option><option value="mit">三菱</option><option value="kob">神鋼</option><option value="sae">SAE（BHL）</option><option value="custom">カスタム</option></select><span></span>
    </div>
    <details style="margin-top:6px"><summary>レバーごとの割当（カスタム）</summary><div class="form" id="ex-levermap" style="grid-template-columns:minmax(0,1fr) 100px auto"></div></details>
    <p class="note">割当を変更すると「カスタム」になります（ブラウザに自動保存）。画面ボタンと操作説明も割当に合わせて変わります。</p>
@@ -551,7 +576,7 @@ function showTab(t){
   currentTab=t;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='tab-'+t));
-  lsSet('tab',t);
+  lsSet('tab',t); document.body.classList.toggle('tab-ex',t==='ex');
   if(tabHooks[t]) tabHooks[t]();
 }
 document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
@@ -1576,12 +1601,15 @@ function exRanges(p){
 }
 const ATT_NAME={bucket:'バケット',breaker:'ブレーカ',crusher:'破砕機'};
 // 操作レバーの割当（arm +＝アーム出し、boom +＝ブーム上げ、bkt +＝ダンプ、swing +＝左旋回）
-const EX_ACTS={armOut:['arm',1,'アーム出し'],armIn:['arm',-1,'アーム引き'],boomUp:['boom',1,'ブーム上げ'],boomDown:['boom',-1,'ブーム下げ'],
-  bktDig:['bkt',-1,'バケット掘削'],bktDump:['bkt',1,'バケットダンプ'],swL:['swing',1,'左旋回'],swR:['swing',-1,'右旋回'],none:[null,0,'（なし）']};
+const EX_ACTS={armOut:['arm',1,'アーム伸ばし'],armIn:['arm',-1,'アームかき込み'],boomUp:['boom',1,'ブーム上げ'],boomDown:['boom',-1,'ブーム下げ'],
+  bktDig:['bkt',-1,'バケットかき込み'],bktDump:['bkt',1,'バケットダンプ'],swL:['swing',1,'左旋回'],swR:['swing',-1,'右旋回'],none:[null,0,'（なし）']};
 const EX_LKEYS=[['KeyW','左レバー 前'],['KeyS','左レバー 後'],['KeyA','左レバー 左'],['KeyD','左レバー 右'],['ArrowUp','右レバー 前'],['ArrowDown','右レバー 後'],['ArrowLeft','右レバー 左'],['ArrowRight','右レバー 右']];
 const EX_KEYLBL={KeyW:'W',KeyS:'S',KeyA:'A',KeyD:'D',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'};
 const EX_PATTERNS={
-  iso:{name:'ISO（JIS）',map:{KeyW:'armOut',KeyS:'armIn',KeyA:'swL',KeyD:'swR',ArrowUp:'boomDown',ArrowDown:'boomUp',ArrowLeft:'bktDig',ArrowRight:'bktDump'}},
+  iso:{name:'JIS標準操作方式（クボタ、ヤンマー）',map:{KeyW:'armOut',KeyS:'armIn',KeyA:'swL',KeyD:'swR',ArrowUp:'boomDown',ArrowDown:'boomUp',ArrowLeft:'bktDig',ArrowRight:'bktDump'}},
+  hk:{name:'日立、コマツ',map:{KeyW:'swR',KeyS:'swL',KeyA:'armOut',KeyD:'armIn',ArrowUp:'boomDown',ArrowDown:'boomUp',ArrowLeft:'bktDig',ArrowRight:'bktDump'}},
+  mit:{name:'三菱',map:{KeyW:'boomDown',KeyS:'boomUp',KeyA:'bktDump',KeyD:'bktDig',ArrowUp:'armIn',ArrowDown:'armOut',ArrowLeft:'swL',ArrowRight:'swR'}},
+  kob:{name:'神鋼',map:{KeyW:'boomDown',KeyS:'boomUp',KeyA:'bktDump',KeyD:'bktDig',ArrowUp:'armOut',ArrowDown:'armIn',ArrowLeft:'swL',ArrowRight:'swR'}},
   sae:{name:'SAE（BHL）',map:{KeyW:'boomDown',KeyS:'boomUp',KeyA:'swL',KeyD:'swR',ArrowUp:'armOut',ArrowDown:'armIn',ArrowLeft:'bktDig',ArrowRight:'bktDump'}},
 };
 
@@ -2375,7 +2403,7 @@ function exFrame(t){
   requestAnimationFrame(exFrame);
   const dt=Math.min(0.05,Math.max(0,(t-exLast)/1000)); exLast=t;
   if(currentTab!=='ex'||!EX.ok) return;
-  const K=c=>(EX.keys[c]||vkeys[c])?1:0;
+  const K=c=>Math.max(EX.keys[c]?1:0,+vkeys[c]||0);   // 画面のジョイスティックは 0〜1 の倒し量
   const moved=MC.update(dt,K,Math.max(0.05,num('ex-speed')||1));
   document.querySelectorAll('#ex-pads [data-key]').forEach(b=>b.classList.toggle('act',!!K(b.dataset.key)));
   if(!moved&&!exDirty) return;
@@ -2417,6 +2445,44 @@ function exBuildPads(){
     const off=()=>{ vkeys[b.dataset.key]=false; };
     b.addEventListener('pointerdown',on); b.addEventListener('pointerup',off); b.addEventListener('pointercancel',off); b.addEventListener('lostpointercapture',off);
   });
+  if($('ex-stick').value==='stick') exMakeSticks();
+}
+// 画面の操作をジョイスティックに：作業レバー（4方向のボタン）→ スティック、走行（左右の前進・後進）→ 縦スライダー
+function exMakeSticks(){
+  const lbl=b=>b?b.innerHTML.split('<br>').slice(1).join(''):'';
+  document.querySelectorAll('#ex-pads .pad').forEach(pad=>{
+    const at=(c,r)=>[...pad.querySelectorAll('button')].find(b=>b.style.gridColumn.startsWith(c)&&b.style.gridRow.startsWith(r));
+    const U=at('2','1'),D=at('2','3'),L=at('1','2'),R=at('3','2'), ttl=pad.querySelector('.ttl').innerHTML.replace('<br>','');
+    const st=document.createElement('div'); st.className='stick2d';
+    st.innerHTML=`<div class="sttl">${ttl}</div><div class="stick"><span class="sl u">${lbl(U)}</span><span class="sl d">${lbl(D)}</span><span class="sl l">${lbl(L)}</span><span class="sl r">${lbl(R)}</span><div class="knob"></div></div>`;
+    pad.replaceWith(st);
+    bindStick(st.querySelector('.stick'),{u:U&&U.dataset.key,d:D&&D.dataset.key,l:L&&L.dataset.key,r:R&&R.dataset.key},false);
+  });
+  document.querySelectorAll('#ex-pads .crawl:not(.attpad)').forEach(cr=>{
+    const k=c=>cr.querySelector(`[data-key=${c}]`); if(!k('KeyQ')) return;
+    const st=document.createElement('div'); st.className='sliders';
+    st.innerHTML=`<div class="sttl">走行（左 / 右）</div><div class="srow">`+[['KeyQ','KeyZ','左'],['KeyE','KeyC','右']].map(([u,d,n])=>`<div class="vslide" data-u="${u}" data-d="${d}"><span class="sl u">前進</span><span class="sl d">後進</span><span class="sn">${n}</span><div class="knob"></div></div>`).join('')+'</div>';
+    cr.replaceWith(st);
+    st.querySelectorAll('.vslide').forEach(v=>bindStick(v,{u:v.dataset.u,d:v.dataset.d},true));
+  });
+}
+function bindStick(el,keys,vertical){
+  const knob=el.querySelector('.knob'); let id=null;
+  const set=(x,y)=>{
+    const dz=0.12, f=v=>Math.abs(v)<dz?0:(Math.abs(v)-dz)/(1-dz);   // 中心付近は遊び
+    if(keys.u) vkeys[keys.u]=y<0?f(y):0; if(keys.d) vkeys[keys.d]=y>0?f(y):0;
+    if(keys.l) vkeys[keys.l]=x<0?f(x):0; if(keys.r) vkeys[keys.r]=x>0?f(x):0;
+    const r=el.getBoundingClientRect(), kr=knob.offsetWidth/2, Rx=r.width/2-kr, Ry=r.height/2-kr;
+    knob.style.transform=`translate(${vertical?0:x*Rx}px,${y*Ry}px)`;
+    el.classList.toggle('act',!!(x||y));
+  };
+  const move=e=>{ const r=el.getBoundingClientRect(), kr=knob.offsetWidth/2;
+    let x=vertical?0:(e.clientX-(r.left+r.width/2))/Math.max(1,r.width/2-kr), y=(e.clientY-(r.top+r.height/2))/Math.max(1,r.height/2-kr);
+    const m=Math.hypot(x,y); if(m>1){ x/=m; y/=m; } set(x,y); };
+  el.addEventListener('pointerdown',e=>{ e.preventDefault(); id=e.pointerId; el.setPointerCapture(id); move(e); });
+  el.addEventListener('pointermove',e=>{ if(e.pointerId===id) move(e); });
+  const end=e=>{ if(e.pointerId!==id) return; id=null; set(0,0); };
+  el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end); el.addEventListener('lostpointercapture',end);
 }
 function exAttUI(msg){
   const a=EXC.att;
@@ -2465,6 +2531,9 @@ function exInit(){
   cv.addEventListener('pointerdown',e=>{
     if(document.activeElement&&document.activeElement!==cv) document.activeElement.blur();
     cv.focus({preventScroll:true}); closeMobilePanels();
+    // ダブルタップで全体表示（タッチの既定動作を止めているので自前で判定）
+    if(e.pointerType==='touch'&&ptrs.size===0){ const t=performance.now(), lt=cv._lastTap;
+      if(lt&&t-lt.t<320&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<30){ cv._lastTap=null; exFit(); redraw(); } else cv._lastTap={t,x:e.clientX,y:e.clientY}; }
     cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size===1){ drag={x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey}; pinch=null; }
     else { drag=null; pinch=pinchState(); }
@@ -2502,6 +2571,7 @@ function exInit(){
   $('ex-proj').addEventListener('change',()=>{ EX.cam.ortho=$('ex-proj').value==='ortho'; saveCam(); redraw(); });
   ['ex-mode','ex-lw','ex-bg','ex-grid','ex-jack','ex-coll'].forEach(id=>{ $(id).addEventListener('change',redraw); $(id).addEventListener('input',redraw); });
   $('ex-color').addEventListener('input',()=>{ setBodyColor($('ex-color').value); redraw(); });
+  $('ex-stick').addEventListener('change',()=>{ for(const k in vkeys) vkeys[k]=0; exBuildPads(); exAttFlag(); });
   $('ex-follow').addEventListener('change',()=>{ const t=camTarget(); EX.follow=$('ex-follow').checked; setTarget(t); saveCam(); redraw(); });
   $('ex-png').addEventListener('click',exPng);
   $('ex-apply').addEventListener('click',()=>{ const np={...MC.p}; for(const k in MC.def){ const v=parseFloat($('exd-'+k).value); if(isFinite(v)) np[k]=v; } exApply(np); });
@@ -2543,6 +2613,8 @@ function exInit(){
   $('mb-menu').addEventListener('click',()=>document.body.classList.toggle('showhdr'));
   $('sheet-back').addEventListener('click',closeMobilePanels);
   document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{ document.body.classList.remove('showhdr'); closeMobilePanels(); }));
+  // 操作パッド・3D 画面のタッチで画面がスクロール・拡大しない／虫眼鏡（ルーペ）が出ないように
+  ['touchstart','touchmove'].forEach(ev=>{ $('ex-pads').addEventListener(ev,e=>e.preventDefault(),{passive:false}); cv.addEventListener(ev,e=>e.preventDefault(),{passive:false}); });
   // 長押しのメニュー・文字選択を出さない（iPhone）
   ['contextmenu','selectstart'].forEach(ev=>$('ex-main').addEventListener(ev,e=>{ if(!/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); }));
   exAttFlag();
