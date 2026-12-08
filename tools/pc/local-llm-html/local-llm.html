@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.34</title>
+<title>ローカルLLM_R0.10.35</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -674,7 +674,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.34</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.35</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1582,6 +1582,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.35", "date": "2026-12-08", "changes": [
+    "同じエラーが2回並ばないようにした（ページを開いたときの自動読み込みと送信の両方で同じエラーになったときなど、前のものを消して最新の1つだけ表示）"
+  ] },
   { "version": "R0.10.34", "date": "2026-12-08", "changes": [
     "英語で出ていたエラー（ブラウザ内蔵AI・GPU・ネットワークなどのよくあるもの）を日本語で表示するようにした。英語の原文は下に小さく残す",
     "内蔵AI（Gemini Nano）で「The device is unable to create a session…」と出てセッションを作れないとき、言語の指定を外して自動でもう1回試すようにした。それでもだめなときは対処のヒントを表示"
@@ -1808,7 +1811,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.34
+ *  ローカルLLM_R0.10.35
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1817,7 +1820,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.34', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.35', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -4323,7 +4326,9 @@ function addErrorBubble(err) {
   const ja = jaErrorText(err);
   const hint = errorHint(err);
   const reset = WebLLMEngine.isGpuResetError(err) && !/model not loaded/i.test(msg);
-  $.chat.append(el('div', { class: 'msg sys' },
+  // 同じエラーがすでに出ているとき（自動読み込みと送信の両方で失敗したときなど）は、前のものを消して1つにまとめる
+  for (const old of $.chat.querySelectorAll('.errMsg')) if (old.dataset.err === msg) old.remove();
+  $.chat.append(el('div', { class: 'msg sys errMsg', 'data-err': msg },
     el('div', { class: 'role', text: 'エラー' }),
     el('div', { class: 'bubble' }, ja || msg,
       ja ? el('div', { class: 'errOrig', text: '原文：' + msg }) : null,
