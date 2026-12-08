@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.11.1</title>
+<title>ローカルLLM_R0.11.2</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -167,9 +167,15 @@
 
   /* 右：アシスタント設定パネル */
   #panel {
-    width: 320px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0;
+    width: var(--panelW, 320px); flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; position: relative;
     background: var(--panel); border-left: 1px solid var(--border);
   }
+  /* 右パネルの幅を変えるつまみ（左のふちをドラッグ。ダブルクリックで元の幅） */
+  #panelResize { position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; cursor: col-resize; z-index: 3; touch-action: none; }
+  #panelResize::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; background: transparent; transition: background .15s; }
+  #panelResize:hover::after, #panelResize.dragging::after { background: var(--accent); }
+  #app.preview-open #panelResize { display: none; }
+  body.panelResizing, body.panelResizing * { cursor: col-resize !important; user-select: none !important; }
   #app.panel-hidden #panel { display: none; }
   .panelHead { display: flex; align-items: center; gap: 6px; padding: 10px 12px 8px; border-bottom: 1px solid var(--border); }
   .panelHead b { font-size: 13px; }
@@ -643,7 +649,7 @@
   }
   /* 右パネルは、幅が足りないときは重ねて表示（ふだんは隠す） */
   @media (max-width: 1000px) {
-    #panel { display: none; position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; width: min(330px, 90%); box-shadow: -4px 0 16px var(--shadow); }
+    #panel { display: none; position: absolute; top: 0; bottom: 0; right: 0; z-index: 6; width: min(max(330px, var(--panelW, 320px)), 90%); box-shadow: -4px 0 16px var(--shadow); }
     #app.panel-open #panel { display: flex; }
     #app.preview-open #panel, #app.preview-open.preview-wide #panel { width: min(640px, 94%); }
     #app.panel-open #panelScrim { display: block; position: absolute; inset: 0; background: var(--scrim); z-index: 5; }
@@ -680,7 +686,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.11.1</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.11.2</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -753,6 +759,7 @@
 
   <!-- 右：アシスタント設定パネル（変更はすぐに保存される） -->
   <aside id="panel">
+    <div id="panelResize" title="ドラッグで幅を変えます（ダブルクリックで元の幅）"></div>
     <!-- HTMLのプレビュー（回答のコードブロックの「右に表示」で開く。開いている間は設定の代わりに表示） -->
     <div id="previewPane">
       <div class="panelHead">
@@ -1236,7 +1243,7 @@
 <ol>
   <li><b>左端のボタン</b>（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg>）：左の会話履歴（サイドバー）を表示／非表示にします（<a href="#" data-goto="g-history">5章</a>）。</li>
   <li><b>モデルの選択バー</b>（上の中央）：今のモデルと状態（未読み込み／読み込み中／準備完了／生成中）を表示します。<b>クリックするとモデルの一覧が開き、選ぶとすぐに読み込みます</b>（<a href="#" data-goto="g-engine">6章</a>）。読み込み済みのときは右に <span class="ui">解放</span> が出て、押すとGPUメモリを空けられます。</li>
-  <li><b>フロート</b>（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><rect x="9.75" y="9.75" width="5.5" height="4.5" rx="1"/></svg>：小さな別ウィンドウで表示）と、右端のボタン（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg>：右側のアシスタント設定パネルの表示／非表示）。</li>
+  <li><b>フロート</b>（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><rect x="9.75" y="9.75" width="5.5" height="4.5" rx="1"/></svg>：小さな別ウィンドウで表示）と、右端のボタン（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" style="vertical-align:-2px"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M12.25 3.75v12.5"/></svg>：右側のアシスタント設定パネルの表示／非表示）。右側のパネルは、<b>左のふちをドラッグすると幅を変えられます</b>（いちばん狭くて初期の幅。ダブルクリックで初期の幅に戻ります。幅は次に開いたときも使います）。</li>
   <li><b>通知</b>（<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M5.25 8.25a4.75 4.75 0 0 1 9.5 0v3.25l1.5 2.25H3.75l1.5-2.25z"/><path d="M8.25 16.25a1.9 1.9 0 0 0 3.5 0"/></svg>）：フロートボタンの左にあります。注意書き（ファイルから直接開いている、新しいバージョンがある、など）があると<b>赤いバッジ</b>で件数を表示します。押すと通知ウィンドウが開き、冒頭に今の通知をいつも表示します。その下に<b>会話の要約・圧縮の履歴</b>（いつ・自動か手動か・何往復を何秒で・何%削減したか、失敗や中止も）と、画面の下に一時的に出た<b>最近のお知らせ</b>が並びます。画面上部に出る通知は右の × で閉じられます（閉じても通知ウィンドウには残ります）。</li>
 </ol>
 <table>
@@ -1637,6 +1644,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.2", "date": "2026-12-08", "changes": [
+    "右側のアシスタント設定パネルの幅を、左のふちのドラッグで変えられるようにした（いちばん狭くて初期の幅、広くて画面の6割・会話の欄が狭くなりすぎない幅まで。ダブルクリックで初期の幅に戻る。幅は保存して次も使う）"
+  ] },
   { "version": "R0.11.1", "date": "2026-12-08", "changes": [
     "バックアップ（アシスタントのエクスポート・すべてエクスポート）と設定自動保存に、ナレッジの「意味検索の数値化データ」も含められるようにした（ナレッジを含めるときに選べる）。読み込んだ先で数値化し直さずに意味検索を使える。1件あたり約0.5KBに小さくして保存",
     "意味検索に「どちらを重視して探すか」を追加（意味の近さを重視／バランス（初期設定）／文字の一致を重視）"
@@ -1882,7 +1892,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.11.1
+ *  ローカルLLM_R0.11.2
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1891,7 +1901,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.1', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.2', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -4140,7 +4150,7 @@ const S = {
   pipWin: null,      // フロートウィンドウ
   lastError: false,
   // アプリ全体の設定
-  settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, sendKey: 'enter',
+  settings: { autoLoad: 'cached', checkUpdate: true, gpuLimit: 'auto', idleRelease: 0, saveHistory: true, sidebar: true, panel: true, panelWidth: 0, sendKey: 'enter',
     theme: 'system', webSearch: false, webAgreed: false, webProvider: 'wikipedia', searxUrl: '', webCount: 3,
     panelOpen: {},
     appSecOpen: {}, // アプリ設定の項目の開け閉め（初期は閉じる）
@@ -4162,7 +4172,7 @@ const $ = {}; // 要素の参照（PiPでDOMを移動しても使えるよう、
 function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
-    'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelClose', 'panelScrim', 'panelBody',
+    'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelResize', 'panelClose', 'panelScrim', 'panelBody',
     'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'fExpKnowA', 'fExpKnowAll', 'fLsKnow', 'fBkConv', 'fBkAssist', 'fBkApp', 'fLsConv', 'fLsAssist', 'fLsApp', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
     'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
@@ -4197,6 +4207,7 @@ function loadSettings(src, appOnly) {
   if (typeof src.saveHistory === 'boolean') S.settings.saveHistory = src.saveHistory;
   if (typeof src.sidebar === 'boolean') S.settings.sidebar = src.sidebar;
   if (typeof src.panel === 'boolean') S.settings.panel = src.panel;
+  if (Number.isFinite(Number(src.panelWidth))) S.settings.panelWidth = Math.max(0, Math.min(2000, Math.round(Number(src.panelWidth))));
   if (['enter', 'shift'].includes(src.sendKey)) S.settings.sendKey = src.sendKey;
   if (typeof src.webSearch === 'boolean') S.settings.webSearch = src.webSearch;
   if (typeof src.webAgreed === 'boolean') S.settings.webAgreed = src.webAgreed;
@@ -5714,6 +5725,7 @@ function isNarrow() { return appWin().matchMedia('(max-width: 760px)').matches; 
 function applySidebar() {
   $.app.classList.toggle('side-hidden', !S.settings.sidebar);
   $.btnSide.classList.toggle('on', isNarrow() ? $.app.classList.contains('side-open') : !!S.settings.sidebar);
+  if (typeof applyPanelWidth === 'function') applyPanelWidth();   // 左を閉じると、右パネルを広げられる幅も変わる
 }
 function toggleSidebar() {
   if (isNarrow()) $.app.classList.toggle('side-open');
@@ -5917,6 +5929,50 @@ function applyPanelSoon() { clearTimeout(panelTimer); panelTimer = setTimeout(ap
 
 // 右パネルの表示・非表示。広い画面では横に並べ（状態を保存）、狭い画面では重ねて表示する
 function isPanelNarrow() { return appWin().matchMedia('(max-width: 1000px)').matches; }
+// 右パネルの幅（0＝初期の幅。いちばん狭くて初期の幅）
+const PANEL_MIN_W = 320;
+// 広くても、画面の6割まで・会話の欄が 420px 以上残るまで（幅が足りず重ねて表示するときは 9割まで）
+function panelMaxW() {
+  const w = appWin().innerWidth;
+  if (isPanelNarrow()) return Math.max(PANEL_MIN_W, Math.floor(w * 0.9));
+  const side = $.sidebar ? $.sidebar.getBoundingClientRect().width : 0;
+  return Math.max(PANEL_MIN_W, Math.min(Math.floor(w * 0.6), Math.floor(w - side - 420)));
+}
+function applyPanelWidth() {
+  const w = Number(S.settings.panelWidth) || 0;
+  if (w > PANEL_MIN_W) $.app.style.setProperty('--panelW', Math.min(w, panelMaxW()) + 'px');
+  else $.app.style.removeProperty('--panelW');
+}
+function bindPanelResize() {
+  const h = $.panelResize;
+  let startX = 0, startW = 0, dragging = false;
+  h.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    dragging = true;
+    startX = e.clientX; startW = $.panel.getBoundingClientRect().width;
+    h.setPointerCapture(e.pointerId);
+    h.classList.add('dragging');
+    h.ownerDocument.body.classList.add('panelResizing');
+  });
+  h.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const w = Math.max(PANEL_MIN_W, Math.min(panelMaxW(), Math.round(startW + (startX - e.clientX))));
+    S.settings.panelWidth = w <= PANEL_MIN_W ? 0 : w;
+    applyPanelWidth();
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    h.classList.remove('dragging');
+    h.ownerDocument.body.classList.remove('panelResizing');
+    persist();
+  };
+  h.addEventListener('pointerup', end);
+  h.addEventListener('pointercancel', end);
+  h.addEventListener('dblclick', () => { S.settings.panelWidth = 0; applyPanelWidth(); persist(); });
+  appWin().addEventListener('resize', applyPanelWidth);
+}
 function applyPanelVisibility() {
   $.app.classList.toggle('panel-hidden', !S.settings.panel);
   $.btnPanel.classList.toggle('on', isPanelNarrow() ? $.app.classList.contains('panel-open') : !!S.settings.panel);
@@ -7239,6 +7295,8 @@ function bindEvents() {
     if (e.key === 'Enter') { const first = $.pickList.querySelector('.pitem'); if (first) first.click(); }
   });
   $.btnPanel.addEventListener('click', togglePanel);
+  bindPanelResize();
+  applyPanelWidth();
   $.panelClose.addEventListener('click', () => { if (isPanelNarrow()) closePanelIfOverlay(); else togglePanel(); });
   $.panelScrim.addEventListener('click', closePanelIfOverlay);
   window.addEventListener('resize', applyPanelVisibility);
@@ -7482,6 +7540,7 @@ async function init() {
   renderEmpty();
   applySidebar();
   applyPanelVisibility();
+  applyPanelWidth();
   applyPanelSections();
   LocalSave.init();
   applySendKey();
