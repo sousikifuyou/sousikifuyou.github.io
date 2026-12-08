@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.31</title>
+<title>ローカルLLM_R0.10.32</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -213,6 +213,13 @@
   .tag { font-size: 11px; border: 1px solid var(--border); border-radius: 999px; padding: 0 7px; color: var(--muted); white-space: nowrap; }
   .tag.ok { color: var(--ok); border-color: var(--okBorder); }
   .tag.acc { color: var(--accent); border-color: var(--accent2); }
+  /* ナレッジの登録・読み込みの進み具合 */
+  #kbProg { margin: 6px 0 2px; }
+  #kbProg[hidden] { display: none; }
+  .kbBar { position: relative; height: 6px; background: var(--panel3); border-radius: 3px; overflow: hidden; }
+  #kbProgFill { height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .25s; }
+  #kbProg.indet #kbProgFill { width: 35% !important; animation: sumSlide 1.3s ease-in-out infinite; }
+  #kbProgText { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag.warn { color: var(--warn); border-color: var(--warn); }
   #app.side-hidden #sidebar { display: none; }
   .sideHead { display: flex; gap: 6px; }
@@ -664,7 +671,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.31</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.32</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -891,6 +898,10 @@
         <div class="kbBox" id="kbDrop">
           <div id="kbFolder" class="note"></div>
           <div id="kbList"></div>
+        </div>
+        <div id="kbProg" hidden>
+          <div class="kbBar"><div id="kbProgFill"></div></div>
+          <div class="note" id="kbProgText"></div>
         </div>
         <div class="note" id="kbNote"></div>
       </details>
@@ -1300,6 +1311,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li>右の設定パネルの「ナレッジ」で、<span class="ui">ファイルを追加</span>（またはファイルをドラッグ＆ドロップ）か <span class="ui">フォルダを登録</span> を押します。</li>
   <li>ファイルは文字に変換して、このブラウザの中（IndexedDB）に保存されます。外部には送信されません。</li>
   <li>質問すると、ナレッジの中から質問の言葉と多く一致する部分を選び、資料として一緒に送ります。回答の下に「参照したナレッジ：ファイル名」が表示されます。</li>
+  <li>登録・読み込みの間は、ナレッジ欄に進み具合のバー（何件目か・%・PDF はページ数）が表示されます。終わるまでナレッジのボタンは押せません。</li>
 </ol>
 <h4>フォルダの登録</h4>
 <ul>
@@ -1566,6 +1578,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.32", "date": "2026-12-08", "changes": [
+    "ナレッジの登録・フォルダの読み込み中に、右の設定パネルのナレッジ欄へ進み具合のバー（何件目・%・PDF はページ数）を表示。処理中はナレッジのボタンを押せないようにした"
+  ] },
   { "version": "R0.10.31", "date": "2026-12-07", "changes": [
     "設定自動保存（パソコンのフォルダへの自動保存）を、Web（https）で開いたときにも使えるようにした",
     "右の設定パネルのナレッジに「ナレッジに使う量（1回の質問あたり）」を追加（コンテキストの 15%／25%／50%（初期設定）／空いている分すべて）。ナレッジがこの量に収まらないときは、キーワードで探した関係する部分だけを送る"
@@ -1782,7 +1797,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.31
+ *  ローカルLLM_R0.10.32
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1791,7 +1806,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.31', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.32', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3325,7 +3340,8 @@ const FileText = {
   },
 
   // ファイル → { text, kind }。kind は 'table'（表）か 'text'（文章）
-  async extract(file) {
+  // onFrac：大きいファイル（PDF）の中の進み具合（0〜1）を知らせる
+  async extract(file, onFrac) {
     const e = this.ext(file.name);
     if (!this.isSupported(file.name)) throw new Error('対応していない形式です（.' + e + '）');
     if (file.size > this.MAX_FILE_MB * 1048576) throw new Error(`ファイルが大きすぎます（${this.MAX_FILE_MB}MB まで）`);
@@ -3353,6 +3369,7 @@ const FileText = {
       for (let i = 1; i <= doc.numPages; i++) {
         const c = await (await doc.getPage(i)).getTextContent();
         text += `【${i}ページ】\n` + c.items.map(it => it.str + (it.hasEOL ? '\n' : '')).join('') + '\n\n';
+        onFrac && onFrac(i / doc.numPages, `${i}/${doc.numPages}ページ`);
       }
       if (!text.replace(/【\d+ページ】/g, '').trim()) throw new Error('文字を取り出せませんでした（スキャンした画像のPDFは読めません）');
     } else {
@@ -3458,8 +3475,8 @@ const Knowledge = {
   invalidate(aid) { this.cache.delete(aid); },
 
   // ファイルを文字にして保存する（同じ名前・パスは上書き）
-  async addFile(aid, file, path, source) {
-    const { text, kind } = await FileText.extract(file);
+  async addFile(aid, file, path, source, onFrac) {
+    const { text, kind } = await FileText.extract(file, onFrac);
     const doc = {
       id: `${aid}:${source}:${path}`, assistantId: aid, name: file.name, path, source,
       size: file.size, lastModified: file.lastModified, kind, text,
@@ -3517,6 +3534,7 @@ const Knowledge = {
         else if (FileText.isSupported(entry.name)) found.push({ entry, path: prefix + entry.name });
       }
     };
+    onProgress && onProgress({ phase: 'scan' });
     await walk(h, h.name + '/', 0);
 
     const existing = new Map((await this.docsFor(aid)).filter(d => d.source === 'folder').map(d => [d.path, d]));
@@ -3527,9 +3545,9 @@ const Knowledge = {
       const file = await entry.getFile();
       const old = existing.get(path);
       existing.delete(path);
-      if (old && old.lastModified === file.lastModified && old.size === file.size) { result.unchanged++; continue; }
-      onProgress && onProgress(`変換中（${i}/${found.length}）：${path}`);
-      try { await this.addFile(aid, file, path, 'folder'); old ? result.updated++ : result.added++; }
+      if (old && old.lastModified === file.lastModified && old.size === file.size) { result.unchanged++; onProgress && onProgress({ i: i - 1, total: found.length, name: path, check: true }); continue; }
+      onProgress && onProgress({ i: i - 1, total: found.length, name: path });
+      try { await this.addFile(aid, file, path, 'folder', (f, sub) => onProgress && onProgress({ i: i - 1, total: found.length, name: path, frac: f, sub })); old ? result.updated++ : result.added++; }
       catch (e) { result.failed.push(`${path}（${e.message}）`); }
     }
     for (const d of existing.values()) { await this.remove(aid, d.id); result.removed++; } // フォルダから消えたファイル
@@ -3692,7 +3710,7 @@ function cacheElements() {
     'diagBody', 'diagRefresh', 'toast', 'pipPlaceholder', 'pipBack',
     'fCtx', 'ctxNote', 'ctxField', 'fKbLimit', 'kbLimitNote', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'guideToc', 'guideBody', 'setBody',
     'btnAttach', 'attachInput', 'attachList', 'thinkQuick', 'thinkToggle', 'inputArea',
-    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote',
+    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText',
     'ctxMeter', 'ctxFill', 'ctxMark', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
     'cacheRefresh', 'cachePersist', 'cacheImport', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
   ].forEach(id => { $[id] = document.getElementById(id); });
@@ -6324,6 +6342,29 @@ async function renderKnowledge(msg) {
     : '');
 }
 
+// 進み具合のバー（右の設定パネルのナレッジ）
+//  p：{ phase:'scan' }（フォルダを調べている）／{ i, total, name, frac, sub, check }（i 件目まで終わり、今 name を変換中）
+function kbProgress(p) {
+  $.kbProg.hidden = false;
+  for (const b of [$.kbAddFiles, $.kbAddFolder, $.kbRescan, $.kbClear]) b.disabled = true;
+  if (p.phase === 'scan') {
+    $.kbProg.classList.add('indet');
+    $.kbProgText.textContent = 'フォルダの中のファイルを調べています…';
+    return;
+  }
+  $.kbProg.classList.remove('indet');
+  const pct = Math.min(100, Math.floor((p.i + (p.frac || 0)) / Math.max(1, p.total) * 100));
+  $.kbProgFill.style.width = pct + '%';
+  $.kbProgText.textContent = `${p.check ? '確認中' : '変換中'}（${p.i + 1}/${p.total}・${pct}%）：${p.name}${p.sub ? `（${p.sub}）` : ''}`;
+  $.kbProgText.title = p.name;
+}
+function kbProgressEnd() {
+  $.kbProg.hidden = true;
+  $.kbProg.classList.remove('indet');
+  $.kbProgFill.style.width = '0';
+  $.kbAddFiles.disabled = $.kbAddFolder.disabled = $.kbClear.disabled = false;
+}
+
 // ファイルを追加（ボタン・ドラッグ＆ドロップ）
 async function kbAddFiles(files) {
   const a = cur();
@@ -6331,10 +6372,11 @@ async function kbAddFiles(files) {
   const failed = [];
   for (let i = 0; i < files.length; i++) {
     const f = files[i];
-    $.kbNote.textContent = `変換中（${i + 1}/${files.length}）：${f.name}`;
-    try { await Knowledge.addFile(a.id, f, f.name, 'file'); ok++; }
+    kbProgress({ i, total: files.length, name: f.name });
+    try { await Knowledge.addFile(a.id, f, f.name, 'file', (fr, sub) => kbProgress({ i, total: files.length, name: f.name, frac: fr, sub })); ok++; }
     catch (e) { failed.push(`${f.name}（${e.message}）`); }
   }
+  kbProgressEnd();
   await renderKnowledge();
   toast(`${ok}件を登録しました` + (failed.length ? `。読み込めなかったファイル：${failed.join('、')}` : ''), failed.length ? 8000 : 3500);
 }
@@ -6355,7 +6397,9 @@ async function kbAddFolder() {
 async function kbRescan(interactive) {
   const a = cur();
   try {
-    const r = await Knowledge.scanFolder(a.id, interactive, (t) => { if (interactive) $.kbNote.textContent = t; });
+    let r;
+    try { r = await Knowledge.scanFolder(a.id, interactive, kbProgress); }
+    finally { kbProgressEnd(); await renderKnowledge().catch(() => {}); }
     if (!r) return;
     if (r.needPermission) {
       if ($.settingsOverlay.classList.contains('show')) renderKnowledge('フォルダの変更を確認するには「フォルダを再読み込み」を押して、読み取りを許可してください（前回読み込んだ内容はそのまま使えます）。');
