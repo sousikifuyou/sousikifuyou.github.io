@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.11.2</title>
+<title>ローカルLLM_R0.11.3</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -686,7 +686,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.11.2</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.11.3</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1366,6 +1366,14 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
     </ul>
   </li>
   <li>登録済みのファイルは、ナレッジの一覧の各ファイルの横のメニュー（1行ずつ／約500字）で変えられます。</li>
+  <li>表は次のように読み取ります。
+    <ul>
+      <li><b>セルの中の改行</b>は空白にします（改行で行が分かれて、項目がずれないように）。</li>
+      <li><b>結合したセル</b>は、結合した範囲のすべての行・列に同じ値を入れます（「分類」を縦に結合した表なども、各行に分類が付きます）。</li>
+      <li>表の上にある<b>タイトル行</b>は飛ばして、項目名が並んだ行を見出し行として使います（タイトルはシート名といっしょに資料に付けます）。</li>
+      <li>AIには、行ごとに「・見出し：値／見出し：値」の形で送ります。<b>空のセルは省く</b>ので、どの値がどの項目かを取り違えにくくなります。</li>
+    </ul>
+  </li>
 </ul>
 <h4 id="g-semantic">意味でも探す（ベクトル検索）</h4>
 <ul>
@@ -1583,6 +1591,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ、コンテキスト長を小さくする、他のタブやアプリを閉じる、を試してください。何度も起きる場合は アプリ設定 → モデル タブの「GPUメモリの上限」を下げてください</td></tr>
   <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 → モデル タブの「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
   <tr><td>Excel・Word・PDF を読み込めない</td><td>変換ライブラリは同梱しています（外部から読み込みません）。単体版はファイルが途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。フォルダ版は <code>local-llm.html</code> と同じ場所に <code>lib</code> フォルダが必要で、パソコンのファイルを直接開く（file://）と読み込めません。それでも読めない形式は、CSV やテキストで保存し直して登録してください</td></tr>
+  <tr><td>Excel のナレッジで、引っ張ってくるデータがずれる</td><td>R0.11.3 で、セルの中の改行・結合したセル・表の上のタイトル行で項目がずれるのを直しました。登録済みのファイルも自動で分け直しますが、<b>結合したセル</b>を正しく読むには、ファイルを登録し直してください（フォルダで登録したファイルは、次の読み込みで自動で読み直します）。見出し行が2行以上ある表は、1行にまとめてから登録するとずれにくくなります</td></tr>
   <tr><td>「意味検索の準備ができませんでした」と出る</td><td>意味検索のモデル（約120MB）を huggingface.co からダウンロードできていません。会社のプロキシやフィルタで遮断されている可能性があります。その間は文字の一致だけで探します。別のネットワークで一度ダウンロードすると、次からはブラウザに保存したものを使います</td></tr>
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください。資料全体について聞きたいときは、ナレッジの送り方を「下の量に収まるときは全部送る」にしてください</td></tr>
   <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルをフォルダから読み込む</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリは同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
@@ -1644,6 +1653,12 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.3", "date": "2026-12-08", "changes": [
+    "Excel・CSV のナレッジで、セルの中の改行があると行が分かれて項目がずれていたのを修正（改行は空白にして1行＝1件にそろえる。登録済みのものも自動で分け直す）",
+    "Excel の結合したセルを、結合した範囲のすべてのセルに同じ値を入れて読むようにした（縦に結合した「分類」なども各行に付く。登録済みのファイルは登録し直すと反映。フォルダのファイルは次の読み込みで自動で読み直す）",
+    "表の上にあるタイトル行を見出し行と取り違えないようにした（項目名が並んだ行を自動で探す）",
+    "表の行は「・見出し：値／見出し：値」の形でAIに送るようにした（空のセルは省く）。見出しと値の対応をAIが取り違えにくくなる"
+  ] },
   { "version": "R0.11.2", "date": "2026-12-08", "changes": [
     "右側のアシスタント設定パネルの幅を、左のふちのドラッグで変えられるようにした（いちばん狭くて初期の幅、広くて画面の6割・会話の欄が狭くなりすぎない幅まで。ダブルクリックで初期の幅に戻る。幅は保存して次も使う）"
   ] },
@@ -1892,7 +1907,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.11.2
+ *  ローカルLLM_R0.11.3
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1901,7 +1916,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.2', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.3', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3464,8 +3479,7 @@ const FileText = {
       const X = await this.sheetjs();
       const wb = X.read(new Uint8Array(buf), { type: 'array', cellDates: true, dense: true });
       for (const name of wb.SheetNames) {
-        const csv = X.utils.sheet_to_csv(wb.Sheets[name], { blankrows: false, dateNF: 'yyyy/mm/dd' })
-          .split('\n').map(l => l.replace(/,+$/, '')).filter(l => l.trim()).join('\n');
+        const csv = sheetToLines(X, wb.Sheets[name]);
         if (csv) text += `【シート：${name}】\n${csv}\n\n`;
       }
       kind = 'table';
@@ -3489,7 +3503,7 @@ const FileText = {
         const d = new DOMParser().parseFromString(text, e === 'xml' ? 'text/xml' : 'text/html');
         text = (d.body || d.documentElement).textContent.replace(/\n\s*\n+/g, '\n\n');
       }
-      if (e === 'csv' || e === 'tsv') kind = 'table';
+      if (e === 'csv' || e === 'tsv') { kind = 'table'; text = normalizeTable(text); }
     }
     text = text.trim();
     if (text.length > this.MAX_CHARS) text = text.slice(0, this.MAX_CHARS) + '\n（文字数が多いため以降を省略しました）';
@@ -3501,39 +3515,126 @@ const FileText = {
  *  文字を検索用の小さなまとまり（チャンク）に分ける
  *  表（CSV・Excel）は見出し行を各チャンクの先頭に付けて、行の意味が分かるようにする
  * ------------------------------------------------------------------- */
-const CHUNK_VER = 2;   // 分け方を変えたら上げる（古い分け方のものは読み込むときに分け直す）
+// 表を分ける（シートごとに見出し行を探し、タイトル行はシート名の後ろに付ける）
+//  split='row'：1行ずつ／'chars'：約 maxLen 字ずつ。どちらも各まとまりの先頭に「シート名」と見出し行を付ける
+function chunkTable(text, maxLen, split) {
+  const chunks = [];
+  const delim = (() => { const f = text.split('\n').find(l => l.trim() && !/^【シート：/.test(l)) || ''; return f.includes('\t') && !f.includes(',') ? '\t' : ','; })();
+  const sheets = [];
+  let curS = { name: '', lines: [] };
+  for (const line of text.split('\n')) {
+    if (/^【シート：/.test(line)) { if (curS.lines.length || curS.name) sheets.push(curS); curS = { name: line, lines: [] }; continue; }
+    if (line.replace(/[,\t"]/g, '').trim()) curS.lines.push(line);
+  }
+  sheets.push(curS);
+  for (const sh of sheets) {
+    if (!sh.lines.length) continue;
+    const hi = findHeader(sh.lines, delim);
+    const titles = sh.lines.slice(0, hi).map(l => [...new Set((parseDelimited(l, delim)[0] || []).map(x => x.trim()).filter(Boolean))].join(' ')).filter(Boolean);   // 結合セルで同じ文字が並ぶのは1つに
+    const label = sh.name ? [sh.name, ...titles].join(' ') : titles.length ? `【表題：${titles.join(' ')}】` : '';
+    const header = sh.lines[hi];
+    const rows = sh.lines.slice(hi + 1);
+    if (!rows.length) { chunks.push([label, header].filter(Boolean).join('\n')); continue; }
+    if (split === 'chars') {
+      let buf = [], size = 0;
+      const flush = () => { if (buf.length) chunks.push([label, header, ...buf].filter(Boolean).join('\n')); buf = []; size = 0; };
+      for (const r of rows) { if (size + r.length > maxLen && buf.length) flush(); buf.push(r); size += r.length + 1; }
+      flush();
+    } else {
+      for (const r of rows) chunks.push([label, header, r.length > maxLen * 2 ? r.slice(0, maxLen * 2) : r].filter(Boolean).join('\n'));
+    }
+  }
+  return chunks;
+}
+
+/* ---------------------------------------------------------------------
+ *  表（CSV・Excel）を「1行＝1件」の文字にそろえる
+ *  ・セルの中の改行は空白にする（改行で行が分かれて、項目がずれないように）
+ *  ・結合したセルは、結合した範囲のすべてのセルに値を入れる（左上のセルにしか値がないため）
+ *  ・行の末尾の空のセルは省く。空の行は省く
+ * ------------------------------------------------------------------- */
+const EXTRACT_VER = 2;   // 表の読み取り方を変えたら上げる（フォルダのファイルは次の読み込みで読み直す）
+const cellText = (v) => String(v == null ? '' : v).replace(/\r\n|\r|\n/g, ' ').replace(/[ \t\u3000]+/g, ' ').trim();
+function csvCell(v, delim = ',') {
+  return (v.includes(delim) || v.includes('"')) ? '"' + v.replace(/"/g, '""') + '"' : v;
+}
+function sheetToLines(X, ws) {
+  if (!ws || !ws['!ref']) return '';
+  const rows = X.utils.sheet_to_json(ws, { header: 1, blankrows: true, defval: '', raw: false, dateNF: 'yyyy/mm/dd' });
+  const r0 = X.utils.decode_range(ws['!ref']).s;
+  for (const m of ws['!merges'] || []) {
+    const top = rows[m.s.r - r0.r];
+    const v = top ? top[m.s.c - r0.c] : '';
+    if (v === '' || v == null) continue;
+    for (let r = m.s.r; r <= m.e.r; r++) {
+      const row = rows[r - r0.r] || (rows[r - r0.r] = []);
+      for (let c = m.s.c; c <= m.e.c; c++) if (row[c - r0.c] === '' || row[c - r0.c] == null) row[c - r0.c] = v;
+    }
+  }
+  const out = [];
+  for (const row of rows) {
+    const cells = Array.from(row || [], cellText);
+    while (cells.length && !cells[cells.length - 1]) cells.pop();
+    if (cells.length) out.push(cells.map(c => csvCell(c)).join(','));
+  }
+  return out.join('\n');
+}
+// CSV・TSV の文字を、"…" の中の改行も考えて1件ずつに分ける（閉じていない " があるときは、" を普通の文字として読む）
+function parseDelimited(text, delim, quotes = true) {
+  const recs = [];
+  let row = [], cur = '', q = false, i = 0;
+  const n = text.length;
+  while (i < n) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i += 2; continue; } q = false; i++; continue; }
+      cur += ch; i++; continue;
+    }
+    if (ch === '"' && quotes && cur === '') { q = true; i++; continue; }
+    if (ch === delim) { row.push(cur); cur = ''; i++; continue; }
+    if (ch === '\r' || ch === '\n') { row.push(cur); recs.push(row); row = []; cur = ''; i += (ch === '\r' && text[i + 1] === '\n') ? 2 : 1; continue; }
+    cur += ch; i++;
+  }
+  if (q) return parseDelimited(text, delim, false);
+  if (cur !== '' || row.length) { row.push(cur); recs.push(row); }
+  return recs;
+}
+// 表の文字（シートの区切り【シート：…】を含む）を、1行＝1件にそろえ直す
+function normalizeTable(text) {
+  const first = (text.split('\n').find(l => l.trim() && !/^【シート：/.test(l)) || '');
+  const delim = first.includes('\t') && !first.includes(',') ? '\t' : ',';
+  const out = [];
+  for (const rec of parseDelimited(text, delim)) {
+    if (rec.length === 1 && /^【シート：.*】$/.test(rec[0].trim())) { out.push(rec[0].trim()); continue; }
+    const cells = rec.map(cellText);
+    while (cells.length && !cells[cells.length - 1]) cells.pop();
+    if (cells.length) out.push(cells.map(c => csvCell(c, delim)).join(delim));
+  }
+  return out.join('\n');
+}
+// 見出し行を探す：最初の10行のうち、項目の半分以上が埋まっていて、ほとんどが数字でない短い文字で、重ならない最初の行
+//  （表の上にあるタイトル行などは飛ばす。見つからなければ最初の行）
+function findHeader(lines, delim) {
+  const rows = lines.map(l => parseDelimited(l, delim)[0] || []);
+  const width = Math.max(1, ...rows.map(r => r.length));
+  for (let i = 0; i < Math.min(rows.length, 10); i++) {
+    const cells = rows[i].map(c => c.trim()).filter(Boolean);
+    if (cells.length < Math.max(2, Math.ceil(width * 0.5))) continue;
+    const words = cells.filter(c => !/^[-+]?[\d,.:/ ]+%?$/.test(c) && c.length <= 40);
+    if (words.length < cells.length * 0.8) continue;
+    if (new Set(cells).size < cells.length * 0.8) continue;
+    return i;
+  }
+  return 0;
+}
+
+const CHUNK_VER = 3;   // 分け方を変えたら上げる（古い分け方のものは読み込むときに分け直す）
 //  split：表（CSV・Excel）の分け方。'row'＝1行ずつ／'chars'＝約500字ずつ（1件が何行にもまたがる表向け）
 function chunkText(text, kind, maxLen = 500, split = 'row') {
   const chunks = [];
+  if (kind === 'table') return chunkTable(normalizeTable(text), maxLen, split);
   const lines = text.split(/\r?\n/);
-  if (kind === 'table' && split === 'chars') {
-    // 見出し行を各まとまりの先頭に付けて、約500字ずつに分ける
-    let sheet = '', header = null, rows = [], size = 0;
-    const flush = () => {
-      if (rows.length) chunks.push([sheet, header, ...rows].filter(Boolean).join('\n'));
-      rows = []; size = 0;
-    };
-    for (const line of lines) {
-      if (/^【シート：/.test(line)) { flush(); if (header != null && !chunks.length) chunks.push([sheet, header].filter(Boolean).join('\n')); sheet = line; header = null; continue; }
-      if (!line.replace(/[,\t]/g, '').trim()) continue;
-      if (header == null) { header = line; continue; }
-      if (size + line.length > maxLen && rows.length) flush();
-      rows.push(line); size += line.length + 1;
-    }
-    flush();
-    if (!chunks.length && header) chunks.push([sheet, header].filter(Boolean).join('\n'));
-  } else if (kind === 'table') {
-    // 表は1行ずつ（シート名と見出し行を先頭に付ける）。関係する行だけを送れるように
-    let sheet = '', header = null, rows = 0;
-    for (const line of lines) {
-      if (/^【シート：/.test(line)) { if (header != null && !rows) chunks.push([sheet, header].filter(Boolean).join('\n')); sheet = line; header = null; rows = 0; continue; }
-      if (!line.replace(/[,\t]/g, '').trim()) continue;
-      if (header == null) { header = line; continue; }
-      chunks.push([sheet, header, line.length > maxLen * 2 ? line.slice(0, maxLen * 2) : line].filter(Boolean).join('\n'));
-      rows++;
-    }
-    if (header != null && !rows) chunks.push([sheet, header].filter(Boolean).join('\n'));
-  } else {
+  {
     let buf = '';
     const push = () => { if (buf.trim()) chunks.push(buf.trim()); buf = ''; };
     for (let line of lines) {
@@ -3572,7 +3673,7 @@ function queryGrams(q) {
 function stripTableHead(c) {
   const lines = c.split('\n');
   let i = 0;
-  if (/^【シート：/.test(lines[0])) i++;
+  if (/^【(シート|表題)：/.test(lines[0])) i++;   // シート名・表のタイトルの行
   return lines.slice(i + 1).join('\n');
 }
 
@@ -3632,28 +3733,16 @@ function fnv1a(str) {
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return (h >>> 0).toString(36) + ':' + str.length;
 }
-// CSV の1行を項目に分ける（"…" の中のカンマは区切りとみなさない）
-function splitCsvLine(line) {
-  const out = []; let cur = '', q = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
-    else if (ch === '"') q = true;
-    else if (ch === ',') { out.push(cur); cur = ''; }
-    else cur += ch;
-  }
-  out.push(cur);
-  return out;
-}
 // 数値化に渡す文：表の1行は「見出し:値、見出し:値」にすると意味が伝わりやすい（長すぎる分は切る）
 function embedInput(c, kind) {
   if (kind === 'table') {
     const lines = c.split('\n');
-    const sheet = /^【シート：/.test(lines[0]) ? lines.shift() : '';
+    if (/^【(シート|表題)：/.test(lines[0])) lines.shift();
     if (lines.length === 2) {
-      const h = splitCsvLine(lines[0]), v = splitCsvLine(lines[1]);
-      const pairs = v.map(x => x.trim()).filter(Boolean);
-      return pairs.join('、').slice(0, 600);
+      // 1行の表：値だけを「、」でつなぐ（どの行にもある見出しを入れると、行どうしの違いが出にくくなるため）
+      const delim = lines[1].includes('\t') && !lines[1].includes(',') ? '\t' : ',';
+      const v = parseDelimited(lines[1], delim)[0] || [];
+      return v.map(x => x.trim()).filter(Boolean).join('、').slice(0, 600);
     }
   }
   return c.slice(0, 600);
@@ -3782,15 +3871,44 @@ function mergePicked(picked) {
   for (const c of picked) {
     const last = out[out.length - 1];
     if (!c.head && c.i == null) { out.push({ source: c.source, text: c.text }); continue; }
-    if (last && last.docId === c.docId) {
-      if (c.table) { const row = c.text.slice(c.head.length); last.text += (last.head === c.head ? '' : '\n' + c.head.replace(/\n$/, '')) + '\n' + row; last.head = c.head; }
-      else last.text += (c.i === last.i + 1 ? '\n' : '\n…\n') + c.text;
+    if (c.table) {
+      const t = tableParts(c.text);
+      const rows = fmtRows(t.header, t.rows);
+      if (last && last.docId === c.docId && last.label === t.label && last.header === t.header) { last.text += '\n' + rows; continue; }
+      out.push({ source: c.source, docId: c.docId, label: t.label, header: t.header, text: (t.label ? t.label + '\n' : '') + rows });
+      continue;
+    }
+    if (last && last.docId === c.docId && !last.header) {
+      last.text += (c.i === last.i + 1 ? '\n' : '\n…\n') + c.text;
       last.i = c.i;
       continue;
     }
-    out.push({ source: c.source, docId: c.docId, i: c.i, head: c.head, text: c.text });
+    out.push({ source: c.source, docId: c.docId, i: c.i, text: c.text });
   }
   return out.map(o => ({ source: o.source, text: o.text }));
+}
+// 表のまとまり（シート名・見出し行・行）を分ける
+function tableParts(c) {
+  const lines = c.split('\n');
+  const label = /^【(シート|表題)：/.test(lines[0]) ? lines.shift() : '';
+  return { label, header: lines.shift() || '', rows: lines };
+}
+// 表の行を「・見出し：値／見出し：値」の形にする（空のセルは省く。見出しと値の対応をAIが取り違えないように）
+function fmtRows(header, rows) {
+  const delim = (header + rows.join('')).includes('\t') && !(header + rows.join('')).includes(',') ? '\t' : ',';
+  const h = parseDelimited(header, delim)[0] || [];
+  return rows.map(r => {
+    const v = parseDelimited(r, delim)[0] || [];
+    const pairs = v.map((x, i) => x.trim() ? `${(h[i] || '').trim() || '列' + (i + 1)}：${x.trim()}` : '').filter(Boolean);
+    return '・' + pairs.join('／');
+  }).join('\n');
+}
+// ナレッジ全体を送るとき（「収まるときは全部送る」）の表：シートごとに同じ形にする
+function fmtTableDoc(text) {
+  return chunkTable(normalizeTable(text), Infinity, 'chars').map(c => {
+    const t = tableParts(c);
+    return (t.label ? t.label + '\n' : '') + (t.rows.length ? fmtRows(t.header, t.rows) : t.header);
+  }).join('\n\n');
 }
 
 /* ---------------------------------------------------------------------
@@ -3822,7 +3940,7 @@ const Knowledge = {
     split = split === 'chars' ? 'chars' : 'row';
     const doc = {
       id: `${aid}:${source}:${path}`, assistantId: aid, name: file.name, path, source,
-      size: file.size, lastModified: file.lastModified, kind, text, split,
+      size: file.size, lastModified: file.lastModified, kind, text, split, xv: EXTRACT_VER,
       chunks: chunkText(text, kind, 500, split), cv: CHUNK_VER, cs: split, addedAt: Date.now(),
     };
     await KDB.run('docs', 'readwrite', st => st.put(doc));
@@ -3947,7 +4065,8 @@ const Knowledge = {
       const file = await entry.getFile();
       const old = existing.get(path);
       existing.delete(path);
-      if (old && old.lastModified === file.lastModified && old.size === file.size) { result.unchanged++; onProgress && onProgress({ i: i - 1, total: found.length, name: path, check: true }); continue; }
+      // 表の読み取り方を直したあと（EXTRACT_VER が上がったとき）は、変わっていなくても読み直す
+      if (old && old.lastModified === file.lastModified && old.size === file.size && (old.kind !== 'table' || old.xv === EXTRACT_VER)) { result.unchanged++; onProgress && onProgress({ i: i - 1, total: found.length, name: path, check: true }); continue; }
       onProgress && onProgress({ i: i - 1, total: found.length, name: path });
       const split = old ? old.split : (S.assistants.find(x => x.id === aid) || {}).kbTableSplit;
       try { await this.addFile(aid, file, path, 'folder', (f, sub) => onProgress && onProgress({ i: i - 1, total: found.length, name: path, frac: f, sub }), split); old ? result.updated++ : result.added++; }
@@ -3981,11 +4100,11 @@ const Knowledge = {
     const docs = await this.docsFor(a.id);
     if (!docs.length) return [];
     const budget = this.budget(a, histTok);
-    if (!docs.every(d => d.tokens)) for (const d of docs) d.tokens = d.tokens || estTokens(d.text);
+    if (!docs.every(d => d.tokens)) for (const d of docs) d.tokens = d.tokens || estTokens(d.kind === 'table' ? fmtTableDoc(d.text) : d.text);
     const total = docs.reduce((t, d) => t + d.tokens, 0);
     let picked;
     if (a.kbMode === 'fit' && total <= budget) {
-      picked = docs.map(d => ({ source: d.path, text: d.text, docId: d.id }));
+      picked = docs.map(d => ({ source: d.path, text: d.kind === 'table' ? fmtTableDoc(d.text) : d.text, docId: d.id }));
     } else {
       for (const d of docs) {
         // 表は各チャンクの先頭に見出し行が付いているので、見出しを除いた行だけで比べる
@@ -4006,7 +4125,7 @@ const Knowledge = {
           if (sc <= 0) return;
           // 表の行は、シート名・見出し行を1回だけ送るので、行の分だけ数える（見出しは最初の行で足す）
           const head = d.kind === 'table' ? c.slice(0, c.length - stripTableHead(c).length) : '';
-          cands.push({ sc, source: d.path, text: c, docId: d.id, i, table: d.kind === 'table', head, t: estTokens(c.slice(head.length)) });
+          cands.push({ sc, source: d.path, text: c, docId: d.id, i, table: d.kind === 'table', head, t: estTokens(d.kind === 'table' ? fmtRows(tableParts(c).header, tableParts(c).rows) : c) });
         });
       }
       cands.sort((x, y) => y.sc - x.sc);
@@ -4049,7 +4168,7 @@ const Knowledge = {
         else sim = SEM_FLOOR;   // 数値化していないファイル：文字が合えば、似ている下限として数える
         const sc = sim + prof.kw * kw;
         const head = d.kind === 'table' ? c.slice(0, c.length - stripTableHead(c).length) : '';
-        cands.push({ sc, sim, kw, source: d.path, text: c, docId: d.id, i, table: d.kind === 'table', head, t: estTokens(c.slice(head.length)) });
+        cands.push({ sc, sim, kw, source: d.path, text: c, docId: d.id, i, table: d.kind === 'table', head, t: estTokens(d.kind === 'table' ? fmtRows(tableParts(c).header, tableParts(c).rows) : c) });
       });
     }
     cands.sort((x, y) => y.sc - x.sc);
