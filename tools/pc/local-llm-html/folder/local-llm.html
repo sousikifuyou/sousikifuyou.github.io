@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.11.0</title>
+<title>ローカルLLM_R0.11.1</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -560,6 +560,8 @@
   .partChecks { display: flex; flex-direction: column; gap: 0; margin: 6px 0 2px; }
   .partChecks label.check { display: flex; align-items: center; gap: 6px; margin: 0; padding: 2px 0; font-size: 13px; }
   .partChecks label.check.sub { margin-left: 22px; font-weight: normal; font-size: 13px; }
+  label.check.sub2, .partChecks label.check.sub2 { margin-left: 44px; font-weight: normal; font-size: 12.5px; }
+  .field > label.check.sub { margin-left: 22px; font-weight: normal; font-size: 12.5px; }
   .partChecks label.check.dis { opacity: .5; }
   details.setGroup[hidden] { display: none; }
   .settings h4.gsub { font-size: 14px; font-weight: 700; margin: 14px 0 6px; padding-left: 8px; border-left: 3px solid var(--accent2); }
@@ -678,7 +680,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.11.0</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.11.1</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -902,6 +904,14 @@
         </div>
         <label class="check"><input type="checkbox" id="fKbSemantic"> 意味でも探す（ベクトル検索）</label>
         <div class="note" id="kbSemNote"></div>
+        <div class="field" style="margin:6px 0" id="kbSemWeightField">
+          <label for="fKbSemWeight">どちらを重視して探すか</label>
+          <select id="fKbSemWeight">
+            <option value="sem">意味の近さを重視（言い回しが違う質問が多いとき）</option>
+            <option value="mid">バランス（初期設定）</option>
+            <option value="kw">文字の一致を重視（型番・名前で探すことが多いとき）</option>
+          </select>
+        </div>
         <div class="field" style="margin:6px 0">
           <label for="fKbTableSplit">表（CSV・Excel）の分け方（新しく登録するファイル）</label>
           <select id="fKbTableSplit">
@@ -1054,6 +1064,7 @@
               <input type="file" id="importFile" accept=".json,application/json" hidden>
             </div>
             <label class="check" style="margin-top:4px"><input type="checkbox" id="fExpKnowA" class="fExpKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
+            <label class="check sub"><input type="checkbox" id="fExpEmbA"> └ 意味検索の数値化データも含める（読み込んだ先で数値化し直さなくてよい）</label>
             <div class="note">名前・モデル・システムプロンプトなどの設定を保存します。チェックを入れると、ナレッジの変換済みの文字データも一緒に保存します（<span class="knowSize"></span>。元のファイルと、フォルダの登録は含まれません）。</div>
           </div>
           <h4 class="gsub">まとめてバックアップ</h4>
@@ -1068,6 +1079,7 @@
               <label class="check"><input type="checkbox" id="fBkConv"> 会話履歴</label>
               <label class="check"><input type="checkbox" id="fBkAssist"> アシスタント設定</label>
               <label class="check sub"><input type="checkbox" id="fExpKnowAll" class="fExpKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
+              <label class="check sub2"><input type="checkbox" id="fExpEmbAll"> └ 意味検索の数値化データも含める</label>
               <label class="check"><input type="checkbox" id="fBkApp"> アプリ設定（この画面の設定。テーマ・送信キー・Web検索・モデルの読み込みなど）</label>
             </div>
             <div class="note">別のパソコンやブラウザへの移動、バックアップに。チェックしたものだけを書き出します。ダウンロード済みのモデルは含まれません。ナレッジは変換済みの文字データだけで、元のファイルとフォルダの登録は含まれません（<span class="knowSize"></span>。上の「アシスタントのバックアップ」のナレッジと同じ設定です）。インポートでは、ファイルに入っているものをすべて読み込みます。</div>
@@ -1087,9 +1099,10 @@
               <label class="check"><input type="checkbox" id="fLsConv"> 会話履歴</label>
               <label class="check"><input type="checkbox" id="fLsAssist"> アシスタント設定</label>
               <label class="check sub"><input type="checkbox" id="fLsKnow"> ナレッジ（登録したファイルを変換した文字データ）も含める</label>
+              <label class="check sub2"><input type="checkbox" id="fLsEmb"> └ 意味検索の数値化データも含める</label>
               <label class="check"><input type="checkbox" id="fLsApp"> アプリ設定（この画面の設定。テーマ・送信キー・Web検索・モデルの読み込みなど）</label>
             </div>
-            <div class="note">ナレッジが多いと保存するファイルが大きくなり、保存に時間がかかります（<span class="knowSize"></span>）。</div>
+            <div class="note">ナレッジが多いと保存するファイルが大きくなり、保存に時間がかかります（<span class="knowSize"></span>）。数値化データは1件あたり約0.5KBです。</div>
             <div class="note" id="lsNote"></div>
           </div>
         </details>
@@ -1352,6 +1365,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <li>ナレッジ欄の <span class="ui">意味でも探す（ベクトル検索）</span> をオンにすると、質問と言い回しが違っても意味の近い部分を探します（例：「エアコンが効かない」を「クーラーが冷えない」で探す）。型番などの文字の一致も合わせて点数を付けます。</li>
   <li>オンにすると、初回だけ意味検索用のモデル（multilingual-e5-small・約120MB）を huggingface.co からダウンロードし、ブラウザに保存します。そのあと、登録したファイルの各部分を数値化（ベクトル化）して、ブラウザの中に保存します。外部には送信されません。</li>
   <li>数値化はパソコンの CPU で行い、1秒に数件〜十数件ほどです（数千行の Excel だと数分〜十数分）。進み具合はナレッジ欄のバーに出ます。<span class="ui">中止</span> で止められ、終わっていないファイルは文字の一致だけで探します。ファイルの追加・変更・分け方の変更のあとは、その分だけ数値化し直します。</li>
+  <li><span class="ui">どちらを重視して探すか</span>（意味検索がオンのとき）：<b>意味の近さを重視</b>（言い回しが違う質問が多いとき）／<b>バランス</b>（初期設定）／<b>文字の一致を重視</b>（型番・名前で探すことが多いとき）から選べます。文字の一致を重視すると、型番などで合う部分が上に来やすくなり、意味だけで近い部分は少なめに加えます。</li>
   <li>小さなモデルのため、意味の近さの判定はおおまかです。関係しそうな部分を少し多めに送り、どれを使うかは回答するAIが判断します。</li>
   <li>オフのとき・モデルをダウンロードできないときは、これまでどおり文字の一致で探します。</li>
 </ul>
@@ -1537,6 +1551,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>アシスタントだけ</td><td>右の設定パネルの「アシスタント」の <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 3.25v9M6.25 8.75L10 12.5l3.75-3.75"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（エクスポート）／<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M10 12.5v-9M6.25 7L10 3.25 13.75 7"/><path d="M3.75 13.5v1.25a1.5 1.5 0 0 0 1.5 1.5h9.5a1.5 1.5 0 0 0 1.5-1.5V13.5"/></svg>（インポート）。アプリ設定の「バックアップ」→「アシスタント」にもあります</td></tr>
   <tr><td>会話履歴だけ</td><td><span class="ui">アプリ設定</span> →「バックアップ」→「会話履歴」</td></tr>
 </table>
+<p>ナレッジを含めるときは、<b>意味検索の数値化データ</b>（<a href="#" data-goto="g-semantic">8章</a>）も含めるかを選べます。含めると、読み込んだ先で数値化し直さずにすぐ意味検索を使えます（1件あたり約0.5KB。少し小さくして保存するため、点数はごくわずかに変わります）。含めないときは、読み込んだ先で意味検索がオンなら自動で数値化し直します。設定自動保存も同じです。</p>
 <h4 id="g-localsave">フォルダに自動保存（設定自動保存）</h4>
 <p><span class="ui">アプリ設定</span> の <b>設定自動保存</b> で、会話履歴・アシスタント設定・アプリ設定を、パソコンのフォルダに自動で保存できます。ファイルから開いたとき（file://）も、Web（公開ページなど https）で開いたときも使えます（Edge・Chrome）。ファイルから開いたときとWebで開いたときはブラウザの中の保存場所が別なので、自動保存の設定もそれぞれで行います。同じフォルダを選ぶと、片方の保存データをもう片方で「フォルダから復元」できます。</p>
 <ol>
@@ -1622,6 +1637,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.1", "date": "2026-12-08", "changes": [
+    "バックアップ（アシスタントのエクスポート・すべてエクスポート）と設定自動保存に、ナレッジの「意味検索の数値化データ」も含められるようにした（ナレッジを含めるときに選べる）。読み込んだ先で数値化し直さずに意味検索を使える。1件あたり約0.5KBに小さくして保存",
+    "意味検索に「どちらを重視して探すか」を追加（意味の近さを重視／バランス（初期設定）／文字の一致を重視）"
+  ] },
   { "version": "R0.11.0", "date": "2026-12-08", "changes": [
     "ナレッジに「意味でも探す（ベクトル検索）」を追加（初期設定はオフ）。オンにすると、言い回しが違っても意味の近い部分を探す（multilingual-e5-small。初回だけ約120MBのモデルをダウンロード。数値化はブラウザ内・CPU で行い、結果もブラウザ内に保存）。型番などの文字の一致と合わせて点数を付ける",
     "数値化の進み具合をナレッジ欄のバーに表示（残り時間の目安・中止ボタンつき）。ファイルの追加・変更・分け方の変更のあと、その分だけ数値化し直す",
@@ -1863,7 +1882,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.11.0
+ *  ローカルLLM_R0.11.1
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1872,7 +1891,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.0', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.1', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3585,9 +3604,15 @@ const EMB_MODEL = 'Xenova/multilingual-e5-small';
 const EMB_DTYPE = 'q8';      // onnx/model_quantized.onnx
 const EMB_DIM = 384;
 const EMB_BATCH = 8;
-const SEM_KW = 0.25;         // 文字の一致の重み
+// 意味と文字のどちらを重視するか（アシスタントの kbSemWeight）
+//  kw：文字の一致の重み／simTop：文字の一致に関係なく、類似度の上位から加える数
+const SEM_PROFILES = {
+  sem: { kw: 0.1, simTop: 5 },    // 意味の近さを重視
+  mid: { kw: 0.25, simTop: 3 },   // バランス（初期設定）
+  kw: { kw: 0.6, simTop: 1 },     // 文字の一致を重視
+};
 const SEM_GAP = 0.03;        // いちばん合う部分（類似度＋文字の一致）からこの差までを使う
-const SEM_SIM_GAP = 0.015;   // 類似度だけで見て、いちばん近い部分からこの差までも使う（最大3つ）
+const SEM_SIM_GAP = 0.015;   // 類似度だけで見て、いちばん近い部分からこの差までも使う（数は SEM_PROFILES の simTop まで）
 const SEM_FLOOR = 0.80;      // これより似ていない部分は、文字が合わない限り使わない
 const SEM_MAX = 20;          // 1回に送る部分の上限
 
@@ -3849,6 +3874,7 @@ const Knowledge = {
         d.emb = { key, dim, data };
         await this.saveDoc(d);
       }
+      if (S.settings.localSaveKnowledge && S.settings.localSaveKnowledgeEmb && S.settings.localSaveParts.assist) LocalSave.schedule();
       return { done: n };
     })();
     try { return await this.embedding; } finally { this.embedding = null; }
@@ -3996,9 +4022,10 @@ const Knowledge = {
   },
 
   // 意味の近さ＋文字の一致で選ぶ
-  //  点数＝類似度（0〜1）＋ 文字の一致（質問の言葉のうち含まれる割合）× SEM_KW。数値化していないファイルは文字の一致だけで数える
+  //  点数＝類似度（0〜1）＋ 文字の一致（質問の言葉のうち含まれる割合）× 重み（SEM_PROFILES）。数値化していないファイルは文字の一致だけで数える
   //  いちばん点数の高い部分から一定の差（SEM_GAP）までを、ナレッジに使う量まで選ぶ
   retrieveHybrid(a, docs, grams, qv, budget) {
+    const prof = SEM_PROFILES[a.kbSemWeight] || SEM_PROFILES.mid;
     const cands = [];
     // 文字の一致は「質問の言葉のうち、どれだけ含まれるか」（0〜1）。型番などのまとまりは重みが大きい
     const maxKw = grams.total || 0;
@@ -4010,18 +4037,18 @@ const Knowledge = {
         if (emb) { const off = i * emb.dim; for (let j = 0; j < emb.dim; j++) sim += qv[j] * emb.data[off + j]; }
         else if (!kw) return;
         else sim = SEM_FLOOR;   // 数値化していないファイル：文字が合えば、似ている下限として数える
-        const sc = sim + SEM_KW * kw;
+        const sc = sim + prof.kw * kw;
         const head = d.kind === 'table' ? c.slice(0, c.length - stripTableHead(c).length) : '';
         cands.push({ sc, sim, kw, source: d.path, text: c, docId: d.id, i, table: d.kind === 'table', head, t: estTokens(c.slice(head.length)) });
       });
     }
     cands.sort((x, y) => y.sc - x.sc);
     const top = cands.length ? cands[0].sc : 0;
-    // 文字の一致が強い部分に押されて、意味だけが近い部分が漏れないように、類似度が上位の部分（最大3つ）も候補に入れる
+    // 文字の一致が強い部分に押されて、意味だけが近い部分が漏れないように、類似度が上位の部分（重視の設定で1〜5つ）も候補に入れる
     const bySim = cands.filter(c => c.sim >= SEM_FLOOR).sort((x, y) => y.sim - x.sim);
     const simTop = bySim.length ? bySim[0].sim : 1;
     const order = [...cands.filter(c => c.sc >= top - SEM_GAP && !(c.sim < SEM_FLOOR && c.kw === 0)),
-      ...bySim.slice(0, 3).filter(c => c.sim >= simTop - SEM_SIM_GAP)];
+      ...bySim.slice(0, prof.simTop).filter(c => c.sim >= simTop - SEM_SIM_GAP)];
     const picked = [];
     let used = 0;
     const heads = new Set(), seen = new Set();
@@ -4072,6 +4099,7 @@ function normalizeAssistant(a) {
     kbLimit: [0, 0.15, 0.25, 0.5].includes(Number(a && a.kbLimit)) ? Number(a.kbLimit) : 0.5,
     kbMode: (a && a.kbMode === 'fit') ? 'fit' : 'relevant',   // relevant：関係する部分だけ／fit：収まるなら全部
     kbSemantic: !!(a && a.kbSemantic),                         // 意味でも探す（ベクトル検索）
+    kbSemWeight: (a && ['sem', 'mid', 'kw'].includes(a.kbSemWeight)) ? a.kbSemWeight : 'mid',   // 意味と文字のどちらを重視するか
     kbTableSplit: (a && a.kbTableSplit === 'chars') ? 'chars' : 'row',   // 新しく登録する表の分け方
     // コンテキストに余裕がなくなったとき：trim＝古いやり取りから省く／summarize＝要約して圧縮
     // 初期設定は「古いやり取りから省く」（R0.10.26 から。それまでに保存したアシスタントは、今の設定のまま）
@@ -4120,6 +4148,8 @@ const S = {
     localSave: false,          // ファイルから開いたとき、選んだフォルダに会話とアシスタントを自動保存する
     exportKnowledge: false,    // アシスタントのエクスポート・すべてエクスポートにナレッジ（変換済みの文字）を含める
     localSaveKnowledge: false, // フォルダへの自動保存にナレッジを含める
+    exportKnowledgeEmb: false, // ↑ナレッジに、意味検索の数値化データ（ベクトル）も含める
+    localSaveKnowledgeEmb: false,
     backupParts: { conv: true, assist: true, app: true },    // すべてエクスポートに含めるもの
     localSaveParts: { conv: true, assist: true, app: true }, // フォルダへの自動保存に含めるもの
   },
@@ -4143,7 +4173,7 @@ function cacheElements() {
     'diagBody', 'diagRefresh', 'toast', 'pipPlaceholder', 'pipBack',
     'fCtx', 'ctxNote', 'ctxField', 'fKbLimit', 'kbLimitNote', 'fKbMode', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'guideToc', 'guideBody', 'setBody',
     'btnAttach', 'attachInput', 'attachList', 'thinkQuick', 'thinkToggle', 'inputArea',
-    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText', 'kbStop', 'fKbSemantic', 'kbSemNote', 'fKbTableSplit',
+    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText', 'kbStop', 'fKbSemantic', 'kbSemNote', 'fKbTableSplit', 'fKbSemWeight', 'kbSemWeightField', 'fExpEmbA', 'fExpEmbAll', 'fLsEmb',
     'ctxMeter', 'ctxFill', 'ctxMark', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
     'cacheRefresh', 'cachePersist', 'cacheImport', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
   ].forEach(id => { $[id] = document.getElementById(id); });
@@ -4156,7 +4186,7 @@ const appWin = () => S.pipWin || window; // confirm 等を出すウィンドウ
 // 保存してある設定（src）を、形を確かめてから S.settings に入れる。
 //  appOnly：バックアップから「アプリ設定」として取り込むとき（画面の開け閉め・通知・要約の履歴・自動保存のオン／オフは取り込まない）
 const APP_SETTING_KEYS = ['autoLoad', 'checkUpdate', 'gpuLimit', 'idleRelease', 'saveHistory', 'sidebar', 'panel', 'sendKey', 'webSearch', 'webAgreed', 'theme',
-  'webProvider', 'searxUrl', 'webCount', 'exportKnowledge', 'localSaveKnowledge', 'backupParts', 'localSaveParts'];
+  'webProvider', 'searxUrl', 'webCount', 'exportKnowledge', 'localSaveKnowledge', 'exportKnowledgeEmb', 'localSaveKnowledgeEmb', 'backupParts', 'localSaveParts'];
 function loadSettings(src, appOnly) {
   if (!src || typeof src !== 'object') return;
   if (appOnly) src = Object.fromEntries(APP_SETTING_KEYS.filter(k => k in src).map(k => [k, src[k]]));
@@ -4177,7 +4207,7 @@ function loadSettings(src, appOnly) {
   if (src.panelOpen && typeof src.panelOpen === 'object') S.settings.panelOpen = { ...src.panelOpen };
   if (src.appSecOpen && typeof src.appSecOpen === 'object') S.settings.appSecOpen = { ...src.appSecOpen };
   if (typeof src.localSave === 'boolean') S.settings.localSave = src.localSave;
-  for (const k of ['exportKnowledge', 'localSaveKnowledge']) if (typeof src[k] === 'boolean') S.settings[k] = src[k];
+  for (const k of ['exportKnowledge', 'localSaveKnowledge', 'exportKnowledgeEmb', 'localSaveKnowledgeEmb']) if (typeof src[k] === 'boolean') S.settings[k] = src[k];
   for (const k of ['noticeSeen', 'noticeClosed']) if (Array.isArray(src[k])) S.settings[k] = src[k].filter(x => typeof x === 'string').slice(-50);
   if (Array.isArray(src.compressLog)) S.settings.compressLog = src.compressLog.filter(x => x && typeof x === 'object' && x.at).slice(-30);
   for (const k of ['backupParts', 'localSaveParts']) {
@@ -5759,6 +5789,8 @@ function fillPanel(a) {
   $.fKbLimit.value = String(a.kbLimit);
   $.fKbMode.value = a.kbMode;
   $.fKbSemantic.checked = a.kbSemantic;
+  $.fKbSemWeight.value = a.kbSemWeight;
+  $.kbSemWeightField.hidden = !a.kbSemantic;
   $.fKbTableSplit.value = a.kbTableSplit;
   renderKbLimitNote(a);
   renderKbSemNote();
@@ -5854,6 +5886,7 @@ function applyPanel() {
     kbLimit: Number($.fKbLimit.value),
     kbMode: $.fKbMode.value === 'fit' ? 'fit' : 'relevant',
     kbSemantic: $.fKbSemantic.checked,
+    kbSemWeight: ['sem', 'mid', 'kw'].includes($.fKbSemWeight.value) ? $.fKbSemWeight.value : 'mid',
     kbTableSplit: $.fKbTableSplit.value === 'chars' ? 'chars' : 'row',
     jsonMode: $.fJson.checked,
     markdown: $.fMarkdown.checked,
@@ -5946,7 +5979,7 @@ function dateStamp() {
 
 async function exportAssistants() {
   const data = { app: 'local-llm-html', version: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString(), assistants: S.assistants };
-  if (S.settings.exportKnowledge) data.knowledge = await knowledgeData();
+  if (S.settings.exportKnowledge) data.knowledge = await knowledgeData(S.settings.exportKnowledgeEmb);
   downloadFile(`local-llm-assistants_${dateStamp()}.json`, JSON.stringify(data, null, 2), 'application/json');
   if (data.knowledge) toast(`アシスタント ${data.assistants.length} 件とナレッジ ${data.knowledge.length} ファイル分を書き出しました`);
 }
@@ -5954,17 +5987,47 @@ async function exportAssistants() {
 /* ---------- ナレッジ（変換済みの文字データ）の書き出し・取り込み ----------
  *  元のファイルは持っていないので、変換した文字（text）と情報だけを入れる。検索用の分割（chunks）は取り込むときに作り直す
  *  フォルダの登録（フォルダへのアクセス権）はブラウザの外に持ち出せないので含めない */
-async function knowledgeData() {
+//  withEmb：意味検索の数値化データ（ベクトル）も入れる。大きさを 1/4 にするため、1件ごとに -127〜127 の整数にして base64 で入れる
+async function knowledgeData(withEmb) {
   const out = [];
   for (const a of S.assistants) {
     try {
       for (const d of await Knowledge.docsFor(a.id)) {
-        const { chunks, norm, emb, ...rest } = d;   // 検索用の分割・数値化（ベクトル）は書き出さない（取り込むときに作り直す）
+        const { chunks, norm, emb, tokens, _ek, cv, cs, ...rest } = d;   // 検索用の分割は書き出さない（取り込むときに作り直す）
+        if (withEmb && emb && !Knowledge.needsEmbed(d)) rest.emb = packEmb(emb);
         out.push(rest);
       }
     } catch (e) { console.warn(e); }
   }
   return out;
+}
+function packEmb(emb) {
+  const n = emb.data.length / emb.dim, q = new Int8Array(emb.data.length), scale = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let m = 0;
+    for (let j = 0; j < emb.dim; j++) m = Math.max(m, Math.abs(emb.data[i * emb.dim + j]));
+    scale[i] = m / 127 || 1;
+    for (let j = 0; j < emb.dim; j++) q[i * emb.dim + j] = Math.round(emb.data[i * emb.dim + j] / scale[i]);
+  }
+  return { key: emb.key, dim: emb.dim, n, q: bytesB64(new Uint8Array(q.buffer)), s: bytesB64(new Uint8Array(scale.buffer)) };
+}
+function unpackEmb(p) {
+  if (!p || typeof p.q !== 'string' || typeof p.s !== 'string' || !p.dim || !p.key) return null;
+  const q = new Int8Array(b64Bytes(p.q).buffer), scale = new Float32Array(b64Bytes(p.s).slice().buffer), dim = Number(p.dim);
+  if (q.length !== scale.length * dim) return null;
+  const data = new Float32Array(q.length);
+  for (let i = 0; i < scale.length; i++) {
+    let nn = 0;
+    for (let j = 0; j < dim; j++) { const v = q[i * dim + j] * scale[i]; data[i * dim + j] = v; nn += v * v; }
+    nn = Math.sqrt(nn) || 1;
+    for (let j = 0; j < dim; j++) data[i * dim + j] /= nn;   // 長さ1に戻す（内積＝コサイン類似度のため）
+  }
+  return { key: String(p.key), dim, data };
+}
+function bytesB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
 }
 // 戻り値：取り込んだファイル数（アシスタントがないナレッジは取り込まない）
 async function mergeKnowledge(list) {
@@ -5981,19 +6044,23 @@ async function mergeKnowledge(list) {
       split: d.split === 'chars' ? 'chars' : 'row',
       chunks: chunkText(d.text, d.kind, 500, d.split === 'chars' ? 'chars' : 'row'), cv: CHUNK_VER, cs: d.split === 'chars' ? 'chars' : 'row', addedAt: Number(d.addedAt) || Date.now(),
     };
+    // 数値化データが入っていれば使う（分け方・内容が今と違えば、あとで数値化し直す）
+    if (d.emb) { try { const e = unpackEmb(d.emb); if (e) doc.emb = e; } catch (_) {} }
     await KDB.run('docs', 'readwrite', st => st.put(doc));
     Knowledge.invalidate(d.assistantId);
     n++;
   }
   if (n && $.settingsOverlay.classList.contains('show')) { try { await renderKnowledge(); } catch (_) {} }
+  if (n) setTimeout(() => kbEmbedPending(false), 0);   // 数値化データがない・合わない分を数値化（意味検索がオンのとき）
   return n;
 }
 // 設定画面に、今のナレッジの量を出す
 async function renderKnowledgeSize() {
   let files = 0, chars = 0; // chars：書き出したときのおおよそのバイト数
   const enc = new TextEncoder();
-  try { for (const a of S.assistants) for (const d of await Knowledge.docsFor(a.id)) { files++; chars += enc.encode(d.text).length; } } catch (_) {}
-  const t = files ? `今のナレッジ：${files} ファイル・約 ${fmtBytes(chars)}` : '今のナレッジ：なし';
+  let embN = 0;
+  try { for (const a of S.assistants) for (const d of await Knowledge.docsFor(a.id)) { files++; chars += enc.encode(d.text).length; if (d.emb && !Knowledge.needsEmbed(d)) embN += d.chunks.length; } } catch (_) {}
+  const t = files ? `今のナレッジ：${files} ファイル・約 ${fmtBytes(chars)}` + (embN ? `、数値化データ ${embN.toLocaleString()} 件・約 ${fmtBytes(embN * 530)}` : '') : '今のナレッジ：なし';
   document.querySelectorAll('.knowSize').forEach(x => { x.textContent = t; });
   renderBackupChecks();
 }
@@ -6007,6 +6074,13 @@ function renderBackupChecks() {
   // ナレッジは、アシスタント設定を含めるときだけ選べる
   $.fExpKnowAll.disabled = !bp.assist; $.fExpKnowAll.closest('label').classList.toggle('dis', !bp.assist);
   $.fLsKnow.disabled = !lp.assist; $.fLsKnow.closest('label').classList.toggle('dis', !lp.assist);
+  // 数値化データは、ナレッジを含めるときだけ選べる
+  const ek = !!S.settings.exportKnowledge, lk = !!S.settings.localSaveKnowledge;
+  $.fExpEmbA.checked = $.fExpEmbAll.checked = !!S.settings.exportKnowledgeEmb;
+  $.fLsEmb.checked = !!S.settings.localSaveKnowledgeEmb;
+  $.fExpEmbA.disabled = !ek; $.fExpEmbA.closest('label').classList.toggle('dis', !ek);
+  $.fExpEmbAll.disabled = !ek || !bp.assist; $.fExpEmbAll.closest('label').classList.toggle('dis', !ek || !bp.assist);
+  $.fLsEmb.disabled = !lk || !lp.assist; $.fLsEmb.closest('label').classList.toggle('dis', !lk || !lp.assist);
 }
 
 /* ---------- 会話履歴のエクスポート・インポート ---------- */
@@ -6166,13 +6240,13 @@ async function mergeConversations(raw) {
 
 /* ---------- まとめてバックアップ（アシスタント＋会話履歴） ---------- */
 // parts：{ conv, assist, app }（入れるもの）、knowledge：アシスタント設定と一緒にナレッジも入れるか
-async function allData(parts, knowledge) {
+async function allData(parts, knowledge, withEmb) {
   const data = { app: 'local-llm-html', kind: 'all', version: 1, appVersion: APP_VERSION, exportedAt: new Date().toISOString() };
   if (parts.conv) { data.conversations = []; try { data.conversations = await Convs.list(); } catch (_) {} }
   if (parts.assist) {
     data.currentId = S.currentId;
     data.assistants = S.assistants;
-    if (knowledge) data.knowledge = await knowledgeData();
+    if (knowledge) data.knowledge = await knowledgeData(withEmb);
   }
   if (parts.app) data.appSettings = Object.fromEntries(APP_SETTING_KEYS.map(k => [k, S.settings[k]]));
   return data;
@@ -6185,7 +6259,7 @@ function dataSummary(d) {
 async function exportAll() {
   const p = S.settings.backupParts;
   if (!p.conv && !p.assist && !p.app) { toast('書き出すもの（会話履歴・アシスタント設定・アプリ設定）にチェックを入れてください', 5000); return; }
-  const data = await allData(p, S.settings.exportKnowledge);
+  const data = await allData(p, S.settings.exportKnowledge, S.settings.exportKnowledgeEmb);
   downloadFile(`local-llm-all_${dateStamp()}.json`, JSON.stringify(data, null, 2), 'application/json');
   toast(`${dataSummary(data)}を書き出しました`);
 }
@@ -6300,7 +6374,7 @@ const LocalSave = {
   async save() {
     if (this.state !== 'ok') return;
     try {
-      const data = await allData(S.settings.localSaveParts, S.settings.localSaveKnowledge);
+      const data = await allData(S.settings.localSaveParts, S.settings.localSaveKnowledge, S.settings.localSaveKnowledgeEmb);
       const fh = await this.handle.getFileHandle(this.FILE, { create: true });
       const w = await fh.createWritable();
       await w.write(JSON.stringify(data, null, 1));
@@ -7170,7 +7244,7 @@ function bindEvents() {
   window.addEventListener('resize', applyPanelVisibility);
   // 右パネル：変更したらすぐ保存（文字入力は少し待ってから）
   for (const id of ['fName', 'fSystem', 'fRef']) $[id].addEventListener('input', () => { applyPanelSoon(); if (id === 'fRef') updatePanelUI(); });
-  for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fMarkdown', 'fTemp', 'fOverflow', 'fCompressAt', 'fKbLimit', 'fKbMode', 'fKbTableSplit']) $[id].addEventListener('change', applyPanel);
+  for (const id of ['fCtx', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'fMarkdown', 'fTemp', 'fOverflow', 'fCompressAt', 'fKbLimit', 'fKbMode', 'fKbTableSplit', 'fKbSemWeight']) $[id].addEventListener('change', applyPanel);
   $.fTemp.addEventListener('input', () => { $.tempVal.textContent = Number($.fTemp.value).toFixed(2); });
   $.compressNow.addEventListener('click', compressNow);
   $.ctxBtn.addEventListener('click', toggleCtxPop);
@@ -7258,6 +7332,7 @@ function bindEvents() {
   $.kbStop.addEventListener('click', () => { Knowledge.embedStop = true; $.kbProgText.textContent = '中止しています…'; });
   $.fKbSemantic.addEventListener('change', async () => {
     applyPanel();
+    $.kbSemWeightField.hidden = !$.fKbSemantic.checked;
     renderKbSemNote();
     if ($.fKbSemantic.checked) kbEmbedPending(true);
   });
@@ -7336,8 +7411,10 @@ function bindEvents() {
   });
   // ローカルフォルダへの自動保存（ファイルから開いたときだけ）
   $.fLocalSave.addEventListener('change', () => LocalSave.setEnabled($.fLocalSave.checked));
-  for (const cb of [$.fExpKnowA, $.fExpKnowAll]) cb.addEventListener('change', () => { S.settings.exportKnowledge = cb.checked; $.fExpKnowA.checked = $.fExpKnowAll.checked = cb.checked; persist(); });
-  $.fLsKnow.addEventListener('change', () => { S.settings.localSaveKnowledge = $.fLsKnow.checked; persist(); LocalSave.schedule(0); });
+  for (const cb of [$.fExpKnowA, $.fExpKnowAll]) cb.addEventListener('change', () => { S.settings.exportKnowledge = cb.checked; $.fExpKnowA.checked = $.fExpKnowAll.checked = cb.checked; persist(); renderBackupChecks(); });
+  $.fLsKnow.addEventListener('change', () => { S.settings.localSaveKnowledge = $.fLsKnow.checked; persist(); renderBackupChecks(); LocalSave.schedule(0); });
+  for (const cb of [$.fExpEmbA, $.fExpEmbAll]) cb.addEventListener('change', () => { S.settings.exportKnowledgeEmb = cb.checked; persist(); renderBackupChecks(); });
+  $.fLsEmb.addEventListener('change', () => { S.settings.localSaveKnowledgeEmb = $.fLsEmb.checked; persist(); LocalSave.schedule(0); });
   for (const [cb, store, part] of [[$.fBkConv, 'backupParts', 'conv'], [$.fBkAssist, 'backupParts', 'assist'], [$.fBkApp, 'backupParts', 'app'],
     [$.fLsConv, 'localSaveParts', 'conv'], [$.fLsAssist, 'localSaveParts', 'assist'], [$.fLsApp, 'localSaveParts', 'app']]) {
     cb.addEventListener('change', () => {
