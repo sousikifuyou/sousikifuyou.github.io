@@ -37,7 +37,7 @@
 │   ├── pc/                     PC 向けツール
 │   │   ├── html-editor/        HTML コードエディタ
 │   │   │   └── lib/            CodeMirror ライブラリ
-│   │   ├── multi-tool/         自分用マルチツール（HTML 単体 + ホーム画面用アイコン）
+│   │   ├── multi-tool/         自分用マルチツール（HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
 │   │   ├── local-llm-html/     ブラウザ内で動くローカルLLMチャット（local-llm.html 単体、使い方・ライブラリも内蔵）
 │   │   └── html-vector-search/ ローカル資料のベクトル検索（HTML 単体にライブラリを内蔵 + build.py + lib/）
 │   └── ios/                    iPhone 向けツール

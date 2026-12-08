@@ -85,6 +85,15 @@ details>summary{cursor:pointer;color:#334;font-weight:600;margin:6px 0}
 .chartwrap{position:relative}
 .tip{position:absolute;pointer-events:none;background:rgba(20,26,36,.88);color:#fff;font:12px ui-monospace,Consolas,monospace;padding:3px 6px;border-radius:4px;display:none;white-space:nowrap}
 
+/* ===== 版数・更新の確認 ===== */
+#upd{background:none;border:1px solid #46536a;color:#cfe0ff;border-radius:5px;font-size:12px;padding:3px 9px;white-space:nowrap}
+#upd.new{background:#ffd34d;color:#222;border-color:#ffd34d;font-weight:600}
+#verdlg{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+#verdlg[hidden]{display:none}
+#verdlg .vbox{background:#fff;border-radius:10px;max-width:520px;width:100%;max-height:85%;overflow:auto;padding:14px 16px}
+#verdlg .vhead{display:flex;align-items:center;gap:8px;font-size:15px} #verdlg .vhead button{margin-left:auto;border:none;background:none;font-size:18px}
+#vmsg{margin-top:8px;font-size:13px;color:#0b3d91;min-height:1.2em}
+#vhist div{border-top:1px solid #e4e8ee;padding:5px 0;font-size:12px;line-height:1.5} #vhist b{margin-right:6px}
 /* ===== スマホ（iPhone）向け ===== */
 button{touch-action:manipulation}
 #ex-canvas{touch-action:none}
@@ -95,7 +104,8 @@ button{touch-action:manipulation}
   header h1{font-size:13px} header h1 small{display:none}
   nav.tabs{overflow-x:auto;scrollbar-width:none} nav.tabs::-webkit-scrollbar{display:none}
   nav.tabs button{padding:0 9px;font-size:12px;white-space:nowrap}
-  header .sp,header a{display:none}
+  header a{display:none} header .sp{flex:0 0 0}
+  #upd{font-size:11px;padding:2px 6px}
   main{height:calc(100% - 40px)}
   .panel{padding:8px}
   .cols{grid-template-columns:minmax(0,1fr)!important}
@@ -158,8 +168,15 @@ button{touch-action:manipulation}
     <button data-tab="fft">FFT解析（試作）</button>
   </nav>
   <div class="sp"></div>
+  <button id="upd" title="版数・更新の確認">更新を確認</button>
   <a href="../../../index.html">トップへ</a>
 </header>
+<div id="verdlg" hidden><div class="vbox">
+  <div class="vhead"><b>Multi Tool</b> <span id="vcur"></span><button id="vclose" aria-label="閉じる">✕</button></div>
+  <div id="vmsg"></div>
+  <div class="row" style="margin:8px 0 10px"><button class="btn pri" id="vcheck">更新を確認する</button><button class="btn" id="vapply" hidden>更新する</button></div>
+  <h4>更新履歴</h4><div id="vhist"></div>
+</div></div>
 <main>
 <div id="sheet-back"></div>
 
@@ -408,9 +425,10 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
+const VERSION='R0.3.0';
 /* 更新履歴（新しいものを先頭に追記） */
 const VERSION_HISTORY=[
-  {v:'R0.3.0',d:'2026-12-08',t:'起動時は 3D 建機（初回のみ、以降は最後に開いたタブ）、タブの並びを変更。iPhone 向け表示（縦：3D＋下に操作パッド、横：全画面＋操作パッド重ね、設定は下から出るシート）、2本指の拡大縮小・移動、ホーム画面用アイコン'},
+  {v:'R0.3.0',d:'2026-12-08',t:'起動時は 3D 建機（初回のみ、以降は最後に開いたタブ）、タブの並びを変更。iPhone 向け表示（縦：3D＋下に操作パッド、横：全画面＋操作パッド重ね、設定は下から出るシート）、2本指の拡大縮小・移動、ホーム画面用アイコン、オフライン対応（sw.js）と「更新を確認」'},
   {v:'R0.2.0',d:'2026-11-28',t:'3D 建機：ホイールローダ、アタッチメント・クイックヒッチ、ジャッキアップ、干渉判定、操作パターン切替、作業範囲をカタログ値程度に合わせ込み'},
   {v:'R0.1',d:'2026-11-28',t:'初版：油圧シリンダ推力・エンジン音周波数・FFT（試作）・3D 油圧ショベル'},
 ];
@@ -2460,6 +2478,43 @@ tabHooks.ex=()=>{ redraw(); if(EX.ok) $('ex-canvas').focus({preventScroll:true})
 /* ---------- 起動 ---------- */
 exInit();
 showTab(lsGet('tab')||'ex');
+
+/* ---------- オフライン対応・更新の確認 ---------- */
+// 版数を比べる（R0.3.0 形式。旧形式 R0.2 などは 0.2.0 として扱う）
+const verNum=v=>{ const m=String(v).match(/(\d+)\.(\d+)(?:\.(\d+))?/); if(!m) return 0; let a=+m[1],b=+m[2],c=m[3]!=null?+m[3]:0; if(m[3]==null&&m[2].length===2){ b=+m[2][0]; c=+m[2][1]; } return a*1e6+b*1e3+c; };
+const WEB=/^https?:/.test(location.protocol);
+let latest=null;
+async function latestVersion(){
+  const url=location.href.split('#')[0].split('?')[0];
+  const r=await fetch(url+'?v='+Date.now(),{cache:'reload'}); if(!r.ok) throw new Error('http');
+  const m=/const VERSION='([^']+)'/.exec(await r.text()); if(!m) throw new Error('ver');
+  return m[1];
+}
+async function checkUpdate(byUser){
+  const msg=t=>{ if(byUser) $('vmsg').textContent=t; };
+  if(!WEB){ msg('ファイルとして開いた場合は、更新を確認できません（'+VERSION+'）'); return; }
+  msg('確認しています…');
+  try{
+    const v=await latestVersion();
+    if(verNum(v)>verNum(VERSION)){ latest=v; $('upd').classList.add('new'); $('upd').textContent='新しい版あり';
+      $('vapply').hidden=false; $('vapply').textContent=`更新する（${VERSION} → ${v}）`; msg(`最新版 ${v} があります。「更新する」で読み込み直します。`); }
+    else msg(`✓ 最新版です（${VERSION}）`);
+  }catch(e){ msg(`更新を確認できませんでした（ネットにつながらない等）。${VERSION} のまま使えます。`); }
+}
+function openVersion(){
+  $('vcur').textContent=VERSION; $('vmsg').textContent=latest?`最新版 ${latest} があります。「更新する」で読み込み直します。`:'';
+  $('vapply').hidden=!latest; if(latest) $('vapply').textContent=`更新する（${VERSION} → ${latest}）`;
+  $('vhist').innerHTML=VERSION_HISTORY.map(h=>`<div><b>${esc(h.v)}</b><span class="note">${esc(h.d)}</span><br>${esc(h.t)}</div>`).join('');
+  $('verdlg').hidden=false;
+}
+$('upd').addEventListener('click',openVersion);
+$('vclose').addEventListener('click',()=>$('verdlg').hidden=true);
+$('verdlg').addEventListener('click',e=>{ if(e.target.id==='verdlg') $('verdlg').hidden=true; });
+$('vcheck').addEventListener('click',()=>checkUpdate(true));
+$('vapply').addEventListener('click',()=>{ $('vmsg').textContent=`新しい版 ${latest} を読み込みます…`; setTimeout(()=>location.reload(),300); });
+// 開いた時・アプリに戻った時に確認（新しい版があればボタンで知らせる。勝手に読み込み直さない）
+if(WEB){ checkUpdate(false); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); }); }
+if('serviceWorker' in navigator&&WEB) navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>
 </body>
 </html>
