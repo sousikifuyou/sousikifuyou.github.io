@@ -19,7 +19,8 @@
 <script type="application/json" id="versionHistory">
 [
   { "version": "R0.4.1", "date": "2026-12-08", "changes": [
-    "3D 建機：設定の各項目（機種・操作、操作パターン、アタッチメント、姿勢、表示・画像保存、寸法）を見出しを押して折りたためるようにした。初めは畳んだ状態で、最後に開いていた状態を覚える"
+    "3D 建機：設定の各項目（機種・操作、操作パターン、アタッチメント、姿勢、表示・画像保存、寸法）を見出しを押して折りたためるようにした。初めは畳んだ状態で、最後に開いていた状態を覚える",
+    "「更新を確認」で表示する新しい版の更新内容を、ローカルLLMと同じくグレーの文字（版ごとの見出しと箇条書き）にした"
   ] },
   { "version": "R0.4.0", "date": "2026-12-08", "changes": [
     "タイトルの「Multi Tool」を押すと「全般の設定」を表示するようにした（テーマの切り替え、バージョン情報・更新の確認と更新）",
@@ -179,10 +180,11 @@ body.tab-ex{overscroll-behavior:none} body.tab-ex main{overflow:hidden}
 #verdlg[hidden]{display:none}
 #verdlg .vbox{background:var(--panel);color:var(--text);border-radius:10px;max-width:520px;width:100%;max-height:85%;overflow:auto;padding:14px 16px}
 #verdlg .vhead{display:flex;align-items:center;gap:8px;font-size:15px} #verdlg .vhead button{margin-left:auto;border:none;background:none;font-size:18px;color:var(--text)}
-#vmsg{margin-top:8px;font-size:13px;color:var(--big);min-height:1.2em}
+#vmsg{margin-top:8px;font-size:12px;line-height:1.6;color:var(--muted);min-height:1.2em}
 #vhist>div,.vnews>div{border-top:1px solid var(--row-line);padding:5px 0;font-size:12px;line-height:1.5;color:var(--text)} #vhist b,.vnews>div>b{margin-right:6px}
 #vhist ul,.vnews ul{margin:3px 0 0;padding-left:1.3em}
-.vnews{margin-top:8px;background:var(--news-bg);border:1px solid var(--news-bd);border-radius:6px;padding:6px 10px}
+.vnews{margin-top:4px}
+.vnews h5{margin:8px 0 2px;font-size:12px;color:var(--muted)} .vnews ul{margin:2px 0 4px;padding-left:20px;color:var(--muted)}
 /* ===== スマホ（iPhone）向け ===== */
 button{touch-action:manipulation}
 #ex-canvas{touch-action:none}
@@ -2680,7 +2682,7 @@ function renderVersionList(list){
 }
 function showNews(){
   $('vmsg').innerHTML=`新しいバージョン ${esc(latest)} があります。`+(WEB?'「更新する」で最新版に切り替わります。':'ファイルとして開いているため自動では更新できません。「新しい版をダウンロード」で保存し、今のファイルと置き換えてください（設定はブラウザに残っているので、そのまま使えます）。')
-    +(news.length?`<div class="vnews"><b>更新内容</b>${renderVersionList(news)}</div>`:'');
+    +(news.length?`<div class="vnews">${news.map(h=>`<h5>${esc(h.version)}${h.date?`（${esc(h.date)}）`:''}</h5><ul>${(h.changes||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>`:'');
   $('vapply').hidden=false; $('vapply').textContent=WEB?`更新する（${VERSION} → ${latest}）`:'新しい版をダウンロード';
 }
 async function checkUpdate(byUser){
