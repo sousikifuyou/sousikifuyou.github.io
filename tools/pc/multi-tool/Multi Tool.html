@@ -14,10 +14,13 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.4.0</title>
+<title>Multi Tool_R0.4.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.1", "date": "2026-12-08", "changes": [
+    "3D 建機：設定の各項目（機種・操作、操作パターン、アタッチメント、姿勢、表示・画像保存、寸法）を見出しを押して折りたためるようにした。初めは畳んだ状態で、最後に開いていた状態を覚える"
+  ] },
   { "version": "R0.4.0", "date": "2026-12-08", "changes": [
     "タイトルの「Multi Tool」を押すと「全般の設定」を表示するようにした（テーマの切り替え、バージョン情報・更新の確認と更新）",
     "ライトテーマ・ダークテーマを用意。初期は OS の設定に合わせ、全般の設定で「ライト」「ダーク」に固定できる（グラフ・図・3D の背景も切り替わる）",
@@ -124,6 +127,11 @@ details>summary{cursor:pointer;color:var(--sub);font-weight:600;margin:6px 0}
 /* ===== 3D 建機 ===== */
 #ex-side{width:330px;flex:0 0 330px;overflow:auto;background:var(--side-bg);border-right:1px solid var(--line);padding:10px}
 #ex-side .card{padding:10px;margin-bottom:10px}
+#ex-side .card>h3{cursor:pointer;display:flex;align-items:center;margin:0;-webkit-user-select:none;user-select:none}
+#ex-side .card>h3::after{content:"▾";margin-left:auto;color:var(--muted);font-size:12px;transition:transform .15s}
+#ex-side .card.fold>h3::after{transform:rotate(-90deg)}
+#ex-side .card:not(.fold)>h3{margin-bottom:10px}
+#ex-side .card.fold>:not(h3){display:none}
 #ex-side .form{grid-template-columns:minmax(0,1fr) 100px auto}
 #ex-side .form label{white-space:normal;line-height:1.3}
 #ex-main{flex:1;position:relative;min-width:0;overflow:hidden;background:var(--stage)}
@@ -248,7 +256,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.4.0</small><span class="gear">⚙</span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.4.1</small><span class="gear">⚙</span></button></h1>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
     <button data-tab="cyl">油圧シリンダ推力</button>
@@ -521,7 +529,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.4.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.4.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -2603,6 +2611,15 @@ function exInit(){
       if(MC.id==='ex'&&j.attachment){ Object.assign(EXC.att,j.attachment,{attached:true}); exAttUI(''); }
       exApply({...MC.def,...j.dims}); exPoseSync(); savePose(); }
     catch(err){ alert('読込に失敗しました：'+err.message); }
+  });
+  // 設定の各項目を折りたたみ（見出しを押して開閉。初期は畳む。開閉の状態は保存）
+  document.querySelectorAll('#ex-side .card').forEach(card=>{
+    const h=card.querySelector(':scope>h3'); if(!h) return;
+    const key='ex.open.'+(card.id||h.textContent.trim());
+    card.classList.toggle('fold',lsGet(key)!=='1');
+    h.setAttribute('role','button'); h.tabIndex=0;
+    const tog=()=>{ const open=card.classList.toggle('fold')===false; lsSet(key,open?'1':'0'); };
+    h.addEventListener('click',tog); h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); tog(); } });
   });
   // スマホ用：情報・視点・設定・メニュー
   $('ex-viewrow').innerHTML=[...document.querySelectorAll('#ex-views [data-view]')].map(b=>`<button class="btn" data-v="${b.dataset.view}">${b.textContent}</button>`).join('');
