@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.11.3</title>
+<title>ローカルLLM_R0.11.4</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -223,7 +223,21 @@
   .kbProgRow { display: flex; align-items: center; gap: 6px; }
   .kbProgRow .note { flex: 1; min-width: 0; }
   #kbStop { padding: 1px 8px; font-size: 12px; }
-  #kbList select.kbSplit { font-size: 11.5px; padding: 0 2px; width: 76px; }
+  #kbList .kbTblBtn { font-size: 11.5px; padding: 0 6px; }
+  #kbList .kbTblBtn.on { border-color: var(--accent); color: var(--accent); }
+  /* 表の設定（ファイルごと） */
+  .modal.tblCfg { width: min(760px, 100%); }
+  .tblSheet { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .tblSheet.off .tblPrev, .tblSheet.off .tblHeadRow { opacity: .45; }
+  .tblSheetHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tblSheetHead b { font-size: 13px; }
+  .tblHeadRow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 6px 0; font-size: 12.5px; }
+  .tblHeadRow select { font-size: 12.5px; }
+  .tblPrev { width: 100%; border-collapse: collapse; font-size: 11.5px; table-layout: fixed; }
+  .tblPrev td { border: 1px solid var(--border); padding: 2px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+  .tblPrev td.rn { width: 34px; color: var(--muted); text-align: right; background: var(--panel2); }
+  .tblPrev tr.hd td { background: color-mix(in srgb, var(--accent) 16%, transparent); font-weight: 600; }
+  .tblPrev tr.tt td { color: var(--muted); }
   #kbProg { margin: 6px 0 2px; }
   #kbProg[hidden] { display: none; }
   .kbBar { position: relative; height: 6px; background: var(--panel3); border-radius: 3px; overflow: hidden; }
@@ -686,7 +700,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.11.3</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.11.4</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -925,7 +939,7 @@
             <option value="row">1行ずつ（1行が1件の表。初期設定）</option>
             <option value="chars">約500字ずつ（1件が何行にもまたがる表）</option>
           </select>
-          <div class="note">登録済みのファイルは、下の一覧の「分け方」で変えられます。</div>
+          <div class="note">登録済みのファイルは、下の一覧の表のボタン（1行ずつ／約500字）で、分け方・読み込むシート・見出し行を変えられます。</div>
         </div>
         <div class="row tight">
           <button id="kbAddFiles" title="CSV・Excel・Word・PDF・テキストを登録します">ファイルを追加</button>
@@ -969,6 +983,28 @@
       </div>
       <div id="pickList"></div>
       <div class="note" id="pickNote"></div>
+    </div>
+  </div>
+
+  <!-- 表の設定（ナレッジの Excel・CSV ごと） -->
+  <div class="overlay" id="tblOverlay">
+    <div class="modal tblCfg">
+      <h2 id="tblTitle">表の設定</h2>
+      <div class="field">
+        <label for="tblSplit">分け方</label>
+        <select id="tblSplit">
+          <option value="row">1行ずつ（1行が1件の表）</option>
+          <option value="chars">約500字ずつ（1件が何行にもまたがる表）</option>
+        </select>
+      </div>
+      <div class="note" style="margin-bottom:8px">シートごとに、読み込むかどうかと見出し行を選べます。下の表は各シートの最初の10行です（空の行は除いて数えます）。見出し行の上の行はタイトルとして資料に付けます。</div>
+      <div id="tblSheets"></div>
+      <div class="modalFoot">
+        <button id="tblReset" class="ghost" title="すべて自動（初期の状態）に戻します">自動に戻す</button>
+        <span class="spacer" style="flex:1"></span>
+        <button id="tblCancel">キャンセル</button>
+        <button id="tblSave" class="primary">保存</button>
+      </div>
     </div>
   </div>
 
@@ -1365,7 +1401,13 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
       <li><b>約500字ずつ</b>：1件が何行にもまたがる表（記入用の様式・手順を行に分けて書いた表など）。続けて書かれた行をまとめて送ります。</li>
     </ul>
   </li>
-  <li>登録済みのファイルは、ナレッジの一覧の各ファイルの横のメニュー（1行ずつ／約500字）で変えられます。</li>
+  <li>登録済みのファイルは、ナレッジの一覧の各ファイルの横のボタン（<span class="ui">1行ずつ</span>／<span class="ui">約500字</span>）を押すと開く<b>表の設定</b>で変えられます。表の設定では、ほかに次のことができます（シートごと）。
+    <ul>
+      <li><b>読み込む／読み込まない</b>：メモや集計など、資料にしたくないシートはチェックを外します。</li>
+      <li><b>見出し行</b>：自動で選んだ行が違うときは、何行目が見出しかを選びます（最初の10行が表で見えます。空の行は除いて数えます）。見出しより上の行はタイトルとして資料に付けます。</li>
+      <li><b>見出しの行数</b>：見出しが2行・3行に分かれている表（「油圧」の下に「圧力」「温度」など）は、行数を選ぶと「油圧 圧力」のように1つにまとめます。</li>
+    </ul>
+    設定したファイルはボタンの色が変わります。<span class="ui">自動に戻す</span> で初期の状態に戻せます。設定はバックアップにも含まれ、フォルダのファイルを読み直しても残ります。</li>
   <li>表は次のように読み取ります。
     <ul>
       <li><b>セルの中の改行</b>は空白にします（改行で行が分かれて、項目がずれないように）。</li>
@@ -1591,7 +1633,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>読み込み中に止まる／「メモリ不足」</td><td>GPUメモリが足りません。小さいモデル（Qwen3-1.7B、Llama-3.2-1B など）を選ぶ、コンテキスト長を小さくする、他のタブやアプリを閉じる、を試してください。何度も起きる場合は アプリ設定 → モデル タブの「GPUメモリの上限」を下げてください</td></tr>
   <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 → モデル タブの「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
   <tr><td>Excel・Word・PDF を読み込めない</td><td>変換ライブラリは同梱しています（外部から読み込みません）。単体版はファイルが途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。フォルダ版は <code>local-llm.html</code> と同じ場所に <code>lib</code> フォルダが必要で、パソコンのファイルを直接開く（file://）と読み込めません。それでも読めない形式は、CSV やテキストで保存し直して登録してください</td></tr>
-  <tr><td>Excel のナレッジで、引っ張ってくるデータがずれる</td><td>R0.11.3 で、セルの中の改行・結合したセル・表の上のタイトル行で項目がずれるのを直しました。登録済みのファイルも自動で分け直しますが、<b>結合したセル</b>を正しく読むには、ファイルを登録し直してください（フォルダで登録したファイルは、次の読み込みで自動で読み直します）。見出し行が2行以上ある表は、1行にまとめてから登録するとずれにくくなります</td></tr>
+  <tr><td>Excel のナレッジで、引っ張ってくるデータがずれる</td><td>R0.11.3 で、セルの中の改行・結合したセル・表の上のタイトル行で項目がずれるのを直しました。登録済みのファイルも自動で分け直しますが、<b>結合したセル</b>を正しく読むには、ファイルを登録し直してください（フォルダで登録したファイルは、次の読み込みで自動で読み直します）。見出し行が違う・2行以上ある表は、ナレッジの一覧のボタンから「表の設定」で見出し行と行数を選んでください</td></tr>
   <tr><td>「意味検索の準備ができませんでした」と出る</td><td>意味検索のモデル（約120MB）を huggingface.co からダウンロードできていません。会社のプロキシやフィルタで遮断されている可能性があります。その間は文字の一致だけで探します。別のネットワークで一度ダウンロードすると、次からはブラウザに保存したものを使います</td></tr>
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください。資料全体について聞きたいときは、ナレッジの送り方を「下の量に収まるときは全部送る」にしてください</td></tr>
   <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルをフォルダから読み込む</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリは同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
@@ -1653,6 +1695,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.4", "date": "2026-12-08", "changes": [
+    "ナレッジの Excel・CSV ごとに「表の設定」を追加（ナレッジの一覧の各ファイルのボタンから開く）。分け方に加えて、シートごとに読み込む／読み込まない、見出し行（何行目か）、見出しの行数（2行・3行の見出しを1つにまとめる）を選べる。最初の10行を見ながら選べる",
+    "表の設定はバックアップに含まれ、フォルダのファイルを読み直しても残る。変えたあとは自動で分け直し、意味検索がオンなら数値化し直す"
+  ] },
   { "version": "R0.11.3", "date": "2026-12-08", "changes": [
     "Excel・CSV のナレッジで、セルの中の改行があると行が分かれて項目がずれていたのを修正（改行は空白にして1行＝1件にそろえる。登録済みのものも自動で分け直す）",
     "Excel の結合したセルを、結合した範囲のすべてのセルに同じ値を入れて読むようにした（縦に結合した「分類」なども各行に付く。登録済みのファイルは登録し直すと反映。フォルダのファイルは次の読み込みで自動で読み直す）",
@@ -1907,7 +1953,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.11.3
+ *  ローカルLLM_R0.11.4
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1916,7 +1962,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.3', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.4', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3517,23 +3563,47 @@ const FileText = {
  * ------------------------------------------------------------------- */
 // 表を分ける（シートごとに見出し行を探し、タイトル行はシート名の後ろに付ける）
 //  split='row'：1行ずつ／'chars'：約 maxLen 字ずつ。どちらも各まとまりの先頭に「シート名」と見出し行を付ける
-function chunkTable(text, maxLen, split) {
-  const chunks = [];
-  const delim = (() => { const f = text.split('\n').find(l => l.trim() && !/^【シート：/.test(l)) || ''; return f.includes('\t') && !f.includes(',') ? '\t' : ','; })();
+// 表の文字をシートごとに分ける：{ delim, sheets: [{ key（シート名。CSV は ''）, name（【シート：…】の行）, lines }] }
+function tableSheets(text) {
+  const f = text.split('\n').find(l => l.trim() && !/^【シート：/.test(l)) || '';
+  const delim = f.includes('\t') && !f.includes(',') ? '\t' : ',';
   const sheets = [];
-  let curS = { name: '', lines: [] };
+  let curS = { key: '', name: '', lines: [] };
   for (const line of text.split('\n')) {
-    if (/^【シート：/.test(line)) { if (curS.lines.length || curS.name) sheets.push(curS); curS = { name: line, lines: [] }; continue; }
+    if (/^【シート：/.test(line)) {
+      if (curS.lines.length || curS.name) sheets.push(curS);
+      curS = { key: line.replace(/^【シート：/, '').replace(/】$/, ''), name: line, lines: [] };
+      continue;
+    }
     if (line.replace(/[,\t"]/g, '').trim()) curS.lines.push(line);
   }
   sheets.push(curS);
+  return { delim, sheets: sheets.filter(sh => sh.lines.length) };
+}
+// 見出し行（hi 行目から n 行）を1行にまとめる（2行の見出しは「上 下」の形に。結合セルで同じ文字が続くときは1つに）
+function joinHeader(lines, hi, n, delim) {
+  if (n <= 1) return lines[hi];
+  const rows = lines.slice(hi, hi + n).map(l => parseDelimited(l, delim)[0] || []);
+  const w = Math.max(...rows.map(r => r.length));
+  const cells = [];
+  for (let i = 0; i < w; i++) cells.push([...new Set(rows.map(r => (r[i] || '').trim()).filter(Boolean))].join(' '));
+  return cells.map(c => csvCell(c, delim)).join(delim);
+}
+// 表を分ける（シートごとに見出し行を探し、タイトル行はシート名の後ろに付ける）
+//  split='row'：1行ずつ／'chars'：約 maxLen 字ずつ。どちらも各まとまりの先頭に「シート名」と見出し行を付ける
+//  cfg：ファイルごとの表の設定 { [シート名]: { off: 読み込まない, header: 見出し行（0から。なければ自動）, hrows: 見出しの行数 } }
+function chunkTable(text, maxLen, split, cfg) {
+  const chunks = [];
+  const { delim, sheets } = tableSheets(text);
   for (const sh of sheets) {
-    if (!sh.lines.length) continue;
-    const hi = findHeader(sh.lines, delim);
+    const sc = (cfg && cfg[sh.key]) || {};
+    if (sc.off) continue;
+    const hi = Number.isInteger(sc.header) && sc.header >= 0 && sc.header < sh.lines.length ? sc.header : findHeader(sh.lines, delim);
+    const hn = Math.max(1, Math.min(3, Number(sc.hrows) || 1, sh.lines.length - hi));
     const titles = sh.lines.slice(0, hi).map(l => [...new Set((parseDelimited(l, delim)[0] || []).map(x => x.trim()).filter(Boolean))].join(' ')).filter(Boolean);   // 結合セルで同じ文字が並ぶのは1つに
     const label = sh.name ? [sh.name, ...titles].join(' ') : titles.length ? `【表題：${titles.join(' ')}】` : '';
-    const header = sh.lines[hi];
-    const rows = sh.lines.slice(hi + 1);
+    const header = joinHeader(sh.lines, hi, hn, delim);
+    const rows = sh.lines.slice(hi + hn);
     if (!rows.length) { chunks.push([label, header].filter(Boolean).join('\n')); continue; }
     if (split === 'chars') {
       let buf = [], size = 0;
@@ -3612,6 +3682,20 @@ function normalizeTable(text) {
   }
   return out.join('\n');
 }
+// 表の設定の形を確かめる（空なら null）
+function cleanTableCfg(c) {
+  if (!c || typeof c !== 'object') return null;
+  const out = {};
+  for (const [k, v] of Object.entries(c)) {
+    if (!v || typeof v !== 'object') continue;
+    const o = {};
+    if (v.off) o.off = true;
+    if (Number.isInteger(v.header) && v.header >= 0 && v.header < 1000) o.header = v.header;
+    if ([2, 3].includes(Number(v.hrows))) o.hrows = Number(v.hrows);
+    if (Object.keys(o).length) out[String(k)] = o;
+  }
+  return Object.keys(out).length ? out : null;
+}
 // 見出し行を探す：最初の10行のうち、項目の半分以上が埋まっていて、ほとんどが数字でない短い文字で、重ならない最初の行
 //  （表の上にあるタイトル行などは飛ばす。見つからなければ最初の行）
 function findHeader(lines, delim) {
@@ -3629,10 +3713,12 @@ function findHeader(lines, delim) {
 }
 
 const CHUNK_VER = 3;   // 分け方を変えたら上げる（古い分け方のものは読み込むときに分け直す）
+// 分け方の設定の印（表の分け方・表の設定が変わったら分け直す）
+const chunkSig = (split, cfg) => (split === 'chars' ? 'chars' : 'row') + (cfg && Object.keys(cfg).length ? '|' + JSON.stringify(cfg) : '');
 //  split：表（CSV・Excel）の分け方。'row'＝1行ずつ／'chars'＝約500字ずつ（1件が何行にもまたがる表向け）
-function chunkText(text, kind, maxLen = 500, split = 'row') {
+function chunkText(text, kind, maxLen = 500, split = 'row', cfg = null) {
   const chunks = [];
-  if (kind === 'table') return chunkTable(normalizeTable(text), maxLen, split);
+  if (kind === 'table') return chunkTable(normalizeTable(text), maxLen, split, cfg);
   const lines = text.split(/\r?\n/);
   {
     let buf = '';
@@ -3904,8 +3990,8 @@ function fmtRows(header, rows) {
   }).join('\n');
 }
 // ナレッジ全体を送るとき（「収まるときは全部送る」）の表：シートごとに同じ形にする
-function fmtTableDoc(text) {
-  return chunkTable(normalizeTable(text), Infinity, 'chars').map(c => {
+function fmtTableDoc(text, cfg) {
+  return chunkTable(normalizeTable(text), Infinity, 'chars', cfg).map(c => {
     const t = tableParts(c);
     return (t.label ? t.label + '\n' : '') + (t.rows.length ? fmtRows(t.header, t.rows) : t.header);
   }).join('\n\n');
@@ -3925,8 +4011,8 @@ const Knowledge = {
       docs.sort((x, y) => x.path.localeCompare(y.path, 'ja'));
       // 古い分け方で保存したものは、ここで分け直す（保存し直しはしない）
       for (const d of docs) {
-        const split = d.split === 'chars' ? 'chars' : 'row';
-        if (d.cv !== CHUNK_VER || d.cs !== split) { d.chunks = chunkText(d.text, d.kind, 500, split); d.cv = CHUNK_VER; d.cs = split; d.norm = null; }
+        const split = d.split === 'chars' ? 'chars' : 'row', sig = chunkSig(split, d.tcfg);
+        if (d.cv !== CHUNK_VER || d.cs !== sig) { d.chunks = chunkText(d.text, d.kind, 500, split, d.tcfg); d.cv = CHUNK_VER; d.cs = sig; d.norm = null; }
       }
       this.cache.set(aid, docs);
     }
@@ -3935,27 +4021,31 @@ const Knowledge = {
   invalidate(aid) { this.cache.delete(aid); },
 
   // ファイルを文字にして保存する（同じ名前・パスは上書き）
-  async addFile(aid, file, path, source, onFrac, split) {
+  async addFile(aid, file, path, source, onFrac, split, tcfg) {
     const { text, kind } = await FileText.extract(file, onFrac);
     split = split === 'chars' ? 'chars' : 'row';
     const doc = {
       id: `${aid}:${source}:${path}`, assistantId: aid, name: file.name, path, source,
       size: file.size, lastModified: file.lastModified, kind, text, split, xv: EXTRACT_VER,
-      chunks: chunkText(text, kind, 500, split), cv: CHUNK_VER, cs: split, addedAt: Date.now(),
+      chunks: chunkText(text, kind, 500, split, tcfg), cv: CHUNK_VER, cs: chunkSig(split, tcfg), addedAt: Date.now(),
     };
+    if (tcfg && Object.keys(tcfg).length) doc.tcfg = tcfg;
     await KDB.run('docs', 'readwrite', st => st.put(doc));
     this.invalidate(aid);
     if (S.settings.localSaveKnowledge && S.settings.localSaveParts.assist) LocalSave.schedule();
     return doc;
   },
 
-  // 表の分け方を変える（登録済みのファイル）
-  async setSplit(aid, id, split) {
+  // 表の分け方・表の設定（シートごとの読む／読まない・見出し行）を変える（登録済みのファイル）
+  async setTable(aid, id, split, tcfg) {
     const d = (await this.docsFor(aid)).find(x => x.id === id);
     if (!d) return;
     d.split = split === 'chars' ? 'chars' : 'row';
+    const c = cleanTableCfg(tcfg);
+    if (c) d.tcfg = c; else delete d.tcfg;
     await this.saveDoc(d);
     this.invalidate(aid);
+    if (S.settings.localSaveKnowledge && S.settings.localSaveParts.assist) LocalSave.schedule();
   },
   // キャッシュの内容（検索用の正規化文字を除く）を保存し直す
   async saveDoc(d) {
@@ -4069,7 +4159,7 @@ const Knowledge = {
       if (old && old.lastModified === file.lastModified && old.size === file.size && (old.kind !== 'table' || old.xv === EXTRACT_VER)) { result.unchanged++; onProgress && onProgress({ i: i - 1, total: found.length, name: path, check: true }); continue; }
       onProgress && onProgress({ i: i - 1, total: found.length, name: path });
       const split = old ? old.split : (S.assistants.find(x => x.id === aid) || {}).kbTableSplit;
-      try { await this.addFile(aid, file, path, 'folder', (f, sub) => onProgress && onProgress({ i: i - 1, total: found.length, name: path, frac: f, sub }), split); old ? result.updated++ : result.added++; }
+      try { await this.addFile(aid, file, path, 'folder', (f, sub) => onProgress && onProgress({ i: i - 1, total: found.length, name: path, frac: f, sub }), split, old && old.tcfg); old ? result.updated++ : result.added++; }
       catch (e) { result.failed.push(`${path}（${e.message}）`); }
     }
     for (const d of existing.values()) { await this.remove(aid, d.id); result.removed++; } // フォルダから消えたファイル
@@ -4100,11 +4190,11 @@ const Knowledge = {
     const docs = await this.docsFor(a.id);
     if (!docs.length) return [];
     const budget = this.budget(a, histTok);
-    if (!docs.every(d => d.tokens)) for (const d of docs) d.tokens = d.tokens || estTokens(d.kind === 'table' ? fmtTableDoc(d.text) : d.text);
+    if (!docs.every(d => d.tokens)) for (const d of docs) d.tokens = d.tokens || estTokens(d.kind === 'table' ? fmtTableDoc(d.text, d.tcfg) : d.text);
     const total = docs.reduce((t, d) => t + d.tokens, 0);
     let picked;
     if (a.kbMode === 'fit' && total <= budget) {
-      picked = docs.map(d => ({ source: d.path, text: d.kind === 'table' ? fmtTableDoc(d.text) : d.text, docId: d.id }));
+      picked = docs.map(d => ({ source: d.path, text: d.kind === 'table' ? fmtTableDoc(d.text, d.tcfg) : d.text, docId: d.id }));
     } else {
       for (const d of docs) {
         // 表は各チャンクの先頭に見出し行が付いているので、見出しを除いた行だけで比べる
@@ -4302,7 +4392,7 @@ function cacheElements() {
     'diagBody', 'diagRefresh', 'toast', 'pipPlaceholder', 'pipBack',
     'fCtx', 'ctxNote', 'ctxField', 'fKbLimit', 'kbLimitNote', 'fKbMode', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'guideToc', 'guideBody', 'setBody',
     'btnAttach', 'attachInput', 'attachList', 'thinkQuick', 'thinkToggle', 'inputArea',
-    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText', 'kbStop', 'fKbSemantic', 'kbSemNote', 'fKbTableSplit', 'fKbSemWeight', 'kbSemWeightField', 'fExpEmbA', 'fExpEmbAll', 'fLsEmb',
+    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText', 'kbStop', 'fKbSemantic', 'kbSemNote', 'fKbTableSplit', 'tblOverlay', 'tblTitle', 'tblSplit', 'tblSheets', 'tblReset', 'tblCancel', 'tblSave', 'fKbSemWeight', 'kbSemWeightField', 'fExpEmbA', 'fExpEmbAll', 'fLsEmb',
     'ctxMeter', 'ctxFill', 'ctxMark', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
     'cacheRefresh', 'cachePersist', 'cacheImport', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
   ].forEach(id => { $[id] = document.getElementById(id); });
@@ -6216,9 +6306,12 @@ async function mergeKnowledge(list) {
     const doc = {
       id: String(d.id || `${d.assistantId}:${source}:${path}`), assistantId: d.assistantId, name: String(d.name || path.split('/').pop()), path, source,
       size: Number(d.size) || d.text.length, lastModified: Number(d.lastModified) || 0, kind: String(d.kind || 'text'), text: d.text,
-      split: d.split === 'chars' ? 'chars' : 'row',
-      chunks: chunkText(d.text, d.kind, 500, d.split === 'chars' ? 'chars' : 'row'), cv: CHUNK_VER, cs: d.split === 'chars' ? 'chars' : 'row', addedAt: Number(d.addedAt) || Date.now(),
+      split: d.split === 'chars' ? 'chars' : 'row', xv: Number(d.xv) || 0,
+      addedAt: Number(d.addedAt) || Date.now(),
     };
+    const tcfg = cleanTableCfg(d.tcfg);
+    if (tcfg) doc.tcfg = tcfg;
+    doc.chunks = chunkText(doc.text, doc.kind, 500, doc.split, tcfg); doc.cv = CHUNK_VER; doc.cs = chunkSig(doc.split, tcfg);
     // 数値化データが入っていれば使う（分け方・内容が今と違えば、あとで数値化し直す）
     if (d.emb) { try { const e = unpackEmb(d.emb); if (e) doc.emb = e; } catch (_) {} }
     await KDB.run('docs', 'readwrite', st => st.put(doc));
@@ -7057,11 +7150,8 @@ async function renderKnowledge(msg) {
       docs.map(d => el('tr', null,
         el('td', { text: d.path, title: d.path }),
         el('td', { class: 'num' }, d.kind === 'table'
-          ? el('select', { class: 'kbSplit', title: '表の分け方', onchange: async (ev) => {
-              await Knowledge.setSplit(a.id, d.id, ev.target.value);
-              await renderKnowledge();
-              kbEmbedPending(false);
-            } }, el('option', { value: 'row', text: '1行ずつ', selected: d.split !== 'chars' }), el('option', { value: 'chars', text: '約500字', selected: d.split === 'chars' }))
+          ? el('button', { class: 'kbTblBtn' + (d.tcfg ? ' on' : ''), title: '表の設定（分け方・読み込むシート・見出し行）', onclick: () => openTableCfg(a.id, d.id) },
+              d.split === 'chars' ? '約500字' : '1行ずつ')
           : null),
         el('td', { class: 'num', text: d.source === 'folder' ? 'フォルダ' : 'ファイル' }),
         el('td', { class: 'num', text: fmtChars(d.text.length) }),
@@ -7126,6 +7216,60 @@ function kbProgressEnd() {
 }
 
 const fmtEta = (sec) => sec < 60 ? `${Math.ceil(sec)}秒` : sec < 3600 ? `${Math.floor(sec / 60)}分${Math.round(sec % 60)}秒` : `${Math.floor(sec / 3600)}時間${Math.round((sec % 3600) / 60)}分`;
+// 表の設定（ナレッジの Excel・CSV ごと）：分け方、シートごとの読む／読まない、見出し行
+const TblCfg = { aid: null, id: null, doc: null, cfg: {} };
+async function openTableCfg(aid, id) {
+  const d = (await Knowledge.docsFor(aid)).find(x => x.id === id);
+  if (!d) return;
+  Object.assign(TblCfg, { aid, id, doc: d, cfg: JSON.parse(JSON.stringify(d.tcfg || {})) });
+  $.tblTitle.textContent = '表の設定：' + d.path;
+  $.tblSplit.value = d.split === 'chars' ? 'chars' : 'row';
+  renderTableCfg();
+  $.tblOverlay.classList.add('show');
+}
+function renderTableCfg() {
+  const { delim, sheets } = tableSheets(normalizeTable(TblCfg.doc.text));
+  const cfg = TblCfg.cfg;
+  const set = (key, patch) => {
+    const v = { ...(cfg[key] || {}), ...patch };
+    for (const k of Object.keys(v)) if (v[k] == null || v[k] === false) delete v[k];
+    if (Object.keys(v).length) cfg[key] = v; else delete cfg[key];
+    renderTableCfg();
+  };
+  $.tblSheets.replaceChildren(...sheets.map(sh => {
+    const sc = cfg[sh.key] || {};
+    const auto = findHeader(sh.lines, delim);
+    const hi = Number.isInteger(sc.header) && sc.header < sh.lines.length ? sc.header : auto;
+    const hn = Math.max(1, Math.min(3, Number(sc.hrows) || 1));
+    const n = Math.min(10, sh.lines.length);
+    const rows = sh.lines.slice(0, n).map(l => parseDelimited(l, delim)[0] || []);
+    const w = Math.min(8, Math.max(1, ...rows.map(r => r.length)));
+    const opts = [el('option', { value: 'auto', text: `自動（${auto + 1}行目）`, selected: !Number.isInteger(sc.header) })];
+    for (let i = 0; i < n; i++) opts.push(el('option', { value: String(i), text: `${i + 1}行目：${rows[i].filter(Boolean).slice(0, 3).join(' / ').slice(0, 30)}`, selected: Number.isInteger(sc.header) && sc.header === i }));
+    return el('div', { class: 'tblSheet' + (sc.off ? ' off' : '') },
+      el('div', { class: 'tblSheetHead' },
+        el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: !sc.off, onchange: (e) => set(sh.key, { off: !e.target.checked }) }), ' 読み込む'),
+        el('b', { text: sh.key ? `シート「${sh.key}」` : '表' }),
+        el('span', { class: 'note', style: 'margin:0', text: `${sh.lines.length.toLocaleString()}行` })),
+      el('div', { class: 'tblHeadRow' },
+        el('span', { text: '見出し行' }),
+        el('select', { disabled: !!sc.off, onchange: (e) => set(sh.key, { header: e.target.value === 'auto' ? null : Number(e.target.value) }) }, opts),
+        el('select', { disabled: !!sc.off, title: '見出しが2行以上に分かれているときは、行数を選ぶと1つにまとめます', onchange: (e) => set(sh.key, { hrows: Number(e.target.value) > 1 ? Number(e.target.value) : null }) },
+          [1, 2, 3].map(k => el('option', { value: String(k), text: k === 1 ? '1行' : `${k}行（まとめる）`, selected: hn === k })))),
+      el('table', { class: 'tblPrev' }, rows.map((r, i) => el('tr', { class: i >= hi && i < hi + hn ? 'hd' : i < hi ? 'tt' : '' },
+        el('td', { class: 'rn', text: String(i + 1) }),
+        Array.from({ length: w }, (_, j) => el('td', { text: r[j] || '', title: r[j] || '' }))))));
+  }));
+}
+async function saveTableCfg() {
+  const { aid, id } = TblCfg;
+  $.tblOverlay.classList.remove('show');
+  await Knowledge.setTable(aid, id, $.tblSplit.value, TblCfg.cfg);
+  await renderKnowledge();
+  toast('表の設定を保存しました');
+  kbEmbedPending(false);
+}
+
 // 意味検索：まだ数値化していない部分を数値化する（オンのときだけ）
 async function kbEmbedPending(interactive) {
   const a = cur();
@@ -7612,7 +7756,10 @@ function bindEvents() {
   $.diagRefresh.addEventListener('click', runDiagnostics);
 
   // 背景クリック・Escで閉じる
-  for (const ov of [$.settingsOverlay, $.pickerOverlay]) {
+  $.tblSave.addEventListener('click', saveTableCfg);
+  $.tblCancel.addEventListener('click', () => $.tblOverlay.classList.remove('show'));
+  $.tblReset.addEventListener('click', () => { TblCfg.cfg = {}; renderTableCfg(); });
+  for (const ov of [$.settingsOverlay, $.pickerOverlay, $.tblOverlay]) {
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('show'); });
   }
   $.app.addEventListener('keydown', (e) => {
@@ -7620,6 +7767,7 @@ function bindEvents() {
     if (!$.ctxPop.hidden) hideCtxPop();
     else if (!$.noticePop.hidden) hideNoticePop();
     else if (!$.convMenu.hidden) hideConvMenu();
+    else if ($.tblOverlay.classList.contains('show')) $.tblOverlay.classList.remove('show');
     else if ($.pickerOverlay.classList.contains('show')) closePicker();
     else if ($.settingsOverlay.classList.contains('show')) $.settingsOverlay.classList.remove('show');
     else if ($.app.classList.contains('side-open')) closeSidebarIfOverlay();
