@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.10.33</title>
+<title>ローカルLLM_R0.10.34</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -253,6 +253,8 @@
   #sideScrim { display: none; }
 
 
+  /* エラーの英語の原文（日本語訳の下に小さく） */
+  .msg.sys .errOrig { margin-top: 4px; font-size: 11.5px; color: var(--muted); word-break: break-word; }
   /* 送信ボタン（生成中・読み込み中は「停止」になる） */
   #btnSend { min-width: 72px; padding: 5px 14px; }
   #btnSend.stop { background: var(--panel2); border-color: var(--err); color: var(--errText); }
@@ -672,7 +674,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.10.33</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.10.34</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1529,6 +1531,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>回答がおかしい・繰り返す</td><td><span class="ui">新しい会話</span>を始める、温度を下げる、「繰り返しを抑える強さ」を上げる、大きめのモデルにする</td></tr>
   <tr><td>回答が途中で終わる</td><td>回答の下に「最大出力トークン数で打ち切り」と出ていれば、右の設定パネルの「最大出力トークン数」を大きくしてください</td></tr>
   <tr><td>内蔵AIが選べない</td><td>Edge や古い Chrome では使えません。診断で状態を確認してください</td></tr>
+  <tr><td>内蔵AIで「この端末で Gemini Nano のセッションを作れませんでした」（The device is unable to create a session…）と出る</td><td>「利用可能」と出ていても、GPUのメモリ不足や、内蔵AIが続けて失敗したあとにブラウザが一時的に止めているときに起きます。言語の指定を外して自動でもう1回試し、それでもだめなときにこのエラーが出ます。Chrome をすべてのウィンドウごと閉じて開き直す、他のタブやアプリを閉じる、パソコンを再起動する、を順に試してください。続くときは WebLLM のモデルを使ってください</td></tr>
   <tr><td>内蔵AIが「要ダウンロード」のまま</td><td>最初の送信時にダウンロードが始まります。完了まで数分〜数十分かかることがあります</td></tr>
   <tr><td>フロートが使えない</td><td>ブラウザを最新版にしてください</td></tr>
   <tr><td>送信しても「…」のまま回答が出ない</td><td>R0.6.0 で、モデルを解放したあとに起きる原因を修正しました。それでも起きる場合は <span class="ui">停止</span> を押し、ページを再読み込みしてから送り直してください</td></tr>
@@ -1579,6 +1582,10 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.34", "date": "2026-12-08", "changes": [
+    "英語で出ていたエラー（ブラウザ内蔵AI・GPU・ネットワークなどのよくあるもの）を日本語で表示するようにした。英語の原文は下に小さく残す",
+    "内蔵AI（Gemini Nano）で「The device is unable to create a session…」と出てセッションを作れないとき、言語の指定を外して自動でもう1回試すようにした。それでもだめなときは対処のヒントを表示"
+  ] },
   { "version": "R0.10.33", "date": "2026-12-08", "changes": [
     "送信中の「停止」ボタンのふちを回る光が、環境によって止まって見えることがあったのを修正（回答の表示でブラウザが忙しいときも回り続けるようにした。Windows の「アニメーション効果」がオフのときは止めずにゆっくり回す）"
   ] },
@@ -1801,7 +1808,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.10.33
+ *  ローカルLLM_R0.10.34
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1810,7 +1817,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.33', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.10.34', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3061,7 +3068,7 @@ const ChromeEngine = {
     onProgress && onProgress({ progress: state === 'available' ? 1 : 0, text: 'セッションを作成しています…' });
 
     try {
-      this.session = await self.LanguageModel.create(createOpts);
+      this.session = await this.createWithRetry(createOpts, this.prepAc.signal);
     } catch (e) {
       if (this.prepAc && this.prepAc.signal.aborted) throw abortError();
       throw e;
@@ -3077,6 +3084,20 @@ const ChromeEngine = {
       this.session.addEventListener('quotaoverflow', ov);
     } catch (_) {}
     this.refreshAvailability();
+  },
+
+  // セッションを作る。「この端末ではセッションを作れない」（NotSupportedError）ときは、
+  // 少し待って、言語の指定（日本語）を外してもう一度だけ試す（言語の指定が原因で作れない環境があるため）
+  async createWithRetry(o, signal) {
+    try { return await self.LanguageModel.create(o); }
+    catch (e) {
+      if (!(e && e.name === 'NotSupportedError') || (signal && signal.aborted)) throw e;
+      await new Promise(r => setTimeout(r, 600));
+      if (signal && signal.aborted) throw e;
+      const o2 = { ...o }; delete o2.expectedInputs; delete o2.expectedOutputs;
+      try { return await self.LanguageModel.create(o2); }
+      catch (_) { throw e; }   // 2回目も失敗したら、最初のエラーを伝える
+    }
   },
 
   // ダウンロード済み（すぐ使える）か
@@ -3149,7 +3170,7 @@ const ChromeEngine = {
     if (sys) o.initialPrompts = [{ role: 'system', content: sys }];
     let s = null;
     try {
-      s = await self.LanguageModel.create(o);
+      s = await this.createWithRetry(o, this.ac.signal);
       return String(await s.prompt(text, { signal: this.ac.signal })).trim();
     } catch (e) {
       if (this.ac && this.ac.signal.aborted) throw abortError();
@@ -4299,11 +4320,14 @@ function finishThink(ui, think) {
 
 function addErrorBubble(err) {
   const msg = (err && (err.message || err.name)) || String(err);
+  const ja = jaErrorText(err);
   const hint = errorHint(err);
   const reset = WebLLMEngine.isGpuResetError(err) && !/model not loaded/i.test(msg);
   $.chat.append(el('div', { class: 'msg sys' },
     el('div', { class: 'role', text: 'エラー' }),
-    el('div', { class: 'bubble' }, msg, hint ? el('div', { class: 'hint', text: 'ヒント：' + hint }) : null,
+    el('div', { class: 'bubble' }, ja || msg,
+      ja ? el('div', { class: 'errOrig', text: '原文：' + msg }) : null,
+      hint ? el('div', { class: 'hint', text: 'ヒント：' + hint }) : null,
       reset ? el('div', { style: 'margin-top:8px' }, el('button', { class: 'primary', onclick: reloadKeepingConversation }, 'ページを再読み込み')) : null)));
   scrollBottom(true);
 }
@@ -4352,9 +4376,37 @@ function statsText(st, a) {
   return parts.join(' ・ ');
 }
 
+/* ---------- エラーの日本語訳 ----------
+   ブラウザやライブラリが英語で返すエラーを、よくあるものだけ日本語にする。
+   当てはまらないとき（日本語のエラーなど）は '' を返し、元の文をそのまま出す */
+const JA_ERRORS = [
+  [/unable to create a session|check the result of availability/i, 'この端末で Gemini Nano（ブラウザ内蔵AI）のセッションを作れませんでした。'],
+  [/model execution.*(not available|failed)|model.*crashed|on-device model.*(not|un)available/i, 'ブラウザ内蔵AIのモデルを動かせませんでした。'],
+  [/language.*not supported|unsupported.*language/i, 'ブラウザ内蔵AIが、この言語（日本語）に対応していません。'],
+  [/user activation|user gesture/i, 'ブラウザ内蔵AIのダウンロードを始めるには、画面のボタンを押す操作が必要です。'],
+  [/the (input|prompt) is too large|too many tokens|exceeds? the (input )?quota|QuotaExceeded/i, '入力（会話・資料・質問）が長すぎて、AIに送れませんでした。'],
+  [/aborted|AbortError/i, '処理を中止しました。'],
+  [/Model not loaded|ModelNotLoaded/i, 'モデルがGPUから外れたため、回答を作れませんでした。'],
+  [/DEVICE_REMOVED|DEVICE_RESET|DEVICE_HUNG|0x887A000[5-7]|Device was lost|device.{0,20}lost/i, 'GPUがリセットされ、GPUを使えなくなりました。'],
+  [/out of memory|insufficient memory|allocation failed|OOM/i, 'メモリ（GPUのメモリ）が足りませんでした。'],
+  [/Failed to fetch|NetworkError|net::|Load failed/i, 'ネットワークにつながらず、ダウンロードできませんでした。'],
+  [/WebGPU.*not (supported|available)|requestAdapter|No (GPU )?adapter/i, 'WebGPU（ブラウザからGPUを使うしくみ）が使えませんでした。'],
+  [/NotAllowedError|permission denied|not allowed/i, 'ブラウザに許可されなかったため、実行できませんでした。'],
+  [/NotSupportedError|not supported/i, 'このブラウザ・この端末では対応していない操作でした。'],
+];
+function jaErrorText(err) {
+  const t = String((err && ((err.name || '') + ' ' + (err.message || ''))) || err);
+  if (/[ぁ-んァ-ン一-龥]/.test((err && err.message) || '')) return '';   // もともと日本語
+  for (const [re, ja] of JA_ERRORS) if (re.test(t)) return ja;
+  return '';
+}
+
 /* ---------- エラー時のヒント ---------- */
 function errorHint(err) {
   const s = ((err && (err.name + ' ' + err.message)) || String(err)).toLowerCase();
+  if (/unable to create a session|check the result of availability/.test(s)) {
+    return '「利用可能」と出ていても、GPUのメモリ不足や、内蔵AIが続けて失敗したあとブラウザが一時的に止めている場合などに起きます。①Chrome をすべてのウィンドウごと閉じて開き直す、②他のタブやアプリを閉じる、③パソコンを再起動する、を順にお試しください。続くときは、上の中央のモデル選択で WebLLM のモデル（Qwen3-1.7B など）を使ってください。';
+  }
   if (WebLLMEngine.isGpuResetError(err) && !/model not loaded/.test(s)) {
     return 'GPUがリセットされ、このページからGPUを使えない状態になっています（重い処理でWindowsがGPUを一時的に止めた可能性があります）。下の「ページを再読み込み」を押すと、この会話と入力中の文章をそのままにして読み込み直します。続くときは、要約を早めにする・コンテキスト長を小さくする・他のタブやアプリを閉じてください。';
   }
