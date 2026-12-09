@@ -38,8 +38,6 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;height:100%;}
-/* ホーム画面アプリ：html 要素にも上部と同じ単色の背景色を付ける（iOS が画面上端の色を読み取れないと、ステータスバー下をぼかして表示するため） */
-html{background-color:var(--bg);}
 body{
   background:var(--bg);color:var(--ink);
   font-family:-apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;
@@ -50,13 +48,15 @@ body{
 button{font:inherit;color:inherit;border:0;background:none;touch-action:manipulation;cursor:pointer;}
 input,select{font:inherit;}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;}
-.screen{position:fixed;inset:0;display:none;flex-direction:column;
+/* ホーム画面アプリの上端のぼやけ対策（共通ルール）：画面いっぱいの position:fixed の箱の中にある要素は、iOS が上端のヘッダーとして扱わず、ステータスバー下をぼかす。
+   そのため各画面は absolute（body はスクロールしないので見た目は同じ）にし、上部バーは不透明な sticky にする */
+.screen{position:absolute;inset:0;display:none;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
 .screen.on{display:flex;}
 .scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1;}
 
 /* ---------- 共通パーツ ---------- */
-.top{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:54px;border-bottom:1px solid var(--line);}
+.top{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:54px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;background:var(--bg);flex:none;}
 /* ホーム画面アプリ：ステータスバーのすぐ下から描画し、上の余白は 4px（共通ルール） */
 html.standalone .top{padding-top:4px;}
 .top .ttl{flex:1;text-align:center;font-family:var(--mincho);font-weight:600;font-size:18px;letter-spacing:.14em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -146,9 +146,9 @@ input[type=range]{flex:1;accent-color:var(--ink);height:30px;}
 #updBtn.new{background:var(--shu);border-color:var(--shu);color:#fff;}
 
 /* 更新履歴（下から出るシート） */
-#histBg{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30;}
+#histBg{position:absolute;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .25s;z-index:30;}
 #histBg.on{opacity:1;pointer-events:auto;}
-#hist{position:fixed;left:0;right:0;bottom:0;max-height:82%;display:flex;flex-direction:column;background:var(--bg);
+#hist{position:absolute;left:0;right:0;bottom:0;max-height:82%;display:flex;flex-direction:column;background:var(--bg);
   border-top:1px solid var(--line2);border-radius:14px 14px 0 0;transform:translateY(102%);transition:transform .3s ease;z-index:31;
   padding-bottom:env(safe-area-inset-bottom);}
 #hist.on{transform:none;}
@@ -816,8 +816,9 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); 
    バージョン表示・更新確認・更新履歴
    ========================================================= */
 // ※更新のたびに APP_VERSION と HISTORY の先頭を書き足す
-const APP_VERSION = 'R0.9.2';
+const APP_VERSION = 'R0.9.3';
 const HISTORY = [
+  {v:'R0.9.3', d:'2026-12-10', n:['ホーム画面から開いたとき、上部の文字がぼやけて見える問題の対策（画面の作りを変え、上部バーを固定表示に）']},
   {v:'R0.9.2', d:'2026-12-10', n:['ホーム画面から開いたとき、上部の文字がぼやけて見える問題の対策（ページの背景色を指定）']},
   {v:'R0.9.1', d:'2026-12-09', n:['ホーム画面から開いたとき、上部のバーをステータスバーのすぐ下に寄せた（上の余白 4px）']},
   {v:'R0.9.0', d:'2026-12-06', n:['版数の表記を R0.9 → R0.9.0 の形に変更（右の数字＝不具合修正・小さな追加、真ん中＝大きめの機能追加、左＝メジャーアップデート）','設定画面の並びを変更：スキャン開始ボタンをおまかせの文字数のすぐ下に','通過時間・モード・表示・画面の色を、開け閉めできる「表示・設定」にまとめた']},
