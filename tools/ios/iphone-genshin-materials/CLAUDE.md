@@ -8,9 +8,10 @@
   - データ：`.github/workflows/update-genshin-data.yml` が1日1回（予定は 06:17 JST。GitHub の混雑で数時間前後する）、npm の [genshin-db](https://github.com/theBowja/genshin-db) 最新版から `scripts/build_genshin_data.py` で `genshin-data.json` を生成し、変更があればコミット（Actions タブの「原神素材データ自動更新」から手動実行も可）。genshin-db のコードは実行せず、データだけを使う
   - アプリ：`genshin-data.json` を読み込んで localStorage に保存。画像は Project Amber / Enka.Network から読み込み、設定により `sw.js` でキャッシュ
   - 起動時に更新を確認し、新しい版があれば読み込み直す
-- **今の状態**（2026-12-09 時点）：R0.6.13、運用中。キャラの天賦本などをローカル JSON で手動上書きする機能あり
+- **今の状態**（2026-12-09 時点）：R0.6.14、運用中。キャラの天賦本などをローカル JSON で手動上書きする機能あり
   - ホーム画面から開いたときのヘッダーのぼやけ対策（R0.6.10〜R0.6.13）
     - `black-translucent` のままだと、iOS がステータスバー下端あたりをぼかし、ヘッダーのタイトルがぼやけた
     - R0.6.11〜R0.6.12：ヘッダーの中身を `safe-area-inset-top + 36px`→`30px` まで下げて解消（実機で確認）。ただし余白が大きい
-    - R0.6.13（試験中）：`apple-mobile-web-app-status-bar-style` を `default` にし、ステータスバーを `theme-color`（アプリの背景色）で塗って、ページはその下から始まるようにした。余白は Safari と同じ。ぼやける場合は R0.6.12 の形（`black-translucent` ＋ 30px）に戻す
+    - R0.6.13：`apple-mobile-web-app-status-bar-style` を `default` にし、ページをステータスバーのすぐ下から描画。一度「ぼやける」と判断したが、ホーム画面に追加し直していなかったため古い設定のままだった。追加し直すとぼやけなかった
+    - R0.6.14（現在）：`default` を正式に採用し、全画面表示のときのヘッダーの上の余白を 4px に詰めた（ルートの CLAUDE.md の「ホーム画面アプリの上端のぼやけ対策」の基準）
   - 残っている課題：更新の確認・更新履歴の形式が共通ルール（`versionHistory` の JSON、新しい版は知らせるだけで勝手に読み込み直さない）にまだそろっていない。テーマの切り替えも `data-theme` 方式ではない

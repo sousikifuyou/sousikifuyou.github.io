@@ -12,13 +12,14 @@
   // ホーム画面に追加したアプリとして開いているとき（Safari のアドレスバーが無い全画面表示）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
 </script>
-<title>原神素材_R0.6.13</title>
+<title>原神素材_R0.6.14</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="原神素材">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
-<!-- ステータスバーの裏までページを広げない（black-translucent だと iOS がステータスバー下端あたりをぼかして重ねるため）。
-     ステータスバーは theme-color（アプリの背景色。テーマ切替で更新）で塗られる -->
+<!-- ホーム画面アプリ：ステータスバーは default（theme-color＝アプリの背景色で塗られる）。ページはステータスバーのすぐ下から描画する。
+     black-translucent（ステータスバーの裏まで広げる）だと iOS がステータスバー下端あたりをぼかして重ねる。
+     ※この設定はホーム画面に追加した時点のものが使われ続けるため、変えたら追加し直す -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   /* ===== テーマ（ダーク：夜空の紺＋金 / ライト：羊皮紙＋金） ===== */
@@ -66,10 +67,9 @@
   header{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;
     padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--glass);
     -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--line)}
-  /* ホーム画面から開いたとき：ヘッダーは不透明に（ステータスバーと同じ色でつながって見えるように）。
-     R0.6.11〜R0.6.12 はぼかし対策でヘッダーの中身を safe-area + 30〜36px まで下げていたが、
-     R0.6.13 でステータスバーの設定を default に変えたため、ページはステータスバーの下から始まり、余白は Safari と同じ */
-  html.standalone header{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+  /* ホーム画面から開いたとき：ページはステータスバーのすぐ下から始まる（status-bar-style: default）。
+     ヘッダーは不透明にしてステータスバー（theme-color＝背景色）とつなげ、上の余白は 4px まで詰める */
+  html.standalone header{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:4px}
   .h-title{font-weight:800;font-size:20px;letter-spacing:.02em}
   .h-sub{color:var(--muted);font-size:12px;margin-top:-2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header>div:first-child{min-width:0}
@@ -542,10 +542,11 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R0.6.13";
+const APP_VERSION="R0.6.14";
 /* バージョン履歴（新しい順）。アプリを更新するときは先頭に1行追加する
    ※ 1件1行・この書式で書く（更新確認ダイアログが新しい版の内容をここから読み取る） */
 const CHANGELOG=[
+{v:"R0.6.14",d:"2026-12-09",t:"ホーム画面から開いたとき、ステータスバーをアプリの背景色で塗り、ヘッダーをステータスバーのすぐ下（余白4px）に表示。上部がぼやけず、余白も小さく"},
 {v:"R0.6.13",d:"2026-12-09",t:"ホーム画面から開いたとき、ステータスバーをアプリの背景色で塗り、ヘッダーをステータスバーのすぐ下に表示（試験的な変更）"},
 {v:"R0.6.12",d:"2026-12-09",t:"ホーム画面から開いたときのヘッダー上の余白を少し詰めた（関数電卓と同じ位置に）"},
 {v:"R0.6.11",d:"2026-12-09",t:"ホーム画面から開いたとき、画面上端で iOS がぼかす帯にヘッダーの文字がかからないよう下にずらした"},
