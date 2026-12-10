@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.2.0</title>
+<title>コードエディタ_R0.3.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -353,6 +353,13 @@
   .switch input:checked + span::after { left: 19px; background: #fff; }
   .note { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 8px; }
   .note.warn { color: var(--warn); }
+  ul.note { padding-left: 20px; margin-bottom: 0; }
+  .modal.vsdiff { width: min(860px, 100%); margin-top: 3vh; display: flex; flex-direction: column; max-height: calc(100vh - 6vh - 32px); }
+  .vsdiffBody { overflow: auto; flex: 1; min-height: 0; padding-right: 4px; }
+  .vsdiff table { border-collapse: collapse; width: 100%; font-size: 12.5px; line-height: 1.6; }
+  .vsdiff th, .vsdiff td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+  .vsdiff th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .vsdiff td:first-child { width: 26%; font-weight: 600; }
   .ver h4 { margin: 10px 0 2px; font-size: 12px; font-weight: 600; }
   .ver h4 .cur { color: var(--accent); margin-left: 4px; }
   .ver ul { margin: 2px 0 0; padding-left: 20px; }
@@ -594,10 +601,20 @@
         </div>
         <div data-pane="python" hidden>
           <div class="setRow"><div class="lbl">Python の実行環境<small id="pyRtNote"></small></div><div class="setBtns"><button id="pyPrepare">今すぐ準備する</button><button id="pyRtDelete" class="danger">削除</button></div></div>
-          <div class="setRow"><div class="lbl">足りないパッケージをインターネットから読み込む<small>numpy・pandas・matplotlib など、標準ライブラリにないパッケージを使うときに、Pyodide の配布元（cdn.jsdelivr.net）から読み込みます。ターミナルの pip install も使えるようになります。オフのときは標準ライブラリだけで動きます</small></div><label class="switch"><input type="checkbox" id="setPyNet"><span></span></label></div>
+          <div class="setRow"><div class="lbl">足りないパッケージをインターネットから読み込む<small>numpy・pandas・matplotlib など、標準ライブラリにないパッケージを使うときに、Pyodide の配布元（cdn.jsdelivr.net）から読み込みます。ターミナルの pip install も使えるようになります。オフのときは標準ライブラリと、Python フォルダにあるパッケージだけで動きます</small></div><label class="switch"><input type="checkbox" id="setPyNet"><span></span></label></div>
+          <h3>Python フォルダ（実行環境・パッケージをパソコンのフォルダに置く）</h3>
+          <div class="setBtns"><button id="pyFolderPick">フォルダを選ぶ</button><button id="pyFolderPerm" hidden>読み書きを許可</button><button id="pyFolderSave">実行環境をフォルダに保存</button><button id="pyFolderClear">解除</button></div>
+          <div class="note" id="pyFolderNote"></div>
+          <p class="note">フォルダを選ぶと、Python の実行環境とパッケージをそのフォルダから読みます（ブラウザの中には保存しません）。フォルダに無いものは、今までどおりダウンロードして、そのフォルダに保存します。</p>
+          <ul class="note">
+            <li>実行環境は、選んだフォルダの中の <code>pyodide-314.0.8</code> フォルダに保存します。インターネットから読み込んだパッケージ（numpy など）も同じフォルダに保存し、次からはオフラインで使えます</li>
+            <li>ターミナルの pip install で PyPI から入れたパッケージ（.whl）は <code>wheels</code> フォルダに保存し、次に pip install したときはそこから入れます（そのパッケージが別のパッケージを必要とするときは、インターネットが要ることがあります）</li>
+            <li>実行環境が入ったフォルダを初めから選ぶこともできます：前に保存したフォルダ、このエディタの <code>lib/pyodide</code> フォルダ、Pyodide の配布元の完全版（版 314.0.8、全パッケージ入り）を展開したフォルダなど。完全版なら、ネットワークなしで numpy なども使えます</li>
+            <li>HTML をファイルとして開いているとき（file://）も、フォルダから読めます（Edge・Chrome）</li>
+          </ul>
           <p class="note">.py ファイルを開いて F5（または右上の ▶）で実行すると、下のパネルの「ターミナル」に結果が出ます。ターミナルは Python の対話モード（>>>）で、<code>python ファイル名</code> でワークスペースのファイルを実行できます。エディターで選んだコードは Shift+Enter でターミナルに送れます。</p>
           <p class="note">実行するときに、ワークスペースのファイルを Python から見えるようにします（<code>open("data.csv")</code> などで読める）。Python が作った・変えたファイルは、ワークスペースに保存します。matplotlib の図はターミナルに表示します。</p>
-          <p class="note">Python はブラウザの中（Pyodide・WebAssembly）で動きます。実行環境（約 13MB）は最初に使うときに一度だけダウンロードし、このブラウザに保存して次からはオフラインでも使えます。input() は Chrome・Edge の新しい版で使えます。</p>
+          <p class="note">Python はブラウザの中（Pyodide・WebAssembly）で動きます。実行環境（約 13MB）は最初に使うときに一度だけダウンロードし、このブラウザ（Python フォルダを選んだときはそのフォルダ）に保存して、次からはオフラインでも使えます。input() は Chrome・Edge の新しい版で使えます。</p>
         </div>
         <div data-pane="backup" hidden>
           <div class="setRow"><div class="lbl">設定を JSON ファイルに書き出す<small>別のパソコン・ブラウザに設定を移すときや、バックアップに</small></div><button id="setExport">書き出す</button></div>
@@ -624,6 +641,51 @@
           <div class="ver" id="verHistory"></div>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- VS Code との違い -->
+<div class="scrim" id="vsDiffDlg" hidden>
+  <div class="modal vsdiff">
+    <h2>VS Code との違い（できないこと）<span style="flex:1"></span><button class="ghost icon" data-close title="閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h2>
+    <div class="vsdiffBody">
+      <p class="note" style="margin-top:0">このエディタはブラウザの中だけで動くため、パソコンのプログラムを動かすことや、拡張機能を入れることはできません。VS Code にあって、このエディタにない（または違う）ものと、代わりの方法です。</p>
+      <h3>エディター</h3>
+      <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
+        <tr><td>拡張機能（マーケットプレイス）</td><td>入れられません。使える言語・機能は内蔵のものだけです</td></tr>
+        <tr><td>IntelliSense（言語サーバー）</td><td>定義へ移動（F12）・参照の検索・シンボルの名前の一括変更・ホバーでの型の表示はありません。入力候補はキーワード・タグ・CSS のプロパティ・ファイル内の単語などの簡単なものです</td></tr>
+        <tr><td>型チェック（TypeScript など）</td><td>書き間違い（構文）だけを調べます。型のエラーは出ません</td></tr>
+        <tr><td>整形（Prettier など）</td><td>JSON だけ本格的に整形します。ほかの言語は字下げをそろえるだけです</td></tr>
+        <tr><td>エディターの分割・複数のウィンドウ</td><td>ありません（タブで切り替え）。HTML・Markdown はプレビューを横に並べられます</td></tr>
+        <tr><td>スニペット・キー割り当ての変更</td><td>自分で作る・変えることはできません。Ctrl+N・Ctrl+W・Ctrl+Tab などブラウザが使うキーは Alt で代用しています（ヘルプ → キーボードショートカット）</td></tr>
+        <tr><td>言語ごとの設定・.editorconfig</td><td>設定はエディター全体で1つです</td></tr>
+        <tr><td>差分の表示（2つのファイルの比較）</td><td>ありません</td></tr>
+      </table>
+      <h3>ファイル・フォルダ</h3>
+      <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
+        <tr><td>パソコンのフォルダを開く</td><td>Edge・Chrome のみ（Firefox・Safari はブラウザの中のワークスペースか、ZIP の読み込み・書き出し）。開くたびにブラウザの許可が要ることがあります</td></tr>
+        <tr><td>ほかのソフトで変えたファイルの自動反映</td><td>しません。フォルダの外で書き換えたときは、開いているファイルは「ファイル → ファイルを元に戻す」で読み直し、ファイルの一覧はエクスプローラーの「最新の情報に更新」で読み直してください</td></tr>
+        <tr><td>複数のフォルダを1つのワークスペースに（マルチルート）</td><td>開けるフォルダは1つだけです</td></tr>
+        <tr><td>文字コードを選んで保存</td><td>保存は UTF-8 だけです（Shift_JIS のファイルは読めますが、保存すると UTF-8 になります）</td></tr>
+        <tr><td>とても大きなファイル</td><td>数十 MB を超えるファイルは重くなります</td></tr>
+      </table>
+      <h3>実行・ターミナル・デバッグ</h3>
+      <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
+        <tr><td>統合ターミナル（PowerShell・cmd・bash）</td><td>OS のコマンドは使えません。ターミナルは Python 専用です（<code>python ファイル名</code>・<code>pip install</code>・<code>ls</code> など）</td></tr>
+        <tr><td>Node.js での実行（npm・require・fs）</td><td>JavaScript はブラウザの中で実行します（F5）。npm・require・ファイルの読み書きは使えません</td></tr>
+        <tr><td>Python（パソコンに入れた Python）</td><td>ブラウザの中で動く Python（Pyodide）です。subprocess・threading・ソケット通信は使えません。パッケージは Pyodide にあるものと、純粋な Python のもの（pip install）だけです。止めると変数などは消えます</td></tr>
+        <tr><td>デバッガ（ブレークポイント・ステップ実行）</td><td>ありません。console.log・print で確かめてください</td></tr>
+        <tr><td>タスク（tasks.json）・起動の設定（launch.json）</td><td>ありません</td></tr>
+        <tr><td>Live Server（ローカルのサーバー）</td><td>サーバーの代わりに、プレビューでワークスペースの CSS・JS・画像を埋め込んで表示します。プレビュー内の JS からは localStorage が使えず、<code>&lt;script type="module"&gt;</code> の import で別ファイルは読めません</td></tr>
+      </table>
+      <h3>そのほか</h3>
+      <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
+        <tr><td>ソース管理（Git）</td><td>差分・コミット・ブランチなどはありません</td></tr>
+        <tr><td>リモート開発（SSH・WSL・コンテナ）・Live Share</td><td>ありません</td></tr>
+        <tr><td>AI の補助（GitHub Copilot など）</td><td>ありません</td></tr>
+        <tr><td>設定の同期（Settings Sync）</td><td>アカウントでの同期はありません。設定の書き出し・読み込みか、フォルダへの設定自動保存で移せます（設定 → 設定の保存）</td></tr>
+      </table>
     </div>
   </div>
 </div>
@@ -657,6 +719,17 @@
 <script type="application/json" id="versionHistory">
 [
   {
+    "version": "R0.3.0",
+    "date": "2026-12-10",
+    "changes": [
+      "Python フォルダ：Python の実行環境とパッケージを、パソコンの好きなフォルダに保存して、次からはそこから読むようにできるようにしました（設定 → Python）",
+      "実行環境の入ったフォルダ（前に保存したフォルダ、lib/pyodide、Pyodide の完全版など）を初めから選んで使えます",
+      "インターネットから読み込んだパッケージ（numpy など）や、pip install で入れた .whl も Python フォルダに保存し、次からはオフラインで使えます",
+      "ヘルプに「VS Code との違い（できないこと）」を追加しました",
+      "ヘルプの設定の書き出し・読み込みの項目を、設定の「設定の保存」を開く項目にまとめました。ファイルのメニューに「設定を開く」を追加しました"
+    ]
+  },
+  {
     "version": "R0.2.0",
     "date": "2026-12-10",
     "changes": [
@@ -684,7 +757,10 @@
 </script>
 <script type="text/plain" id="pyWorkerSrc">
 // Python を動かす Worker（Pyodide）。本体の画面とは postMessage でやりとりする
-let py = null, FILES = {}, inputResolve = null, IMPORTS = {}, NET = false;
+let py = null, FILES = {}, inputResolve = null, IMPORTS = {}, NET = false, LOCAL = false, SAVE_WHEELS = false;
+const askers = new Map(); let askId = 0;
+// 本体の画面に頼む（パッケージのファイルをフォルダ・ネットワークから取ってもらう）
+const askMain = (type, data) => new Promise(res => { const id = ++askId; askers.set(id, res); post(type, Object.assign({ rid: id }, data)); });
 const WS = '/home/pyodide/ws';
 const origFetch = self.fetch.bind(self);
 self.fetch = (u, o) => {
@@ -692,9 +768,19 @@ self.fetch = (u, o) => {
   if (s.startsWith('https://pyodide.invalid/')) {
     const name = s.slice(s.lastIndexOf('/') + 1).split('?')[0];
     if (FILES[name]) return origFetch(FILES[name], o);
+    if (s.includes('/packages/')) {   // Pyodide のパッケージ：Python フォルダ → ネットワークの順に本体の画面が探す
+      return askMain('pkg', { name }).then(r => {
+        if (!r.blob) throw new Error(r.error || 'NET_OFF');
+        FILES[name] = URL.createObjectURL(r.blob);
+        return origFetch(FILES[name], o);
+      });
+    }
     return Promise.reject(new Error('NET_OFF'));
   }
-  return origFetch(u, o);
+  const p = origFetch(u, o);
+  // pip install で PyPI から取った .whl は、Python フォルダの wheels にも保存する
+  if (SAVE_WHEELS && /\.whl(\?|$)/.test(s)) p.then(r => { if (r.ok) r.clone().blob().then(b => post('wheel', { name: decodeURIComponent(s.split('?')[0].slice(s.split('?')[0].lastIndexOf('/') + 1)), blob: b })); }).catch(() => {});
+  return p;
 };
 const post = (type, data) => postMessage(Object.assign({ type }, data));
 const dec = new TextDecoder(), decErr = new TextDecoder();
@@ -703,7 +789,7 @@ self.__ceImage = b64 => post('image', { b64 });
 self.__ceMissing = name => {
   const top = String(name).split('.')[0];
   const pkg = IMPORTS[top];
-  if (pkg && !NET) post('info', { text: `「${top}」は Pyodide のパッケージ（${pkg}）にあります。設定 → Python の「足りないパッケージをインターネットから読み込む」をオンにすると使えます。\n` });
+  if (pkg && !NET) post('info', { text: `「${top}」は Pyodide のパッケージ（${pkg}）にあります。設定 → Python の「足りないパッケージをインターネットから読み込む」をオンにするか、Python フォルダにパッケージのファイルを入れると使えます。\n` });
   else if (!pkg && NET) post('info', { text: `「${top}」は Pyodide のパッケージにありません。純粋な Python のパッケージなら、ターミナルで pip install ${top} を試してください。\n` });
 };
 let fsBefore = new Map();
@@ -711,6 +797,8 @@ onmessage = async e => {
   const m = e.data;
   try {
     if (m.type === 'init') await init(m);
+    else if (m.type === 'pkg') { const r = askers.get(m.rid); askers.delete(m.rid); if (r) r(m); }
+    else if (m.type === 'opts') { LOCAL = !!m.local; SAVE_WHEELS = !!m.saveWheels; }
     else if (m.type === 'input') { const r = inputResolve; inputResolve = null; if (r) r(m.value); }
     else if (m.type === 'sync') { syncIn(m.files); post('done', { id: m.id }); }
     else if (m.type === 'run') { if (m.files) syncIn(m.files); await run(m); }
@@ -723,7 +811,7 @@ onmessage = async e => {
   }
 };
 async function init(m) {
-  NET = !!m.net;
+  NET = !!m.net; LOCAL = !!m.local; SAVE_WHEELS = !!m.saveWheels;
   for (const [n, b] of Object.entries(m.files)) FILES[n] = URL.createObjectURL(b);
   try { for (const p of Object.values(JSON.parse(await m.files['pyodide-lock.json'].text()).packages)) for (const i of p.imports || []) IMPORTS[i] = p.name; } catch (_) {}
   // ES モジュール（.mjs）を普通のスクリプトに直して読み込む
@@ -745,7 +833,7 @@ async function init(m) {
     createPyodideModule,
     stdLibURL: FILES['python_stdlib.zip'],
     lockFileContents: await m.files['pyodide-lock.json'].text(),
-    packageBaseUrl: NET ? m.pkgBase : 'https://pyodide.invalid/packages/',
+    packageBaseUrl: 'https://pyodide.invalid/packages/',
     env: { MPLBACKEND: 'Agg', PYTHONUNBUFFERED: '1' },
   });
   py.setStdout({ write: b => { post('out', { text: dec.decode(b, { stream: true }) }); return b.length; }, isatty: true });
@@ -784,8 +872,10 @@ function syncOut() {
   if (out.length) post('files', { files: out });
 }
 async function loadImports(code) {
-  if (!NET) return;
-  try { await py.loadPackagesFromImports(code, { messageCallback: s => post('info', { text: s + '\n' }), errorCallback: s => post('info', { text: s + '\n' }) }); } catch (_) {}
+  if (!NET && !LOCAL) return;
+  // ネットワークがオフのときは、フォルダにないパッケージのエラーは出さない（import のときに案内する）
+  const show = s => { if (NET) post('info', { text: s + '\n' }); };
+  try { await py.loadPackagesFromImports(code, { messageCallback: show, errorCallback: show }); } catch (_) {}
 }
 async function run(m) {
   await loadImports(m.code);
@@ -802,12 +892,22 @@ async function repl(m) {
   post('done', { id: m.id });
 }
 async function pip(m) {
-  if (!NET) { post('err', { text: 'pip install を使うには、設定 → Python の「足りないパッケージをインターネットから読み込む」をオンにしてください。\n' }); post('done', { id: m.id }); return; }
-  await py.loadPackage('micropip', { messageCallback: () => {} });
-  const micropip = py.pyimport('micropip');
+  if (!NET && !LOCAL) { post('err', { text: 'pip install を使うには、設定 → Python の「足りないパッケージをインターネットから読み込む」をオンにするか、Python フォルダを選んでください。\n' }); post('done', { id: m.id }); return; }
+  try { await py.loadPackage('micropip', { messageCallback: () => {} }); } catch (_) {}
+  let micropip;
+  try { micropip = py.pyimport('micropip'); }
+  catch (_) { post('err', { text: 'pip（micropip）を読み込めませんでした。Python フォルダに micropip のファイルがないときは、インターネットからの読み込みをオンにしてください。\n' }); post('done', { id: m.id }); return; }
+  const FS = py.FS, WD = '/tmp/ce-wheels';
+  FS.mkdirTree(WD);
+  for (const w of m.wheels || []) FS.writeFile(WD + '/' + w.name, w.data);
   for (const name of m.names) {
     post('info', { text: `${name} をインストールしています…\n` });
-    try { await micropip.install(name); post('out', { text: `${name} をインストールしました\n` }); }
+    const norm = x => x.toLowerCase().replace(/[-_.]+/g, '_');
+    const local = (m.wheels || []).find(w => norm(w.name.split('-')[0]) === norm(name.split(/[=<>!~\[ ]/)[0]));
+    try {
+      if (local) { await micropip.install('emfs:' + WD + '/' + local.name); post('out', { text: `${name} をインストールしました（Python フォルダの ${local.name}）\n` }); }
+      else { await micropip.install(name); post('out', { text: `${name} をインストールしました\n` }); }
+    }
     catch (err) { post('err', { text: String(err.message || err).split('\n').slice(-2).join('\n') + '\n' }); }
   }
   post('done', { id: m.id });
@@ -4033,12 +4133,12 @@ document.addEventListener('pointerdown', e => { if (openMenuEl && !openMenuEl.co
 window.addEventListener('blur', closeMenu);
 
 const MENUS = {
-  file: ['file.newFile', 'file.newFolder', 'file.newUntitled', '-', 'file.openFile', 'file.openFolder', 'file.browserWs', '-', 'file.save', 'file.saveAs', 'file.saveAll', '-', 'file.importFiles', 'file.importFolder', 'file.importZip', 'file.exportZip', 'file.download', '-', 'file.revert', 'file.close', 'file.closeAll'],
+  file: ['file.newFile', 'file.newFolder', 'file.newUntitled', '-', 'file.openFile', 'file.openFolder', 'file.browserWs', '-', 'file.save', 'file.saveAs', 'file.saveAll', '-', 'file.importFiles', 'file.importFolder', 'file.importZip', 'file.exportZip', 'file.download', '-', 'view.settings', '-', 'file.revert', 'file.close', 'file.closeAll'],
   edit: ['edit.undo', 'edit.redo', '-', 'edit.find', 'edit.replace', 'view.search', '-', 'edit.comment', 'edit.blockComment', 'edit.format', 'edit.trim', '-', 'edit.fold', 'edit.unfold', 'edit.foldAll', 'edit.unfoldAll'],
   select: ['sel.all', 'sel.line', 'sel.expand', '-', 'sel.next', 'sel.allMatches', 'sel.cursorAbove', 'sel.cursorBelow', '-', 'sel.moveUp', 'sel.moveDown', 'sel.copyUp', 'sel.copyDown', 'sel.deleteLine'],
   view: ['view.palette', 'view.quickOpen', 'view.gotoLine', '-', 'view.explorer', 'view.search', 'view.sidebar', 'view.panel', 'view.problems', 'view.console', 'view.terminal', '-', 'view.preview', 'view.wrap', 'view.minimap', 'view.whitespace', '-', 'view.theme', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset'],
   run: ['run.run', 'py.runSelection', 'view.preview', 'run.previewExternal', '-', 'view.terminal', 'py.stop', 'py.restart', '-', 'view.console', 'run.clearConsole'],
-  help: ['help.welcome', 'help.keys', '-', 'set.export', 'set.import', 'set.openJson', '-', 'help.update', 'help.about', 'help.licenses'],
+  help: ['help.welcome', 'help.keys', 'help.vsdiff', '-', 'help.settingsSave', '-', 'help.update', 'help.about', 'help.licenses'],
 };
 for (const b of document.querySelectorAll('.menubtn')) {
   const open = () => {
@@ -4133,6 +4233,9 @@ const COMMANDS = [
   { id: 'run.clearConsole', title: 'コンソールをクリア', run: clearConsole },
   { id: 'help.welcome', title: 'ようこそ（すべてのエディターを閉じる）', run: () => closeTabs(tabs) },
   { id: 'help.keys', title: 'キーボードショートカット', run: () => openSettings('keys') },
+  { id: 'help.vsdiff', title: 'VS Code との違い（できないこと）', run: () => { closeMenu(); $('vsDiffDlg').hidden = false; } },
+  { id: 'help.settingsSave', title: '設定の書き出し・読み込み・自動保存…', run: () => openSettings('backup') },
+  { id: 'py.folder', title: 'Python フォルダを選ぶ（実行環境・パッケージの置き場所）', run: () => PyFolder.pick() },
   { id: 'help.update', title: '更新を確認', run: () => { openSettings('about'); checkUpdate(false); } },
   { id: 'help.about', title: 'バージョン情報', run: () => openSettings('about') },
   { id: 'help.licenses', title: '同梱ライブラリのライセンス', run: openLicenses },
@@ -4391,7 +4494,7 @@ function openSettings(sec = 'look') {
   closeMenu();
   $('settingsDlg').hidden = false;
   showSettingsSec(sec);
-  syncSettingsForm(); renderVersionInfo(); renderKeysTable(); SettingsSave.render(); Py.renderRuntimeNote();
+  syncSettingsForm(); renderVersionInfo(); renderKeysTable(); SettingsSave.render(); Py.renderRuntimeNote(); PyFolder.render();
 }
 function showSettingsSec(sec) {
   for (const b of document.querySelectorAll('.setNav button')) b.classList.toggle('on', b.dataset.sec === sec);
@@ -4791,8 +4894,13 @@ const PY_PUBLIC_BASE = 'https://sousikifuyou.github.io/tools/pc/code-editor/lib/
 const PY_PKG_BASE = `https://cdn.jsdelivr.net/pyodide/v${PY_VERSION}/full/`;
 const Py = {
   worker: null, ready: null, busy: false, inputWait: false, needRestart: false, msgId: 0, waiters: new Map(), info: '',
-  // 実行環境のファイルを取り出す（ブラウザに保存済みならそれを、なければダウンロードして保存）
+  // 実行環境のファイルを取り出す（Python フォルダ → ブラウザに保存済みのもの → ダウンロードの順）
   async runtimeFiles(progress) {
+    if (PyFolder.handle) {
+      const r = await PyFolder.readRuntime(true);
+      if (r) return r;
+      if (PyFolder.state !== 'ok') throw new Error(`Python フォルダ「${PyFolder.handle.name}」を読み書きする許可がありません。設定 → Python の「読み書きを許可」を押してから、もう一度実行してください`);
+    }
     const out = {};
     const missing = [];
     for (const n of PY_FILES) {
@@ -4800,14 +4908,30 @@ const Py = {
       try { r = await DB.get('runtime', PY_VERSION + '/' + n); } catch (_) {}
       if (r && r.blob) out[n] = r.blob; else missing.push(n);
     }
-    if (!missing.length) return out;
+    if (missing.length) await this.download(missing, out, progress);
+    // Python フォルダがあれば、そこに保存してブラウザの中の分は消す
+    if (PyFolder.handle && PyFolder.state === 'ok') {
+      try {
+        progress && progress('Python の実行環境を Python フォルダに保存しています…');
+        await PyFolder.writeRuntime(out);
+        try { await DB.run('runtime', 'readwrite', st => st.clear()); } catch (_) {}
+        return out;
+      } catch (e) { console.warn(e); toast('Python フォルダに保存できませんでした：' + e.message + '（このブラウザの中に保存します）', 6000, 'err'); }
+    }
+    if (missing.length) {
+      for (const n of missing) { try { await DB.put('runtime', { key: PY_VERSION + '/' + n, blob: out[n], t: Date.now() }); } catch (_) {} }
+      // 古い版の実行環境は消す
+      try { const all = await DB.all('runtime'); await DB.run('runtime', 'readwrite', st => { for (const r of all) if (!r.key.startsWith(PY_VERSION + '/')) st.delete(r.key); }); } catch (_) {}
+    }
+    return out;
+  },
+  async download(missing, out, progress) {
     const bases = [];
     if (!IS_LOCAL_FILE) bases.push(new URL('lib/pyodide/', location.href).href);
     bases.push(PY_PUBLIC_BASE);
     let lastErr;
     for (const base of bases) {
       try {
-        let done = 0;
         for (const n of missing) {
           const res = await fetch(base + n, { cache: 'no-cache' });
           if (!res.ok) throw new Error(`${n}：HTTP ${res.status}`);
@@ -4819,24 +4943,22 @@ const Py = {
             chunks.push(value); got += value.length;
             progress && progress(`Python の実行環境をダウンロードしています… ${n}（${fmtSize(got)}${total ? ' / ' + fmtSize(total) : ''}）`);
           }
-          const type = n.endsWith('.wasm') ? 'application/wasm' : n.endsWith('.zip') ? 'application/zip' : n.endsWith('.json') ? 'application/json' : 'text/javascript';
-          out[n] = new Blob(chunks, { type });
-          done++;
+          out[n] = new Blob(chunks, { type: pyFileType(n) });
         }
-        for (const n of missing) { try { await DB.put('runtime', { key: PY_VERSION + '/' + n, blob: out[n], t: Date.now() }); } catch (_) {} }
-        // 古い版の実行環境は消す
-        try { const all = await DB.all('runtime'); await DB.run('runtime', 'readwrite', st => { for (const r of all) if (!r.key.startsWith(PY_VERSION + '/')) st.delete(r.key); }); } catch (_) {}
-        return out;
+        return;
       } catch (e) { lastErr = e; console.warn('Python の実行環境を取得できませんでした', base, e); }
     }
-    throw new Error('Python の実行環境をダウンロードできませんでした（' + (lastErr && lastErr.message) + '）。インターネットにつながっているときに、もう一度試してください');
+    throw new Error('Python の実行環境をダウンロードできませんでした（' + (lastErr && lastErr.message) + '）。インターネットにつながっているときに、もう一度試してください' + (PyFolder.available() ? '。実行環境の入ったフォルダがあれば、設定 → Python の「Python フォルダ」で選ぶこともできます' : ''));
   },
   async runtimeSize() {
     try { const all = await DB.all('runtime'); return all.filter(r => r.key.startsWith(PY_VERSION + '/')).reduce((a, r) => a + r.blob.size, 0); } catch (_) { return 0; }
   },
   async renderRuntimeNote() {
     const n = await this.runtimeSize();
-    $('pyRtNote').textContent = (n ? `このブラウザに保存済み（${fmtSize(n)}）。オフラインでも使えます` : 'まだダウンロードしていません（最初に Python を実行するときに、約 13MB をダウンロードします）') + (this.info ? `／${this.info}` : '');
+    $('pyRtNote').textContent = (PyFolder.rt ? `Python フォルダ（${PyFolder.rtLabel()}）から読みます。オフラインでも使えます` :
+      n ? `このブラウザに保存済み（${fmtSize(n)}）。オフラインでも使えます` :
+      PyFolder.handle ? '最初に Python を実行するときに、約 13MB をダウンロードして Python フォルダに保存します' :
+      'まだダウンロードしていません（最初に Python を実行するときに、約 13MB をダウンロードします）') + (this.info ? `／${this.info}` : '');
     $('pyRtDelete').disabled = !n;
   },
   start() {
@@ -4852,7 +4974,7 @@ const Py = {
       await new Promise((resolve, reject) => {
         w.onmessage = e => { if (e.data.type === 'ready') { this.info = `Python ${e.data.python}（Pyodide ${e.data.version}）`; resolve(); } else if (e.data.type === 'err') reject(new Error(e.data.text)); else this.onMessage(e.data); };
         w.onerror = e => reject(new Error(e.message || 'Worker のエラー'));
-        w.postMessage({ type: 'init', files, net: !!S.settings.pyNet, pkgBase: PY_PKG_BASE, setup: $('pySetupSrc').textContent });
+        w.postMessage({ type: 'init', files, net: !!S.settings.pyNet, ...this.opts(), setup: $('pySetupSrc').textContent });
       });
       w.onmessage = e => this.onMessage(e.data);
       w.onerror = e => { Term.write((e.message || 'Python の Worker でエラーが起きました') + '\n', 'err'); };
@@ -4871,6 +4993,24 @@ const Py = {
     Term.renderState();
   },
   netChanged() { if (this.worker) this.needRestart = true; },
+  opts() { const ok = !!PyFolder.handle && PyFolder.state === 'ok'; return { local: ok && !!PyFolder.rt, saveWheels: ok }; },
+  optsChanged() { if (this.worker) this.worker.postMessage({ type: 'opts', ...this.opts() }); },
+  // Worker から頼まれたパッケージのファイルを、Python フォルダ → ネットワークの順に探して渡す
+  async servePackage(m) {
+    const w = this.worker;
+    let blob = null, error = '';
+    try {
+      blob = await PyFolder.getPackage(m.name);
+      if (!blob && S.settings.pyNet) {
+        const res = await fetch(PY_PKG_BASE + encodeURIComponent(m.name));
+        if (!res.ok) throw new Error(`${m.name}：HTTP ${res.status}`);
+        blob = await res.blob();
+        if (await PyFolder.savePackage(m.name, blob)) Term.write(`（${m.name} を Python フォルダに保存しました）\n`, 'info');
+      }
+      if (!blob) error = 'NET_OFF';
+    } catch (e) { error = (e && e.message) || String(e); }
+    if (w && w === this.worker) w.postMessage({ type: 'pkg', rid: m.rid, blob, error });
+  },
   onMessage(m) {
     if (m.type === 'out') Term.write(m.text);
     else if (m.type === 'err') Term.write(m.text, 'err');
@@ -4878,6 +5018,8 @@ const Py = {
     else if (m.type === 'image') Term.image(m.b64);
     else if (m.type === 'input') { this.inputWait = true; Term.askInput(); }
     else if (m.type === 'files') writeBackFiles(m.files);
+    else if (m.type === 'pkg') this.servePackage(m);
+    else if (m.type === 'wheel') PyFolder.saveWheel(m.name, m.blob);
     else if (m.type === 'done' || m.type === 'checked') { const w = this.waiters.get(m.id); if (w) { this.waiters.delete(m.id); w.resolve(m); } }
   },
   call(msg) {
@@ -4926,6 +5068,170 @@ const Py = {
 };
 let fsGen = 0;   // ワークスペースの中身が変わるたびに増やす（Python に送り直すかの判断）
 $('pyPrepare').onclick = async () => { await Py.start(); Py.renderRuntimeNote(); };
+function pyFileType(n) { return n.endsWith('.wasm') ? 'application/wasm' : n.endsWith('.zip') ? 'application/zip' : n.endsWith('.json') ? 'application/json' : n.endsWith('.mjs') || n.endsWith('.js') ? 'text/javascript' : 'application/octet-stream'; }
+
+/* ---------- Python フォルダ（実行環境・パッケージをパソコンのフォルダに置く） ---------- */
+const PY_DIR = 'pyodide-' + PY_VERSION;
+const PyFolder = {
+  KEY: '__pyFolder',
+  handle: null,    // 選んだフォルダ
+  rt: null,        // 実行環境があるフォルダ（選んだフォルダそのもの、またはその中の pyodide-版）
+  names: null,     // rt の中のファイル名
+  bad: '',         // 版が違う実行環境があった場所
+  state: 'none',   // none／need-permission／ok
+  available() { return 'showDirectoryPicker' in window; },
+  async init() {
+    if (this.available()) {
+      try { const r = await DB.get('handles', this.KEY); this.handle = r ? r.handle : null; } catch (_) {}
+      if (this.handle) await this.scan(false);
+    }
+    this.render();
+  },
+  async perm(ask) {
+    if (!this.handle) { this.state = 'none'; return false; }
+    let p = 'prompt';
+    try { p = await this.handle.queryPermission({ mode: 'readwrite' }); } catch (_) {}
+    if (p !== 'granted' && ask) { try { p = await this.handle.requestPermission({ mode: 'readwrite' }); } catch (_) {} }
+    this.state = p === 'granted' ? 'ok' : 'need-permission';
+    return p === 'granted';
+  },
+  // 実行環境のフォルダか調べる（ok／none／version）
+  async check(dir) {
+    for (const n of PY_FILES) { try { await dir.getFileHandle(n); } catch (_) { return 'none'; } }
+    try { const t = await (await (await dir.getFileHandle('pyodide.mjs')).getFile()).text(); if (!t.includes(`"${PY_VERSION}"`)) return 'version'; } catch (_) { return 'none'; }
+    return 'ok';
+  },
+  async scan(ask) {
+    this.rt = null; this.names = null; this.bad = '';
+    if (await this.perm(ask)) {
+      const cands = [this.handle];
+      try { cands.push(await this.handle.getDirectoryHandle(PY_DIR)); } catch (_) {}
+      for (const d of cands) {
+        const r = await this.check(d);
+        if (r === 'ok') { this.rt = d; break; }
+        if (r === 'version') this.bad = d === this.handle ? d.name : `${this.handle.name}/${d.name}`;
+      }
+      if (this.rt) await this.list();
+    }
+    this.render(); Py.optsChanged(); Py.renderRuntimeNote();
+  },
+  async list() {
+    this.names = new Set();
+    try { for await (const [n, h] of this.rt.entries()) if (h.kind === 'file') this.names.add(n); } catch (_) {}
+  },
+  rtLabel() { return !this.rt ? '' : this.rt === this.handle ? this.handle.name : `${this.handle.name}/${this.rt.name}`; },
+  pkgCount() { return this.names ? [...this.names].filter(n => /\.(whl|zip|tar)$/.test(n) && n !== 'python_stdlib.zip').length : 0; },
+  render() {
+    const ok = this.available();
+    const note = $('pyFolderNote');
+    $('pyFolderPick').disabled = !ok;
+    $('pyFolderPerm').hidden = this.state !== 'need-permission';
+    $('pyFolderSave').disabled = !ok || this.state !== 'ok' || !!this.rt;
+    $('pyFolderClear').disabled = !this.handle;
+    note.classList.toggle('warn', this.state === 'need-permission');
+    note.textContent = !ok ? 'このブラウザではフォルダを使えません（Edge・Chrome で使えます）' :
+      !this.handle ? '選んでいません（実行環境はこのブラウザの中に保存します）' :
+      this.state === 'need-permission' ? `「${this.handle.name}」を読み書きする許可が必要です。「読み書きを許可」を押すか、Python を実行するときに許可してください` :
+      this.rt ? `「${this.rtLabel()}」の実行環境を使います（パッケージのファイル ${this.pkgCount()} 個）` :
+      `「${this.handle.name}」（実行環境はまだありません。「実行環境をフォルダに保存」を押すか、Python を実行したときにこの中の ${PY_DIR} に保存します）` + (this.bad ? `。「${this.bad}」の実行環境は版が違うため使えません（必要な版：${PY_VERSION}）` : '');
+  },
+  async pick() {
+    let h;
+    try { h = await showDirectoryPicker({ id: 'code-editor-python', mode: 'readwrite' }); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000, 'err'); return; }
+    this.handle = h;
+    try { await DB.put('handles', { id: this.KEY, handle: h, t: Date.now() }); } catch (_) {}
+    await this.scan(false);
+    if (this.rt) {
+      toast(`「${this.rtLabel()}」の Python の実行環境を使います`);
+      if (await Py.runtimeSize()) {
+        const r = await ask({ title: 'ブラウザの中の実行環境', message: 'このブラウザの中にも Python の実行環境が保存されています。これからは Python フォルダから読むので、ブラウザの中の分は削除しますか？', buttons: [{ v: 'del', label: '削除する', primary: true }, { v: 'keep', label: '残す' }] });
+        if (r === 'del') { try { await DB.run('runtime', 'readwrite', st => st.clear()); } catch (_) {} Py.renderRuntimeNote(); }
+      }
+    } else if (this.state === 'ok') {
+      const r = await ask({ title: '実行環境をフォルダに保存', message: `「${h.name}」に Python の実行環境（版 ${PY_VERSION}）が見つかりませんでした。このフォルダの中の ${PY_DIR} に保存しますか？（このブラウザに保存済みならそれを写し、なければ約 13MB をダウンロードします）`, buttons: [{ v: 'save', label: '保存する', primary: true }, { v: 'later', label: 'あとで' }] });
+      if (r === 'save') await this.saveRuntime();
+    }
+  },
+  async saveRuntime() {
+    if (!(await this.perm(true))) { this.render(); return; }
+    const note = $('pyFolderNote');
+    try {
+      await Py.runtimeFiles(t => { note.textContent = t; });
+      if (this.rt) toast(`Python の実行環境を「${this.rtLabel()}」に保存しました`);
+    } catch (e) { toast(e.message, 6000, 'err'); }
+    this.render(); Py.renderRuntimeNote();
+  },
+  async allow() { await this.scan(true); if (this.state !== 'ok') toast('許可されませんでした'); },
+  async clear() {
+    this.handle = this.rt = this.names = null; this.state = 'none'; this.bad = '';
+    try { await DB.del('handles', this.KEY); } catch (_) {}
+    this.render(); Py.optsChanged(); Py.renderRuntimeNote();
+    toast('Python フォルダの指定を解除しました（フォルダの中身はそのまま残ります）');
+  },
+  async readRuntime(ask) {
+    if (!(await this.perm(ask))) { this.render(); return null; }
+    if (!this.rt) await this.scan(false);
+    if (!this.rt) return null;
+    try {
+      const out = {};
+      for (const n of PY_FILES) out[n] = new Blob([await (await this.rt.getFileHandle(n)).getFile()], { type: pyFileType(n) });
+      await this.list(); this.render();
+      return out;
+    } catch (e) { console.warn(e); await this.scan(false); return null; }
+  },
+  async writeFile(dir, name, blob) {
+    const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+    await w.write(blob); await w.close();
+  },
+  async writeRuntime(files) {
+    const dir = this.rt || await this.handle.getDirectoryHandle(PY_DIR, { create: true });
+    for (const n of PY_FILES) await this.writeFile(dir, n, files[n]);
+    this.rt = dir; this.bad = '';
+    await this.list(); this.render(); Py.optsChanged(); Py.renderRuntimeNote();
+  },
+  async getPackage(name) {
+    if (!this.rt || this.state !== 'ok' || !this.names || !this.names.has(name)) return null;
+    try { return new Blob([await (await this.rt.getFileHandle(name)).getFile()]); } catch (_) { return null; }
+  },
+  async savePackage(name, blob) {
+    if (!this.handle || this.state !== 'ok' || /[\\/]/.test(name)) return false;
+    try {
+      const dir = this.rt || await this.handle.getDirectoryHandle(PY_DIR, { create: true });
+      await this.writeFile(dir, name, blob);
+      if (this.rt) { this.names.add(name); this.render(); }
+      return true;
+    } catch (e) { console.warn('パッケージを Python フォルダに保存できませんでした', e); return false; }
+  },
+  async saveWheel(name, blob) {
+    if (!this.handle || this.state !== 'ok' || !/^[^\\/]+\.whl$/.test(name)) return;
+    try {
+      const dir = await this.handle.getDirectoryHandle('wheels', { create: true });
+      try { await dir.getFileHandle(name); return; } catch (_) {}   // すでにある
+      await this.writeFile(dir, name, blob);
+      Term.write(`（${name} を Python フォルダの wheels に保存しました）\n`, 'info');
+    } catch (e) { console.warn('wheel を保存できませんでした', e); }
+  },
+  // pip install の名前に合う、wheels フォルダの .whl
+  async wheelsFor(names) {
+    if (!this.handle || this.state !== 'ok') return [];
+    const norm = x => x.toLowerCase().replace(/[-_.]+/g, '_');
+    const want = new Set(names.map(n => norm(n.split(/[=<>!~\[ ]/)[0])));
+    const out = [];
+    try {
+      const dir = await this.handle.getDirectoryHandle('wheels');
+      for await (const [n, h] of dir.entries()) {
+        if (h.kind !== 'file' || !n.endsWith('.whl') || !want.has(norm(n.split('-')[0]))) continue;
+        out.push({ name: n, data: new Uint8Array(await (await h.getFile()).arrayBuffer()) });
+      }
+    } catch (_) {}
+    return out;
+  },
+};
+$('pyFolderPick').onclick = () => PyFolder.pick();
+$('pyFolderPerm').onclick = () => PyFolder.allow();
+$('pyFolderSave').onclick = () => PyFolder.saveRuntime();
+$('pyFolderClear').onclick = () => PyFolder.clear();
 $('pyRtDelete').onclick = async () => { await DB.run('runtime', 'readwrite', st => st.clear()); Py.kill(); Py.renderRuntimeNote(); toast('保存した Python の実行環境を削除しました'); };
 
 /* Python が作った・変えたファイルをワークスペースに入れる */
@@ -5034,7 +5340,7 @@ const Term = {
       if (/^(clear|cls)$/.test(t)) { this.clear(); return; }
       if (t === 'help') { this.help(); return; }
       if ((m = /^(?:python3?|py|run)\s+(.+?)\s*$/.exec(t))) { await this.runPath(m[1].replace(/^["']|["']$/g, '')); return; }
-      if ((m = /^(?:pip3?|python3?\s+-m\s+pip)\s+install\s+(.+)$/.exec(t))) { const names = m[1].split(/\s+/).filter(x => x && !x.startsWith('-')); this.state(''); await Py.exec('pip', { names }); this.focus(); return; }
+      if ((m = /^(?:pip3?|python3?\s+-m\s+pip)\s+install\s+(.+)$/.exec(t))) { const names = m[1].split(/\s+/).filter(x => x && !x.startsWith('-')); this.state(''); await Py.exec('pip', { names, wheels: await PyFolder.wheelsFor(names) }); this.focus(); return; }
       if (/^(ls|dir)$/.test(t)) { this.write(filePaths().join('\n') + '\n'); return; }
       if (!t) return;
     }
@@ -5108,7 +5414,7 @@ const Term = {
       'ターミナルの使い方',
       '  Python の式・文を入力して Enter（for・def などは続きの行を入れ、空の行で実行）',
       '  python ファイル名   ワークスペースの .py ファイルを実行（F5 でも実行できます）',
-      '  pip install 名前    パッケージを入れる（設定 → Python でネットワークを許可したとき）',
+      '  pip install 名前    パッケージを入れる（ネットワークを許可したとき・Python フォルダにあるとき）',
       '  ls                  ワークスペースのファイルの一覧',
       '  clear               画面を消す（Ctrl+L）',
       '  Ctrl+C              実行を止める／入力中の行を取り消す',
@@ -5162,6 +5468,7 @@ $('tmRestart').onclick = () => Term.restart();
   if (S.ui.preview) setPreview(true);
   Term.renderState(); Term.help();
   SettingsSave.init();
+  PyFolder.init();
   if (S.settings.autoUpdate) setTimeout(() => checkUpdate(true), 1500);
 })().catch(e => { console.error(e); toast('起動に失敗しました：' + e.message, 10000, 'err'); });
 </script>
