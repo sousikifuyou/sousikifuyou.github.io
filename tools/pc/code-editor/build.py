@@ -35,6 +35,9 @@ def make_licenses():
         lic = [f for f in os.listdir(d) if f.upper().startswith(('LICENSE', 'LICENCE'))]
         text = open(os.path.join(d, lic[0]), encoding='utf-8').read().strip() if lic else '(license: %s)' % j.get('license')
         out += '=' * 70 + '\n%s %s (%s)\n' % (j['name'], j['version'], j.get('license')) + '=' * 70 + '\n' + text + '\n\n'
+    notice = os.path.join(LIB, 'pyodide', 'LICENSE.txt')
+    if os.path.exists(notice):   # Python の実行環境（lib/pyodide、HTML には埋め込まない）
+        out += '=' * 70 + '\nPyodide（lib/pyodide）\n' + '=' * 70 + '\n' + open(notice, encoding='utf-8').read().strip() + '\n\n'
     open(LICENSES, 'w', encoding='utf-8').write(out)
 
 

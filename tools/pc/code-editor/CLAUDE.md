@@ -14,17 +14,25 @@
   - 保存していない変更は自動で控え（IndexedDB の `backups`）を取り、再読み込みしても戻る。自動保存（オフ／1秒後／ほかに移ったとき）、保存時の行末空白の削除・最後の改行
   - 文字コード：UTF-8（BOM 付きはそのまま）・Shift_JIS・UTF-16 LE を読める。保存は UTF-8。改行コード（LF / CRLF）は判定して保ったまま保存、ステータスバーで切り替え
   - ライト／ダークテーマ（OS に合わせる・ライト・ダーク）、更新の確認（ローカルLLMと同じ動き）
+  - Python（R0.2.0〜）：.py を F5 で実行し、下のパネルの「ターミナル」に結果を表示。input() での入力、エラーの行番号表示、ワークスペースのファイルの読み書き（作った・変えたファイルはワークスペースに保存）、matplotlib の図の表示。ターミナルは Python の対話モード（>>>）で、`python ファイル名`・`pip install`（ネットワークを許可したとき）・`ls`・`clear`・`help`。Shift+Enter で選んだコードをターミナルで実行。■ で止める（Worker ごと止めるので変数は消える）
+  - 設定の保存（R0.2.0〜）：設定を JSON ファイルに書き出す／読み込む／JSON としてエディターで開いて編集（保存で反映）。設定自動保存（ローカルLLMと同じ）：選んだフォルダの `code-editor-settings.json` に、変えるたびに約2秒後に保存。フォルダから復元。書き出しに画面の配置・検索の条件を含めるか選べる
 - **仕組み**
   - エディター本体は CodeMirror 6。`lib/entry.js` から esbuild で `lib/codemirror.bundle.min.js`（`window.CM`）を作り、`build.py` が HTML の `<!-- LIBS:BEGIN -->`〜`<!-- LIBS:END -->` に埋め込む（約 1.2MB）。Markdown のプレビューは marked、ミニマップ・インデントのガイド線は @replit の拡張（すべて MIT、ライセンスは `lib/THIRD_PARTY_LICENSES.txt` と画面の「ライセンス」）
   - 1つの EditorView を使い回し、タブごとに EditorState（取り消しの履歴・選択・スクロール位置も）を持つ。設定は Compartment で切り替え、ほかのタブには切り替えたときに反映（`settingsGen`）
   - シンタックスハイライトの色は CSS 変数（`--syn-*`）。テーマの切り替えは CSS だけで変わる
   - 保存場所は `BrowserFS`（IndexedDB `code-editor` の `files`）と `FolderFS`（フォルダーのハンドルは `handles` に保存し、次に開いたとき許可を取り直す）。`node_modules`・`.git` などは開いたときだけ中身を読む
   - プレビューは `sandbox`（allow-same-origin なし）の iframe に `srcdoc` で入れる。画像は data URL にする。console などは postMessage でパネルに送る
-  - 設定・画面の状態・開いていたタブは localStorage `codeEditor.v1`
+  - 設定・画面の状態・開いていたタブは localStorage `codeEditor.v1`（`backup` は設定の保存の設定で、書き出しには入れない）。設定自動保存のフォルダのハンドルは IndexedDB の `handles` の `__settingsSave`
+  - Python：Pyodide 314.0.8（Python 3.14）を `lib/pyodide/` に置く（HTML には埋め込まない。約 13MB）。最初に使うときに、Web で開いたときは同じ場所の `lib/pyodide/` から、ファイルから開いたとき（file://）は公開ページの `lib/pyodide/` からダウンロードし、IndexedDB の `runtime` に保存（次からはオフラインで動く）
+  - Python は Worker（`#pyWorkerSrc`、準備の Python は `#pySetupSrc`）で動かす。file:// では Chrome が blob のモジュール Worker を許さないので、普通の Worker にし、.mjs の `export` を書き換えて importScripts で読み込む。Pyodide は普通の Worker を断るので、読み込む前に `importScripts` を隠している（Pyodide を上げるときは要確認）
+  - input() は JSPI（`pyodide.ffi.run_sync`）で入力を待つ。実行のたびにワークスペースのファイルを Worker の `/home/pyodide/ws` に書き込み、実行後に変わったファイルを返してワークスペースに保存（編集中のファイルは上書きしない）
+  - 足りないパッケージ（numpy など）は、設定でオンにしたときだけ cdn.jsdelivr.net（Pyodide の配布元）から読み込む（初期はオフ）
 - **ファイル**
   - `code-editor.html`：本体。**編集するのは LIBS:BEGIN〜END 以外の部分だけ**
   - `build.py`：`lib/codemirror.bundle.min.js` とライセンス文を HTML に埋め込み直す（`python3 build.py`）
+  - `lib/pyodide/`：Python の実行環境（npm の pyodide から変更せずにコピー。ライセンスは `lib/pyodide/LICENSE.txt`）。Pyodide を上げるときは、`npm install pyodide@版` → 5つのファイルをコピー → HTML の `PY_VERSION` を直す
   - `lib/entry.js`・`lib/package.json`：バンドルの元。ライブラリを足す・更新するときは `cd lib && npm install && npm run bundle` → `python3 ../build.py`（`lib/node_modules` はコミットしない）
-- **今の状態**（2026-12-10 時点）：R0.1.0、最初の版。Playwright（Chromium）で、ファイルの作成・名前の変更・削除・移動、保存と控えの復元、検索と置換、プレビュー、JS の実行とコンソール、ZIP の読み書き、フォルダーの読み書き（OPFS で代用）、構文チェックを確認済み
+- **今の状態**（2026-12-10 時点）：R0.2.0。Python の実行・ターミナルと、設定の書き出し・読み込み・自動保存を追加。Playwright（Chromium）で、ファイルの作成・名前の変更・削除・移動、保存と控えの復元、検索と置換、プレビュー、JS の実行とコンソール、ZIP の読み書き、フォルダーの読み書き（OPFS で代用）、構文チェック、Python の実行（Web・file://、input()、ファイルの書き戻し、エラー表示、対話モード、停止）、設定の書き出し・読み込み・JSON 編集・自動保存と復元（OPFS で代用）を確認済み。ネットワークからのパッケージ読み込み（numpy・pip）は、作業環境から外部に接続できず未確認
+  - 制限：Python はブラウザの中なので、OS のコマンド（シェル）は使えない。threading・subprocess・ソケット通信は使えない。止めると変数などは消える
   - 制限：プレビューは独立した環境で動くため、プレビュー内の JS から localStorage などは使えない。`<script type="module">` の `import` で別ファイルは読めない。整形（Shift+Alt+F）は JSON のみ本格的で、ほかの言語は字下げをそろえるだけ。Shift_JIS のファイルは保存すると UTF-8 になる
   - 次にやること（案）：エディターの左右分割、Prettier による整形、Git の差分表示、プレビュー内の localStorage の代わり
