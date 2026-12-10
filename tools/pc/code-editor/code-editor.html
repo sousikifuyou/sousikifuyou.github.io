@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.1.0</title>
+<title>コードエディタ_R0.2.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -271,6 +271,21 @@
   #consoleInput { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--border); padding: 2px 10px; font: 12px var(--mono); color: var(--accent); }
   #consoleInput input { flex: 1; border: none; background: transparent; font: 12px var(--mono); padding: 4px 0; }
   .pempty { padding: 10px 14px; color: var(--muted); }
+  /* ターミナル（Python） */
+  #termWrap { display: flex; flex-direction: column; background: var(--edBg); }
+  #termScroll { flex: 1; overflow: auto; padding: 6px 12px 10px; font: 13px/1.5 var(--mono); cursor: text; }
+  #termOut { white-space: pre-wrap; word-break: break-all; }
+  #termOut .err { color: var(--err); }
+  #termOut .info { color: var(--muted); }
+  #termOut .cmd { color: var(--accent); }
+  #termOut img { display: block; max-width: min(100%, 720px); background: #fff; border-radius: 6px; margin: 6px 0; }
+  #termLine { display: flex; align-items: baseline; white-space: pre; }
+  #termPrompt { color: var(--accent); white-space: pre-wrap; }
+  #termLine.input #termPrompt { color: var(--text); }
+  #termIn { flex: 1; min-width: 40px; border: none; background: transparent; padding: 0; font: 13px/1.5 var(--mono); outline: none; }
+  #termState { font-size: 11px; color: var(--muted); margin-right: 6px; white-space: nowrap; }
+  #termState.run { color: var(--ok); }
+  .setBtns { display: flex; gap: 8px; flex-wrap: wrap; }
 
   /* ステータスバー */
   #statusbar { display: flex; align-items: center; background: var(--status); color: var(--statusText); font-size: 12px; padding: 0 4px; gap: 2px; white-space: nowrap; overflow: hidden; }
@@ -496,7 +511,11 @@
         <div class="paneHead">
           <button class="ptab" data-ptab="problems">問題<span class="cnt" id="probCnt">0</span></button>
           <button class="ptab" data-ptab="console">コンソール<span class="cnt" id="conCnt" hidden>0</span></button>
+          <button class="ptab" data-ptab="terminal">ターミナル</button>
           <span style="flex:1"></span>
+          <span id="termState"></span>
+          <button class="ghost icon" id="tmStop" title="実行を止める（Ctrl+C）" hidden><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
+          <button class="ghost icon" id="tmRestart" title="Python を再起動（変数などを消す）" hidden><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
           <button class="ghost icon" id="pnClear" title="コンソールをクリア"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m6.5 17.5 11-11"/></svg></button>
           <button class="ghost icon" id="pnClose" title="パネルを閉じる（Ctrl+J）"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
@@ -504,6 +523,9 @@
         <div class="pbody" id="consoleWrap" hidden>
           <div id="consoleList"></div>
           <div id="consoleInput"><span>›</span><input type="text" id="consoleIn" placeholder="プレビュー内で JavaScript を実行（Enter）" spellcheck="false"></div>
+        </div>
+        <div class="pbody" id="termWrap" hidden>
+          <div id="termScroll"><div id="termOut"></div><div id="termLine"><span id="termPrompt">&gt;&gt;&gt; </span><input type="text" id="termIn" spellcheck="false" autocomplete="off"></div></div>
         </div>
       </div>
     </div>
@@ -539,6 +561,8 @@
         <button data-sec="look" class="on">外観</button>
         <button data-sec="editor">エディター</button>
         <button data-sec="files">ファイル・プレビュー</button>
+        <button data-sec="python">Python</button>
+        <button data-sec="backup">設定の保存</button>
         <button data-sec="keys">ショートカット</button>
         <button data-sec="about">バージョン情報</button>
       </div>
@@ -568,6 +592,24 @@
           <div class="setRow"><div class="lbl">プレビューを入力に合わせて自動で更新</div><label class="switch"><input type="checkbox" id="setPreviewAuto"><span></span></label></div>
           <p class="note">保存していない変更は、このブラウザの中に自動で控えを取っています。ページを閉じたり再読み込みしても、次に開いたときに元に戻ります（保存はされていないので、必要なら Ctrl+S で保存してください）。</p>
         </div>
+        <div data-pane="python" hidden>
+          <div class="setRow"><div class="lbl">Python の実行環境<small id="pyRtNote"></small></div><div class="setBtns"><button id="pyPrepare">今すぐ準備する</button><button id="pyRtDelete" class="danger">削除</button></div></div>
+          <div class="setRow"><div class="lbl">足りないパッケージをインターネットから読み込む<small>numpy・pandas・matplotlib など、標準ライブラリにないパッケージを使うときに、Pyodide の配布元（cdn.jsdelivr.net）から読み込みます。ターミナルの pip install も使えるようになります。オフのときは標準ライブラリだけで動きます</small></div><label class="switch"><input type="checkbox" id="setPyNet"><span></span></label></div>
+          <p class="note">.py ファイルを開いて F5（または右上の ▶）で実行すると、下のパネルの「ターミナル」に結果が出ます。ターミナルは Python の対話モード（>>>）で、<code>python ファイル名</code> でワークスペースのファイルを実行できます。エディターで選んだコードは Shift+Enter でターミナルに送れます。</p>
+          <p class="note">実行するときに、ワークスペースのファイルを Python から見えるようにします（<code>open("data.csv")</code> などで読める）。Python が作った・変えたファイルは、ワークスペースに保存します。matplotlib の図はターミナルに表示します。</p>
+          <p class="note">Python はブラウザの中（Pyodide・WebAssembly）で動きます。実行環境（約 13MB）は最初に使うときに一度だけダウンロードし、このブラウザに保存して次からはオフラインでも使えます。input() は Chrome・Edge の新しい版で使えます。</p>
+        </div>
+        <div data-pane="backup" hidden>
+          <div class="setRow"><div class="lbl">設定を JSON ファイルに書き出す<small>別のパソコン・ブラウザに設定を移すときや、バックアップに</small></div><button id="setExport">書き出す</button></div>
+          <div class="setRow"><div class="lbl">JSON ファイルから設定を読み込む<small>書き出した code-editor-settings.json を読み込んで、今の設定に反映します</small></div><button id="setImport">読み込む</button></div>
+          <div class="setRow"><div class="lbl">設定を JSON としてエディターで開く<small>VS Code の settings.json と同じように、編集して保存（Ctrl+S）すると反映します</small></div><button id="setOpenJson">開く</button></div>
+          <div class="setRow"><div class="lbl">画面の配置と検索の条件も含める<small>サイドバー・パネルの幅や表示、検索の条件も、書き出し・自動保存に入れます</small></div><label class="switch"><input type="checkbox" id="setWithUi"><span></span></label></div>
+          <h3>設定自動保存（パソコンのフォルダへ）</h3>
+          <div class="setRow"><div class="lbl">フォルダに自動保存する<small>選んだフォルダの <code>code-editor-settings.json</code> に、設定を変えるたびに数秒後に保存します（Edge・Chrome）。ブラウザの仕組み上、HTML ファイルの場所は自動ではわからないので、最初に保存先フォルダ（この HTML ファイルがあるフォルダなど）を選んでください</small></div><label class="switch"><input type="checkbox" id="setLocalSave"><span></span></label></div>
+          <div class="setBtns" style="margin-top:8px"><button id="lsPick">保存先フォルダを選ぶ</button><button id="lsRestore">フォルダから復元</button></div>
+          <div class="note" id="lsNote"></div>
+          <p class="note">ファイルから開いたとき（file://）と Web で開いたときは、ブラウザの中の保存場所が別です。同じフォルダを選ぶと、片方で保存した設定をもう片方で「フォルダから復元」できます。</p>
+        </div>
         <div data-pane="keys" hidden>
           <p class="note" style="margin-top:0">VS Code とほぼ同じキー操作です。Ctrl+N・Ctrl+W・Ctrl+Tab などブラウザが使うキーは、Alt で代用しています。</p>
           <table class="keys" id="keysTable"></table>
@@ -590,7 +632,7 @@
 <div class="scrim" id="licDlg" hidden>
   <div class="modal">
     <h2>同梱ライブラリのライセンス<span style="flex:1"></span><button class="ghost icon" data-close title="閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h2>
-    <p class="note" style="margin-top:0">CodeMirror 6・marked などを使っています（すべて MIT ライセンス）。</p>
+    <p class="note" style="margin-top:0">CodeMirror 6・marked など（MIT ライセンス）と、Python の実行に Pyodide（MPL-2.0、lib/pyodide。最初に使うときにダウンロード）を使っています。</p>
     <textarea id="licText" readonly></textarea>
   </div>
 </div>
@@ -610,9 +652,22 @@
 <input type="file" id="fileInput" multiple hidden>
 <input type="file" id="dirInput" webkitdirectory hidden>
 <input type="file" id="zipInput" accept=".zip,application/zip" hidden>
+<input type="file" id="setImportInput" accept=".json,application/json" hidden>
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.2.0",
+    "date": "2026-12-10",
+    "changes": [
+      "Python の実行に対応（Pyodide・Python 3.14）。F5 で .py ファイルを実行し、下のパネルの「ターミナル」に結果を表示。input() での入力、print の途中表示、エラーの行番号表示に対応",
+      "ターミナル（Ctrl+`）：Python の対話モード（>>>）、python ファイル名 で実行、pip install（設定でネットワークを許可したとき）、clear。上下キーで入力の履歴",
+      "Python からワークスペースのファイルを読み書きできる（open('data.csv') など）。作った・変えたファイルはワークスペースに保存。matplotlib の図はターミナルに表示",
+      "エディターで選んだ Python のコードを Shift+Enter でターミナルに送って実行",
+      "設定の「設定の保存」：設定を JSON ファイルに書き出す・JSON ファイルから読み込む・JSON としてエディターで開いて編集（保存で反映）",
+      "設定自動保存（ローカルLLMと同じ）：選んだパソコンのフォルダの code-editor-settings.json に、設定を変えるたびに自動で保存。フォルダから復元も可能"
+    ]
+  },
   {
     "version": "R0.1.0",
     "date": "2026-12-10",
@@ -626,6 +681,221 @@
     ]
   }
 ]
+</script>
+<script type="text/plain" id="pyWorkerSrc">
+// Python を動かす Worker（Pyodide）。本体の画面とは postMessage でやりとりする
+let py = null, FILES = {}, inputResolve = null, IMPORTS = {}, NET = false;
+const WS = '/home/pyodide/ws';
+const origFetch = self.fetch.bind(self);
+self.fetch = (u, o) => {
+  const s = String(u && u.url || u);
+  if (s.startsWith('https://pyodide.invalid/')) {
+    const name = s.slice(s.lastIndexOf('/') + 1).split('?')[0];
+    if (FILES[name]) return origFetch(FILES[name], o);
+    return Promise.reject(new Error('NET_OFF'));
+  }
+  return origFetch(u, o);
+};
+const post = (type, data) => postMessage(Object.assign({ type }, data));
+const dec = new TextDecoder(), decErr = new TextDecoder();
+self.__ceInput = prompt => new Promise(res => { inputResolve = res; post('input', { prompt }); });
+self.__ceImage = b64 => post('image', { b64 });
+self.__ceMissing = name => {
+  const top = String(name).split('.')[0];
+  const pkg = IMPORTS[top];
+  if (pkg && !NET) post('info', { text: `「${top}」は Pyodide のパッケージ（${pkg}）にあります。設定 → Python の「足りないパッケージをインターネットから読み込む」をオンにすると使えます。\n` });
+  else if (!pkg && NET) post('info', { text: `「${top}」は Pyodide のパッケージにありません。純粋な Python のパッケージなら、ターミナルで pip install ${top} を試してください。\n` });
+};
+let fsBefore = new Map();
+onmessage = async e => {
+  const m = e.data;
+  try {
+    if (m.type === 'init') await init(m);
+    else if (m.type === 'input') { const r = inputResolve; inputResolve = null; if (r) r(m.value); }
+    else if (m.type === 'sync') { syncIn(m.files); post('done', { id: m.id }); }
+    else if (m.type === 'run') { if (m.files) syncIn(m.files); await run(m); }
+    else if (m.type === 'repl') { if (m.files) syncIn(m.files); await repl(m); }
+    else if (m.type === 'check') post('checked', { id: m.id, result: py.globals.get('__ce_check')(m.code) });
+    else if (m.type === 'pip') { if (m.files) syncIn(m.files); await pip(m); }
+  } catch (err) {
+    post('err', { text: String(err && err.message || err) + '\n' });
+    post('done', { id: m.id, error: true });
+  }
+};
+async function init(m) {
+  NET = !!m.net;
+  for (const [n, b] of Object.entries(m.files)) FILES[n] = URL.createObjectURL(b);
+  try { for (const p of Object.values(JSON.parse(await m.files['pyodide-lock.json'].text()).packages)) for (const i of p.imports || []) IMPORTS[i] = p.name; } catch (_) {}
+  // ES モジュール（.mjs）を普通のスクリプトに直して読み込む
+  //  ファイルから開いたとき（file://）は Chrome が blob のモジュールの Worker を許さないため、普通の Worker で動かす
+  // Pyodide は普通の Worker を断るので、読み込む前に importScripts を隠してモジュールの Worker に見せる
+  const imp = self.importScripts.bind(self);
+  self.importScripts = () => { throw new Error('importScripts は使えません'); };
+  const classic = (text, name) => {
+    text = text.replace(/import\.meta\.url/g, JSON.stringify('https://pyodide.invalid/' + name))
+      .replace(/export\s+default\s+([\w$]+)\s*;?/, 'self.__pyDefault=$1;')
+      .replace(/export\s*\{([^}]*)\}\s*;?/, (_, list) => 'self.__pyExports={' + list.split(',').map(x => { const [a, b] = x.trim().split(/\s+as\s+/); return (b || a) + ':' + a; }).join(',') + '};');
+    imp(URL.createObjectURL(new Blob([text], { type: 'text/javascript' })));
+  };
+  classic(await m.files['pyodide.mjs'].text(), 'pyodide.mjs');
+  classic(await m.files['pyodide.asm.mjs'].text(), 'pyodide.asm.mjs');
+  const { loadPyodide } = self.__pyExports, createPyodideModule = self.__pyDefault;
+  py = await loadPyodide({
+    indexURL: 'https://pyodide.invalid/',
+    createPyodideModule,
+    stdLibURL: FILES['python_stdlib.zip'],
+    lockFileContents: await m.files['pyodide-lock.json'].text(),
+    packageBaseUrl: NET ? m.pkgBase : 'https://pyodide.invalid/packages/',
+    env: { MPLBACKEND: 'Agg', PYTHONUNBUFFERED: '1' },
+  });
+  py.setStdout({ write: b => { post('out', { text: dec.decode(b, { stream: true }) }); return b.length; }, isatty: true });
+  py.setStderr({ write: b => { post('err', { text: decErr.decode(b, { stream: true }) }); return b.length; }, isatty: true });
+  py.runPython(m.setup);
+  post('ready', { version: py.version, python: py.runPython('import sys; sys.version.split()[0]') });
+}
+function walk(dir, out) {
+  const FS = py.FS;
+  for (const n of FS.readdir(dir)) {
+    if (n === '.' || n === '..' || n === '__pycache__') continue;
+    const p = dir + '/' + n, st = FS.stat(p);
+    if (FS.isDir(st.mode)) walk(p, out); else out.set(p, st.mtime.getTime ? st.mtime.getTime() : +st.mtime);
+  }
+  return out;
+}
+function syncIn(files) {
+  const FS = py.FS;
+  try { py.runPython(`import shutil, os\nshutil.rmtree('${WS}', ignore_errors=True)\nos.makedirs('${WS}', exist_ok=True)\nos.chdir('${WS}')`); } catch (_) {}
+  for (const f of files) {
+    const full = WS + '/' + f.path;
+    FS.mkdirTree(full.slice(0, full.lastIndexOf('/')));
+    FS.writeFile(full, f.data);
+  }
+  fsBefore = walk(WS, new Map());
+}
+function syncOut() {
+  const FS = py.FS, now = walk(WS, new Map()), out = [];
+  for (const [p, t] of now) {
+    if (fsBefore.get(p) === t) continue;
+    const data = FS.readFile(p);
+    if (data.length > 20 * 1024 * 1024) continue;
+    out.push({ path: p.slice(WS.length + 1), data });
+  }
+  fsBefore = now;
+  if (out.length) post('files', { files: out });
+}
+async function loadImports(code) {
+  if (!NET) return;
+  try { await py.loadPackagesFromImports(code, { messageCallback: s => post('info', { text: s + '\n' }), errorCallback: s => post('info', { text: s + '\n' }) }); } catch (_) {}
+}
+async function run(m) {
+  await loadImports(m.code);
+  py.globals.set('__ce_src', m.code); py.globals.set('__ce_path', m.path);
+  try { await py.runPythonAsync('await __ce_run(__ce_src, __ce_path)'); }
+  finally { try { py.runPython('__ce_figs()'); } catch (_) {} syncOut(); }
+  post('done', { id: m.id });
+}
+async function repl(m) {
+  await loadImports(m.code);
+  py.globals.set('__ce_src', m.code);
+  try { await py.runPythonAsync('await __ce_repl(__ce_src)'); }
+  finally { try { py.runPython('__ce_figs()'); } catch (_) {} syncOut(); }
+  post('done', { id: m.id });
+}
+async function pip(m) {
+  if (!NET) { post('err', { text: 'pip install を使うには、設定 → Python の「足りないパッケージをインターネットから読み込む」をオンにしてください。\n' }); post('done', { id: m.id }); return; }
+  await py.loadPackage('micropip', { messageCallback: () => {} });
+  const micropip = py.pyimport('micropip');
+  for (const name of m.names) {
+    post('info', { text: `${name} をインストールしています…\n` });
+    try { await micropip.install(name); post('out', { text: `${name} をインストールしました\n` }); }
+    catch (err) { post('err', { text: String(err.message || err).split('\n').slice(-2).join('\n') + '\n' }); }
+  }
+  post('done', { id: m.id });
+}
+</script>
+<script type="text/plain" id="pySetupSrc">
+# Python の準備（Worker の中で一度だけ実行する）
+import sys, os, builtins, traceback, codeop
+import js
+from pyodide.ffi import run_sync, can_run_sync
+from pyodide.code import eval_code_async
+
+_WS = '/home/pyodide/ws'
+os.makedirs(_WS, exist_ok=True)
+os.chdir(_WS)
+
+def __ce_input(prompt=''):
+    if prompt:
+        sys.stdout.write(str(prompt))
+    sys.stdout.flush()
+    if not can_run_sync():
+        raise RuntimeError('このブラウザでは input() を使えません（Chrome・Edge の新しい版が必要です）')
+    return str(run_sync(js.__ceInput(str(prompt))))
+builtins.input = __ce_input
+
+def __ce_tb(e):
+    if isinstance(e, SystemExit):
+        if e.code not in (None, 0):
+            sys.stderr.write(f'終了コード: {e.code}\n' if isinstance(e.code, int) else f'{e.code}\n')
+        return
+    tb = e.__traceback__
+    while tb is not None and (tb.tb_frame.f_code.co_filename.startswith('/lib/') or tb.tb_frame.f_code.co_filename == '<exec>'):
+        tb = tb.tb_next
+    sys.stdout.flush()
+    sys.stderr.write(''.join(traceback.format_exception(type(e), e, tb)))
+    if isinstance(e, ModuleNotFoundError) and e.name:
+        js.__ceMissing(e.name)
+
+__ce_ns = {'__name__': '__main__', '__builtins__': builtins}
+
+async def __ce_run(code, path):
+    global __ce_ns
+    full = _WS + '/' + path
+    d = os.path.dirname(full)
+    for k in [k for k, v in list(sys.modules.items()) if str(getattr(v, '__file__', '') or '').startswith(_WS)]:
+        del sys.modules[k]
+    __ce_ns = {'__name__': '__main__', '__file__': full, '__builtins__': builtins}
+    os.makedirs(d, exist_ok=True)
+    os.chdir(d)
+    sys.path[:] = [d, _WS] + [p for p in sys.path if p not in (d, _WS) and not p.startswith(_WS)]
+    sys.argv = [full]
+    try:
+        await eval_code_async(code, __ce_ns, filename=full, return_mode='none')
+    except BaseException as e:
+        __ce_tb(e)
+    finally:
+        sys.stdout.flush(); sys.stderr.flush()
+
+async def __ce_repl(code):
+    if _WS not in sys.path:
+        sys.path.insert(0, _WS)
+    try:
+        r = await eval_code_async(code, __ce_ns, filename='<stdin>')
+        if r is not None:
+            __ce_ns['_'] = r
+            print(repr(r))
+    except BaseException as e:
+        __ce_tb(e)
+    finally:
+        sys.stdout.flush(); sys.stderr.flush()
+
+def __ce_check(src):
+    try:
+        r = codeop.compile_command(src, '<stdin>', 'single')
+    except (SyntaxError, OverflowError, ValueError):
+        return 'error'
+    return 'complete' if r is not None else 'incomplete'
+
+def __ce_figs():
+    m = sys.modules.get('matplotlib.pyplot')
+    if not m:
+        return
+    import io, base64
+    for n in m.get_fignums():
+        b = io.BytesIO()
+        m.figure(n).savefig(b, format='png', dpi=100, bbox_inches='tight')
+        js.__ceImage(base64.b64encode(b.getvalue()).decode())
+    m.close('all')
 </script>
 <!-- LIBS:BEGIN -->
 <!-- 同梱ライブラリ（CodeMirror 6 ほか、window.CM）。build.py が作成。手で編集しない -->
@@ -1725,6 +1995,31 @@ SOFTWARE.
 (license: MIT)
 
 ======================================================================
+@types/emscripten 1.41.6 (MIT)
+======================================================================
+MIT License
+
+    Copyright (c) Microsoft Corporation.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE
+
+======================================================================
 codemirror 6.0.2 (MIT)
 ======================================================================
 MIT License
@@ -1821,6 +2116,11 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 
 ======================================================================
+pyodide 314.0.8 (MPL-2.0)
+======================================================================
+(license: MPL-2.0)
+
+======================================================================
 style-mod 4.1.5 (MIT)
 ======================================================================
 Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -1865,6 +2165,44 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+======================================================================
+ws 8.23.2 (MIT)
+======================================================================
+Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>
+Copyright (c) 2013 Arnout Kazemier and contributors
+Copyright (c) 2016 Luigi Pinca and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
+Pyodide（lib/pyodide）
+======================================================================
+Pyodide 314.0.8（https://pyodide.org/）
+このフォルダのファイル（pyodide.mjs・pyodide.asm.mjs・pyodide.asm.wasm・python_stdlib.zip・pyodide-lock.json）は、
+npm の pyodide@314.0.8 から変更せずにコピーしたものです。
+
+- Pyodide：Mozilla Public License 2.0（MPL-2.0）
+  ソースコード：https://github.com/pyodide/pyodide
+  ライセンス全文：https://www.mozilla.org/en-US/MPL/2.0/
+- 中に含まれる CPython（Python 3.14）と標準ライブラリ：Python Software Foundation License
+  https://docs.python.org/3/license.html
+- そのほか同梱のライブラリのライセンスは、上の Pyodide のリポジトリの LICENSE と各ライブラリの表記を参照
 
 </script>
 <!-- LIBS:END -->
@@ -2005,7 +2343,7 @@ function folderIcon(open) { return el('span', { class: 'ficon folder' }, svgIcon
 const DEFAULTS = {
   theme: 'system', fontSize: 14, fontFamily: '', tabSize: 2, insertSpaces: true, wordWrap: false, minimap: true, lineNumbers: true,
   indentGuides: true, whitespace: false, autoClose: true, autoComplete: true, lint: true, autoSave: 'off', trimWhitespace: false,
-  finalNewline: false, previewAuto: true, autoUpdate: true,
+  finalNewline: false, previewAuto: true, autoUpdate: true, pyNet: false,
 };
 const S = {
   settings: { ...DEFAULTS },
@@ -2013,6 +2351,7 @@ const S = {
   sessions: {},   // ワークスペースごとの開いているタブ・展開しているフォルダ
   lastWs: 'browser',
   search: { q: '', rep: '', cs: false, word: false, re: false, inc: '', exc: '', showRep: false },
+  backup: { withUi: true, localSave: false },   // 設定の書き出し・自動保存（このブラウザだけの設定。書き出しには入れない）
 };
 (function load() {
   try {
@@ -2022,10 +2361,12 @@ const S = {
     Object.assign(S.search, j.search || {});
     S.sessions = j.sessions || {};
     S.lastWs = j.lastWs || 'browser';
+    Object.assign(S.backup, j.backup || {});
   } catch (_) {}
 })();
 const persist = debounce(() => {
-  try { localStorage.setItem(LS_KEY, JSON.stringify({ settings: S.settings, ui: S.ui, sessions: S.sessions, lastWs: S.lastWs, search: S.search })); } catch (_) {}
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ settings: S.settings, ui: S.ui, sessions: S.sessions, lastWs: S.lastWs, search: S.search, backup: S.backup })); } catch (_) {}
+  if (typeof SettingsSave !== 'undefined') SettingsSave.schedule();
 }, 300);
 
 /* ---------- テーマ ---------- */
@@ -2050,12 +2391,14 @@ const DB = {
   open() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
-      const r = indexedDB.open('code-editor', 1);
+      const r = indexedDB.open('code-editor', 2);
       r.onupgradeneeded = () => {
         const d = r.result;
-        d.createObjectStore('files', { keyPath: 'path' });    // ブラウザ内のワークスペース
-        d.createObjectStore('backups', { keyPath: 'key' });   // 保存していない変更の控え
-        d.createObjectStore('handles', { keyPath: 'id' });    // 開いたフォルダのハンドル
+        const mk = (n, k) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k }); };
+        mk('files', 'path');      // ブラウザ内のワークスペース
+        mk('backups', 'key');     // 保存していない変更の控え
+        mk('handles', 'id');      // 開いたフォルダのハンドル（設定自動保存のフォルダは __settingsSave）
+        mk('runtime', 'key');     // Python の実行環境（Pyodide）のファイル
       };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
@@ -2344,6 +2687,7 @@ const vscodeKeys = [
   { key: 'Shift-Alt-a', run: Cmd.toggleBlockComment, preventDefault: true },
   { key: 'Mod-Shift-k', run: Cmd.deleteLine, preventDefault: true },
   { key: 'Mod-Shift-Enter', run: Cmd.insertBlankLine, preventDefault: true },
+  { key: 'Shift-Enter', run: v => { if (v.state.facet(langFacet) !== 'python') return false; Term.runSelection(); return true; } },
 ];
 
 function makeState(text, lang) {
@@ -2464,7 +2808,7 @@ function storeActive() {
 }
 
 function activate(path, opts = {}) {
-  if (path && !path.startsWith('untitled:')) recentFiles = [path, ...recentFiles.filter(p => p !== path)].slice(0, 30);
+  if (path && !/^(untitled|settings):/.test(path)) recentFiles = [path, ...recentFiles.filter(p => p !== path)].slice(0, 30);
   if (active && active !== path) { storeActive(); if (S.settings.autoSave === 'focus') saveDoc(active, { quiet: true }); }
   active = path;
   const d = docs.get(path);
@@ -2533,7 +2877,7 @@ async function closeTab(path, force) {
 }
 async function closeTabs(list) { for (const p of [...list]) if (!(await closeTab(p))) return false; return true; }
 
-function displayName(path) { return path.startsWith('untitled:') || path.startsWith('external:') ? path.slice(path.indexOf(':') + 1) : basename(path); }
+function displayName(path) { return /^(untitled|external|settings):/.test(path) ? path.slice(path.indexOf(':') + 1) : basename(path); }
 
 /* ---------- 編集のたびに ---------- */
 const backupSoon = new Map();
@@ -2542,6 +2886,7 @@ function onEditorUpdate(u) {
   if (!d || d.kind !== 'text') return;
   d.state = u.state;
   if (u.docChanged) {
+    fsGen++;
     const was = d.dirty;
     d.dirty = d.untitled ? u.state.doc.length > 0 : !u.state.doc.eq(d.savedDoc);
     if (was !== d.dirty) { renderTabs(); renderTreeDirty(); }
@@ -2561,7 +2906,7 @@ function scheduleBackup(path) {
   backupSoon.set(path, setTimeout(async () => {
     backupSoon.delete(path);
     const d = docs.get(path);
-    if (!d || d.untitled || d.external) return;
+    if (!d || d.untitled || d.external || d.settingsDoc) return;
     try { if (d.dirty) await DB.put('backups', { key: backupKey(path), content: d.state.doc.toString(), t: Date.now() }); else await DB.del('backups', backupKey(path)); } catch (_) {}
   }, 700));
 }
@@ -2573,6 +2918,7 @@ async function saveDoc(path, opts = {}) {
   const d = docs.get(path || active);
   if (!d || d.kind !== 'text') return false;
   if (path === active || !path) storeActive();
+  if (d.settingsDoc) return saveSettingsDoc(d);
   if (d.untitled) return saveAs(d.path);
   if (!opts.force && !d.dirty && !opts.quiet) { /* 変更がなくても保存はする（VS Code と同じ） */ }
   if (opts.quiet && !d.dirty) return true;
@@ -2598,6 +2944,7 @@ async function saveDoc(path, opts = {}) {
   }
   d.savedDoc = st.doc;
   d.dirty = false;
+  fsGen++;
   delBackup(d.path);
   if (d.encoding === 'Shift_JIS' || d.encoding === 'UTF-16 LE') { toast(`「${basename(d.path)}」は ${d.encoding} から UTF-8 に変えて保存しました`, 5000, 'warn'); d.encoding = 'UTF-8'; }
   renderTabs(); renderTreeDirty(); renderStatus();
@@ -2662,7 +3009,7 @@ async function openWorkspace(fs) {
     for (const d of docs.values()) if (d.url) URL.revokeObjectURL(d.url);
     docs.clear(); tabs = []; active = null; previewPath = null;
   }
-  ws.fs = fs; ws.entries = new Map(); ws.pending = null;
+  ws.fs = fs; ws.entries = new Map(); ws.pending = null; fsGen++;
   S.lastWs = fs.key; persist();
   const sess = S.sessions[fs.key] || {};
   ws.expanded = new Set(sess.expanded || []);
@@ -2691,7 +3038,8 @@ async function loadLazy(path) {
 
 function saveSession() {
   if (!ws.fs) return;
-  S.sessions[ws.fs.key] = { tabs: tabs.filter(p => !p.startsWith('untitled:') && !(docs.get(p) || {}).external), active: active && !active.startsWith('untitled:') ? active : null, expanded: [...ws.expanded] };
+  const keep = p => !/^(untitled|settings):/.test(p) && !(docs.get(p) || {}).external;
+  S.sessions[ws.fs.key] = { tabs: tabs.filter(keep), active: active && keep(active) ? active : null, expanded: [...ws.expanded] };
   persist();
 }
 
@@ -2793,7 +3141,7 @@ async function reopenFolder(key) {
     return true;
   } catch (e) { toast('フォルダーを開けませんでした：' + e.message, 5000, 'err'); return false; }
 }
-async function recentFolders() { try { return (await DB.all('handles')).sort((a, b) => b.t - a.t); } catch (_) { return []; } }
+async function recentFolders() { try { return (await DB.all('handles')).filter(r => r.id.startsWith('folder:')).sort((a, b) => b.t - a.t); } catch (_) { return []; } }
 
 async function switchWorkspaceMenu(anchor) {
   const rec = await recentFolders();
@@ -2802,7 +3150,7 @@ async function switchWorkspaceMenu(anchor) {
     { label: 'フォルダーを開く…', run: pickFolder, dis: !window.showDirectoryPicker },
   ];
   if (rec.length) items.push('-', ...rec.slice(0, 8).map(r => ({ label: '最近：' + r.handle.name, check: ws.fs && ws.fs.key === r.id, run: () => reopenFolder(r.id) })));
-  if (rec.length) items.push('-', { label: '最近のフォルダーの記録を消す', run: async () => { await DB.run('handles', 'readwrite', st => st.clear()); toast('記録を消しました'); } });
+  if (rec.length) items.push('-', { label: '最近のフォルダーの記録を消す', run: async () => { await DB.run('handles', 'readwrite', st => { for (const r of rec) st.delete(r.id); }); toast('記録を消しました'); } });
   const r = anchor.getBoundingClientRect();
   showMenu(r.left, r.bottom + 2, items);
 }
@@ -2818,7 +3166,7 @@ async function createEntry(dir, name, isDir) {
   try {
     if (isDir) await ws.fs.mkdir(p); else await ws.fs.write(p, '');
   } catch (e) { toast('作成できませんでした：' + e.message, 5000, 'err'); renderTree(); return; }
-  addEntry(p, isDir);
+  addEntry(p, isDir); fsGen++;
   let d = dirname(p); while (d) { ws.expanded.add(d); d = dirname(d); }
   if (isDir) ws.expanded.add(p);
   treeSel = p;
@@ -2836,6 +3184,7 @@ async function movePath(from, to) {
   const affected = [...docs.values()].filter(d => d.path === from || d.path.startsWith(from + '/'));
   try { await ws.fs.rename(from, to, isDir); }
   catch (e) { toast('移動・名前の変更ができませんでした：' + e.message, 6000, 'err'); await refreshEntries(); renderTree(); return; }
+  fsGen++;
   const moved = [...ws.entries].filter(([p]) => p === from || p.startsWith(from + '/'));
   for (const [p] of moved) ws.entries.delete(p);
   for (const [p, e] of moved) addEntry(to + p.slice(from.length), e.dir, e.lazy);
@@ -2868,7 +3217,7 @@ async function deletePaths(paths) {
   const ok = await ask({ title: '削除の確認', message: msg + (ws.fs.key === 'browser' ? '（元に戻せません）' : '（パソコンのファイルが削除されます。元に戻せません）'), buttons: [{ v: true, label: '削除', danger: true }, { v: false, label: 'キャンセル' }] });
   if (!ok) return;
   for (const p of paths) {
-    try { await ws.fs.remove(p); } catch (e) { toast('削除できませんでした：' + e.message, 5000, 'err'); continue; }
+    try { await ws.fs.remove(p); fsGen++; } catch (e) { toast('削除できませんでした：' + e.message, 5000, 'err'); continue; }
     for (const k of [...ws.entries.keys()]) if (k === p || k.startsWith(p + '/')) ws.entries.delete(k);
     for (const d of [...docs.values()]) if (d.path === p || d.path.startsWith(p + '/')) { delBackup(d.path); await closeTab(d.path, true); }
     if (previewPath && (previewPath === p || previewPath.startsWith(p + '/'))) { previewPath = null; schedulePreview(0); }
@@ -2904,6 +3253,7 @@ async function importFiles(list, destDir = '') {
     } catch (e) { console.warn(e); skipped++; }
   }
   if (destDir) ws.expanded.add(destDir);
+  fsGen++;
   renderTree(); saveSession();
   flashStatus(`${n} 個のファイルを読み込みました` + (skipped ? `（${skipped} 個はスキップ）` : ''));
 }
@@ -3252,6 +3602,7 @@ function renderBreadcrumbs() {
   if (!active) { bc.replaceChildren(); bc.hidden = true; return; }
   bc.hidden = false;
   const d = docs.get(active);
+  if (d && d.settingsDoc) { bc.replaceChildren(el('span', { class: 'crumb', text: '設定（JSON）・保存すると反映' })); return; }
   if (active.startsWith('untitled:') || (d && d.external)) { bc.replaceChildren(el('span', { class: 'crumb', text: d && d.external ? d.external.name + '（ワークスペースの外）' : displayName(active) })); return; }
   const parts = active.split('/');
   const kids = [];
@@ -3447,7 +3798,8 @@ async function runActive() {
   if (!d || d.kind !== 'text') { toast('実行できるファイルを開いてください'); return; }
   const pk = !d.untitled && !d.external && previewKind(active);
   if (pk) { previewPath = active; lastPreviewHtml = ''; setPreview(true); setPanel(true, 'console'); return; }
-  if (d.lang !== 'javascript') { toast('実行できるのは JavaScript と HTML・Markdown（プレビュー）です', 4000, 'warn'); return; }
+  if (d.lang === 'python') { storeActive(); Term.runFile(active); return; }
+  if (d.lang !== 'javascript') { toast('実行できるのは Python・JavaScript と HTML・Markdown（プレビュー）です', 4000, 'warn'); return; }
   storeActive();
   setPanel(true, 'console');
   logConsole('info', `▶ ${displayName(active)} を実行（${new Date().toLocaleTimeString()}）`);
@@ -3619,6 +3971,7 @@ function setPanel(on, tab) {
   S.ui.panel = on; if (tab) S.ui.panelTab = tab;
   applyLayout(); persist();
   if (on && S.ui.panelTab === 'console') { $('conCnt').style.background = ''; $('conCnt').style.color = ''; }
+  if (on && S.ui.panelTab === 'terminal') { Term.scroll(); }
 }
 function applyLayout() {
   const app = $('app');
@@ -3637,7 +3990,10 @@ function applyLayout() {
   for (const b of document.querySelectorAll('.ptab')) b.classList.toggle('on', b.dataset.ptab === S.ui.panelTab);
   $('problemsList').hidden = S.ui.panelTab !== 'problems';
   $('consoleWrap').hidden = S.ui.panelTab !== 'console';
-  $('pnClear').hidden = S.ui.panelTab !== 'console';
+  $('termWrap').hidden = S.ui.panelTab !== 'terminal';
+  $('pnClear').hidden = S.ui.panelTab !== 'console' && S.ui.panelTab !== 'terminal';
+  $('pnClear').title = S.ui.panelTab === 'terminal' ? 'ターミナルをクリア（Ctrl+L）' : 'コンソールをクリア';
+  if (typeof Term !== 'undefined') Term.renderState();
 }
 function dragResize(handle, onMove) {
   handle.addEventListener('pointerdown', e => {
@@ -3680,9 +4036,9 @@ const MENUS = {
   file: ['file.newFile', 'file.newFolder', 'file.newUntitled', '-', 'file.openFile', 'file.openFolder', 'file.browserWs', '-', 'file.save', 'file.saveAs', 'file.saveAll', '-', 'file.importFiles', 'file.importFolder', 'file.importZip', 'file.exportZip', 'file.download', '-', 'file.revert', 'file.close', 'file.closeAll'],
   edit: ['edit.undo', 'edit.redo', '-', 'edit.find', 'edit.replace', 'view.search', '-', 'edit.comment', 'edit.blockComment', 'edit.format', 'edit.trim', '-', 'edit.fold', 'edit.unfold', 'edit.foldAll', 'edit.unfoldAll'],
   select: ['sel.all', 'sel.line', 'sel.expand', '-', 'sel.next', 'sel.allMatches', 'sel.cursorAbove', 'sel.cursorBelow', '-', 'sel.moveUp', 'sel.moveDown', 'sel.copyUp', 'sel.copyDown', 'sel.deleteLine'],
-  view: ['view.palette', 'view.quickOpen', 'view.gotoLine', '-', 'view.explorer', 'view.search', 'view.sidebar', 'view.panel', 'view.problems', 'view.console', '-', 'view.preview', 'view.wrap', 'view.minimap', 'view.whitespace', '-', 'view.theme', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset'],
-  run: ['run.run', 'view.preview', 'run.previewExternal', '-', 'view.console', 'run.clearConsole'],
-  help: ['help.welcome', 'help.keys', '-', 'help.update', 'help.about', 'help.licenses'],
+  view: ['view.palette', 'view.quickOpen', 'view.gotoLine', '-', 'view.explorer', 'view.search', 'view.sidebar', 'view.panel', 'view.problems', 'view.console', 'view.terminal', '-', 'view.preview', 'view.wrap', 'view.minimap', 'view.whitespace', '-', 'view.theme', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset'],
+  run: ['run.run', 'py.runSelection', 'view.preview', 'run.previewExternal', '-', 'view.terminal', 'py.stop', 'py.restart', '-', 'view.console', 'run.clearConsole'],
+  help: ['help.welcome', 'help.keys', '-', 'set.export', 'set.import', 'set.openJson', '-', 'help.update', 'help.about', 'help.licenses'],
 };
 for (const b of document.querySelectorAll('.menubtn')) {
   const open = () => {
@@ -3781,6 +4137,14 @@ const COMMANDS = [
   { id: 'help.about', title: 'バージョン情報', run: () => openSettings('about') },
   { id: 'help.licenses', title: '同梱ライブラリのライセンス', run: openLicenses },
   { id: 'ws.switch', title: 'ワークスペースの切り替え…', run: () => switchWorkspaceMenu($('wsName')) },
+  { id: 'view.terminal', title: 'ターミナル（Python）を表示', key: 'Ctrl+`', run: () => { setPanel(true, 'terminal'); Term.focus(); } },
+  { id: 'run.python', title: 'Python ファイルを実行', run: runActive, when: () => hasText() && docs.get(active).lang === 'python' },
+  { id: 'py.runSelection', title: '選択範囲（または今の行）を Python ターミナルで実行', key: 'Shift+Enter', run: () => Term.runSelection(), when: () => hasText() && docs.get(active).lang === 'python' },
+  { id: 'py.stop', title: 'Python の実行を止める', run: () => Term.stop(), when: () => Py.busy },
+  { id: 'py.restart', title: 'Python を再起動', run: () => Term.restart() },
+  { id: 'set.export', title: '設定を JSON ファイルに書き出す', run: () => exportSettings() },
+  { id: 'set.import', title: 'JSON ファイルから設定を読み込む', run: () => $('setImportInput').click() },
+  { id: 'set.openJson', title: '設定（JSON）を開く', run: () => openSettingsDoc() },
   { id: 'ws.refresh', title: 'エクスプローラーを最新の情報に更新', run: async () => { await refreshEntries(); renderTree(); flashStatus('更新しました'); } },
 ];
 function cycleTab(dir) { if (!tabs.length) return; const i = tabs.indexOf(active); activate(tabs[(i + dir + tabs.length) % tabs.length]); }
@@ -3889,7 +4253,7 @@ const KEYS = [
   ['Mod-Shift-m', 'view.problems'], ['Mod-Shift-y', 'view.console'], ['Mod-Shift-v', 'view.preview'], ['Alt-z', 'view.wrap'],
   ['Mod-,', 'view.settings'], ['Mod-=', 'view.zoomIn'], ['Mod-+', 'view.zoomIn'], ['Mod-Shift-+', 'view.zoomIn'], ['Mod--', 'view.zoomOut'], ['Mod-0', 'view.zoomReset'],
   ['Alt-PageDown', 'view.nextTab'], ['Alt-PageUp', 'view.prevTab'], ['F5', 'run.run'], ['Alt-Shift-f', 'edit.format'],
-  ['Mod-Alt-[', 'edit.foldAll'], ['Mod-Alt-]', 'edit.unfoldAll'],
+  ['Mod-Alt-[', 'edit.foldAll'], ['Mod-Alt-]', 'edit.unfoldAll'], ['Mod-`', 'view.terminal'], ['Mod-@', 'view.terminal'],
 ];
 function keyName(e) {
   let k = e.key;
@@ -3900,6 +4264,7 @@ function keyName(e) {
   if (e.code === 'BracketLeft') k = '['; if (e.code === 'BracketRight') k = ']';
   if (e.code === 'Minus') k = '-'; if (e.code === 'Equal') k = e.shiftKey ? '+' : '=';
   if (e.code === 'Comma') k = ',';
+  if (e.code === 'Backquote') k = '`';
   return (e.ctrlKey || e.metaKey ? 'Mod-' : '') + (e.altKey ? 'Alt-' : '') + (e.shiftKey ? 'Shift-' : '') + k;
 }
 document.addEventListener('keydown', e => {
@@ -4026,7 +4391,7 @@ function openSettings(sec = 'look') {
   closeMenu();
   $('settingsDlg').hidden = false;
   showSettingsSec(sec);
-  syncSettingsForm(); renderVersionInfo(); renderKeysTable();
+  syncSettingsForm(); renderVersionInfo(); renderKeysTable(); SettingsSave.render(); Py.renderRuntimeNote();
 }
 function showSettingsSec(sec) {
   for (const b of document.querySelectorAll('.setNav button')) b.classList.toggle('on', b.dataset.sec === sec);
@@ -4037,22 +4402,24 @@ for (const d of document.querySelectorAll('.scrim')) {
   d.addEventListener('mousedown', e => { if (e.target === d && d.id !== 'askDlg') d.hidden = true; });
   for (const c of d.querySelectorAll('[data-close]')) c.onclick = () => { d.hidden = true; };
 }
-const SET_BOOLS = { setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setAutoUpdate: 'autoUpdate' };
+const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setAutoUpdate: 'autoUpdate' };
 function syncSettingsForm() {
   for (const b of $('setTheme').children) b.classList.toggle('on', b.dataset.v === S.settings.theme);
   $('setFontSize').value = S.settings.fontSize; $('setFontFamily').value = S.settings.fontFamily;
   $('setTabSize').value = String(S.settings.tabSize); $('setAutoSave').value = S.settings.autoSave;
   for (const [id, k] of Object.entries(SET_BOOLS)) $(id).checked = !!S.settings[k];
+  $('setWithUi').checked = !!S.backup.withUi;
+  $('setLocalSave').checked = !!S.backup.localSave;
 }
 for (const b of $('setTheme').children) b.onclick = () => { S.settings.theme = b.dataset.v; persist(); applyTheme(); syncSettingsForm(); };
 $('setFontSize').onchange = e => setSetting('fontSize', Math.max(9, Math.min(32, Number(e.target.value) || 14)));
 $('setFontFamily').onchange = e => setSetting('fontFamily', e.target.value.trim());
 $('setTabSize').onchange = e => setSetting('tabSize', Number(e.target.value));
 $('setAutoSave').onchange = e => setSetting('autoSave', e.target.value);
-for (const [id, k] of Object.entries(SET_BOOLS)) $(id).onchange = e => { setSetting(k, e.target.checked); if (k === 'previewAuto' && e.target.checked) schedulePreview(0); };
+for (const [id, k] of Object.entries(SET_BOOLS)) $(id).onchange = e => { setSetting(k, e.target.checked); if (k === 'previewAuto' && e.target.checked) schedulePreview(0); if (k === 'pyNet') Py.netChanged(); };
 function renderKeysTable() {
   const rows = COMMANDS.filter(c => c.key).map(c => el('tr', null, el('td', { text: c.title }), el('td', null, ...c.key.split(/\+(?!$)/).flatMap((k, i) => [i ? '+' : null, el('kbd', { text: k })]))));
-  const extra = [['複数のカーソル（クリックした所に追加）', 'Alt+クリック'], ['矩形選択', 'Shift+Alt+ドラッグ'], ['入力候補を表示', 'Ctrl+Space'], ['n 番目のタブへ', 'Alt+1〜9'], ['次の問題へ', 'F8'], ['対応する括弧へ', 'Ctrl+Shift+\\'], ['空の行を下に入れる', 'Ctrl+Enter'], ['字下げを増やす／減らす', 'Tab／Shift+Tab']];
+  const extra = [['複数のカーソル（クリックした所に追加）', 'Alt+クリック'], ['矩形選択', 'Shift+Alt+ドラッグ'], ['入力候補を表示', 'Ctrl+Space'], ['n 番目のタブへ', 'Alt+1〜9'], ['次の問題へ', 'F8'], ['対応する括弧へ', 'Ctrl+Shift+\\'], ['空の行を下に入れる', 'Ctrl+Enter'], ['字下げを増やす／減らす', 'Tab／Shift+Tab'], ['Python の選択範囲をターミナルで実行', 'Shift+Enter'], ['ターミナルの実行を止める', 'Ctrl+C（ターミナル内）']];
   $('keysTable').replaceChildren(...rows, ...extra.map(([t, k]) => el('tr', null, el('td', { text: t }), el('td', null, el('kbd', { text: k })))));
 }
 function openLicenses() {
@@ -4197,7 +4564,7 @@ $('pvExternal').onclick = previewExternal;
 $('pvClose').onclick = () => setPreview(false);
 for (const b of document.querySelectorAll('.ptab')) b.onclick = () => setPanel(true, b.dataset.ptab);
 $('pnClose').onclick = () => setPanel(false);
-$('pnClear').onclick = clearConsole;
+$('pnClear').onclick = () => S.ui.panelTab === 'terminal' ? Term.clear() : clearConsole();
 $('sbProblems').onclick = () => setPanel(!(S.ui.panel && S.ui.panelTab === 'problems'), 'problems');
 $('sbPos').onclick = () => openPalette(':');
 $('sbIndent').onclick = pickIndent; $('sbEol').onclick = toggleEol; $('sbLang').onclick = pickLanguage; $('sbTheme').onclick = cycleTheme;
@@ -4230,6 +4597,544 @@ window.addEventListener('beforeunload', e => {
 });
 window.addEventListener('blur', () => { if (S.settings.autoSave === 'focus') { storeActive(); for (const d of docs.values()) if (d.dirty && !d.untitled) saveDoc(d.path, { quiet: true }); } });
 
+
+/* =====================================================================
+ *  設定の書き出し・読み込み・自動保存（ローカルLLMと同じ動き）
+ * ===================================================================== */
+const SETTINGS_FILE = 'code-editor-settings.json';
+function settingsData() {
+  const j = { app: 'code-editor', kind: 'settings', version: APP_VERSION, settings: { ...S.settings } };
+  if (S.backup.withUi) { j.ui = { ...S.ui }; j.search = { ...S.search }; }
+  return j;
+}
+// 知っている項目だけを、同じ型のときに取り込む
+function pickKnown(dst, src, defs) {
+  let n = 0;
+  if (!src || typeof src !== 'object') return 0;
+  for (const k of Object.keys(defs)) if (k in src && typeof src[k] === typeof defs[k] && src[k] !== null) { dst[k] = src[k]; n++; }
+  return n;
+}
+const UI_DEFAULTS = { ...S.ui }, SEARCH_DEFAULTS = { ...S.search };
+function applySettingsData(j) {
+  if (!j || typeof j !== 'object' || !j.settings || (j.app && j.app !== 'code-editor')) throw new Error('コードエディタの設定ファイルではありません');
+  const n = pickKnown(S.settings, j.settings, DEFAULTS) + pickKnown(S.ui, j.ui, UI_DEFAULTS) + pickKnown(S.search, j.search, SEARCH_DEFAULTS);
+  persist(); applyTheme(); settingsChanged(); applyLayout(); initSearchView(); Py.netChanged();
+  return n;
+}
+function exportSettings() {
+  const text = JSON.stringify({ ...settingsData(), exportedAt: new Date().toISOString() }, null, 2);
+  downloadBlob(new Blob([text], { type: 'application/json' }), SETTINGS_FILE);
+  flashStatus('設定を書き出しました：' + SETTINGS_FILE);
+}
+async function importSettingsFile(f) {
+  try {
+    const n = applySettingsData(JSON.parse(await f.text()));
+    toast(`設定を読み込みました（${n} 項目）`);
+  } catch (e) { toast('設定を読み込めませんでした：' + e.message, 6000, 'err'); }
+}
+/* 設定を JSON としてエディターで開く（保存すると反映） */
+function openSettingsDoc() {
+  $('settingsDlg').hidden = true;
+  const path = 'settings:' + SETTINGS_FILE;
+  const text = JSON.stringify(settingsData(), null, 2) + '\n';
+  let d = docs.get(path);
+  if (d && !d.dirty) {   // 開いたままなら今の設定で書き直す
+    const tr = d.state.update({ changes: { from: 0, to: d.state.doc.length, insert: text } });
+    if (active === path && view) { view.dispatch(tr); d.state = view.state; } else d.state = tr.state;
+    d.savedDoc = d.state.doc;
+  }
+  if (!d) {
+    d = { path, kind: 'text', settingsDoc: true, eol: 'LF', encoding: 'UTF-8', lang: 'json', scroll: 0, gen: -1 };
+    d.state = makeState(text, 'json');
+    d.savedDoc = d.state.doc;
+    docs.set(path, d);
+    const i = active ? tabs.indexOf(active) : -1;
+    tabs.splice(i >= 0 ? i + 1 : tabs.length, 0, path);
+  }
+  activate(path);
+}
+function saveSettingsDoc(d) {
+  if (active === d.path) storeActive();
+  let n;
+  try { n = applySettingsData(JSON.parse(d.state.doc.toString())); }
+  catch (e) { toast('設定に反映できませんでした：' + e.message, 6000, 'err'); return false; }
+  d.savedDoc = d.state.doc; d.dirty = false;
+  renderTabs();
+  flashStatus(`設定に反映しました（${n} 項目）`);
+  return true;
+}
+
+const SettingsSave = {
+  KEY: '__settingsSave',
+  handle: null,
+  state: 'off',      // off／need-folder／need-permission／ok／error
+  timer: null, lastSaved: 0, lastError: '', lastText: '',
+  available() { return 'showDirectoryPicker' in window; },
+  async init() {
+    if (!this.available()) return;
+    try { const r = await DB.get('handles', this.KEY); this.handle = r ? r.handle : null; } catch (_) {}
+    await this.check();
+    if (this.state === 'ok') this.schedule(500);
+    if (this.state === 'need-permission') {
+      const t = el('div', { class: 'toast' }, `設定をフォルダ「${this.handle.name}」に自動保存するには、許可が必要です。`, el('br'),
+        el('button', { text: '自動保存を再開', style: { marginTop: '6px' }, onclick: () => { t.remove(); this.resume(); } }));
+      $('toasts').append(t); setTimeout(() => t.remove(), 20000);
+    }
+  },
+  async check() {
+    if (!S.backup.localSave) this.state = 'off';
+    else if (!this.handle) this.state = 'need-folder';
+    else {
+      let p = 'prompt';
+      try { p = await this.handle.queryPermission({ mode: 'readwrite' }); } catch (_) {}
+      this.state = p === 'granted' ? 'ok' : 'need-permission';
+    }
+    this.render();
+  },
+  render() {
+    const ok = this.available();
+    $('setLocalSave').disabled = $('lsPick').disabled = !ok;
+    $('lsRestore').disabled = !ok || !this.handle;
+    $('setLocalSave').checked = !!S.backup.localSave;
+    const name = this.handle ? this.handle.name : '';
+    const note = $('lsNote');
+    note.className = 'note' + (/need|error/.test(this.state) ? ' warn' : '');
+    note.replaceChildren(!ok ? 'このブラウザではフォルダに保存できません（Edge・Chrome で使えます）。「書き出す」「読み込む」は使えます。' :
+      this.state === 'off' ? (name ? `保存先：${name}（自動保存はオフ）` : '') :
+      this.state === 'need-folder' ? '「保存先フォルダを選ぶ」で保存先を選んでください。' :
+      this.state === 'need-permission' ? el('span', null, `保存先「${name}」への書き込みの許可が必要です。 `, el('button', { text: '自動保存を再開', onclick: () => this.resume() })) :
+      this.state === 'error' ? `保存できませんでした：${this.lastError}` :
+      `保存先：${name}／${SETTINGS_FILE}` + (this.lastSaved ? `（最終保存 ${new Date(this.lastSaved).toLocaleTimeString('ja-JP')}）` : ''));
+  },
+  async resume() {
+    try {
+      const p = await this.handle.requestPermission({ mode: 'readwrite' });
+      if (p !== 'granted') { toast('許可されませんでした'); return; }
+    } catch (e) { toast('許可を求められませんでした：' + e.message, 5000, 'err'); return; }
+    await this.check();
+    this.lastText = '';
+    this.schedule(0);
+  },
+  async pickFolder() {
+    let h;
+    try { h = await showDirectoryPicker({ id: 'code-editor-settings', mode: 'readwrite' }); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000, 'err'); return false; }
+    this.handle = h;
+    try { await DB.put('handles', { id: this.KEY, handle: h, t: Date.now() }); } catch (_) {}
+    if (!S.backup.localSave) { S.backup.localSave = true; persist(); }
+    await this.check();
+    // すでに保存した設定があるフォルダなら、読み込むか聞く
+    let exists = false;
+    try { await h.getFileHandle(SETTINGS_FILE); exists = true; } catch (_) {}
+    if (exists) {
+      const r = await ask({ title: '保存した設定があります', message: `このフォルダには ${SETTINGS_FILE} があります。読み込んで、今の設定に反映しますか？（「今の設定で上書き」なら、今の設定でこのファイルを上書きして保存を始めます）`, buttons: [{ v: 'load', label: '読み込む', primary: true }, { v: 'over', label: '今の設定で上書き' }] });
+      if (r === 'load') await this.restore();
+    }
+    this.lastText = '';
+    this.schedule(0);
+    return true;
+  },
+  async setEnabled(on) {
+    S.backup.localSave = on; persist();
+    if (on && !this.handle) { await this.check(); if (!(await this.pickFolder())) { S.backup.localSave = false; persist(); await this.check(); } return; }
+    await this.check();
+    if (on) { this.lastText = ''; this.schedule(0); }
+  },
+  schedule(ms = 2000) {
+    if (!this.available() || this.state !== 'ok') return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.save(), ms);
+  },
+  async save() {
+    if (this.state !== 'ok') return;
+    const text = JSON.stringify(settingsData(), null, 2);
+    if (text === this.lastText) return;   // 変わっていなければ書かない
+    try {
+      const w = await (await this.handle.getFileHandle(SETTINGS_FILE, { create: true })).createWritable();
+      await w.write(JSON.stringify({ ...JSON.parse(text), savedAt: new Date().toISOString() }, null, 2));
+      await w.close();
+      this.lastText = text; this.lastSaved = Date.now(); this.lastError = '';
+    } catch (e) {
+      if (e && e.name === 'NotAllowedError') this.state = 'need-permission';
+      else { this.state = 'error'; this.lastError = (e && e.message) || String(e); }
+    }
+    this.render();
+    if (this.state === 'error') this.state = 'ok';   // 次の変更でもう一度試す
+  },
+  async restore() {
+    if (!this.handle) return;
+    try {
+      if ((await this.handle.queryPermission({ mode: 'read' })) !== 'granted' && (await this.handle.requestPermission({ mode: 'read' })) !== 'granted') throw new Error('フォルダを読む許可がありません');
+      const f = await (await this.handle.getFileHandle(SETTINGS_FILE)).getFile();
+      const n = applySettingsData(JSON.parse(await f.text()));
+      toast(`フォルダから設定を復元しました（${n} 項目）`);
+    } catch (e) {
+      toast('復元できませんでした：' + (e && e.name === 'NotFoundError' ? `${SETTINGS_FILE} がありません` : e.message), 6000, 'err');
+    }
+  },
+};
+$('setExport').onclick = exportSettings;
+$('setImport').onclick = () => $('setImportInput').click();
+$('setImportInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importSettingsFile(f); };
+$('setOpenJson').onclick = openSettingsDoc;
+$('setWithUi').onchange = e => { S.backup.withUi = e.target.checked; persist(); };
+$('setLocalSave').onchange = e => SettingsSave.setEnabled(e.target.checked);
+$('lsPick').onclick = () => SettingsSave.pickFolder();
+$('lsRestore').onclick = () => SettingsSave.restore();
+
+/* =====================================================================
+ *  Python（Pyodide を Worker で動かす）
+ * ===================================================================== */
+const PY_VERSION = '314.0.8';
+const PY_FILES = ['pyodide.mjs', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json'];
+const PY_PUBLIC_BASE = 'https://sousikifuyou.github.io/tools/pc/code-editor/lib/pyodide/';
+const PY_PKG_BASE = `https://cdn.jsdelivr.net/pyodide/v${PY_VERSION}/full/`;
+const Py = {
+  worker: null, ready: null, busy: false, inputWait: false, needRestart: false, msgId: 0, waiters: new Map(), info: '',
+  // 実行環境のファイルを取り出す（ブラウザに保存済みならそれを、なければダウンロードして保存）
+  async runtimeFiles(progress) {
+    const out = {};
+    const missing = [];
+    for (const n of PY_FILES) {
+      let r = null;
+      try { r = await DB.get('runtime', PY_VERSION + '/' + n); } catch (_) {}
+      if (r && r.blob) out[n] = r.blob; else missing.push(n);
+    }
+    if (!missing.length) return out;
+    const bases = [];
+    if (!IS_LOCAL_FILE) bases.push(new URL('lib/pyodide/', location.href).href);
+    bases.push(PY_PUBLIC_BASE);
+    let lastErr;
+    for (const base of bases) {
+      try {
+        let done = 0;
+        for (const n of missing) {
+          const res = await fetch(base + n, { cache: 'no-cache' });
+          if (!res.ok) throw new Error(`${n}：HTTP ${res.status}`);
+          const total = Number(res.headers.get('content-length')) || 0;
+          const reader = res.body.getReader(); const chunks = []; let got = 0;
+          for (;;) {
+            const { done: d, value } = await reader.read();
+            if (d) break;
+            chunks.push(value); got += value.length;
+            progress && progress(`Python の実行環境をダウンロードしています… ${n}（${fmtSize(got)}${total ? ' / ' + fmtSize(total) : ''}）`);
+          }
+          const type = n.endsWith('.wasm') ? 'application/wasm' : n.endsWith('.zip') ? 'application/zip' : n.endsWith('.json') ? 'application/json' : 'text/javascript';
+          out[n] = new Blob(chunks, { type });
+          done++;
+        }
+        for (const n of missing) { try { await DB.put('runtime', { key: PY_VERSION + '/' + n, blob: out[n], t: Date.now() }); } catch (_) {} }
+        // 古い版の実行環境は消す
+        try { const all = await DB.all('runtime'); await DB.run('runtime', 'readwrite', st => { for (const r of all) if (!r.key.startsWith(PY_VERSION + '/')) st.delete(r.key); }); } catch (_) {}
+        return out;
+      } catch (e) { lastErr = e; console.warn('Python の実行環境を取得できませんでした', base, e); }
+    }
+    throw new Error('Python の実行環境をダウンロードできませんでした（' + (lastErr && lastErr.message) + '）。インターネットにつながっているときに、もう一度試してください');
+  },
+  async runtimeSize() {
+    try { const all = await DB.all('runtime'); return all.filter(r => r.key.startsWith(PY_VERSION + '/')).reduce((a, r) => a + r.blob.size, 0); } catch (_) { return 0; }
+  },
+  async renderRuntimeNote() {
+    const n = await this.runtimeSize();
+    $('pyRtNote').textContent = (n ? `このブラウザに保存済み（${fmtSize(n)}）。オフラインでも使えます` : 'まだダウンロードしていません（最初に Python を実行するときに、約 13MB をダウンロードします）') + (this.info ? `／${this.info}` : '');
+    $('pyRtDelete').disabled = !n;
+  },
+  start() {
+    if (this.needRestart) this.kill();
+    if (this.ready) return this.ready;
+    this.ready = (async () => {
+      Term.state('Python を準備しています…');
+      const files = await this.runtimeFiles(s => Term.state(s));
+      Term.state('Python を起動しています…');
+      const src = $('pyWorkerSrc').textContent;
+      const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      this.worker = w;
+      await new Promise((resolve, reject) => {
+        w.onmessage = e => { if (e.data.type === 'ready') { this.info = `Python ${e.data.python}（Pyodide ${e.data.version}）`; resolve(); } else if (e.data.type === 'err') reject(new Error(e.data.text)); else this.onMessage(e.data); };
+        w.onerror = e => reject(new Error(e.message || 'Worker のエラー'));
+        w.postMessage({ type: 'init', files, net: !!S.settings.pyNet, pkgBase: PY_PKG_BASE, setup: $('pySetupSrc').textContent });
+      });
+      w.onmessage = e => this.onMessage(e.data);
+      w.onerror = e => { Term.write((e.message || 'Python の Worker でエラーが起きました') + '\n', 'err'); };
+      this.syncedGen = -1;
+      Term.state('');
+      Term.write(`${this.info}　（help で使い方）\n`, 'info');
+    })();
+    this.ready.catch(e => { this.kill(); Term.write(e.message + '\n', 'err'); Term.state(''); });
+    return this.ready;
+  },
+  kill() {
+    if (this.worker) this.worker.terminate();
+    this.worker = null; this.ready = null; this.needRestart = false; this.busy = false; this.inputWait = false;
+    for (const w of this.waiters.values()) w.resolve({ stopped: true });
+    this.waiters.clear();
+    Term.renderState();
+  },
+  netChanged() { if (this.worker) this.needRestart = true; },
+  onMessage(m) {
+    if (m.type === 'out') Term.write(m.text);
+    else if (m.type === 'err') Term.write(m.text, 'err');
+    else if (m.type === 'info') Term.write(m.text, 'info');
+    else if (m.type === 'image') Term.image(m.b64);
+    else if (m.type === 'input') { this.inputWait = true; Term.askInput(); }
+    else if (m.type === 'files') writeBackFiles(m.files);
+    else if (m.type === 'done' || m.type === 'checked') { const w = this.waiters.get(m.id); if (w) { this.waiters.delete(m.id); w.resolve(m); } }
+  },
+  call(msg) {
+    const id = ++this.msgId;
+    return new Promise(resolve => { this.waiters.set(id, { resolve }); this.worker.postMessage({ ...msg, id }); });
+  },
+  // ワークスペースのファイル（編集中の内容も）を集める
+  async collectFiles() {
+    storeActive();
+    const out = [];
+    let total = 0;
+    const enc = new TextEncoder();
+    for (const p of filePaths()) {
+      try {
+        const d = docs.get(p);
+        let data;
+        if (d && d.kind === 'text') data = enc.encode(d.state.doc.toString());
+        else {
+          const raw = await ws.fs.read(p);
+          if (typeof raw === 'string') data = enc.encode(raw);
+          else { if (raw.size > 20 * 1024 * 1024) continue; data = new Uint8Array(await raw.arrayBuffer()); }
+        }
+        total += data.length;
+        if (total > 200 * 1024 * 1024) break;
+        out.push({ path: p, data });
+      } catch (_) {}
+    }
+    return out;
+  },
+  async exec(kind, extra) {
+    try { await this.start(); } catch (_) { return { error: true }; }
+    if (!this.worker) return { error: true };
+    this.busy = true; Term.renderState();
+    const files = this.syncedGen !== fsGen ? await this.collectFiles() : null;
+    this.syncedGen = fsGen;
+    const r = await this.call({ type: kind, files, ...extra });
+    this.busy = false; this.inputWait = false; Term.renderState();
+    return r;
+  },
+  async check(code) {
+    try { await this.start(); } catch (_) { return 'error'; }
+    if (!this.worker) return 'complete';
+    const r = await this.call({ type: 'check', code });
+    return r.result || 'complete';
+  },
+};
+let fsGen = 0;   // ワークスペースの中身が変わるたびに増やす（Python に送り直すかの判断）
+$('pyPrepare').onclick = async () => { await Py.start(); Py.renderRuntimeNote(); };
+$('pyRtDelete').onclick = async () => { await DB.run('runtime', 'readwrite', st => st.clear()); Py.kill(); Py.renderRuntimeNote(); toast('保存した Python の実行環境を削除しました'); };
+
+/* Python が作った・変えたファイルをワークスペースに入れる */
+async function writeBackFiles(files) {
+  let n = 0;
+  const skipped = [];
+  for (const f of files) {
+    const p = resolvePath('', f.path);
+    if (!p) continue;
+    const d = docs.get(p);
+    if (d && d.dirty) { skipped.push(p); continue; }
+    try {
+      let content = new Blob([f.data]);
+      if (ws.fs instanceof BrowserFS) { const c = await decodeContent(p, content); content = c.kind === 'text' ? c.text : content; }
+      // 送った内容と同じ（Python が開いただけ）なら書かない
+      if (d && d.kind === 'text' && typeof content === 'string' && content.replace(/\r\n?/g, '\n') === d.state.doc.toString()) continue;
+      await ws.fs.write(p, content);
+      const isNew = !ws.entries.has(p);
+      addEntry(p, false); n++;
+      if (d) await reloadDoc(p);
+      if (isNew) { let x = dirname(p); while (x) { ws.expanded.add(x); x = dirname(x); } }
+    } catch (e) { Term.write(`「${p}」をワークスペースに保存できませんでした：${e.message}\n`, 'err'); }
+  }
+  if (n) { renderTree(); saveSession(); Term.write(`（Python が作った・変えたファイル ${n} 個をワークスペースに保存しました）\n`, 'info'); }
+  if (skipped.length) Term.write(`（編集中のため保存しなかったファイル：${skipped.join(', ')}）\n`, 'info');
+  Py.syncedGen = fsGen;   // Python 側と同じ内容になった
+}
+
+/* ---------- ターミナル ---------- */
+const Term = {
+  buf: [], hist: [], histPos: -1, lastSpan: null, lastCls: null, pending: '', flushing: false, saved: '', mode: 'repl',
+  el() { return $('termOut'); },
+  state(text) { $('termState').textContent = text; $('termState').className = this.busyText() ? 'run' : ''; if (text && !S.ui.panel) setPanel(true, 'terminal'); },
+  busyText() { return Py.busy ? (Py.inputWait ? '入力を待っています' : '実行中') : ''; },
+  renderState() {
+    const t = S.ui.panelTab === 'terminal';
+    $('tmStop').hidden = !t || !Py.busy;
+    $('tmRestart').hidden = !t;
+    if (!$('termState').textContent || /^(実行中|入力を待っています)$/.test($('termState').textContent)) { $('termState').textContent = t ? this.busyText() : ''; $('termState').className = 'run'; }
+    const line = $('termLine');
+    line.hidden = Py.busy && !Py.inputWait;
+    line.classList.toggle('input', Py.inputWait);
+    if (!Py.inputWait) $('termPrompt').textContent = this.saved ? '... ' : '>>> ';
+  },
+  // 出力（まとめて描く）
+  write(text, cls = '') {
+    if (!text) return;
+    this.buf.push([text, cls]);
+    if (!this.flushing) { this.flushing = true; requestAnimationFrame(() => this.flush()); }
+  },
+  flush() {
+    this.flushing = false;
+    const out = this.el();
+    for (const [text, cls] of this.buf) {
+      if (this.lastSpan && this.lastCls === cls && this.lastSpan.textContent.length < 20000) this.lastSpan.textContent += text;
+      else { this.lastSpan = el('span', { class: cls, text }); this.lastCls = cls; out.append(this.lastSpan); }
+    }
+    this.buf = [];
+    // 長くなりすぎたら古いものから消す
+    while (out.childNodes.length > 2000) out.firstChild.remove();
+    if (out.textContent.length > 2000000) out.firstChild && out.firstChild.remove();
+    this.scroll();
+  },
+  image(b64) { this.flush(); this.el().append(el('img', { src: 'data:image/png;base64,' + b64, alt: 'matplotlib の図' })); this.lastSpan = null; this.scroll(); },
+  scroll() { const s = $('termScroll'); requestAnimationFrame(() => { s.scrollTop = s.scrollHeight; }); },
+  focus() { requestAnimationFrame(() => $('termIn').focus()); },
+  clear() { this.buf = []; this.el().replaceChildren(); this.lastSpan = null; this.focus(); },
+  // input() で入力を待つ：最後の行（「名前は？」など）をプロンプトにする
+  askInput() {
+    this.flush();
+    let prompt = '';
+    if (this.lastSpan && this.lastCls === '') {
+      const t = this.lastSpan.textContent, i = t.lastIndexOf('\n');
+      prompt = t.slice(i + 1);
+      this.lastSpan.textContent = t.slice(0, i + 1);
+    }
+    this.inputPrompt = prompt;
+    $('termPrompt').textContent = prompt;
+    this.renderState();
+    if (!S.ui.panel || S.ui.panelTab !== 'terminal') setPanel(true, 'terminal');
+    this.scroll(); this.focus();
+  },
+  chain: Promise.resolve(),
+  // 入力した行は1行ずつ順に処理する（Python の起動中に続けて入力しても順番が崩れないように）
+  enter(line) {
+    if (Py.inputWait) return this._enter(line);
+    this.chain = this.chain.then(() => this._enter(line)).catch(e => this.write(String(e && e.message || e) + '\n', 'err'));
+    return this.chain;
+  },
+  async _enter(line) {
+    if (Py.inputWait) {   // input() への入力
+      this.write((this.inputPrompt || '') + line + '\n');
+      Py.inputWait = false; this.renderState();
+      Py.worker.postMessage({ type: 'input', value: line });
+      return;
+    }
+    if (Py.busy) return;
+    if (line.trim()) { this.hist.push(line); if (this.hist.length > 200) this.hist.shift(); }
+    this.histPos = -1;
+    const prompt = this.saved ? '... ' : '>>> ';
+    this.write(prompt + line + '\n', 'cmd');
+    // ターミナルのコマンド
+    if (!this.saved) {
+      const t = line.trim();
+      let m;
+      if (/^(clear|cls)$/.test(t)) { this.clear(); return; }
+      if (t === 'help') { this.help(); return; }
+      if ((m = /^(?:python3?|py|run)\s+(.+?)\s*$/.exec(t))) { await this.runPath(m[1].replace(/^["']|["']$/g, '')); return; }
+      if ((m = /^(?:pip3?|python3?\s+-m\s+pip)\s+install\s+(.+)$/.exec(t))) { const names = m[1].split(/\s+/).filter(x => x && !x.startsWith('-')); this.state(''); await Py.exec('pip', { names }); this.focus(); return; }
+      if (/^(ls|dir)$/.test(t)) { this.write(filePaths().join('\n') + '\n'); return; }
+      if (!t) return;
+    }
+    const src = this.saved ? this.saved + '\n' + line : line;
+    const st = await Py.check(src);
+    if (st === 'incomplete' && line.trim() !== '') { this.saved = src; this.renderState(); this.focus(); return; }
+    if (st === 'incomplete' && this.saved && line.trim() === '') { /* 空行で入力を終える */ }
+    this.saved = '';
+    await Py.exec('repl', { code: src });
+    this.focus();
+  },
+  async runPath(arg) {
+    const p = resolvePath(active && !/^(untitled|settings|external):/.test(active) ? dirname(active) : '', arg);
+    const p2 = p && ws.entries.has(p) ? p : resolvePath('', arg);
+    if (!p2 || !ws.entries.has(p2) || isDirPath(p2)) { this.write(`ファイルが見つかりません：${arg}\n`, 'err'); return; }
+    await this.runFile(p2);
+  },
+  async runFile(path) {
+    const d = docs.get(path);
+    if (Py.busy) { toast('Python を実行中です（止めるときは ■ か Ctrl+C）', 3000, 'warn'); return; }
+    setPanel(true, 'terminal');
+    let code, rel = path;
+    if (d && (d.untitled || d.external)) {
+      code = d.state.doc.toString();
+      rel = displayName(path).replace(/[^\w.-]/g, '_');
+      if (!/\.py$/.test(rel)) rel += '.py';
+    } else code = await readText(path);
+    this.write(`▶ python ${rel}\n`, 'cmd');
+    const t0 = performance.now();
+    await Py.exec('run', { code, path: rel });
+    if (Py.worker) this.write(`（終了・${((performance.now() - t0) / 1000).toFixed(2)} 秒）\n`, 'info');
+    this.focus();
+  },
+  async runSelection() {
+    if (!view) return;
+    const st = view.state, sel = st.selection.main;
+    let code;
+    if (sel.empty) {
+      const line = st.doc.lineAt(sel.head);
+      code = line.text;
+      // 次の行へ進める（VS Code と同じ）
+      const next = line.number < st.doc.lines ? st.doc.line(line.number + 1).from : line.to;
+      view.dispatch({ selection: EditorSelection.cursor(next), scrollIntoView: true });
+    } else code = st.sliceDoc(sel.from, sel.to);
+    if (!code.trim()) return;
+    // 共通の字下げを取る
+    const lines = code.split('\n');
+    const ind = Math.min(...lines.filter(l => l.trim()).map(l => /^\s*/.exec(l)[0].length));
+    code = lines.map(l => l.slice(ind)).join('\n');
+    if (Py.busy) { toast('Python を実行中です', 3000, 'warn'); return; }
+    setPanel(true, 'terminal');
+    this.write(code.split('\n').map((l, i) => (i ? '... ' : '>>> ') + l).join('\n') + '\n', 'cmd');
+    await Py.exec('repl', { code });
+    view.focus();
+  },
+  stop() {
+    if (!Py.busy && !Py.ready) return;
+    const was = Py.busy;
+    Py.kill();
+    this.saved = '';
+    this.write(was ? '\n■ 実行を止めました（変数などは消えました）\n' : '', 'err');
+    this.renderState();
+  },
+  restart() {
+    Py.kill(); this.saved = '';
+    this.write('\n↻ Python を再起動しました\n', 'info');
+    Py.start().then(() => this.focus());
+  },
+  help() {
+    this.write([
+      'ターミナルの使い方',
+      '  Python の式・文を入力して Enter（for・def などは続きの行を入れ、空の行で実行）',
+      '  python ファイル名   ワークスペースの .py ファイルを実行（F5 でも実行できます）',
+      '  pip install 名前    パッケージを入れる（設定 → Python でネットワークを許可したとき）',
+      '  ls                  ワークスペースのファイルの一覧',
+      '  clear               画面を消す（Ctrl+L）',
+      '  Ctrl+C              実行を止める／入力中の行を取り消す',
+      '  ↑ ↓                 入力の履歴',
+      '',
+    ].join('\n'), 'info');
+  },
+};
+$('termIn').addEventListener('keydown', e => {
+  const inp = e.target;
+  if (e.isComposing) return;
+  if (e.key === 'Enter') { e.preventDefault(); const v = inp.value; inp.value = ''; Term.enter(v); }
+  else if (e.key === 'ArrowUp' && !Py.inputWait) { if (!Term.hist.length) return; e.preventDefault(); Term.histPos = Term.histPos < 0 ? Term.hist.length - 1 : Math.max(0, Term.histPos - 1); inp.value = Term.hist[Term.histPos]; }
+  else if (e.key === 'ArrowDown' && !Py.inputWait) { if (Term.histPos < 0) return; e.preventDefault(); Term.histPos++; if (Term.histPos >= Term.hist.length) { Term.histPos = -1; inp.value = ''; } else inp.value = Term.hist[Term.histPos]; }
+  else if (e.key === 'Tab') { e.preventDefault(); const s = inp.selectionStart; inp.value = inp.value.slice(0, s) + '    ' + inp.value.slice(inp.selectionEnd); inp.setSelectionRange(s + 4, s + 4); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && inp.selectionStart === inp.selectionEnd) {
+    e.preventDefault();
+    if (Py.busy) Term.stop();
+    else { Term.write((Term.saved ? '... ' : '>>> ') + inp.value + '^C\n', 'cmd'); inp.value = ''; Term.saved = ''; Term.renderState(); }
+  }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') { e.preventDefault(); Term.clear(); }
+});
+$('termScroll').addEventListener('mouseup', () => { if (!getSelection().toString()) Term.focus(); });
+$('tmStop').onclick = () => Term.stop();
+$('tmRestart').onclick = () => Term.restart();
+
 /* =====================================================================
  *  起動
  * ===================================================================== */
@@ -4255,6 +5160,8 @@ window.addEventListener('blur', () => { if (S.settings.autoSave === 'focus') { s
   }
   if (!opened) await openBrowserWorkspace();
   if (S.ui.preview) setPreview(true);
+  Term.renderState(); Term.help();
+  SettingsSave.init();
   if (S.settings.autoUpdate) setTimeout(() => checkUpdate(true), 1500);
 })().catch(e => { console.error(e); toast('起動に失敗しました：' + e.message, 10000, 'err'); });
 </script>

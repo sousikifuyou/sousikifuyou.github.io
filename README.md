@@ -15,7 +15,7 @@
 | Multi Tool | `tools/pc/multi-tool/` | 3D 建機・油圧シリンダ推力・エンジン音周波数・FFT（iPhone 対応） |
 | ローカルLLM | `tools/pc/local-llm-html/` | ブラウザ内で動く LLM チャット（WebLLM／Chrome 内蔵AI） |
 | ベクトル検索 | `tools/pc/html-vector-search/` | ローカル資料フォルダを意味で検索（multilingual-e5、IndexedDB に保存） |
-| コードエディタ | `tools/pc/code-editor/` | VS Code 風のコードエディタ（CodeMirror 6、ブラウザ内かパソコンのフォルダに保存、HTML・Markdown のプレビュー） |
+| コードエディタ | `tools/pc/code-editor/` | VS Code 風のコードエディタ（CodeMirror 6、ブラウザ内かパソコンのフォルダに保存、HTML・Markdown のプレビュー、Python の実行とターミナル） |
 | FFT解析 | `tools/ios/iphone-fft/` | マイク・音声ファイルの FFT 解析 |
 | 方位・水準器 | `tools/ios/iphone-angle/` | 方位・傾きを小数点以下まで表示、CSV 記録 |
 | 原神素材 | `tools/ios/iphone-genshin-materials/` | 今日の天賦本・武器素材とキャラ・武器（データは毎日自動更新） |
@@ -41,7 +41,7 @@
 │   │   ├── multi-tool/         自分用マルチツール（HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
 │   │   ├── local-llm-html/     ブラウザ内で動くローカルLLMチャット（local-llm.html 単体、使い方・ライブラリも内蔵）
 │   │   ├── html-vector-search/ ローカル資料のベクトル検索（HTML 単体にライブラリを内蔵 + build.py + lib/）
-│   │   └── code-editor/        VS Code 風のコードエディタ（HTML 単体に CodeMirror を内蔵 + build.py + lib/）
+│   │   └── code-editor/        VS Code 風のコードエディタ（HTML 単体に CodeMirror を内蔵 + build.py + lib/、Python の実行環境 lib/pyodide/）
 │   └── ios/                    iPhone 向けツール
 │       ├── iphone-fft/         FFT解析
 │       ├── iphone-angle/       方位・水準器
