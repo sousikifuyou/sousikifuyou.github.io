@@ -9,13 +9,18 @@
   // URL のフォルダ区切りが「%2F」になっていると（例: /tools%2Fios%2F...）、ブラウザは一番上の階層のページとみなし、
   // 同じフォルダの sw.js や genshin-data.json を見つけられない。正しい形の URL に置き換えて開き直す。
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
+  // ホーム画面に追加したアプリとして開いているとき（Safari のアドレスバーが無い全画面表示）
+  if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
 </script>
-<title>原神素材_R0.6.9</title>
+<title>原神素材_R0.6.14</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="原神素材">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="./icon.svg">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- ホーム画面アプリ：ステータスバーは default（theme-color＝アプリの背景色で塗られる）。ページはステータスバーのすぐ下から描画する。
+     black-translucent（ステータスバーの裏まで広げる）だと iOS がステータスバー下端あたりをぼかして重ねる。
+     ※この設定はホーム画面に追加した時点のものが使われ続けるため、変えたら追加し直す -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <style>
   /* ===== テーマ（ダーク：夜空の紺＋金 / ライト：羊皮紙＋金） ===== */
   :root{
@@ -62,6 +67,9 @@
   header{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;
     padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--glass);
     -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--line)}
+  /* ホーム画面から開いたとき：ページはステータスバーのすぐ下から始まる（status-bar-style: default）。
+     ヘッダーは不透明にしてステータスバー（theme-color＝背景色）とつなげ、上の余白は 4px まで詰める */
+  html.standalone header{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:4px}
   .h-title{font-weight:800;font-size:20px;letter-spacing:.02em}
   .h-sub{color:var(--muted);font-size:12px;margin-top:-2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   header>div:first-child{min-width:0}
@@ -534,10 +542,15 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R0.6.9";
+const APP_VERSION="R0.6.14";
 /* バージョン履歴（新しい順）。アプリを更新するときは先頭に1行追加する
    ※ 1件1行・この書式で書く（更新確認ダイアログが新しい版の内容をここから読み取る） */
 const CHANGELOG=[
+{v:"R0.6.14",d:"2026-12-09",t:"ホーム画面から開いたとき、ステータスバーをアプリの背景色で塗り、ヘッダーをステータスバーのすぐ下（余白4px）に表示。上部がぼやけず、余白も小さく"},
+{v:"R0.6.13",d:"2026-12-09",t:"ホーム画面から開いたとき、ステータスバーをアプリの背景色で塗り、ヘッダーをステータスバーのすぐ下に表示（試験的な変更）"},
+{v:"R0.6.12",d:"2026-12-09",t:"ホーム画面から開いたときのヘッダー上の余白を少し詰めた（関数電卓と同じ位置に）"},
+{v:"R0.6.11",d:"2026-12-09",t:"ホーム画面から開いたとき、画面上端で iOS がぼかす帯にヘッダーの文字がかからないよう下にずらした"},
+{v:"R0.6.10",d:"2026-12-09",t:"ホーム画面から開いたとき、上部（ヘッダーとステータスバー）がぼやけて見えないように"},
 {v:"R0.6.9",d:"2026-12-05",t:"版数の表記を R0.69 → R0.6.9 の形に変更（右の数字＝不具合修正・小さな追加、真ん中＝大きめの機能追加、左＝メジャーアップデート）。素材の入手方法の画面のボタン名を「場所を検索（Google検索）」に変更"},
 {v:"R0.6.8",d:"2026-12-05",t:"素材の入手方法の画面から公式マップのボタンを削除（入手方法と場所の検索は残す）"},
 {v:"R0.6.7",d:"2026-12-05",t:"検索欄に一括消去ボタン。キャラ・武器のお気に入り（各1つ）。素材カードに必要数とレベル指定の計算。素材を押すと入手方法を表示"},

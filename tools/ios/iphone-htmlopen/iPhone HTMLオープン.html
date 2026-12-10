@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="HTMLオープン">
 <meta name="theme-color" content="#16181d">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./apple-touch-icon.png">
-<title>HTMLオープン_R0.1.0</title>
+<script>/* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');</script>
+<title>HTMLオープン_R0.1.3</title>
 <style>
 :root{
   color-scheme: dark;
@@ -22,14 +23,17 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
+/* ホーム画面アプリの上端のぼやけ対策（共通ルール）：上端の要素が sticky／fixed の不透明なバーでないと、iOS がステータスバー下をぼかす。
+   画面いっぱいの position:fixed の箱の中のバーも対象外になるため、ホームの見出しとビューアの上部バーを sticky にし、ビューアは absolute にする */
 body{background:var(--bg);color:var(--ink);font:15px/1.6 -apple-system,system-ui,"Hiragino Sans",sans-serif;-webkit-text-size-adjust:100%}
 button,select{font:inherit;color:inherit;touch-action:manipulation}
 button{cursor:pointer}
 .hidden{display:none!important}
 
 /* ---------- ホーム ---------- */
-#home{min-height:100%;padding:calc(var(--st) + 18px) calc(var(--sr) + 16px) calc(var(--sb) + 28px) calc(var(--sl) + 16px);max-width:640px;margin:0 auto}
-.head{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+#home{min-height:100%;padding:0 calc(var(--sr) + 16px) calc(var(--sb) + 28px) calc(var(--sl) + 16px);max-width:640px;margin:0 auto}
+.head{display:flex;align-items:center;gap:12px;margin:0 calc(-16px - var(--sr)) 18px calc(-16px - var(--sl));padding:calc(var(--st) + 18px) calc(var(--sr) + 16px) 10px calc(var(--sl) + 16px);position:sticky;top:0;z-index:5;background:var(--bg)}
+html.standalone .head{padding-top:4px}
 .head img{width:44px;height:44px;border-radius:10px}
 .head h1{font-size:20px;margin:0;line-height:1.2}
 .head small{color:var(--sub);font-size:12px}
@@ -69,8 +73,8 @@ code{background:var(--panel2);padding:0 4px;border-radius:4px;font-size:12.5px}
 .foot{margin-top:24px;text-align:center;color:var(--sub);font-size:12px}
 
 /* ---------- ビューア ---------- */
-#viewer{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
-#bar{flex:none;display:flex;align-items:center;gap:4px;padding:calc(var(--st) + 4px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 6px);background:var(--panel);border-bottom:1px solid var(--line)}
+#viewer{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+#bar{flex:none;position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:4px;padding:calc(var(--st) + 4px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 6px);background:var(--panel);border-bottom:1px solid var(--line)}
 #bar .icon-btn{color:var(--ink);font-size:19px;width:40px;height:38px;flex:none}
 #title{flex:1;min-width:0;text-align:center}
 #title span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}
@@ -187,7 +191,7 @@ body.full #wrap{margin-top:var(--st)}
 
 <script>
 'use strict';
-const VER = 'R0.1.0';
+const VER = 'R0.1.3';
 const $ = s => document.querySelector(s);
 /* 読み込んだ HTML を動かす iframe の制限。allow-same-origin を付けないことで
    このサイト（他ツールの保存データ等）から完全に切り離す */
