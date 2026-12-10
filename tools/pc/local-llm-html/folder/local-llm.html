@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.11.4</title>
+<title>ローカルLLM_R0.12.0</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -206,6 +206,10 @@
   .modal.picker { width: min(680px, 100%); margin-top: 40px; padding: 10px; display: flex; flex-direction: column; max-height: calc(100vh - 80px); }
   .pickHead { display: flex; gap: 6px; margin-bottom: 8px; }
   .pickHead input { flex: 1; }
+  #pickDir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); padding: 6px 10px; margin-bottom: 6px; border: 1px solid var(--border); border-radius: 8px; }
+  #pickDir:empty { display: none; }
+  #pickDir .pdName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pickDir.warn { border-color: var(--warn); }
   #pickList { overflow-y: auto; min-height: 0; flex: 1; }
   .pgroup { font-size: 11px; color: var(--muted); margin: 10px 6px 4px; }
   .pgroup:first-child { margin-top: 2px; }
@@ -700,7 +704,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.11.4</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.12.0</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -981,6 +985,7 @@
         <input type="text" id="pickSearch" placeholder="モデルを検索（例：qwen、gemma、7b）">
         <button id="pickClose" class="ghost">閉じる</button>
       </div>
+      <div id="pickDir"></div>
       <div id="pickList"></div>
       <div class="note" id="pickNote"></div>
     </div>
@@ -1154,13 +1159,26 @@
 
       <section class="tabpane" data-pane="model">
         <div class="setGroup">
+          <h3 class="gtitle">モデルのフォルダ</h3>
+          <div class="note">モデル（LLM と意味検索）は、パソコンのフォルダから読み込みます。フォルダの中に、モデルIDの名前のフォルダ（例：<code>Qwen3-1.7B-q4f16_1-MLC</code>）と、意味検索のモデルの <code>multilingual-e5-small</code> フォルダを入れておきます。一度選んだフォルダは覚えておき、次からはそこから読み込みます。</div>
+          <div class="note" id="mdNote"></div>
+          <div class="row" style="margin:4px 0 0">
+            <button id="mdPick" title="モデルを入れたフォルダを選びます（選んだ場所を覚えておきます）">フォルダを選ぶ</button>
+            <button id="mdRescan" title="フォルダの中のモデルを調べ直します（モデルを追加したあとなど）">フォルダを調べ直す</button>
+          </div>
+          <div class="field" style="margin-top:10px">
+            <label class="check"><input type="checkbox" id="fNetModels"> インターネット（Hugging Face）からのダウンロードも使う</label>
+            <div class="note">オフ（初期設定）：モデルのフォルダと、ブラウザにすでに読み込んであるモデルだけを使い、ダウンロードはしません。モデル選択には、それらのモデルだけを表示します。<br>オン：フォルダにないモデルもモデル選択に表示し、選ぶと <code>huggingface.co</code>（モデル）と <code>raw.githubusercontent.com</code>（実行ファイル）からダウンロードします。意味検索のモデルも、フォルダになければ <code>huggingface.co</code> からダウンロードします。</div>
+          </div>
+        </div>
+        <div class="setGroup">
           <h3 class="gtitle">モデルの読み込み</h3>
           <div class="field">
             <label for="fAutoLoad">起動時のモデル自動読み込み</label>
             <select id="fAutoLoad">
               <option value="off">しない（送信時またはモデルを選んだときに読み込む）</option>
-              <option value="cached">ダウンロード済み（キャッシュあり）のときだけ読み込む</option>
-              <option value="always">常に読み込む（未ダウンロードならダウンロードも行う）</option>
+              <option value="cached">ブラウザかモデルのフォルダにあるときだけ読み込む</option>
+              <option value="always">常に読み込む（どこにもなければダウンロード。ダウンロードがオンのときだけ）</option>
             </select>
             <div class="note">ページを開いたとき、最後に使ったアシスタントのモデルを読み込みます。アシスタントやモデルを切り替えたときも同じ設定で読み込みます。ブラウザ内蔵AIは「利用可能」状態のときだけ自動で準備します。</div>
           </div>
@@ -1193,11 +1211,11 @@
           </div>
         </div>
         <div class="setGroup">
-          <h3 class="gtitle">ダウンロード済みのモデル</h3>
+          <h3 class="gtitle">ブラウザに読み込み済みのモデル</h3>
         <div class="row">
           <button id="cacheRefresh">再計算</button>
           <button id="cachePersist" title="ブラウザがストレージ不足のときにキャッシュを自動削除しにくくします">キャッシュを消されにくくする</button>
-          <button id="cacheImport" title="パソコンのフォルダに置いたモデルのファイル（と実行ファイル .wasm）を、ダウンロードせずに読み込みます">フォルダからモデルを読み込む</button>
+          <button id="cacheImport" title="選んだフォルダ（USBメモリなど）にあるモデルのファイル（と実行ファイル .wasm）を、今すぐブラウザに読み込みます。モデルのフォルダにあるモデルは、選んだときに自動で読み込むので、これは使わなくてもかまいません">別のフォルダから読み込む</button>
           <span class="spacer"></span>
           <button id="cacheClearAll" class="danger">WebLLM のキャッシュをすべて削除</button>
         </div>
@@ -1420,7 +1438,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h4 id="g-semantic">意味でも探す（ベクトル検索）</h4>
 <ul>
   <li>ナレッジ欄の <span class="ui">意味でも探す（ベクトル検索）</span> をオンにすると、質問と言い回しが違っても意味の近い部分を探します（例：「エアコンが効かない」を「クーラーが冷えない」で探す）。型番などの文字の一致も合わせて点数を付けます。</li>
-  <li>オンにすると、初回だけ意味検索用のモデル（multilingual-e5-small・約120MB）を huggingface.co からダウンロードし、ブラウザに保存します。そのあと、登録したファイルの各部分を数値化（ベクトル化）して、ブラウザの中に保存します。外部には送信されません。</li>
+  <li>オンにすると、初回だけ意味検索用のモデル（multilingual-e5-small・約120MB）を<b>モデルのフォルダ</b>の <code>multilingual-e5-small</code> フォルダから読み込み、ブラウザに保存します（<a href="#" data-goto="g-modelfolder">モデルのフォルダ</a>。インターネットからのダウンロードをオンにしているときは、フォルダになければ huggingface.co からダウンロード）。そのあと、登録したファイルの各部分を数値化（ベクトル化）して、ブラウザの中に保存します。外部には送信されません。</li>
   <li>数値化はパソコンの CPU で行い、1秒に数件〜十数件ほどです（数千行の Excel だと数分〜十数分）。進み具合はナレッジ欄のバーに出ます。<span class="ui">中止</span> で止められ、終わっていないファイルは文字の一致だけで探します。ファイルの追加・変更・分け方の変更のあとは、その分だけ数値化し直します。</li>
   <li><span class="ui">どちらを重視して探すか</span>（意味検索がオンのとき）：<b>意味の近さを重視</b>（言い回しが違う質問が多いとき）／<b>バランス</b>（初期設定）／<b>文字の一致を重視</b>（型番・名前で探すことが多いとき）から選べます。文字の一致を重視すると、型番などで合う部分が上に来やすくなり、意味だけで近い部分は少なめに加えます。</li>
   <li>小さなモデルのため、意味の近さの判定はおおまかです。関係しそうな部分を少し多めに送り、どれを使うかは回答するAIが判断します。</li>
@@ -1544,20 +1562,31 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 </ul>
 <h4>モデルのタブ</h4>
 <p><span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ で、ダウンロード済みのモデルごとのサイズを確認・削除できます。</p>
-<h4 id="g-modelfolder">モデルをフォルダから読み込む（ダウンロードできないパソコン向け）</h4>
-<p>会社のネットワークなどでモデルをダウンロードできないときは、モデルのファイルをパソコンのフォルダに置いて、そこから読み込めます（一度読み込めば、次からはダウンロード済みと同じように使えます）。</p>
+<h4 id="g-modelfolder">モデルのフォルダ（フォルダからモデルを読み込む）</h4>
+<p>モデル（LLM と意味検索）は、<b>モデルのフォルダ</b>から読み込むのが基本です（初期設定ではインターネットからはダウンロードしません）。一度選んだフォルダは覚えておき、次からはそこから読み込みます。</p>
+<pre>モデルのフォルダ（例：ドキュメント\LLMモデル）
+├─ Qwen3-1.7B-q4f16_1-MLC\      … LLM（モデルIDの名前。中にモデルのファイルと実行ファイル .wasm）
+├─ gemma-2-2b-jpn-it-q4f16_1-MLC\
+└─ multilingual-e5-small\       … 意味検索のモデル（config.json・tokenizer.json・onnx\model_quantized.onnx など）</pre>
+<ul>
+  <li><b>フォルダを選ぶ</b>：上の中央のモデル選択の上にある <span class="ui">フォルダを選ぶ</span>（または <span class="ui">アプリ設定</span> → <span class="ui">モデル</span> → <span class="ui">モデルのフォルダ</span>）で選びます。</li>
+  <li><b>読み込み</b>：モデル選択には、フォルダとブラウザにあるモデルだけが出ます（<span class="ui">フォルダにあり</span>・<span class="ui">ブラウザにあり</span>）。選ぶと、ブラウザにまだなければフォルダからブラウザに入れてから読み込みます（2回目からはブラウザから読み込むので速くなります）。意味検索のモデルも、数値化するときに同じようにフォルダから読み込みます。</li>
+  <li><b>許可</b>：ブラウザを開き直したあとは、フォルダを読む許可を求められることがあります。画面上部の通知の <span class="ui">許可して読み込む</span>（またはブラウザの確認の「許可」）を押してください。</li>
+  <li><b>インターネットからのダウンロード</b>：<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> の <span class="ui">インターネット（Hugging Face）からのダウンロードも使う</span> をオンにしたときだけ、フォルダにないモデルもモデル選択に出て、選ぶとダウンロードします。</li>
+</ul>
+<p>モデルのフォルダの中身の用意のしかた：</p>
 <ol>
   <li><b>ファイルを用意する</b>（どちらか）
     <ul>
-      <li><b>ダウンロードできるパソコンで書き出す</b>：そのパソコンで一度モデルを読み込み、<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ のモデルの行の <span class="ui">フォルダに書き出す</span> を押します。モデルIDの名前のフォルダ（例：<code>Qwen3-1.7B-q4f16_1-MLC</code>）ができるので、USBメモリや共有フォルダでコピーします。</li>
-      <li><b>配布元から直接ダウンロードする</b>：Hugging Face の <code>https://huggingface.co/mlc-ai/モデルID</code> のファイル一式（<code>mlc-chat-config.json</code>・<code>tensor-cache.json</code>・<code>params_shard_*.bin</code>・<code>tokenizer.json</code> など）と、実行ファイル（<code>https://github.com/mlc-ai/binary-mlc-llm-libs</code> の <code>web-llm-models</code> にある、そのモデル用の <code>.wasm</code>）を、モデルIDの名前のフォルダに入れます。</li>
+      <li><b>ダウンロードできるパソコンで書き出す</b>：そのパソコンでダウンロードをオンにして一度モデルを読み込み（意味検索はナレッジの「意味でも探す」を一度使い）、<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ のモデルの行の <span class="ui">フォルダに書き出す</span> を押します。モデルのフォルダの中に、モデルIDの名前のフォルダ（例：<code>Qwen3-1.7B-q4f16_1-MLC</code>）や <code>multilingual-e5-small</code> フォルダができるので、USBメモリや共有フォルダでコピーします。</li>
+      <li><b>配布元から直接ダウンロードする</b>：Hugging Face の <code>https://huggingface.co/mlc-ai/モデルID</code> のファイル一式（<code>mlc-chat-config.json</code>・<code>tensor-cache.json</code>・<code>params_shard_*.bin</code>・<code>tokenizer.json</code> など）と、実行ファイル（<code>https://github.com/mlc-ai/binary-mlc-llm-libs</code> の <code>web-llm-models</code> にある、そのモデル用の <code>.wasm</code>）を、モデルIDの名前のフォルダに入れます。意味検索のモデルは <code>https://huggingface.co/Xenova/multilingual-e5-small</code> の <code>config.json</code>・<code>tokenizer.json</code>・<code>tokenizer_config.json</code>・<code>special_tokens_map.json</code>・<code>onnx/model_quantized.onnx</code> を <code>multilingual-e5-small</code> フォルダに入れます（ほかの onnx は不要です）。</li>
     </ul></li>
-  <li><b>読み込む</b>：<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ → <span class="ui">フォルダからモデルを読み込む</span> を押して、そのフォルダ（または、いくつかのモデルのフォルダが入った親のフォルダ）を選びます。</li>
-  <li>上の中央のモデル選択でそのモデルを選ぶと、ダウンロードせずに読み込みます。</li>
+  <li><b>置く</b>：コピーしたフォルダを、モデルのフォルダの中に入れます。モデル選択を開き直すと <span class="ui">フォルダにあり</span> が付きます（出ないときは アプリ設定 → モデル → <span class="ui">フォルダを調べ直す</span>）。</li>
+  <li>モデル選択でそのモデルを選ぶと、ダウンロードせずに読み込みます。USBメモリなどから今すぐブラウザに入れたいときは、<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ → <span class="ui">別のフォルダから読み込む</span> も使えます。</li>
 </ol>
 <ul>
   <li>どのモデルかは、フォルダ名（モデルID）か、実行ファイルの名前で判定します。足りないファイルがあるときは、ファイル名を表示してお知らせします。</li>
-  <li>実行ファイル（.wasm）がフォルダにないときは、モデルを読み込むときにそれだけをダウンロードします。</li>
+  <li>実行ファイル（.wasm）がフォルダにないときは、ダウンロードがオンならそれだけをダウンロードします（オフなら読み込めません）。意味検索の実行に使うライブラリはこのアプリに同梱しているので、意味検索のモデルには実行ファイルは要りません。</li>
   <li>GPUが f16 に対応していないパソコンでは、<code>q4f32_1</code> のモデルを使います（<code>q4f16_1</code> は使えません）。</li>
 </ul>
 <ul>
@@ -1634,9 +1663,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
   <tr><td>使いたいモデルが一覧にない</td><td>GPUメモリの上限で隠れている可能性があります。アプリ設定 → モデル タブの「GPUメモリの上限」を上げるか「制限なし」にしてください</td></tr>
   <tr><td>Excel・Word・PDF を読み込めない</td><td>変換ライブラリは同梱しています（外部から読み込みません）。単体版はファイルが途中までしか保存されていないと読み込めないので、公開ページから保存し直してください。フォルダ版は <code>local-llm.html</code> と同じ場所に <code>lib</code> フォルダが必要で、パソコンのファイルを直接開く（file://）と読み込めません。それでも読めない形式は、CSV やテキストで保存し直して登録してください</td></tr>
   <tr><td>Excel のナレッジで、引っ張ってくるデータがずれる</td><td>R0.11.3 で、セルの中の改行・結合したセル・表の上のタイトル行で項目がずれるのを直しました。登録済みのファイルも自動で分け直しますが、<b>結合したセル</b>を正しく読むには、ファイルを登録し直してください（フォルダで登録したファイルは、次の読み込みで自動で読み直します）。見出し行が違う・2行以上ある表は、ナレッジの一覧のボタンから「表の設定」で見出し行と行数を選んでください</td></tr>
-  <tr><td>「意味検索の準備ができませんでした」と出る</td><td>意味検索のモデル（約120MB）を huggingface.co からダウンロードできていません。会社のプロキシやフィルタで遮断されている可能性があります。その間は文字の一致だけで探します。別のネットワークで一度ダウンロードすると、次からはブラウザに保存したものを使います</td></tr>
+  <tr><td>「意味検索の準備ができませんでした」と出る</td><td>意味検索のモデル（約120MB）を読み込めていません。その間は文字の一致だけで探します。モデルのフォルダに <code>multilingual-e5-small</code> フォルダがあるか確認してください（ダウンロードできるパソコンで アプリ設定 → モデル → 意味検索のモデルの <span class="ui">フォルダに書き出す</span> で作れます）。インターネットからのダウンロードをオンにしているときは、huggingface.co が会社のプロキシやフィルタで遮断されている可能性があります</td></tr>
   <tr><td>ナレッジを使ってくれない</td><td>回答の下に「参照したナレッジ」が出ていなければ、関係する部分が見つかっていません。資料に出てくる言葉（機械名・型番など）を質問に入れてください。資料全体について聞きたいときは、ナレッジの送り方を「下の量に収まるときは全部送る」にしてください</td></tr>
-  <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルをフォルダから読み込む</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリは同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
+  <tr><td>ダウンロードが失敗する</td><td>モデルのファイルをモデルのフォルダから読み込めます（<a href="#" data-goto="g-modelfolder">モデルのフォルダ</a>）。会社のプロキシやフィルタで <code>huggingface.co</code>（モデル）や <code>raw.githubusercontent.com</code>（モデルの実行ファイル）が遮断されている（ライブラリは同梱しているので外部からは読み込みません）可能性があります。別のネットワークで試すか、管理者に確認してください</td></tr>
   <tr><td>「入力が長すぎる」</td><td>参考資料を短くするか、<span class="ui">新しい会話</span>を始めてください。長い会話を続けたいときは「要約して圧縮」（<a href="#" data-goto="g-compress">9章</a>）を使ってください</td></tr>
   <tr><td>「DXGI_ERROR_DEVICE_REMOVED」「requestDevice」と出る</td><td>重い処理でWindowsがGPUを一時的に止め（リセットし）、このページからGPUを使えなくなった状態です。少し待って2回まで自動で読み込み直し、それでもだめなときはエラーの下の <span class="ui">ページを再読み込み</span> を押してください（今の会話と入力中の文章はそのまま戻ります）。続くときは、要約を始めるタイミングを早めにする、コンテキスト長を小さくする、他のタブやアプリを閉じる</td></tr>
   <tr><td>「Model not loaded …」と出る</td><td>GPUのメモリ不足などで、モデルがGPUから外れた状態です。R0.10.4 からは自動で読み込み直して1回やり直します。続くときは、コンテキスト長を小さくする、他のタブやアプリを閉じる、小さいモデルにする</td></tr>
@@ -1657,7 +1686,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <h4>Q. オフラインでも使えますか？</h4>
 <p>A. 一度モデルをダウンロード（またはフォルダから読み込み）していれば、AIの処理自体はオフラインで動きます。ただし、ページを開くときと、モデルの初回ダウンロードのときはネットワークが必要です。</p>
 <h4>Q. 外部のライブラリを読み込んでいますか？</h4>
-<p>A. 読み込みません。WebLLM 本体・PDF 変換（pdf.js）・Word 変換（mammoth）・Excel 変換（SheetJS）は、すべて同梱していて（単体版はこの HTML ファイルの中、フォルダ版は <code>lib</code> フォルダ）、使うときだけ読み込みます。モデル本体（<code>huggingface.co</code>）とモデルの実行ファイル（<code>raw.githubusercontent.com</code>）は大きいため同梱できず、初回だけダウンロードしてブラウザのキャッシュに保存します（2回目以降はキャッシュから読み込み）。</p>
+<p>A. 読み込みません。WebLLM 本体・PDF 変換（pdf.js）・Word 変換（mammoth）・Excel 変換（SheetJS）は、すべて同梱していて（単体版はこの HTML ファイルの中、フォルダ版は <code>lib</code> フォルダ）、使うときだけ読み込みます。モデル本体とモデルの実行ファイルは大きいため同梱できず、初期設定では<a href="#" data-goto="g-modelfolder">モデルのフォルダ</a>から読み込みます。アプリ設定でインターネットからのダウンロードをオンにしたときだけ、<code>huggingface.co</code>（モデル）と <code>raw.githubusercontent.com</code>（実行ファイル）から初回だけダウンロードし、ブラウザのキャッシュに保存します。</p>
 <h4>Q. 登録したナレッジはどこに保存されますか？</h4>
 <p>A. このブラウザの中（IndexedDB）に、文字に変換した内容が保存されます。元のファイルは変更・削除しません。外部には送信されません。</p>
 <h4>Q. 会話は保存されますか？</h4>
@@ -1695,6 +1724,13 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.0", "date": "2026-12-10", "changes": [
+    "モデルを「モデルのフォルダ」から読み込むようにした。一度選んだフォルダは覚えておき、モデル選択でモデルを選ぶと、ブラウザにまだなければそのフォルダから読み込む（ブラウザを開き直したあとは、通知の「許可して読み込む」でフォルダの読み取りを許可）",
+    "インターネット（Hugging Face）からのダウンロードを初期設定でオフにした。アプリ設定 → モデル の「インターネット（Hugging Face）からのダウンロードも使う」をオンにしたときだけ、フォルダにないモデルもモデル選択に表示してダウンロードする",
+    "モデル選択の上に、モデルのフォルダの表示と「フォルダを選ぶ」を追加。一覧には「フォルダにあり」「ブラウザにあり」を表示",
+    "意味検索のモデル（multilingual-e5-small）も、モデルのフォルダの multilingual-e5-small フォルダから読み込むようにした。アプリ設定 → モデル に、意味検索のモデルの「フォルダに書き出す」「フォルダから読み込む」「削除」を追加",
+    "LLM の「フォルダに書き出す」は、モデルのフォルダに書き出すようにした（まだ選んでいなければ選んだフォルダを覚える）。「フォルダからモデルを読み込む」は「別のフォルダから読み込む」に名前を変えた"
+  ] },
   { "version": "R0.11.4", "date": "2026-12-08", "changes": [
     "ナレッジの Excel・CSV ごとに「表の設定」を追加（ナレッジの一覧の各ファイルのボタンから開く）。分け方に加えて、シートごとに読み込む／読み込まない、見出し行（何行目か）、見出しの行数（2行・3行の見出しを1つにまとめる）を選べる。最初の10行を見ながら選べる",
     "表の設定はバックアップに含まれ、フォルダのファイルを読み直しても残る。変えたあとは自動で分け直し、意味検索がオンなら数値化し直す"
@@ -1953,7 +1989,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.11.4
+ *  ローカルLLM_R0.12.0
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -1962,7 +1998,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.11.4', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.12.0', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -3795,7 +3831,8 @@ function weighGrams(question, grams, norms) {
  *  意味検索の数値化（Transformers.js ＋ multilingual-e5-small、CPU で動かす）
  *  Web から開いたときは Worker の中で動かす（画面が固まらない）。
  *  ファイルを直接開いたとき（file://）は Chrome が Worker でのライブラリ読み込みを許さないので、画面と同じところで動かす
- *  モデル（約120MB）は初回に huggingface.co から取得し、ブラウザに保存する
+ *  モデル（約120MB）は、モデルのフォルダ（ModelDir）からブラウザのキャッシュに入れて使う。
+ *  インターネットからのダウンロードがオンのときは、なければ huggingface.co から取得してブラウザに保存する
  * ------------------------------------------------------------------- */
 const EMB_MODEL = 'Xenova/multilingual-e5-small';
 const EMB_DTYPE = 'q8';      // onnx/model_quantized.onnx
@@ -3837,7 +3874,9 @@ function embedInput(c, kind) {
 // モデルを読み込む（Worker と画面の両方で使う。Worker には関数の文字をそのまま渡すので、外の変数は使わない）
 async function loadExtractor(m, onProgress) {
   const { env, pipeline } = await import(m.transformersUrl);
-  env.allowLocalModels = false;           // モデルは huggingface.co から取得（ブラウザに保存）
+  env.allowLocalModels = false;           // モデルはブラウザのキャッシュ（フォルダから入れたもの）か huggingface.co から
+  // ダウンロードしないとき：キャッシュにないファイルは「ない（404）」として扱い、ネットにはつながない
+  if (m.offline) env.fetch = async () => new Response(null, { status: 404, statusText: 'Not Found' });
   env.useWasmCache = false;               // WASM は同梱のものを使う
   const ort = env.backends.onnx;
   ort.wasm.wasmPaths = { mjs: m.mjsUrl, wasm: m.wasmUrl };
@@ -3885,7 +3924,9 @@ const Embedder = {
       const [transformersUrl, mjsUrl, wasmUrl] = await Promise.all([
         Bundled.url('transformers'), Bundled.url('ortmjs'), Bundled.url('ortwasm', 'application/wasm'),
       ]);
-      const m = { transformersUrl, mjsUrl, wasmUrl, model: EMB_MODEL, dtype: EMB_DTYPE };
+      // ブラウザのキャッシュになければ、モデルのフォルダから入れる（ダウンロードがオフでどこにもなければエラー）
+      await ModelDir.ensureEmb(p => this.onProgress && this.onProgress(p));
+      const m = { transformersUrl, mjsUrl, wasmUrl, model: EMB_MODEL, dtype: EMB_DTYPE, offline: !ModelDir.netOn() };
       if (location.protocol !== 'file:') {
         try { await this.startWorker(m); this.where = 'worker'; return; }
         catch (e) {
@@ -3919,7 +3960,7 @@ const Embedder = {
     });
   },
   friendly(message) {
-    return new Error(/fetch|network|load/i.test(message) && !this.loaded
+    return new Error(/fetch|network|load/i.test(message) && !this.loaded && ModelDir.netOn()
       ? `意味検索のモデルをダウンロードできませんでした（${message}）。huggingface.co につながるか確認してください`
       : message);
   },
@@ -4364,6 +4405,7 @@ const S = {
     panelOpen: {},
     appSecOpen: {}, // アプリ設定の項目の開け閉め（初期は閉じる）
     noticeSeen: [], noticeClosed: [], compressLog: [], // 通知を見た・閉じた記録（通知の id）       // 右パネルで開いている項目（初期は全部閉じる。開け閉めを覚える）
+    netModels: false,          // モデルをインターネット（Hugging Face）からダウンロードしてよいか（オフならモデルのフォルダからだけ）
     localSave: false,          // ファイルから開いたとき、選んだフォルダに会話とアシスタントを自動保存する
     exportKnowledge: false,    // アシスタントのエクスポート・すべてエクスポートにナレッジ（変換済みの文字）を含める
     localSaveKnowledge: false, // フォルダへの自動保存にナレッジを含める
@@ -4383,7 +4425,7 @@ function cacheElements() {
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelResize', 'panelClose', 'panelScrim', 'panelBody',
     'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'fExpKnowA', 'fExpKnowAll', 'fLsKnow', 'fBkConv', 'fBkAssist', 'fBkApp', 'fLsConv', 'fLsAssist', 'fLsApp', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
-    'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote',
+    'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote', 'pickDir', 'mdNote', 'mdPick', 'mdRescan', 'fNetModels',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile', 'asExport2', 'asImport2',
     'allExport', 'allImport', 'allImportFile', 'localSaveGroup', 'fLocalSave', 'lsPick', 'lsRestore', 'lsNote',
@@ -4405,7 +4447,7 @@ const appWin = () => S.pipWin || window; // confirm 等を出すウィンドウ
 // 保存してある設定（src）を、形を確かめてから S.settings に入れる。
 //  appOnly：バックアップから「アプリ設定」として取り込むとき（画面の開け閉め・通知・要約の履歴・自動保存のオン／オフは取り込まない）
 const APP_SETTING_KEYS = ['autoLoad', 'checkUpdate', 'gpuLimit', 'idleRelease', 'saveHistory', 'sidebar', 'panel', 'sendKey', 'webSearch', 'webAgreed', 'theme',
-  'webProvider', 'searxUrl', 'webCount', 'exportKnowledge', 'localSaveKnowledge', 'exportKnowledgeEmb', 'localSaveKnowledgeEmb', 'backupParts', 'localSaveParts'];
+  'webProvider', 'searxUrl', 'webCount', 'exportKnowledge', 'localSaveKnowledge', 'exportKnowledgeEmb', 'localSaveKnowledgeEmb', 'backupParts', 'localSaveParts', 'netModels'];
 function loadSettings(src, appOnly) {
   if (!src || typeof src !== 'object') return;
   if (appOnly) src = Object.fromEntries(APP_SETTING_KEYS.filter(k => k in src).map(k => [k, src[k]]));
@@ -4427,6 +4469,7 @@ function loadSettings(src, appOnly) {
   if (src.panelOpen && typeof src.panelOpen === 'object') S.settings.panelOpen = { ...src.panelOpen };
   if (src.appSecOpen && typeof src.appSecOpen === 'object') S.settings.appSecOpen = { ...src.appSecOpen };
   if (typeof src.localSave === 'boolean') S.settings.localSave = src.localSave;
+  if (typeof src.netModels === 'boolean') S.settings.netModels = src.netModels;
   for (const k of ['exportKnowledge', 'localSaveKnowledge', 'exportKnowledgeEmb', 'localSaveKnowledgeEmb']) if (typeof src[k] === 'boolean') S.settings[k] = src[k];
   for (const k of ['noticeSeen', 'noticeClosed']) if (Array.isArray(src[k])) S.settings[k] = src[k].filter(x => typeof x === 'string').slice(-50);
   if (Array.isArray(src.compressLog)) S.settings.compressLog = src.compressLog.filter(x => x && typeof x === 'object' && x.at).slice(-30);
@@ -4590,8 +4633,30 @@ async function openPicker() {
     try { await WebLLMEngine.loadLib(); } catch (e) { $.pickNote.textContent = '一覧の取得に失敗：' + e.message; return; }
   }
   S.cachedRepos = await cachedModelRepos();
+  // モデルのフォルダの中を調べ直す（許可済みのときだけ。許可がなければ前に調べた結果を使う）
+  if (ModelDir.handle && (await ModelDir.queryPerm()) === 'granted') await ModelDir.scan().catch(() => {});
   if (ChromeEngine.env && 'LanguageModel' in self) await ChromeEngine.refreshAvailability();
   renderPicker();
+}
+// モデル一覧の上の、モデルのフォルダの表示
+function renderPickDir() {
+  if (!ModelFolder.supported()) { $.pickDir.replaceChildren(); return; }
+  const h = ModelDir.handle;
+  const pick = async () => { if (await ModelDir.pick()) { S.cachedRepos = await cachedModelRepos(); renderPicker(); } };
+  $.pickDir.className = h ? '' : 'warn';
+  if (!h) {
+    $.pickDir.replaceChildren(
+      el('span', { class: 'pdName', text: 'モデルのフォルダが選ばれていません。モデルを入れたフォルダを選んでください（次からはそこから読み込みます）' }),
+      el('button', { class: 'primary', onclick: pick }, 'フォルダを選ぶ'));
+    return;
+  }
+  $.pickDir.replaceChildren(...[
+    el('span', { class: 'pdName', title: h.name, text: `モデルのフォルダ：${h.name}（LLM ${ModelDir.ids.length} 件）` }),
+    ModelDir.perm === 'granted' ? null : el('button', {
+      title: 'フォルダの中のモデルを調べ直します（ブラウザが読み取りの許可を求めます）',
+      onclick: async () => { if (await ModelDir.permit('read')) { await ModelDir.scan().catch(() => {}); renderPicker(); } else toast('許可されませんでした'); },
+    }, '許可して中を確認'),
+    el('button', { onclick: pick, title: '別のフォルダを選びます' }, '変更')].filter(Boolean));
 }
 function closePicker() { $.pickerOverlay.classList.remove('show'); }
 
@@ -4619,12 +4684,21 @@ function renderPicker() {
       el('span', { class: 'tag' + (ChromeEngine.availabilityState === 'available' ? ' ok' : ''), text: ChromeEngine.availabilityLabel(ChromeEngine.availabilityState) })));
   }
 
-  // WebLLM
+  // WebLLM（ダウンロードがオフのときは、フォルダ・ブラウザにあるモデルだけ）
+  renderPickDir();
+  const net = ModelDir.netOn();
+  let hiddenNet = 0, shownWeb = 0;
   const groups = WebLLMEngine.getModelGroups(gpuLimitMB());
   const list = groups || [{ label: 'おすすめ（日本語向け）', models: RECOMMENDED_MODELS.map(id => ({ id: WebLLMEngine.adjustModelId(id) })) }];
   for (const g of list) {
-    const items = g.models.filter(m => match(m.id));
+    let items = g.models.filter(m => match(m.id));
+    if (!net) {
+      const ok = items.filter(m => { const r = WebLLMEngine.modelRecord(m.id); return ModelDir.has(m.id) || (r && cached.has(repoOf(r))) || WebLLMEngine.loadedModel === m.id; });
+      hiddenNet += items.length - ok.length;
+      items = ok;
+    }
     if (!items.length) continue;
+    shownWeb += items.length;
     nodes.push(el('div', { class: 'pgroup', text: 'WebLLM：' + g.label }));
     for (const m of items) {
       const rec = WebLLMEngine.modelRecord(m.id);
@@ -4643,10 +4717,16 @@ function renderPicker() {
       },
         el('span', { class: 'pn', text: shortModel(m.id) }),
         isCur ? el('span', { class: 'tag acc', text: '選択中' }) : null,
-        loaded ? el('span', { class: 'tag ok', text: '読み込み済み' }) : isCached ? el('span', { class: 'tag ok', text: 'ダウンロード済み' }) : null,
+        loaded ? el('span', { class: 'tag ok', text: '読み込み済み' }) : isCached ? el('span', { class: 'tag ok', text: 'ブラウザにあり', title: 'ブラウザのキャッシュに入っています（すぐに読み込めます）' }) : null,
+        ModelDir.has(m.id) ? el('span', { class: 'tag', text: 'フォルダにあり', title: `モデルのフォルダ「${ModelDir.handle ? ModelDir.handle.name : ''}」にあります` }) : null,
         /^Qwen2\.5-3B/i.test(m.id) ? el('span', { class: 'tag warn', text: '非商用', title: 'Qwen Research License（非商用）：業務（商用）での利用には権利者（Alibaba）の許可が必要な場合があります' }) : null,
         el('span', { class: 'pm', text: meta.join(' ・ ') })));
     }
+  }
+  if (!net && WebLLMEngine.env.ok && WebLLMEngine.lib && !shownWeb && !q) {
+    nodes.push(el('div', { class: 'convEmpty', text: ModelDir.handle
+      ? `モデルのフォルダ「${ModelDir.handle.name}」に、使えるモデルが見つかりませんでした。モデルIDの名前のフォルダ（例：Qwen3-1.7B-q4f16_1-MLC）を入れてください。`
+      : '上の「フォルダを選ぶ」で、モデルを入れたフォルダを選んでください。' }));
   }
   if (!nodes.length) nodes.push(el('div', { class: 'convEmpty', text: '見つかりませんでした。' }));
   $.pickList.replaceChildren(...nodes);
@@ -4656,7 +4736,8 @@ function renderPicker() {
     notes.push(`GPUメモリの上限：${gpuLimitText()}`);
     if (WebLLMEngine.hiddenCount) notes.push(`上限を超える ${WebLLMEngine.hiddenCount} 件は非表示（アプリ設定のモデル タブで変更できます）`);
     if (!WebLLMEngine.env.hasF16) notes.push('このGPUは shader-f16 非対応のため q4f32 版を表示');
-    notes.push('ダウンロード済みでないモデルは、選ぶとダウンロードが始まります');
+    if (net) notes.push('フォルダ・ブラウザにないモデルは、選ぶとダウンロードが始まります');
+    else notes.push(`インターネットからのダウンロードはオフのため、フォルダ・ブラウザにあるモデルだけを表示${hiddenNet ? `（ほか ${hiddenNet} 件は非表示）` : ''}。アプリ設定 → モデル で変更できます`);
   }
   if (WebLLMEngine.env.ok && WebLLMEngine.lib) $.pickNote.textContent = notes.join(' ／ ');
   else if (!WebLLMEngine.env.ok) $.pickNote.textContent = notes.join(' ／ ');
@@ -4702,8 +4783,10 @@ async function autoLoad() {
   const eng = Engines[a.engine];
   if (S.busy || S.preparing || eng.isReady(a) || !eng.supported().ok) return;
   // 「キャッシュ済みのみ」または自動ダウンロードできないエンジンは、ダウンロード済みのときだけ
-  if (mode === 'cached' || eng.autoDownload === false) {
-    if (!(await eng.isCached(a))) return;
+  // モデルのフォルダにあるモデルは、許可済みなら読み込む（許可がなければ通知で求める）
+  // ダウンロードがオフのときは、キャッシュにもフォルダにもないモデルは読み込まない
+  if (mode === 'cached' || eng.autoDownload === false || (eng.id === 'webllm' && !ModelDir.netOn())) {
+    if (!(await eng.isCached(a)) && !(await ModelDir.canAutoLoad(a))) return;
   }
   if (cur() !== a || S.busy || S.preparing) return; // 確認中に切り替えられた
   toast('最後に使ったモデルを自動で読み込みます');
@@ -4817,6 +4900,7 @@ function currentNotices() {
     list.push({ id: 'insecure', make: () => el('div', { class: 'notice' }, 'https ではないため、WebGPU や内蔵AIが使えません。https で開いてください。') });
   }
   if (LocalSave.notice()) list.push({ id: 'localsave-permission', make: () => LocalSave.notice() });
+  if (ModelDir.notice()) list.push({ id: 'modeldir-permission:' + ModelDir.needPerm, make: () => ModelDir.notice() });
   if (S.pendingUpdate) {
     list.push({ id: 'update:' + S.pendingUpdate.latest, make: () => el('div', { class: 'notice info' },
       `新しいバージョン ${S.pendingUpdate.latest} があります（現在 ${APP_VERSION}）。 `,
@@ -4905,7 +4989,7 @@ function renderEmpty() {
   $.chat.replaceChildren(el('div', { class: 'empty' },
     el('div', { class: 'etitle', text: `「${a.name}」と会話を始めましょう` }),
     '入力したテキストはこのパソコンの中だけで処理されます。', el('br'),
-    el('small', null, '初回はモデルのダウンロードに時間がかかります（2回目以降はキャッシュから読み込み）'),
+    el('small', null, '初回はモデルの読み込みに時間がかかります（2回目以降はブラウザのキャッシュから読み込み）'),
     el('div', { class: 'samples' }, SAMPLES.map(sm => el('button', {
       title: sm.text,
       onclick: () => { $.input.value = sm.text; $.input.focus(); },
@@ -5459,12 +5543,15 @@ async function prepareCurrent() {
   setBusy(S.busy);
   showProgress(0, '準備しています…');
   try {
+    // ブラウザのキャッシュになければ、モデルのフォルダから入れる（ダウンロードがオフでどこにもなければエラー）
+    if (eng.id === 'webllm') await ModelDir.ensureLLM(a, ({ progress, text }) => showProgress(progress, text));
     // 会話をエンジン側で持つ方式（内蔵AI）では、表示中の会話を最初に入れておく
     await eng.prepare(a, ({ progress, text }) => { showProgress(progress, text); refreshBadge(); }, historyFor(a));
     touchActivity();
     return true;
   } catch (e) {
     if (isAbort(e)) { toast('モデルの読み込みを中止しました'); return false; }
+    if (e && e.modelDirPerm) { toast(e.message, 8000); return false; }
     console.error(e);
     addErrorBubble(e);
     return false;
@@ -5968,6 +6055,7 @@ function showTab(name) {
   for (const p of $.settingsOverlay.querySelectorAll('.tabpane')) p.classList.toggle('active', p.dataset.pane === name);
   {
     $.fAutoLoad.value = S.settings.autoLoad;
+    renderModelDirNote();
     $.fCheckUpdate.checked = !!S.settings.checkUpdate;
     $.fGpuLimit.value = S.settings.gpuLimit;
     $.fIdle.value = String(S.settings.idleRelease || 0);
@@ -6797,6 +6885,7 @@ const ModelFolder = {
     }
     // 必要なファイルがそろっているか
     const cfgH = files.get('mlc-chat-config.json');
+    if (!cfgH) throw new Error(`「${dir.name}」に mlc-chat-config.json がありません（モデルのファイルが入っていません）`);
     const cfg = JSON.parse(await (await cfgH.getFile()).text());
     let tcName = files.has('tensor-cache.json') ? 'tensor-cache.json' : files.has('ndarray-cache.json') ? 'ndarray-cache.json' : '';
     if (!tcName) throw new Error(`「${dir.name}」に tensor-cache.json がありません`);
@@ -6836,8 +6925,9 @@ const ModelFolder = {
   async importFromFolder() {
     if (!this.supported()) { toast('このブラウザはフォルダの選択に対応していません（Edge・Chrome で使えます）', 5000); return; }
     let dir;
-    try { dir = await appWin().showDirectoryPicker({ id: 'llm-models', mode: 'read' }); }
+    try { dir = await appWin().showDirectoryPicker({ id: 'llm-models', mode: 'read', ...(ModelDir.handle ? { startIn: ModelDir.handle } : {}) }); }
     catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return; }
+    await ModelDir.adopt(dir);   // 初めて選んだフォルダは、モデルのフォルダとして覚える
     $.cacheImport.disabled = true;
     const status = (t) => { $.cacheBody.replaceChildren(el('div', { class: 'note' }, el('span', { class: 'spinner', style: 'display:inline-block;vertical-align:-3px;margin-right:6px' }), t)); };
     const results = [], errors = [];
@@ -6866,9 +6956,9 @@ const ModelFolder = {
     const recs = await this.records();
     const rec = recs.find(r => { try { const seg = new URL(r.model).pathname.split('/').filter(Boolean); return seg[0] + '/' + seg[1] === groupKey; } catch (_) { return false; } });
     if (!rec) { toast('このモデルの情報が見つかりません', 4000); return; }
-    let parent;
-    try { parent = await appWin().showDirectoryPicker({ id: 'llm-models', mode: 'readwrite' }); }
-    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return; }
+    // 書き出し先はモデルのフォルダ（まだなければ選んでもらい、覚える）
+    const parent = await ModelDir.writeRoot();
+    if (!parent) return;
     const dir = await parent.getDirectoryHandle(rec.model_id, { create: true });
     const base = this.baseUrl(rec);
     const jobs = [];
@@ -6883,21 +6973,291 @@ const ModelFolder = {
     try {
       for (const [c, req, path] of jobs) {
         toast(`書き出しています… ${++n} / ${jobs.length}（${path}）`, 60000);
-        const parts = path.split('/');
-        let d = dir;
-        for (const sub of parts.slice(0, -1)) d = await d.getDirectoryHandle(sub, { create: true });
-        const fh = await d.getFileHandle(parts[parts.length - 1], { create: true });
-        const res = await c.match(req);
-        const ws = await fh.createWritable();
-        await res.body.pipeTo(ws);
-        bytes += Number(res.headers.get('content-length')) || 0;
+        bytes += await writeResponse(dir, path, await c.match(req));
       }
-      toast(`「${rec.model_id}」フォルダに書き出しました（${jobs.length} ファイル${bytes ? '・' + fmtBytes(bytes) : ''}）。${wreq ? '' : '実行ファイル（.wasm）はまだキャッシュにないため含まれていません。一度モデルを読み込んでから書き出してください。'}`, 8000);
+      if (parent === ModelDir.handle && !ModelDir.has(rec.model_id)) { ModelDir.ids.push(rec.model_id); await ModelDir.save(); renderModelDirNote(); }
+      toast(`「${parent.name}／${rec.model_id}」フォルダに書き出しました（${jobs.length} ファイル${bytes ? '・' + fmtBytes(bytes) : ''}）。${wreq ? '' : '実行ファイル（.wasm）はまだキャッシュにないため含まれていません。一度モデルを読み込んでから書き出してください。'}`, 8000);
     } catch (e) {
       toast('書き出しに失敗しました：' + e.message, 6000);
     }
   },
 };
+
+/* ---------------------------------------------------------------------
+ *  モデルのフォルダ（ModelDir）
+ *  ・パソコンのフォルダを1つ「モデルのフォルダ」として覚えておき（handles ストア）、
+ *    その中の「モデルID」のフォルダ（LLM）と「multilingual-e5-small」のフォルダ（意味検索）から読み込む
+ *  ・ブラウザのキャッシュになければ、読み込む直前にフォルダからキャッシュへ入れる（ModelFolder.importDir など）
+ *  ・インターネット（Hugging Face）からのダウンロードは、アプリ設定でオンにしたときだけ（S.settings.netModels）
+ *  ・フォルダを読むにはブラウザの許可が要る。クリックの続きなら許可を求め、そうでなければ通知の「許可する」で求める
+ * ------------------------------------------------------------------- */
+const EMB_DIR = 'multilingual-e5-small';
+const EMB_BASE = `https://huggingface.co/${EMB_MODEL}/resolve/main/`;
+const EMB_CACHE = 'transformers-cache';
+const ModelDir = {
+  KEY: '__modelDir',   // handles ストアのキー
+  handle: null,
+  ids: [],             // 最後に調べたときにあったモデルID（LLM）
+  emb: false,          // 最後に調べたときに意味検索のモデルがあったか
+  perm: 'none',        // none／prompt／granted（読み取りの許可）
+  needPerm: '',        // 許可が要るため止まっているもの：'llm'／'emb'
+  netOn() { return !!S.settings.netModels; },
+  async init() {
+    try {
+      const r = await KDB.run('handles', 'readonly', st => st.get(this.KEY));
+      if (r && r.handle) { this.handle = r.handle; this.ids = Array.isArray(r.ids) ? r.ids : []; this.emb = !!r.emb; }
+    } catch (_) {}
+    await this.queryPerm();
+    if (this.perm === 'granted') await this.scan().catch(() => {});
+    renderModelDirNote();
+  },
+  async save() {
+    if (!this.handle) return;
+    try { await KDB.run('handles', 'readwrite', st => st.put({ assistantId: this.KEY, handle: this.handle, name: this.handle.name, ids: this.ids, emb: this.emb })); } catch (_) {}
+  },
+  async queryPerm(mode = 'read') {
+    if (!this.handle) { this.perm = 'none'; return this.perm; }
+    let p = 'prompt';
+    try { p = await this.handle.queryPermission({ mode }); } catch (_) {}
+    if (mode === 'read') this.perm = p === 'granted' ? 'granted' : 'prompt';
+    return p;
+  },
+  // 許可を確かめる。クリックなどの操作の続きなら、ブラウザの許可の確認を出す
+  async permit(mode = 'read', ask = true) {
+    if (!this.handle) return false;
+    if ((await this.queryPerm(mode)) === 'granted') { if (mode === 'read' || (await this.queryPerm()) === 'granted') this.perm = 'granted'; return true; }
+    const active = !navigator.userActivation || navigator.userActivation.isActive;
+    if (ask && active) {
+      try { if ((await this.handle.requestPermission({ mode })) === 'granted') { this.perm = 'granted'; return true; } }
+      catch (e) { console.warn(e); }
+    }
+    return false;
+  },
+  // フォルダを選んで覚える
+  async pick(mode = 'read') {
+    const opts = { id: 'llm-models', mode };
+    if (this.handle) opts.startIn = this.handle;
+    let h;
+    try { h = await appWin().showDirectoryPicker(opts); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return null; }
+    await this.setHandle(h);
+    return h;
+  },
+  async setHandle(h) {
+    this.handle = h;
+    this.perm = 'granted';
+    this.needPerm = '';
+    await this.scan().catch(e => console.warn(e));
+    renderModelDirNote();
+    renderNotices();
+    renderModelQuick();
+  },
+  // ほかの場所で選んだフォルダを、まだモデルのフォルダがなければ覚える（初めて選んだ場所を使い続ける）
+  async adopt(h) { if (!this.handle && h) await this.setHandle(h); },
+  // フォルダの中を調べる（フォルダ名だけ見る）
+  async scan() {
+    if (!this.handle) return;
+    let recs = [];
+    try { recs = await ModelFolder.records(); } catch (_) {}
+    // モデルの一覧が読めないとき（WebGPU がないなど）は「〜-MLC」の名前をそのまま使う
+    const byLower = new Map(recs.map(r => [r.model_id.toLowerCase(), r.model_id]));
+    const idOf = (name) => byLower.get(name.toLowerCase()) || (!recs.length && /-MLC(-\w+)?$/i.test(name) ? name : '');
+    const ids = [];
+    let emb = this.isEmbName(this.handle.name);
+    if (idOf(this.handle.name)) ids.push(idOf(this.handle.name));
+    for await (const [name, h] of this.handle.entries()) {
+      if (h.kind !== 'directory') continue;
+      if (idOf(name)) ids.push(idOf(name));
+      else if (this.isEmbName(name)) emb = true;
+    }
+    this.ids = ids;
+    this.emb = emb;
+    await this.save();
+  },
+  isEmbName(n) { return /multilingual-e5-small/i.test(n); },
+  has(id) { return this.ids.some(x => x.toLowerCase() === String(id).toLowerCase()); },
+  // フォルダの中のモデルのフォルダ（大文字・小文字は区別しない）
+  async subDir(test) {
+    if (test(this.handle.name)) return this.handle;
+    for await (const [name, h] of this.handle.entries()) if (h.kind === 'directory' && test(name)) return h;
+    return null;
+  },
+  // 許可が要るときの通知
+  notice() {
+    if (!this.needPerm || !this.handle) return null;
+    const what = this.needPerm === 'emb' ? '意味検索のモデル' : 'モデル';
+    return el('div', { class: 'notice info' },
+      `${what}をモデルのフォルダ「${this.handle.name}」から読み込むには、フォルダの読み取りの許可が必要です。 `,
+      el('button', { class: 'primary', onclick: () => this.grant() }, '許可して読み込む'));
+  },
+  async grant() {
+    const what = this.needPerm;
+    if (!(await this.permit('read', true))) { toast('許可されませんでした'); return; }
+    this.needPerm = '';
+    hideNoticePop();
+    renderNotices();
+    await this.scan().catch(() => {});
+    if (what === 'emb') kbEmbedPending(true);
+    else prepareCurrent();
+  },
+  waitPerm(what) {
+    this.needPerm = what;
+    renderNotices();
+    const e = new Error(`モデルのフォルダ「${this.handle.name}」の読み取りの許可が必要です。画面上部の通知の「許可して読み込む」を押してください`);
+    e.modelDirPerm = true;
+    return e;
+  },
+  noDirError(what) {
+    return new Error(this.handle
+      ? `モデルのフォルダ「${this.handle.name}」に${what}がありません。フォルダに入れるか、アプリ設定 → モデル で、インターネットからのダウンロードをオンにしてください`
+      : `モデルのフォルダが選ばれていません。モデル選択の「フォルダを選ぶ」で、モデルを入れたフォルダを選んでください（またはアプリ設定 → モデル で、インターネットからのダウンロードをオンにしてください）`);
+  },
+
+  /* ---- LLM ---- */
+  async wasmCached(rec) {
+    if (!rec || !rec.model_lib) return true;
+    try { return !!(await (await caches.open('webllm/wasm')).match(rec.model_lib)); } catch (_) { return false; }
+  },
+  // 読み込む前に：キャッシュになければフォルダから入れる。ダウンロードがオフでどこにもなければエラー
+  async ensureLLM(a, onProgress) {
+    if (a.engine !== 'webllm') return;
+    const id = WebLLMEngine.adjustModelId(a.model);
+    const rec = (await ModelFolder.records()).find(r => r.model_id === id);
+    if (!rec) return;
+    if (await WebLLMEngine.isCached(a) && (this.netOn() || await this.wasmCached(rec))) return;
+    if (this.handle) {
+      if (!(await this.permit('read'))) { if (this.has(id)) throw this.waitPerm('llm'); }
+      else {
+        const d = await this.subDir(n => n.toLowerCase() === id.toLowerCase());
+        if (d) {
+          const r = await ModelFolder.importDir(d, [rec], (t) => onProgress && onProgress({ progress: 0, text: 'モデルのフォルダから読み込んでいます… ' + t }));
+          if (!r.wasm && !this.netOn()) throw new Error(`モデルのフォルダの「${id}」に実行ファイル（${ModelFolder.libName(rec)}）がありません。ダウンロードできるパソコンで「フォルダに書き出す」をし直すか、インターネットからのダウンロードをオンにしてください`);
+          if (!this.has(id)) { this.ids.push(id); this.save(); }
+          return;
+        }
+        if (this.has(id)) { this.ids = this.ids.filter(x => x.toLowerCase() !== id.toLowerCase()); this.save(); }
+      }
+    }
+    if (!this.netOn()) throw this.noDirError(`「${id}」のフォルダ`);
+  },
+  // 自動読み込みしてよいか（キャッシュにある、またはフォルダにあって許可済み）
+  async canAutoLoad(a) {
+    if (a.engine !== 'webllm') return false;
+    const id = WebLLMEngine.adjustModelId(a.model);
+    if (!this.has(id)) return false;
+    if (await this.permit('read', false)) return true;
+    this.needPerm = 'llm';
+    renderNotices();
+    return false;
+  },
+
+  /* ---- 意味検索（multilingual-e5-small） ---- */
+  async embCached() {
+    try { return !!(await (await caches.open(EMB_CACHE)).match(EMB_BASE + 'onnx/model_quantized.onnx')); } catch (_) { return false; }
+  },
+  async ensureEmb(onProgress) {
+    if (window.LLM_TEST_EMBED || await this.embCached()) return;
+    if (this.handle) {
+      if (!(await this.permit('read'))) { if (this.emb) throw this.waitPerm('emb'); }
+      else {
+        const d = await this.subDir(n => this.isEmbName(n));
+        if (d) { await this.importEmb(d, onProgress); if (!this.emb) { this.emb = true; this.save(); } return; }
+      }
+    }
+    if (!this.netOn()) throw this.noDirError(`意味検索のモデル（「${EMB_DIR}」のフォルダ）`);
+  },
+  // 意味検索のモデルのフォルダをキャッシュに入れる（onnx は使う1つだけ）
+  async importEmb(dir, onProgress) {
+    const files = await ModelFolder.listFiles(dir);
+    const onnx = files.get('onnx/model_quantized.onnx') || files.get('model_quantized.onnx');
+    const missing = ['config.json', 'tokenizer.json'].filter(n => !files.has(n));
+    if (!onnx) missing.push('onnx/model_quantized.onnx');
+    if (missing.length) throw new Error(`「${dir.name}」にファイルが足りません：${missing.join('、')}`);
+    const list = [...files.keys()].filter(n => /\.json$/i.test(n) && !n.includes('/'));
+    const c = await caches.open(EMB_CACHE);
+    const put = async (name, h) => {
+      const f = await h.getFile();
+      await c.put(EMB_BASE + name, new Response(f, { headers: { 'content-type': f.type || 'application/octet-stream', 'content-length': String(f.size) } }));
+      return f.size;
+    };
+    let bytes = 0, i = 0;
+    for (const n of list) { onProgress && onProgress({ status: 'folder', file: n, i: ++i, n: list.length + 1 }); bytes += await put(n, files.get(n)); }
+    onProgress && onProgress({ status: 'folder', file: 'onnx/model_quantized.onnx', i: ++i, n: list.length + 1 });
+    bytes += await put('onnx/model_quantized.onnx', onnx);
+    return { files: list.length + 1, bytes };
+  },
+  async embEntries() {
+    const c = await caches.open(EMB_CACHE);
+    return { c, reqs: (await c.keys()).filter(r => r.url.startsWith(EMB_BASE)) };
+  },
+  // 書き出し先（モデルのフォルダ。なければ選んでもらって覚える）
+  async writeRoot() {
+    if (this.handle && await this.permit('readwrite')) return this.handle;
+    if (this.handle && !appWin().confirm(`モデルのフォルダ「${this.handle.name}」に書き込む許可がありません。\n書き出すフォルダを選び直しますか？`)) return null;
+    return this.pick('readwrite');
+  },
+  async exportEmb() {
+    if (!ModelFolder.supported()) { toast('このブラウザはフォルダの選択に対応していません（Edge・Chrome で使えます）', 5000); return; }
+    const { c, reqs } = await this.embEntries();
+    if (!reqs.some(r => /\.onnx$/.test(r.url))) { toast('意味検索のモデルがまだブラウザにありません。ナレッジの「意味でも探す」を一度使ってから書き出してください', 6000); return; }
+    const root = await this.writeRoot();
+    if (!root) return;
+    try {
+      const dir = await root.getDirectoryHandle(EMB_DIR, { create: true });
+      let n = 0, bytes = 0;
+      for (const req of reqs) {
+        const path = decodeURIComponent(req.url.slice(EMB_BASE.length));
+        toast(`書き出しています… ${++n} / ${reqs.length}（${path}）`, 60000);
+        bytes += await writeResponse(dir, path, await c.match(req));
+      }
+      this.emb = true; await this.save(); renderModelDirNote();
+      toast(`「${root.name}／${EMB_DIR}」に書き出しました（${reqs.length} ファイル・${fmtBytes(bytes)}）`, 7000);
+    } catch (e) { toast('書き出しに失敗しました：' + e.message, 6000); }
+  },
+  // 意味検索のモデルを選んだフォルダから入れる（モデルのフォルダ、またはその中の multilingual-e5-small）
+  async importEmbFromFolder() {
+    if (!ModelFolder.supported()) { toast('このブラウザはフォルダの選択に対応していません（Edge・Chrome で使えます）', 5000); return; }
+    let h;
+    try { h = await appWin().showDirectoryPicker({ id: 'llm-models', mode: 'read', ...(this.handle ? { startIn: this.handle } : {}) }); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return; }
+    try {
+      let d = null;
+      try { await h.getDirectoryHandle('onnx'); d = h; } catch (_) {}
+      if (!d) for await (const [name, s] of h.entries()) if (s.kind === 'directory' && this.isEmbName(name)) { d = s; break; }
+      if (!d) throw new Error(`「${h.name}」に意味検索のモデル（${EMB_DIR} のフォルダ）が見つかりません`);
+      const r = await this.importEmb(d);
+      if (d !== h) await this.adopt(h);
+      toast(`意味検索のモデルを読み込みました（${r.files} ファイル・${fmtBytes(r.bytes)}）`, 5000);
+      renderCache();
+      if (cur().kbSemantic) kbEmbedPending(true);
+    } catch (e) { toast('読み込めませんでした：' + e.message, 7000); }
+  },
+  async deleteEmb() {
+    const { c, reqs } = await this.embEntries();
+    for (const r of reqs) await c.delete(r);
+  },
+};
+// ファイルに書く（キャッシュの中身をそのまま）。戻り値：大きさ
+async function writeResponse(dir, path, res) {
+  const parts = path.split('/');
+  let d = dir;
+  for (const sub of parts.slice(0, -1)) d = await d.getDirectoryHandle(sub, { create: true });
+  const fh = await d.getFileHandle(parts[parts.length - 1], { create: true });
+  const ws = await fh.createWritable();
+  await res.body.pipeTo(ws);
+  return Number(res.headers.get('content-length')) || 0;
+}
+// アプリ設定の「モデルのフォルダ」の表示
+function renderModelDirNote() {
+  if (!$.mdNote) return;
+  const h = ModelDir.handle;
+  $.mdNote.className = 'note' + (h ? '' : ' warn');
+  $.mdNote.textContent = !ModelFolder.supported() ? 'このブラウザはフォルダの選択に対応していません（Edge・Chrome で使えます）。'
+    : !h ? 'まだ選ばれていません。「フォルダを選ぶ」で、モデルを入れたフォルダを選んでください。'
+    : `モデルのフォルダ：${h.name}（LLM ${ModelDir.ids.length} 件${ModelDir.emb ? '・意味検索のモデルあり' : ''}${ModelDir.perm === 'granted' ? '' : '・読み取りの許可は使うときに求めます'}）`;
+  $.mdRescan.disabled = !h;
+  $.fNetModels.checked = !!S.settings.netModels;
+}
 
 // 設定の「モデル」タブ（ダウンロード済みのモデル）を描画する
 async function renderCache() {
@@ -6938,7 +7298,7 @@ async function renderCache() {
         el('td', { class: 'num', text: g.files + '件' }),
         el('td', { class: 'num', text: fmtBytes(g.size) }),
         el('td', { class: 'num' }, g.key.includes('/') ? el('button', {
-          title: 'このモデルのファイル（と実行ファイル）をフォルダに書き出します。別のパソコンで「フォルダからモデルを読み込む」に使えます',
+          title: 'このモデルのファイル（と実行ファイル）をフォルダに書き出します。別のパソコンのモデルのフォルダに入れると、ダウンロードせずに使えます',
           onclick: () => ModelFolder.exportToFolder(g.key),
         }, 'フォルダに書き出す') : null, ' ', el('button', {
           class: 'danger',
@@ -6956,6 +7316,30 @@ async function renderCache() {
     }
   } catch (err) {
     box.push(el('div', { class: 'note warn', text: 'キャッシュを調べられませんでした：' + err.message }));
+  }
+  // 意味検索のモデル（multilingual-e5-small）
+  box.push(el('h3', { text: '意味検索のモデル（multilingual-e5-small）' }));
+  try {
+    const { c, reqs } = await ModelDir.embEntries();
+    let size = 0;
+    for (const r of reqs) { const res = await c.match(r); size += Number(res && res.headers.get('content-length')) || (res ? (await res.clone().blob()).size : 0); }
+    const has = reqs.some(r => /\.onnx$/.test(r.url));
+    box.push(el('table', { class: 'list' },
+      el('tr', null, el('th', { text: 'モデル' }), el('th', { class: 'num', text: 'ファイル' }), el('th', { class: 'num', text: 'サイズ' }), el('th')),
+      el('tr', null,
+        el('td', { text: has ? 'multilingual-e5-small（ブラウザにあり）' : 'まだブラウザにありません' + (ModelDir.emb ? '（モデルのフォルダにあり。使うときに読み込みます）' : '') }),
+        el('td', { class: 'num', text: reqs.length + '件' }),
+        el('td', { class: 'num', text: fmtBytes(size) }),
+        el('td', { class: 'num' },
+          has && ModelFolder.supported() ? el('button', { title: 'モデルのフォルダに「multilingual-e5-small」フォルダとして書き出します。別のパソコンのモデルのフォルダに入れると、ダウンロードせずに使えます', onclick: () => ModelDir.exportEmb() }, 'フォルダに書き出す') : null, ' ',
+          ModelFolder.supported() ? el('button', { title: 'フォルダ（multilingual-e5-small、またはそれが入ったフォルダ）を選んで、今すぐブラウザに読み込みます', onclick: () => ModelDir.importEmbFromFolder() }, 'フォルダから読み込む') : null, ' ',
+          reqs.length ? el('button', { class: 'danger', onclick: async () => {
+            if (!appWin().confirm('意味検索のモデルをブラウザから削除しますか？\n（数値化済みのナレッジはそのまま使えます。次に数値化するときは、モデルのフォルダから読み込み直します）')) return;
+            await ModelDir.deleteEmb(); toast('削除しました'); renderCache();
+          } }, '削除') : null))));
+    box.push(el('div', { class: 'note', text: '実行に使うライブラリ（Transformers.js・ONNX Runtime の .wasm）はこのアプリに同梱しているので、書き出す・読み込むのはモデルのファイル（設定・単語の表・onnx）だけです。' }));
+  } catch (err) {
+    box.push(el('div', { class: 'note warn', text: '調べられませんでした：' + err.message }));
   }
   if ('LanguageModel' in self) {
     box.push(el('div', { class: 'note', text: '※ ブラウザ内蔵AI（Gemini Nano）のモデルはブラウザ本体が管理しているため、ここには表示されません（Chrome の chrome://on-device-internals で確認できます）。' }));
@@ -7185,11 +7569,16 @@ function kbProgress(p) {
   if (p.phase === 'model') {
     // 意味検索のモデルの読み込み（初回はダウンロード）。p.p は Transformers.js の進み具合
     const q = p.p || {};
+    if (q.status === 'folder') {
+      $.kbProg.classList.add('indet');
+      $.kbProgText.textContent = `モデルのフォルダから意味検索のモデルを読み込んでいます（${q.i}/${q.n}：${q.file}）…`;
+      return;
+    }
     const big = q.file && /\.onnx$/.test(q.file);
     $.kbProg.classList.toggle('indet', !(big && q.status === 'progress'));
     if (big && q.status === 'progress') $.kbProgFill.style.width = Math.floor(q.progress || 0) + '%';
     $.kbProgText.textContent = big && q.status === 'progress'
-      ? `意味検索のモデルを準備中（${Math.floor(q.progress || 0)}%${q.total ? `・${(q.total / 1048576).toFixed(0)}MB` : ''}）…初回だけダウンロードします`
+      ? `意味検索のモデルを準備中（${Math.floor(q.progress || 0)}%${q.total ? `・${(q.total / 1048576).toFixed(0)}MB` : ''}）${ModelDir.netOn() ? '…初回だけダウンロードします' : ''}`
       : '意味検索のモデルを準備しています…';
     return;
   }
@@ -7299,7 +7688,7 @@ async function kbEmbedPending(interactive) {
 async function renderKbSemNote() {
   const a = cur();
   if (!a.kbSemantic) {
-    $.kbSemNote.textContent = '質問と言い回しが違っても、意味の近い部分を探します（例：「オイルが漏れる」で「油漏れ」）。初回だけ約120MBのモデルをダウンロードし、登録したファイルを数値化します（1秒に数件〜十数件）。';
+    $.kbSemNote.textContent = '質問と言い回しが違っても、意味の近い部分を探します（例：「オイルが漏れる」で「油漏れ」）。初回だけ約120MBのモデルをモデルのフォルダから読み込み、登録したファイルを数値化します（1秒に数件〜十数件）。';
     return;
   }
   let st;
@@ -7680,6 +8069,21 @@ function bindEvents() {
   // キャッシュ
   $.cacheRefresh.addEventListener('click', renderCache);
   $.cacheImport.addEventListener('click', () => ModelFolder.importFromFolder());
+  $.mdPick.addEventListener('click', async () => {
+    if (!ModelFolder.supported()) { toast('このブラウザはフォルダの選択に対応していません（Edge・Chrome で使えます）', 5000); return; }
+    const h = await ModelDir.pick();
+    if (h) toast(`モデルのフォルダを「${h.name}」にしました（LLM ${ModelDir.ids.length} 件${ModelDir.emb ? '・意味検索のモデルあり' : ''}）`, 5000);
+  });
+  $.mdRescan.addEventListener('click', async () => {
+    if (!(await ModelDir.permit('read'))) { toast('フォルダの読み取りが許可されませんでした'); return; }
+    await ModelDir.scan().catch(e => toast('調べられませんでした：' + e.message, 5000));
+    renderModelDirNote(); renderModelQuick();
+    toast(`調べ直しました（LLM ${ModelDir.ids.length} 件${ModelDir.emb ? '・意味検索のモデルあり' : ''}）`);
+  });
+  $.fNetModels.addEventListener('change', () => {
+    S.settings.netModels = $.fNetModels.checked; persist(); renderModelQuick();
+    toast($.fNetModels.checked ? 'インターネットからのダウンロードをオンにしました' : 'インターネットからのダウンロードをオフにしました（モデルのフォルダからだけ読み込みます）', 4000);
+  });
   $.cachePersist.addEventListener('click', async () => {
     try {
       const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false;
@@ -7810,6 +8214,7 @@ async function init() {
   applyPanelWidth();
   applyPanelSections();
   LocalSave.init();
+  ModelDir.init();
   applySendKey();
   applyTheme();
   renderWebToggle();
