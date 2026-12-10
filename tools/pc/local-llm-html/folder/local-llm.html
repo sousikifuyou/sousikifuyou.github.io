@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.12.1</title>
+<title>ローカルLLM_R0.12.2</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -704,7 +704,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.12.1</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.12.2</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1221,6 +1221,15 @@
           <span class="spacer"></span>
           <button id="cacheClearAll" class="danger">WebLLM のキャッシュをすべて削除</button>
         </div>
+        <div class="row" id="exportToRow">
+          <label for="fExportTo" style="margin:0">「フォルダに書き出す」の書き出し先</label>
+          <select id="fExportTo" style="width:auto">
+            <option value="modeldir">モデルのフォルダ</option>
+            <option value="ask">書き出すたびにフォルダを選ぶ</option>
+          </select>
+          <button id="exportToPick" title="モデルのフォルダを選び直します">モデルのフォルダを変更</button>
+        </div>
+        <div class="note" id="exportToNote"></div>
         <div id="cacheBody">-</div>
         </div>
         <div class="note">モデルの設定は変更するとすぐに保存されます。</div>
@@ -1580,7 +1589,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <ol>
   <li><b>ファイルを用意する</b>（どちらか）
     <ul>
-      <li><b>ダウンロードできるパソコンで書き出す</b>：そのパソコンでダウンロードをオンにして一度モデルを読み込み（意味検索はナレッジの「意味でも探す」を一度使い）、<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ のモデルの行の <span class="ui">フォルダに書き出す</span> を押します。モデルのフォルダの中に、モデルIDの名前のフォルダ（例：<code>Qwen3-1.7B-q4f16_1-MLC</code>）や <code>multilingual-e5-small</code> フォルダができるので、USBメモリや共有フォルダでコピーします。</li>
+      <li><b>ダウンロードできるパソコンで書き出す</b>：そのパソコンでダウンロードをオンにして一度モデルを読み込み（意味検索はナレッジの「意味でも探す」を一度使い）、<span class="ui">アプリ設定</span> → <span class="ui">モデル</span> タブ のモデルの行の <span class="ui">フォルダに書き出す</span> を押します。モデルのフォルダの中に、モデルIDの名前のフォルダ（例：<code>Qwen3-1.7B-q4f16_1-MLC</code>）や <code>multilingual-e5-small</code> フォルダができるので、USBメモリや共有フォルダでコピーします。書き出し先は、同じタブの <span class="ui">「フォルダに書き出す」の書き出し先</span> で「モデルのフォルダ」か「書き出すたびにフォルダを選ぶ」（USBメモリに直接書き出すときなど）を選べます。</li>
       <li><b>配布元から直接ダウンロードする</b>：Hugging Face の <code>https://huggingface.co/mlc-ai/モデルID</code> のファイル一式（<code>mlc-chat-config.json</code>・<code>tensor-cache.json</code>・<code>params_shard_*.bin</code>・<code>tokenizer.json</code> など）と、実行ファイル（<code>https://github.com/mlc-ai/binary-mlc-llm-libs</code> の <code>web-llm-models</code> にある、そのモデル用の <code>.wasm</code>）を、モデルIDの名前のフォルダに入れます。意味検索のモデルは <code>https://huggingface.co/Xenova/multilingual-e5-small</code> の <code>config.json</code>・<code>tokenizer.json</code>・<code>tokenizer_config.json</code>・<code>special_tokens_map.json</code>・<code>onnx/model_quantized.onnx</code> を <code>multilingual-e5-small</code> フォルダに入れます（ほかの onnx は不要です）。</li>
     </ul></li>
   <li><b>置く</b>：コピーしたフォルダを、モデルのフォルダの中に入れます。モデル選択を開き直すと <span class="ui">フォルダにあり</span> が付きます（出ないときは アプリ設定 → モデル → <span class="ui">フォルダを調べ直す</span>）。</li>
@@ -1727,6 +1736,9 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.2", "date": "2026-12-10", "changes": [
+    "アプリ設定 → モデル に「「フォルダに書き出す」の書き出し先」を追加。「モデルのフォルダ」（フォルダ名を表示。「モデルのフォルダを変更」で選び直せる）か「書き出すたびにフォルダを選ぶ」（USBメモリに直接書き出すときなど）を選べる。LLM と意味検索のモデルの両方に使う"
+  ] },
   { "version": "R0.12.1", "date": "2026-12-10", "changes": [
     "設定自動保存に「モデルのフォルダと同じ場所に保存する」を追加。オンにすると保存先をモデルのフォルダにし、モデルのフォルダを変えると保存先も一緒に変わる（モデルとデータを1つのフォルダにまとめて持ち運べる）"
   ] },
@@ -1995,7 +2007,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.12.1
+ *  ローカルLLM_R0.12.2
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -2004,7 +2016,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.12.1', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.12.2', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -4412,6 +4424,7 @@ const S = {
     appSecOpen: {}, // アプリ設定の項目の開け閉め（初期は閉じる）
     noticeSeen: [], noticeClosed: [], compressLog: [], // 通知を見た・閉じた記録（通知の id）       // 右パネルで開いている項目（初期は全部閉じる。開け閉めを覚える）
     netModels: false,          // モデルをインターネット（Hugging Face）からダウンロードしてよいか（オフならモデルのフォルダからだけ）
+    exportTo: 'modeldir',      // モデルの「フォルダに書き出す」の書き出し先：modeldir（モデルのフォルダ）／ask（毎回選ぶ）
     lsSameAsModel: false,      // 自動保存の保存先を、モデルのフォルダと同じにする
     localSave: false,          // ファイルから開いたとき、選んだフォルダに会話とアシスタントを自動保存する
     exportKnowledge: false,    // アシスタントのエクスポート・すべてエクスポートにナレッジ（変換済みの文字）を含める
@@ -4432,7 +4445,7 @@ function cacheElements() {
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelResize', 'panelClose', 'panelScrim', 'panelBody',
     'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'fExpKnowA', 'fExpKnowAll', 'fLsKnow', 'fBkConv', 'fBkAssist', 'fBkApp', 'fLsConv', 'fLsAssist', 'fLsApp', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
-    'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote', 'pickDir', 'mdNote', 'mdPick', 'mdRescan', 'fNetModels',
+    'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote', 'pickDir', 'mdNote', 'mdPick', 'mdRescan', 'fNetModels', 'fExportTo', 'exportToPick', 'exportToNote', 'exportToRow',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile', 'asExport2', 'asImport2',
     'allExport', 'allImport', 'allImportFile', 'localSaveGroup', 'fLocalSave', 'lsPick', 'lsRestore', 'lsNote', 'fLsSame',
@@ -4454,7 +4467,7 @@ const appWin = () => S.pipWin || window; // confirm 等を出すウィンドウ
 // 保存してある設定（src）を、形を確かめてから S.settings に入れる。
 //  appOnly：バックアップから「アプリ設定」として取り込むとき（画面の開け閉め・通知・要約の履歴・自動保存のオン／オフは取り込まない）
 const APP_SETTING_KEYS = ['autoLoad', 'checkUpdate', 'gpuLimit', 'idleRelease', 'saveHistory', 'sidebar', 'panel', 'sendKey', 'webSearch', 'webAgreed', 'theme',
-  'webProvider', 'searxUrl', 'webCount', 'exportKnowledge', 'localSaveKnowledge', 'exportKnowledgeEmb', 'localSaveKnowledgeEmb', 'backupParts', 'localSaveParts', 'netModels'];
+  'webProvider', 'searxUrl', 'webCount', 'exportKnowledge', 'localSaveKnowledge', 'exportKnowledgeEmb', 'localSaveKnowledgeEmb', 'backupParts', 'localSaveParts', 'netModels', 'exportTo'];
 function loadSettings(src, appOnly) {
   if (!src || typeof src !== 'object') return;
   if (appOnly) src = Object.fromEntries(APP_SETTING_KEYS.filter(k => k in src).map(k => [k, src[k]]));
@@ -4476,6 +4489,7 @@ function loadSettings(src, appOnly) {
   if (src.panelOpen && typeof src.panelOpen === 'object') S.settings.panelOpen = { ...src.panelOpen };
   if (src.appSecOpen && typeof src.appSecOpen === 'object') S.settings.appSecOpen = { ...src.appSecOpen };
   if (typeof src.localSave === 'boolean') S.settings.localSave = src.localSave;
+  if (['modeldir', 'ask'].includes(src.exportTo)) S.settings.exportTo = src.exportTo;
   if (typeof src.lsSameAsModel === 'boolean') S.settings.lsSameAsModel = src.lsSameAsModel;
   if (typeof src.netModels === 'boolean') S.settings.netModels = src.netModels;
   for (const k of ['exportKnowledge', 'localSaveKnowledge', 'exportKnowledgeEmb', 'localSaveKnowledgeEmb']) if (typeof src[k] === 'boolean') S.settings[k] = src[k];
@@ -7239,6 +7253,14 @@ const ModelDir = {
   },
   // 書き出し先（モデルのフォルダ。なければ選んでもらって覚える）
   async writeRoot() {
+    // 「書き出すたびにフォルダを選ぶ」：選んだフォルダに書く（モデルのフォルダがまだなければ、それとして覚える）
+    if (S.settings.exportTo === 'ask') {
+      let h;
+      try { h = await appWin().showDirectoryPicker({ id: 'llm-models', mode: 'readwrite', ...(this.handle ? { startIn: this.handle } : {}) }); }
+      catch (e) { if (e && e.name !== 'AbortError') toast('フォルダを開けませんでした：' + e.message, 5000); return null; }
+      await this.adopt(h);
+      return h;
+    }
     if (this.handle && await this.permit('readwrite')) return this.handle;
     if (this.handle && !appWin().confirm(`モデルのフォルダ「${this.handle.name}」に書き込む許可がありません。\n書き出すフォルダを選び直しますか？`)) return null;
     return this.pick('readwrite');
@@ -7257,7 +7279,8 @@ const ModelDir = {
         toast(`書き出しています… ${++n} / ${reqs.length}（${path}）`, 60000);
         bytes += await writeResponse(dir, path, await c.match(req));
       }
-      this.emb = true; await this.save(); renderModelDirNote();
+      if (root === this.handle) { this.emb = true; await this.save(); }
+      renderModelDirNote();
       toast(`「${root.name}／${EMB_DIR}」に書き出しました（${reqs.length} ファイル・${fmtBytes(bytes)}）`, 7000);
     } catch (e) { toast('書き出しに失敗しました：' + e.message, 6000); }
   },
@@ -7304,6 +7327,14 @@ function renderModelDirNote() {
     : `モデルのフォルダ：${h.name}（LLM ${ModelDir.ids.length} 件${ModelDir.emb ? '・意味検索のモデルあり' : ''}${ModelDir.perm === 'granted' ? '' : '・読み取りの許可は使うときに求めます'}）`;
   $.mdRescan.disabled = !h;
   $.fNetModels.checked = !!S.settings.netModels;
+  // 書き出し先
+  $.exportToRow.hidden = !ModelFolder.supported();
+  $.fExportTo.value = S.settings.exportTo === 'ask' ? 'ask' : 'modeldir';
+  $.fExportTo.options[0].textContent = h ? `モデルのフォルダ（${h.name}）` : 'モデルのフォルダ（未設定。初めて書き出すときに選ぶ）';
+  $.exportToPick.hidden = S.settings.exportTo === 'ask';
+  $.exportToNote.textContent = !ModelFolder.supported() ? '' : S.settings.exportTo === 'ask'
+    ? '「フォルダに書き出す」を押すたびに、書き出すフォルダを選びます。その中に、モデルIDの名前のフォルダ（意味検索は multilingual-e5-small）を作ります。'
+    : `「フォルダに書き出す」を押すと、${h ? `「${h.name}」` : 'モデルのフォルダ'}の中に、モデルIDの名前のフォルダ（意味検索は multilingual-e5-small）を作って書き出します。`;
 }
 
 // 設定の「モデル」タブ（ダウンロード済みのモデル）を描画する
@@ -7345,7 +7376,7 @@ async function renderCache() {
         el('td', { class: 'num', text: g.files + '件' }),
         el('td', { class: 'num', text: fmtBytes(g.size) }),
         el('td', { class: 'num' }, g.key.includes('/') ? el('button', {
-          title: 'このモデルのファイル（と実行ファイル）をフォルダに書き出します。別のパソコンのモデルのフォルダに入れると、ダウンロードせずに使えます',
+          title: 'このモデルのファイル（と実行ファイル）を、上の「書き出し先」に書き出します。別のパソコンのモデルのフォルダに入れると、ダウンロードせずに使えます',
           onclick: () => ModelFolder.exportToFolder(g.key),
         }, 'フォルダに書き出す') : null, ' ', el('button', {
           class: 'danger',
@@ -7378,7 +7409,7 @@ async function renderCache() {
         el('td', { class: 'num', text: reqs.length + '件' }),
         el('td', { class: 'num', text: fmtBytes(size) }),
         el('td', { class: 'num' },
-          has && ModelFolder.supported() ? el('button', { title: 'モデルのフォルダに「multilingual-e5-small」フォルダとして書き出します。別のパソコンのモデルのフォルダに入れると、ダウンロードせずに使えます', onclick: () => ModelDir.exportEmb() }, 'フォルダに書き出す') : null, ' ',
+          has && ModelFolder.supported() ? el('button', { title: '上の「書き出し先」に「multilingual-e5-small」フォルダとして書き出します。別のパソコンのモデルのフォルダに入れると、ダウンロードせずに使えます', onclick: () => ModelDir.exportEmb() }, 'フォルダに書き出す') : null, ' ',
           ModelFolder.supported() ? el('button', { title: 'フォルダ（multilingual-e5-small、またはそれが入ったフォルダ）を選んで、今すぐブラウザに読み込みます', onclick: () => ModelDir.importEmbFromFolder() }, 'フォルダから読み込む') : null, ' ',
           reqs.length ? el('button', { class: 'danger', onclick: async () => {
             if (!appWin().confirm('意味検索のモデルをブラウザから削除しますか？\n（数値化済みのナレッジはそのまま使えます。次に数値化するときは、モデルのフォルダから読み込み直します）')) return;
@@ -8127,6 +8158,8 @@ function bindEvents() {
     renderModelDirNote(); renderModelQuick();
     toast(`調べ直しました（LLM ${ModelDir.ids.length} 件${ModelDir.emb ? '・意味検索のモデルあり' : ''}）`);
   });
+  $.fExportTo.addEventListener('change', () => { S.settings.exportTo = $.fExportTo.value; persist(); renderModelDirNote(); toast('保存しました'); });
+  $.exportToPick.addEventListener('click', async () => { const h = await ModelDir.pick(); if (h) toast(`モデルのフォルダを「${h.name}」にしました`, 4000); });
   $.fNetModels.addEventListener('change', () => {
     S.settings.netModels = $.fNetModels.checked; persist(); renderModelQuick();
     toast($.fNetModels.checked ? 'インターネットからのダウンロードをオンにしました' : 'インターネットからのダウンロードをオフにしました（モデルのフォルダからだけ読み込みます）', 4000);
