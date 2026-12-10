@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.12.2</title>
+<title>ローカルLLM_R0.13.0</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -231,6 +231,21 @@
   #kbList .kbTblBtn.on { border-color: var(--accent); color: var(--accent); }
   /* 表の設定（ファイルごと） */
   .modal.tblCfg { width: min(760px, 100%); }
+  .modal.paDlg { width: min(1000px, 100%); }
+  .paModel { font-size: 13px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 10px; background: var(--panel2); }
+  .paModel ul.paTips { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--muted); }
+  .paGrid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px; }
+  @media (max-width: 760px) { .paGrid { grid-template-columns: 1fr; } }
+  .paRow3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .paForm .check { display: block; margin: 2px 0; font-size: 13px; }
+  #paText { width: 100%; font-family: inherit; line-height: 1.5; }
+  .paCheck { margin-top: 8px; font-size: 12px; }
+  .paCheck .paSub { color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+  .paCheck ul { margin: 0; padding-left: 18px; }
+  .paCheck li { margin: 2px 0; }
+  .paCheck li.pa-ok { color: var(--text); }
+  .paCheck li.pa-warn { color: var(--warn); }
+  .paCheck li.pa-info { color: var(--muted); }
   .tblSheet { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
   .tblSheet.off .tblPrev, .tblSheet.off .tblHeadRow { opacity: .45; }
   .tblSheetHead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -704,7 +719,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.12.2</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.13.0</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -817,6 +832,9 @@
       <details class="psec" data-sec="system">
         <summary>システムプロンプト</summary>
         <textarea id="fSystem" rows="4" placeholder="アシスタントの役割・口調など"></textarea>
+        <div class="row" style="margin:6px 0 0">
+          <button id="spAssist" title="役割・やってほしいことなどを入れると、使うモデル（軽量か大きめか）に合わせたプロンプトを作ります。今のプロンプトのチェックもできます">プロンプト作成アシスト</button>
+        </div>
       </details>
 
       <details class="psec" data-sec="gen">
@@ -988,6 +1006,49 @@
       <div id="pickDir"></div>
       <div id="pickList"></div>
       <div class="note" id="pickNote"></div>
+    </div>
+  </div>
+
+  <!-- プロンプト作成アシスト -->
+  <div class="overlay" id="paOverlay">
+    <div class="modal paDlg">
+      <h2>プロンプト作成アシスト</h2>
+      <div id="paModel" class="paModel"></div>
+      <div class="paGrid">
+        <div class="paForm">
+          <div class="field"><label for="paRole">役割（あなたは〇〇です）</label><input type="text" id="paRole" placeholder="例：建設機械の整備の相談役"></div>
+          <div class="field"><label for="paTask">やってほしいこと</label><textarea id="paTask" rows="3" placeholder="例：故障の症状を聞いて、考えられる原因と確認する順番を答える"></textarea></div>
+          <div class="field"><label for="paAudience">相手（任意）</label><input type="text" id="paAudience" placeholder="例：現場の整備担当者（専門用語は分かる）"></div>
+          <div class="paRow3">
+            <div class="field"><label for="paTone">口調</label><select id="paTone">
+              <option value="desu">です・ます</option><option value="friendly">やさしく親しみやすく</option><option value="brief">簡潔・事務的</option><option value="casual">くだけた話し言葉</option></select></div>
+            <div class="field"><label for="paFormat">回答の形</label><select id="paFormat">
+              <option value="auto">おまかせ</option><option value="bullets">箇条書き</option><option value="prose">短い文章</option><option value="steps">番号付きの手順</option><option value="table">表</option><option value="json">JSON</option></select></div>
+            <div class="field"><label for="paLength">長さ</label><select id="paLength">
+              <option value="normal">ふつう</option><option value="short">短く</option><option value="long">詳しく</option></select></div>
+          </div>
+          <div class="field"><label for="paRules">守ってほしいこと（1行に1つ・任意）</label><textarea id="paRules" rows="3" placeholder="例：安全に関わる作業は、必ず電源を切ってから行うように伝える"></textarea></div>
+          <label class="check"><input type="checkbox" id="paUnknown" checked> 分からないときは「分かりません」と答えさせる</label>
+          <label class="check"><input type="checkbox" id="paUseRef"> 参考資料・ナレッジに書いてあることをもとに答えさせる</label>
+          <div class="field" style="margin-top:8px"><label for="paExample">回答の例（任意。軽量モデルでは入れると形がそろいやすい）</label><textarea id="paExample" rows="3" placeholder="例：&#10;考えられる原因：&#10;1. 〇〇&#10;確認する順番：…"></textarea></div>
+          <button id="paBuild" class="primary">この内容でプロンプトを作る</button>
+        </div>
+        <div class="paOut">
+          <div class="field" style="margin-bottom:6px"><label for="paText">できあがり（直接書き換えられます）</label><textarea id="paText" rows="14" spellcheck="false"></textarea></div>
+          <div class="row" style="margin:0">
+            <button id="paLoad" title="アシスタントの今のシステムプロンプトを読み込んで、チェックします">今のプロンプトを読み込む</button>
+            <button id="paRefine" title="今のモデルに、このモデル向けに書き直してもらいます（モデルが読み込まれていなければ読み込みます）">AIで整える（今のモデル）</button>
+            <button id="paUndo" class="ghost" disabled>元に戻す</button>
+          </div>
+          <div class="note" id="paStatus"></div>
+          <div id="paCheck" class="paCheck"></div>
+        </div>
+      </div>
+      <div class="modalFoot">
+        <button id="paCancel">閉じる</button>
+        <button id="paAppend" title="今のシステムプロンプトの後ろに付け足します">末尾に追加</button>
+        <button id="paApply" class="primary" title="今のシステムプロンプトを置き換えます">システムプロンプトに入れる</button>
+      </div>
     </div>
   </div>
 
@@ -1398,10 +1459,23 @@
   <tr><th>項目</th><th>説明</th></tr>
   <tr><td>名前</td><td>プルダウンに表示される名前。ここで変更できます</td></tr>
   <tr><td>エンジン／モデル</td><td>上の中央のモデル選択バーで選びます（<a href="#" data-goto="g-engine">6章</a>）</td></tr>
-  <tr><td>システムプロンプト</td><td>AIへの基本的な指示。例：「あなたは英日翻訳者です。入力された英文を自然な日本語に訳してください。」</td></tr>
+  <tr><td>システムプロンプト</td><td>AIへの基本的な指示。例：「あなたは英日翻訳者です。入力された英文を自然な日本語に訳してください。」書き方に迷ったら <span class="ui">プロンプト作成アシスト</span>（<a href="#" data-goto="g-promptassist">下</a>）</td></tr>
   <tr><td>参考資料・ナレッジ</td><td><a href="#" data-goto="g-reference">8章</a>を参照</td></tr>
   <tr><td>温度・コンテキスト・思考モード</td><td><a href="#" data-goto="g-options">9章</a>を参照</td></tr>
 </table>
+<h4 id="g-promptassist">プロンプト作成アシスト</h4>
+<p>右の設定パネルの <span class="ui">システムプロンプト</span> を開き、<span class="ui">プロンプト作成アシスト</span> を押すと、システムプロンプトを作るのを手伝います。<b>使うモデルの大きさ</b>（超軽量・軽量・中くらい・大きめ）に合わせて、書き方を変えます。</p>
+<ol>
+  <li>上に、使うモデルと大きさの区分、そのモデル向けの書き方のコツが出ます。</li>
+  <li>左の欄に、役割・やってほしいこと・相手・口調・回答の形・長さ・守ってほしいこと・回答の例を入れて、<span class="ui">この内容でプロンプトを作る</span> を押します。
+    <ul>
+      <li><b>軽量のモデル</b>（1〜2B程度まで）：短い番号付きのルール（1文に1つの指示、「〜する」の形）にします。回答の例を入れると、形がそろいやすくなります。</li>
+      <li><b>中くらい・大きめのモデル</b>（3B以上）：役割・目的・回答のしかた・守ること・情報が足りないとき、の見出しで整理します。大きめのモデルほど、判断の基準や例外の扱いまで書きます。</li>
+    </ul></li>
+  <li>右の <b>できあがり</b> は直接書き換えられます。下の <b>チェック</b> に、長さ（このモデルの目安）・コンテキストに占める割合・指示の数・否定の指示・「日本語で答える」の有無などの助言が出ます。<span class="ui">今のプロンプトを読み込む</span> で、今のシステムプロンプトをチェックすることもできます。</li>
+  <li><span class="ui">AIで整える（今のモデル）</span>：今のモデルに、このモデル向けに書き直してもらいます（モデルが読み込まれていなければ読み込みます）。軽量モデルではうまく書き直せないことがあるので、結果は確認してください（<span class="ui">元に戻す</span> で戻せます）。</li>
+  <li><span class="ui">システムプロンプトに入れる</span>（置き換え）か <span class="ui">末尾に追加</span> で、アシスタントに入れます。</li>
+</ol>
 <p>最後に選んだアシスタントは記憶され、次に開いたときもそのアシスタントから始まります。削除は <span class="ui">削除</span> で行います（最後の1つは削除できません）。</p>
 
 <h3 id="g-reference">8. 参考資料・ナレッジ・ファイル添付</h3>
@@ -1736,6 +1810,11 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.13.0", "date": "2026-12-10", "changes": [
+    "「プロンプト作成アシスト」を追加（右の設定パネル → システムプロンプト）。役割・やってほしいこと・口調・回答の形などを入れると、使うモデルの大きさ（超軽量・軽量・中くらい・大きめ）に合わせたシステムプロンプトを作る。軽量モデルには短い番号付きのルール、大きめのモデルには見出しで整理した詳しい指示にする",
+    "できあがりのプロンプトを自動でチェックし、このモデル向けの助言（長さの目安・コンテキストに占める割合・指示の数・否定の指示・「日本語で答える」の有無・回答の例など）を表示。今のシステムプロンプトを読み込んでチェックすることもできる",
+    "「AIで整える（今のモデル）」で、今のモデルにプロンプトを書き直してもらえる（元に戻す つき）"
+  ] },
   { "version": "R0.12.2", "date": "2026-12-10", "changes": [
     "アプリ設定 → モデル に「「フォルダに書き出す」の書き出し先」を追加。「モデルのフォルダ」（フォルダ名を表示。「モデルのフォルダを変更」で選び直せる）か「書き出すたびにフォルダを選ぶ」（USBメモリに直接書き出すときなど）を選べる。LLM と意味検索のモデルの両方に使う"
   ] },
@@ -2007,7 +2086,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.12.2
+ *  ローカルLLM_R0.13.0
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -2016,7 +2095,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.12.2', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.13.0', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -4454,7 +4533,7 @@ function cacheElements() {
     'diagBody', 'diagRefresh', 'toast', 'pipPlaceholder', 'pipBack',
     'fCtx', 'ctxNote', 'ctxField', 'fKbLimit', 'kbLimitNote', 'fKbMode', 'fMaxTokens', 'fRepeat', 'fHistory', 'fJson', 'genNote', 'fIdle', 'fGpuLimit', 'gpuNote', 'guideToc', 'guideBody', 'setBody',
     'btnAttach', 'attachInput', 'attachList', 'thinkQuick', 'thinkToggle', 'inputArea',
-    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText', 'kbStop', 'fKbSemantic', 'kbSemNote', 'fKbTableSplit', 'tblOverlay', 'tblTitle', 'tblSplit', 'tblSheets', 'tblReset', 'tblCancel', 'tblSave', 'fKbSemWeight', 'kbSemWeightField', 'fExpEmbA', 'fExpEmbAll', 'fLsEmb',
+    'kbAddFiles', 'kbAddFolder', 'kbRescan', 'kbClear', 'kbFileInput', 'kbDrop', 'kbFolder', 'kbList', 'kbNote', 'kbProg', 'kbProgFill', 'kbProgText', 'kbStop', 'fKbSemantic', 'kbSemNote', 'fKbTableSplit', 'paOverlay', 'paModel', 'paRole', 'paTask', 'paAudience', 'paTone', 'paFormat', 'paLength', 'paRules', 'paUnknown', 'paUseRef', 'paExample', 'paBuild', 'paText', 'paLoad', 'paRefine', 'paUndo', 'paStatus', 'paCheck', 'paCancel', 'paAppend', 'paApply', 'spAssist', 'tblOverlay', 'tblTitle', 'tblSplit', 'tblSheets', 'tblReset', 'tblCancel', 'tblSave', 'fKbSemWeight', 'kbSemWeightField', 'fExpEmbA', 'fExpEmbAll', 'fLsEmb',
     'ctxMeter', 'ctxFill', 'ctxMark', 'ctxText', 'memText', 'setTabs', 'fAutoLoad', 'fCheckUpdate',
     'cacheRefresh', 'cachePersist', 'cacheImport', 'cacheClearAll', 'cacheBody', 'curVersion', 'updCheck', 'updApply', 'updResult', 'verHistory',
   ].forEach(id => { $[id] = document.getElementById(id); });
@@ -6878,6 +6957,233 @@ const CacheManager = {
   },
 };
 
+/* =====================================================================
+ *  プロンプト作成アシスト（システムプロンプトを書くのを手伝う）
+ *  ・使うモデルの大きさ（軽量か・大きめか）に合わせて、プロンプトの書き方を変える
+ *    軽量：短く・番号付きの1文1指示・肯定形・回答の例つき／大きめ：見出しで整理し、目的や例外の扱いまで書く
+ *  ・できあがりを自動でチェックして、モデルに合わせた助言を出す（長さ・指示の数・否定形・コンテキストに占める割合など）
+ *  ・今のモデルに「AIで整える」で書き直してもらうこともできる
+ * ===================================================================== */
+const PA_CLASSES = {
+  tiny:  { label: '超軽量（1B未満）', maxChars: 200, maxRules: 3, heading: false },
+  small: { label: '軽量（1〜2B程度）', maxChars: 350, maxRules: 5, heading: false },
+  mid:   { label: '中くらい（3〜4B程度）', maxChars: 700, maxRules: 8, heading: true },
+  large: { label: '大きめ（7B以上）', maxChars: 1500, maxRules: 15, heading: true },
+};
+const PA_TIPS = {
+  tiny: [
+    'とても小さいモデルです。役割は1つに絞り、指示は3つ程度にします（多いと守られにくくなります）',
+    '1文に1つの指示を、番号付きで短く書きます',
+    '「〜しない」より「〜する」と書きます（否定の指示は逆に受け取られることがあります）',
+    '回答の例を1つ入れると、形がそろいやすくなります',
+    '複雑な判断や長い文章の作成は苦手です。質問を分けるか、大きめのモデルを使ってください',
+  ],
+  small: [
+    '軽量モデルです。指示は5つ程度までにし、大事なことを最初に書きます',
+    '1文に1つの指示を、番号付きで短く書きます',
+    '「〜しない」より「〜する」と書きます（否定の指示は守られにくいことがあります）',
+    '回答の例を1つ入れると、形や長さがそろいやすくなります',
+    '「日本語で答える」と書いておくと、英語が混ざりにくくなります',
+  ],
+  mid: [
+    '見出し（役割・回答のしかた・守ることなど）で分けると、指示が伝わりやすくなります',
+    '指示は8つ程度まで。大事なことは最初に書きます',
+    '出力の形（箇条書き・手順・表など）をはっきり書きます',
+    '情報が足りないときにどうするか（「分かりません」と答える、など）を書いておくと、作り話を減らせます',
+  ],
+  large: [
+    '目的や背景、判断の基準まで書くと、意図をくみ取って答えてくれます',
+    '見出しで整理し、例外のときの扱い（情報が足りない・質問があいまい など）も書いておきます',
+    '回答の例は、形をそろえたいときに入れます（例に引っぱられすぎることもあるので、1〜2個まで）',
+    'システムプロンプトは毎回の送信でコンテキストを使うので、長くしすぎないようにします',
+  ],
+};
+// 使うモデルの大きさを調べる
+function modelProfile(a) {
+  const ctx = contextTotal(a);
+  if (a.engine === 'chrome') {
+    return { cls: 'small', name: 'Gemini Nano（ブラウザ内蔵AI）', ctx, extra: ['ブラウザ内蔵AIは小さめのモデルで、英語のほうが得意です。指示は短くはっきり書き、「日本語で答える」を入れてください'] };
+  }
+  const id = WebLLMEngine.adjustModelId(a.model);
+  const m = /[-_](\d+(?:\.\d+)?)([bm])(?=[-_]|$)/i.exec(id);
+  let p = m ? Number(m[1]) / (m[2].toLowerCase() === 'm' ? 1000 : 1) : null;
+  const rec = WebLLMEngine.modelRecord(id);
+  let cls;
+  if (p != null) cls = p < 1 ? 'tiny' : p <= 2.6 ? 'small' : p <= 5 ? 'mid' : 'large';
+  else { const v = rec && rec.vram_required_MB; cls = !v ? 'small' : v < 2500 ? 'small' : v < 4500 ? 'mid' : 'large'; }
+  const extra = [];
+  if (/gemma/i.test(id)) extra.push('Gemma はシステムプロンプトの仕組みがないため、最初の質問の前に付けて送ります（内容はそのまま使えます）');
+  if (WebLLMEngine.isQwen3(id)) extra.push('Qwen3 は「思考モード」をオンにすると、回答の前に考えてから答えます（時間とトークンは増えます）。手順の多い指示を守らせたいときに向いています');
+  if (/Qwen2\.5-0\.5B|SmolLM|-360M|-135M/i.test(id)) extra.push('このモデルは日本語が苦手です。日本語で使うなら Qwen3 や Qwen2.5（1.5B 以上）がおすすめです');
+  return { cls, name: shortModel(id), params: p, ctx, extra };
+}
+
+const PA_TONE = { desu: 'です・ます調', friendly: 'やさしく親しみやすい口調（です・ます）', brief: '簡潔で事務的な口調', casual: 'くだけた話し言葉' };
+const PA_FORMAT = { auto: '', bullets: '箇条書き', prose: '短い文章', steps: '番号付きの手順', table: '表（Markdown）', json: 'JSON' };
+const PA_LENGTH = { short: '短く（3文または3項目以内）', normal: '', long: '詳しく（理由や補足も入れて）' };
+
+const PromptAssist = {
+  prev: null,      // 「元に戻す」用
+  running: false,
+  form() {
+    return {
+      role: $.paRole.value.trim(), task: $.paTask.value.trim(), audience: $.paAudience.value.trim(),
+      tone: $.paTone.value, format: $.paFormat.value, length: $.paLength.value,
+      rules: $.paRules.value.split('\n').map(s => s.trim().replace(/^[-・*\d.、)）]+\s*/, '')).filter(Boolean),
+      unknown: $.paUnknown.checked, useRef: $.paUseRef.checked, example: $.paExample.value.trim(),
+    };
+  },
+  // 入力からプロンプトを組み立てる（モデルの大きさで書き方を変える）
+  build(f, prof) {
+    const c = PA_CLASSES[prof.cls];
+    const role = f.role || 'ユーザーを手伝うアシスタント';
+    const end = (s) => /[。.!?！？]$/.test(s) ? s : s + '。';
+    if (!c.heading) {
+      // 軽量モデル向け：指示の数を減らすため、口調・形・長さは1つのルールにまとめ、相手は最初の文に入れる
+      const lines = [`あなたは${role}です。` + (f.audience ? `相手は${f.audience}です。` : '')];
+      if (f.task) lines.push(end(f.task.replace(/\n+/g, ' ')));
+      lines.push('次のルールを守って答えてください。');
+      const rules = [`日本語で、${PA_TONE[f.tone] || 'です・ます調'}で答える。`];
+      const fl = [PA_FORMAT[f.format] ? `${PA_FORMAT[f.format]}で` : '', PA_LENGTH[f.length] ? PA_LENGTH[f.length].replace(/^短く（(.+)）$/, '$1で短く').replace(/^詳しく（(.+)）$/, '$1詳しく') : ''].filter(Boolean);
+      if (fl.length) rules.push(fl.join('、') + '答える。');
+      for (const r of f.rules) rules.push(end(r));
+      if (f.useRef) rules.push('参考資料があるときは、参考資料をもとに答える。');
+      if (f.unknown) rules.push('分からないときは「分かりません」と答える。');
+      lines.push(...rules.map((r, i) => `${i + 1}. ${r}`));
+      if (f.example) lines.push('', '回答の例：', f.example);
+      return lines.join('\n');
+    }
+    const H = prof.cls === 'large' ? '# ' : '## ';
+    const out = [`${H}役割`, `あなたは${role}です。`];
+    if (f.task) out.push('', `${H}目的`, f.task);
+    if (f.audience) out.push('', `${H}相手`, f.audience);
+    const how = ['- 言語：日本語'];
+    if (PA_TONE[f.tone]) how.push(`- 口調：${PA_TONE[f.tone]}`);
+    if (PA_FORMAT[f.format]) how.push(`- 形式：${PA_FORMAT[f.format]}`);
+    if (PA_LENGTH[f.length]) how.push(`- 長さ：${PA_LENGTH[f.length]}`);
+    out.push('', `${H}回答のしかた`, ...how);
+    if (f.rules.length) out.push('', `${H}守ること`, ...f.rules.map(r => '- ' + r));
+    if (f.useRef) out.push('', `${H}参考資料`, prof.cls === 'large'
+      ? '- 参考資料・ナレッジが付いているときは、その内容を優先して答え、どの資料に書いてあったかも示してください。\n- 資料と一般的な知識が食い違うときは、資料の内容を優先し、その旨を伝えてください。'
+      : '- 参考資料が付いているときは、その内容をもとに答えてください。');
+    if (f.unknown) out.push('', `${H}情報が足りないとき`, prof.cls === 'large'
+      ? '- 推測で答えず、「分かりません」と伝えたうえで、何を確認すればよいかを示してください。\n- 質問の意味があいまいなときは、答える前に確認の質問をしてください。'
+      : '- 分からないときは、推測せずに「分かりません」と答えてください。');
+    if (f.example) out.push('', `${H}回答の例`, f.example);
+    return out.join('\n');
+  },
+  // できあがりのチェック（モデルに合わせた助言）
+  check(text, prof, a) {
+    const c = PA_CLASSES[prof.cls];
+    const out = [];   // [種類, 文]
+    const t = text.trim();
+    if (!t) return [['info', 'まだプロンプトがありません。左の欄を入れて「この内容でプロンプトを作る」を押すか、ここに直接書いてください。']];
+    const chars = t.length, tok = estTokens(t);
+    const pct = prof.ctx ? tok / prof.ctx * 100 : 0;
+    out.push([chars > c.maxChars ? 'warn' : 'ok', `長さ：${chars.toLocaleString()}字・約${tok.toLocaleString()}トークン（このモデルの目安は ${c.maxChars.toLocaleString()}字まで）` +
+      (chars > c.maxChars ? '。長いと後ろの指示が守られにくくなります。大事なものに絞ってください' : '')]);
+    if (prof.ctx) out.push([pct > 15 ? 'warn' : 'ok', `コンテキストに占める割合：約${pct.toFixed(1)}%（コンテキスト長 ${prof.ctx.toLocaleString()}）。システムプロンプトは毎回の送信で使われます` + (pct > 15 ? '。会話やナレッジに使える量が減るので、短くしてください' : '')]);
+    const rules = t.split('\n').filter(l => /^\s*(\d+[.)．、]|[-・*●])\s*\S/.test(l)).length;
+    if (rules > c.maxRules) out.push(['warn', `指示が ${rules} 個あります。このモデルでは ${c.maxRules} 個程度までが守られやすいです。大事な順に並べるか、減らしてください`]);
+    const neg = (t.match(/しない[。でよ]|しないで|ないでください|禁止|してはいけ|ではない/g) || []).length;
+    if (neg >= 2 && (prof.cls === 'tiny' || prof.cls === 'small' || prof.cls === 'mid')) out.push(['warn', `「〜しない」などの否定の指示が ${neg} か所あります。軽めのモデルでは「〜する」の形に言いかえると守られやすくなります（例：「長く書かない」→「3文以内で書く」）`]);
+    if (!/日本語/.test(t) && prof.cls !== 'large') out.push(['warn', '「日本語で答える」が入っていません。小さめのモデルは英語や中国語が混ざることがあるので、入れておくと安心です']);
+    if ((prof.cls === 'tiny' || prof.cls === 'small') && !/例[：:]|例）|回答の例|出力例/.test(t)) out.push(['info', '回答の例を1つ入れると、軽量モデルでも形や長さがそろいやすくなります（左の「回答の例」）']);
+    if ((prof.cls === 'tiny' || prof.cls === 'small') && /^#{1,3}\s/m.test(t)) out.push(['info', '見出し（#）で分けた長いプロンプトは、軽量モデルには読み取りにくいことがあります。番号付きの短いルールにすると守られやすくなります']);
+    if (/JSON/i.test(t) && !a.jsonMode) out.push(['info', 'JSON で出させたいときは、アシスタント設定の「生成の設定」で JSON モードもオンにすると確実です']);
+    if (!/分から|不明|推測/.test(t)) out.push(['info', '分からないときの答え方（「分かりません」と答える など）を書いておくと、作り話を減らせます']);
+    return out;
+  },
+  open() {
+    const a = cur();
+    const prof = modelProfile(a);
+    const c = PA_CLASSES[prof.cls];
+    $.paModel.replaceChildren(
+      el('div', null, el('b', { text: `使うモデル：${prof.name}` }), el('span', { class: 'tag', style: 'margin-left:8px', text: c.label })),
+      el('ul', { class: 'paTips' }, [...PA_TIPS[prof.cls], ...prof.extra].map(s => el('li', { text: s }))));
+    $.paText.value = a.systemPrompt || '';
+    this.prev = null;
+    $.paUndo.disabled = true;
+    $.paStatus.textContent = '';
+    $.paUseRef.checked = !!(a.reference && a.reference.trim()) || $.paUseRef.checked;
+    $.paOverlay.classList.add('show');
+    this.renderCheck();
+    // ナレッジがあれば「参考資料を優先」を入れておく
+    Knowledge.docsFor(a.id).then(d => { if (d.length) { $.paUseRef.checked = true; } }).catch(() => {});
+    ($.paRole.value ? $.paText : $.paRole).focus();
+  },
+  close() { if (this.running) this.stop(); $.paOverlay.classList.remove('show'); },
+  renderCheck() {
+    const a = cur();
+    const list = this.check($.paText.value, modelProfile(a), a);
+    $.paCheck.replaceChildren(el('div', { class: 'paSub', text: 'チェック（このモデル向けの助言）' }),
+      el('ul', null, list.map(([k, s]) => el('li', { class: 'pa-' + k, text: s }))));
+  },
+  setText(t) {
+    if (t === $.paText.value) return;
+    this.prev = $.paText.value;
+    $.paUndo.disabled = false;
+    $.paText.value = t;
+    this.renderCheck();
+  },
+  buildNow() {
+    const f = this.form();
+    if (!f.role && !f.task) { toast('「役割」か「やってほしいこと」を入れてください'); $.paRole.focus(); return; }
+    this.setText(this.build(f, modelProfile(cur())));
+  },
+  // 今のモデルに書き直してもらう
+  async refine() {
+    if (this.running) { this.stop(); return; }
+    const draft = $.paText.value.trim();
+    if (!draft) { toast('先にプロンプトを作るか、書いてください'); return; }
+    if (S.busy || S.sending || S.preparing) { toast('回答中・読み込み中は使えません。終わってから押してください'); return; }
+    const a = cur();
+    const eng = curEngine();
+    if (!eng.complete) { toast('このモデルでは使えません'); return; }
+    const prof = modelProfile(a);
+    const c = PA_CLASSES[prof.cls];
+    const how = c.heading
+      ? '役割・目的・回答のしかた・守ること・情報が足りないときの対応が分かるように、見出しを付けて整理してください。'
+      : `小さいモデルでも守れるように、${c.maxChars}字以内で、1文に1つの指示の番号付きリストにしてください。「〜しない」ではなく「〜する」の形で書き、指示は${c.maxRules}個程度までにしてください。`;
+    const req = [
+      { role: 'system', content: 'あなたは、AIアシスタントに渡す指示文（システムプロンプト）を書く専門家です。日本語で書きます。' },
+      { role: 'user', content: `次は、AIアシスタントに渡すシステムプロンプトの下書きです。使うモデルは「${prof.name}」（${c.label}）です。\n下書きの意図を変えずに、分かりやすく書き直してください。${how}\n書き直したシステムプロンプトの本文だけを出力してください。説明や前置きは書かないでください。\n\n【下書き】\n${draft}` },
+    ];
+    this.running = true;
+    $.paRefine.textContent = '中止';
+    $.paStatus.textContent = 'AIが書き直しています…（モデルの読み込みが必要なときは、先に読み込みます）';
+    S.sending = true; setBusy(true);
+    try {
+      if (!eng.isReady(a)) {
+        S.sending = false; setBusy(false);
+        if (!(await prepareCurrent())) throw new Error('モデルを読み込めませんでした');
+        S.sending = true; setBusy(true);
+      }
+      let text = await eng.complete(a, req, { maxTokens: Math.min(1200, Math.max(400, c.maxChars * 2)) });
+      text = String(text || '').replace(/^```[a-z]*\n?|```\s*$/gi, '').replace(/^(書き直した)?(システム)?プロンプト[：:]\s*\n/, '').trim();
+      if (!text) throw new Error('結果が空でした');
+      this.setText(text);
+      $.paStatus.textContent = 'AIが書き直しました。内容を確認して、必要なら直してください（「元に戻す」で書き直す前に戻せます）。' + (prof.cls === 'tiny' || prof.cls === 'small' ? '軽量モデルでは書き直しがうまくいかないことがあります。' : '');
+    } catch (e) {
+      $.paStatus.textContent = isAbort(e) ? '中止しました。' : '書き直せませんでした：' + jaErrorText(e);
+    } finally {
+      this.running = false;
+      S.sending = false; setBusy(false);
+      $.paRefine.textContent = 'AIで整える（今のモデル）';
+    }
+  },
+  stop() { try { const eng = curEngine(); eng.stop && eng.stop(); } catch (_) {} },
+  apply(append) {
+    const t = $.paText.value.trim();
+    if (!t) { toast('プロンプトが空です'); return; }
+    const old = $.fSystem.value.trim();
+    $.fSystem.value = append && old ? old + '\n\n' + t : t;
+    applyPanel();
+    this.close();
+    toast(append ? 'システムプロンプトの末尾に追加しました' : 'システムプロンプトに入れました');
+  },
+};
+
 /* ---------------------------------------------------------------------
  *  モデルをパソコンのフォルダから読み込む／フォルダに書き出す
  *  WebLLM はダウンロードしたファイルを Cache API に「元のURL」をキーにして保存し、次からはそこから読む。
@@ -8244,6 +8550,16 @@ function bindEvents() {
   $.tblSave.addEventListener('click', saveTableCfg);
   $.tblCancel.addEventListener('click', () => $.tblOverlay.classList.remove('show'));
   $.tblReset.addEventListener('click', () => { TblCfg.cfg = {}; renderTableCfg(); });
+  $.spAssist.addEventListener('click', () => PromptAssist.open());
+  $.paBuild.addEventListener('click', () => PromptAssist.buildNow());
+  $.paText.addEventListener('input', () => { clearTimeout(PromptAssist.t); PromptAssist.t = setTimeout(() => PromptAssist.renderCheck(), 300); });
+  $.paLoad.addEventListener('click', () => PromptAssist.setText($.fSystem.value));
+  $.paRefine.addEventListener('click', () => PromptAssist.refine());
+  $.paUndo.addEventListener('click', () => { if (PromptAssist.prev == null) return; $.paText.value = PromptAssist.prev; PromptAssist.prev = null; $.paUndo.disabled = true; PromptAssist.renderCheck(); });
+  $.paCancel.addEventListener('click', () => PromptAssist.close());
+  $.paApply.addEventListener('click', () => PromptAssist.apply(false));
+  $.paAppend.addEventListener('click', () => PromptAssist.apply(true));
+  $.paOverlay.addEventListener('click', (e) => { if (e.target === $.paOverlay && !PromptAssist.running) PromptAssist.close(); });
   for (const ov of [$.settingsOverlay, $.pickerOverlay, $.tblOverlay]) {
     ov.addEventListener('click', (e) => { if (e.target === ov) ov.classList.remove('show'); });
   }
@@ -8253,6 +8569,7 @@ function bindEvents() {
     else if (!$.noticePop.hidden) hideNoticePop();
     else if (!$.convMenu.hidden) hideConvMenu();
     else if ($.tblOverlay.classList.contains('show')) $.tblOverlay.classList.remove('show');
+    else if ($.paOverlay.classList.contains('show')) { if (PromptAssist.running) PromptAssist.stop(); else PromptAssist.close(); }
     else if ($.pickerOverlay.classList.contains('show')) closePicker();
     else if ($.settingsOverlay.classList.contains('show')) $.settingsOverlay.classList.remove('show');
     else if ($.app.classList.contains('side-open')) closeSidebarIfOverlay();

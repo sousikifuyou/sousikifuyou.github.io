@@ -1,4 +1,4 @@
-# ローカルLLM_R0.12.2（PC 向け）
+# ローカルLLM_R0.13.0（PC 向け）
 
 ブラウザの中だけで動く LLM チャットツールです。外部の CDN からライブラリを読み込みません。中身が同じ2つの版があります。
 
@@ -63,6 +63,7 @@
 - **表の読み取り**（R0.11.3）：Excel は `sheet_to_json`（header:1）で読み、結合セル（`!merges`）を範囲内に埋め、セル内の改行は空白に。CSV・TSV も "…" 内の改行を考えて1件＝1行にそろえる（`normalizeTable`）。見出し行は最初の10行から自動で探し（`findHeader`）、上のタイトル行はシート名の後ろに付ける。AI には「・見出し：値／…」で送る（`fmtRows`）。`CHUNK_VER`＝3、`EXTRACT_VER`＝2（フォルダのファイルは EXTRACT_VER が古ければ読み直す）
 - **表の設定**（R0.11.4）：ファイルごとに `tcfg`（`{ シート名: { off, header（0から）, hrows } }`）を docs に保存。`chunkTable(text, maxLen, split, cfg)` が使い、`chunkSig(split, cfg)` が変わると分け直す（＝数値化の key も変わり、数値化し直す）。画面はナレッジ一覧のボタン →「表の設定」（`openTableCfg`）
 - **モデルのフォルダ**（R0.12.0）：`ModelDir` がフォルダのハンドルを handles ストア（キー `__modelDir`、`ids`・`emb` も）に覚える。読み込む前に `ModelDir.ensureLLM`／`ensureEmb` が、Cache API になければフォルダから入れる（LLM は `ModelFolder.importDir`、e5 は `transformers-cache` に `https://huggingface.co/Xenova/multilingual-e5-small/resolve/main/…` の URL で入れる）。`S.settings.netModels` がオフなら、どこにもないときはエラー（e5 は `env.fetch` を「404 を返すだけ」に差し替えて、ネットにつながない）。許可はクリックの続き（`navigator.userActivation.isActive`）なら求め、そうでなければ通知の「許可して読み込む」
+- **プロンプト作成アシスト**（R0.13.0）：`modelProfile(a)` がモデルIDの「-1.7B-」などから大きさを判定（なければ GPU メモリの目安で）し、`PA_CLASSES`（tiny／small／mid／large：字数と指示の数の目安、見出しを使うか）で書き方を変える。`PromptAssist.build` が入力から組み立て、`check` が助言を出す。「AIで整える」は `eng.complete` で今のモデルに書き直させる
 - **フェーズ4**：Ollama エンジンの追加（会話履歴の保存は R0.6.0 で実装済み）
 
 ## 開発メモ：WebLLM のモデル解放
