@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.4.2</title>
+<title>コードエディタ_R0.4.3</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -214,6 +214,7 @@
   .tab.dirty .tclose:hover .x { display: inline-flex; }
   .tab .tclose .x { display: inline-flex; }
   .tab.dragover { box-shadow: inset 2px 0 0 var(--accent); }
+  .tab.dragafter { box-shadow: inset -2px 0 0 var(--accent); }
   .tab.untitled .tname { font-style: italic; }
   #tabActions { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 0 6px; flex: none; position: sticky; right: 0; background: var(--panel); }
   .ecrumbs { height: 24px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 12px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; border-bottom: 1px solid transparent; }
@@ -742,6 +743,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.4.3",
+    "date": "2026-12-12",
+    "changes": [
+      "タブをドラッグしてタブの右半分に落としたときは、そのタブの右（後ろ）に入れるようにしました。今までは左（前）にしか入れられませんでした。入る位置に紫の線を出します"
+    ]
+  },
   {
     "version": "R0.4.2",
     "date": "2026-12-12",
@@ -4080,31 +4088,39 @@ function bindGroup(g) {
   });
   list.addEventListener('dragstart', e => { const t = e.target.closest('.tab'); if (t) { dragTab = t.dataset.path; dragGroup = g; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-tab', dragTab); } });
   // タブバー全体（空いている所も）とエディターの中に落とせる
-  const clearMarks = () => { for (const x of document.querySelectorAll('.tab.dragover')) x.classList.remove('dragover'); for (const x of document.querySelectorAll('.egroup.dropTarget')) x.classList.remove('dropTarget'); };
+  const clearMarks = () => { for (const x of document.querySelectorAll('.tab.dragover, .tab.dragafter')) x.classList.remove('dragover', 'dragafter'); for (const x of document.querySelectorAll('.egroup.dropTarget')) x.classList.remove('dropTarget'); };
   for (const zone of [g.tabsEl, g.host]) {
     zone.addEventListener('dragover', e => {
       if (!dragTab) return;
       e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move';
       clearMarks();
       const t = zone === g.tabsEl && e.target.closest('.tab');
-      if (t) t.classList.add('dragover'); else if (dragGroup !== g) g.root.classList.add('dropTarget');
+      // タブの左半分ならその前、右半分ならその後ろに入れる
+      if (t) t.classList.add(isAfter(t, e) ? 'dragafter' : 'dragover'); else if (dragGroup !== g) g.root.classList.add('dropTarget');
     });
     zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) clearMarks(); });
-    zone.addEventListener('drop', e => { if (!dragTab) return; e.preventDefault(); e.stopPropagation(); clearMarks(); dropTab(g, zone === g.tabsEl ? e.target.closest('.tab') : null); });
+    zone.addEventListener('drop', e => {
+      if (!dragTab) return; e.preventDefault(); e.stopPropagation(); clearMarks();
+      const t = zone === g.tabsEl ? e.target.closest('.tab') : null;
+      dropTab(g, t, !!t && isAfter(t, e));
+    });
   }
   list.addEventListener('dragend', () => { dragTab = null; dragGroup = null; clearMarks(); });
 }
-async function dropTab(g, t) {
+function isAfter(t, e) { const r = t.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; }
+// t のタブの前（after なら後ろ）の位置。t が無ければ最後
+function dropIndex(t, after) {
+  const i = t ? tabs.indexOf(t.dataset.path) : -1;
+  return i < 0 ? tabs.length : i + (after ? 1 : 0);
+}
+async function dropTab(g, t, after) {
   const path = dragTab, from = dragGroup;
   dragTab = null; dragGroup = null;
   if (!path) return;
   if (from !== g) {   // もう一方のグループから移す
     if (!Groups.list.includes(from)) return;
     focusGroup(g);
-    if (!tabs.includes(path)) {
-      const to = t ? tabs.indexOf(t.dataset.path) : -1;
-      tabs.splice(to < 0 ? tabs.length : to, 0, path);
-    }
+    if (!tabs.includes(path)) tabs.splice(dropIndex(t, after), 0, path);
     activate(path);
     focusGroup(from); await closeTab(path, true);
     if (Groups.list.includes(g)) focusGroup(g);
@@ -4113,9 +4129,9 @@ async function dropTab(g, t) {
   focusGroup(g);
   const fi = tabs.indexOf(path);
   if (fi < 0) return;
+  if (t && t.dataset.path === path) return;   // 自分の上に落とした
   tabs.splice(fi, 1);
-  const to = t ? tabs.indexOf(t.dataset.path) : tabs.length;
-  tabs.splice(to < 0 ? tabs.length : to, 0, path);
+  tabs.splice(dropIndex(t, after), 0, path);
   renderTabs(); saveSession();
 }
 bindGroup(Groups.list[0]); bindGroup(Groups.g2);
