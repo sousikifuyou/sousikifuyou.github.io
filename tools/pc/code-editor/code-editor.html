@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.4.1</title>
+<title>コードエディタ_R0.4.2</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -742,6 +742,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.4.2",
+    "date": "2026-12-12",
+    "changes": [
+      "「更新する」を押したときに保存していないファイルがあれば、「保存して更新」「保存せずに更新」「キャンセル」を選べるようにしました"
+    ]
+  },
   {
     "version": "R0.4.1",
     "date": "2026-12-12",
@@ -5069,6 +5076,27 @@ async function saveHtmlFile(latest) {
 }
 async function applyUpdate() {
   if (IS_LOCAL_FILE) { await saveHtmlFile(true); return; }
+  // 保存していないファイルがあれば、保存してから更新するか聞く
+  storeActive();
+  const dirty = [...docs.values()].filter(d => d.dirty);
+  if (dirty.length) {
+    const names = dirty.slice(0, 5).map(d => `「${displayName(d.path)}」`).join('') + (dirty.length > 5 ? ` ほか ${dirty.length - 5} 個` : '');
+    const lost = dirty.some(d => d.untitled || d.external);
+    const r = await ask({
+      title: '保存していない変更があります',
+      message: `${names}は保存していません。保存してから更新しますか？` +
+        `（「保存せずに更新」でも、変更は控えとして残り、更新したあとに元に戻ります${lost ? '。ただし無題のファイルとワークスペースの外のファイルは戻りません' : ''}）`,
+      buttons: [{ v: 'save', label: '保存して更新', primary: true }, { v: 'keep', label: '保存せずに更新' }, { v: 'cancel', label: 'キャンセル' }],
+    });
+    if (r !== 'save' && r !== 'keep') return;
+    if (r === 'save') {
+      for (const d of dirty) {
+        if (!docs.has(d.path) || !d.dirty) continue;
+        if (!(await saveDoc(d.path, { quiet: true }))) { toast(`「${displayName(d.path)}」を保存できなかったため、更新をやめました`, 5000, 'err'); return; }
+      }
+      flashStatus('保存しました。更新します');
+    }
+  }
   if (anyDirty()) await saveBackupsNow();
   $('updResult').textContent = '更新しています…';
   await fetch(PUBLIC_URL, { cache: 'reload' }).catch(() => {});
