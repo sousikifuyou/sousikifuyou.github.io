@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.4.3</title>
+<title>コードエディタ_R0.4.4</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -213,8 +213,8 @@
   .tab.dirty .tclose:hover::before { display: none; }
   .tab.dirty .tclose:hover .x { display: inline-flex; }
   .tab .tclose .x { display: inline-flex; }
-  .tab.dragover { box-shadow: inset 2px 0 0 var(--accent); }
-  .tab.dragafter { box-shadow: inset -2px 0 0 var(--accent); }
+  .tab.dragover { box-shadow: inset 3px 0 0 var(--accent); }
+  .tab.dragafter { box-shadow: inset -3px 0 0 var(--accent); }
   .tab.untitled .tname { font-style: italic; }
   #tabActions { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 0 6px; flex: none; position: sticky; right: 0; background: var(--panel); }
   .ecrumbs { height: 24px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 12px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; border-bottom: 1px solid transparent; }
@@ -743,6 +743,14 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.4.4",
+    "date": "2026-12-12",
+    "changes": [
+      "タブをドラッグして、タブバーの空いている所（タブの右側）やその下のファイル名の行に重ねたときも、一番右に入る位置に紫の線を出すようにしました。そこに落とすと一番右に入ります",
+      "ドラッグ中の入る位置の線を少し太くしました"
+    ]
+  },
   {
     "version": "R0.4.3",
     "date": "2026-12-12",
@@ -4089,14 +4097,18 @@ function bindGroup(g) {
   list.addEventListener('dragstart', e => { const t = e.target.closest('.tab'); if (t) { dragTab = t.dataset.path; dragGroup = g; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-tab', dragTab); } });
   // タブバー全体（空いている所も）とエディターの中に落とせる
   const clearMarks = () => { for (const x of document.querySelectorAll('.tab.dragover, .tab.dragafter')) x.classList.remove('dragover', 'dragafter'); for (const x of document.querySelectorAll('.egroup.dropTarget')) x.classList.remove('dropTarget'); };
-  for (const zone of [g.tabsEl, g.host]) {
+  // タブバー・パンくずリストの行は「タブの並び」、エディターの中は「最後に入れる」
+  for (const zone of [g.tabsEl, g.crumbs, g.host]) {
+    const bar = zone !== g.host;
     zone.addEventListener('dragover', e => {
       if (!dragTab) return;
       e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move';
       clearMarks();
       const t = zone === g.tabsEl && e.target.closest('.tab');
       // タブの左半分ならその前、右半分ならその後ろに入れる
-      if (t) t.classList.add(isAfter(t, e) ? 'dragafter' : 'dragover'); else if (dragGroup !== g) g.root.classList.add('dropTarget');
+      if (t) t.classList.add(isAfter(t, e) ? 'dragafter' : 'dragover');
+      else if (bar) { const last = g.tabList.querySelector('.tab:last-child'); if (last) last.classList.add('dragafter'); else g.root.classList.add('dropTarget'); }   // 空いている所：一番右に入る印
+      else if (dragGroup !== g) g.root.classList.add('dropTarget');
     });
     zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) clearMarks(); });
     zone.addEventListener('drop', e => {
