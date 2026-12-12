@@ -11,6 +11,7 @@ export { tags } from '@lezer/highlight';
 export { showMinimap } from '@replit/codemirror-minimap';
 export { indentationMarkers } from '@replit/codemirror-indentation-markers';
 export { marked } from 'marked';
+export { MergeView, diff as textDiff } from '@codemirror/merge';
 
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript';
 import { html } from '@codemirror/lang-html';
