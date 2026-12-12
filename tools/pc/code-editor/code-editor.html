@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.4.4</title>
+<title>コードエディタ_R0.5.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -180,6 +180,14 @@
   .searchForm .sub { font-size: 11px; color: var(--muted); }
   #searchMsg { padding: 0 12px 6px; font-size: 12px; color: var(--muted); }
   #searchResults { flex: 1; overflow: auto; padding-bottom: 20px; }
+
+  /* アウトライン */
+  #outlineFile { padding: 0 12px 4px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .olFilter { padding: 0 10px 6px 8px; }
+  #outlineList { flex: 1; overflow: auto; padding-bottom: 30px; }
+  .symIcon { width: 16px; flex: none; text-align: center; font: bold 11px/1 var(--mono); }
+  .symDetail { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; max-width: 50%; }
+  .sideHead button.icon.on { background: var(--rowSel); color: var(--text); }
   .sfile { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; cursor: pointer; white-space: nowrap; }
   .sfile:hover { background: var(--rowHover); }
   .sfile .dir { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; flex: 1; }
@@ -435,6 +443,7 @@
     <div id="activity">
       <button id="actExplorer" title="エクスプローラー（Ctrl+Shift+E）"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7z"/><path d="M14 3v4h4"/><path d="M9 21h8a2 2 0 0 0 2-2"/></svg></button>
       <button id="actSearch" title="検索（Ctrl+Shift+F）"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.8-4.8"/></svg></button>
+      <button id="actOutline" title="アウトライン（関数・見出しの一覧）"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M12 12h8M12 18h8"/></svg></button>
       <button id="actRun" title="プレビューと実行（Ctrl+Shift+V / F5）"><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
       <div class="spacer"></div>
       <button id="actSettings" title="設定（Ctrl+,）"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="badge" id="updBadge" hidden>1</span></button>
@@ -478,6 +487,16 @@
         <div id="searchMsg"></div>
         <div id="searchResults"></div>
       </div>
+      <!-- アウトライン -->
+      <div class="sideView" id="viewOutline" hidden>
+        <div class="sideHead"><span class="title">アウトライン</span>
+          <button class="ghost icon on" id="olFollow" title="カーソルの位置に合わせて一覧をスクロール"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+          <button class="ghost icon" id="olCollapse" title="すべて折りたたむ・展開"><svg class="i" viewBox="0 0 24 24"><path d="m7 15 5-5 5 5"/><path d="M5 5h14"/></svg></button>
+        </div>
+        <div id="outlineFile"></div>
+        <div class="olFilter"><div class="inBox"><input type="text" id="outlineFilter" placeholder="名前で絞り込み" spellcheck="false"></div></div>
+        <div id="outlineList"></div>
+      </div>
     </div>
     <div class="resizer v" id="sideResizer"></div>
 
@@ -511,6 +530,8 @@
                   <tr><td>新しいファイル</td><td><kbd>Alt</kbd>+<kbd>N</kbd></td></tr>
                   <tr><td>プレビュー（HTML・Markdown）</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td></tr>
                   <tr><td>エディターを右に分割</td><td><kbd>Ctrl</kbd>+<kbd>\</kbd></td></tr>
+                  <tr><td>整形（コードを整える）</td><td><kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd></td></tr>
+                  <tr><td>関数・見出しへ移動 ／ 前にいた場所へ戻る</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> ／ <kbd>Alt</kbd>+<kbd>←</kbd></td></tr>
                   <tr><td>サイドバー／パネルの表示</td><td><kbd>Ctrl</kbd>+<kbd>B</kbd> ／ <kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
                 </table>
               </div>
@@ -616,11 +637,18 @@
           <div class="setRow"><div class="lbl">括弧・引用符を自動で閉じる</div><label class="switch"><input type="checkbox" id="setAutoClose"><span></span></label></div>
           <div class="setRow"><div class="lbl">入力候補を自動で表示<small>オフでも Ctrl+Space で表示できます</small></div><label class="switch"><input type="checkbox" id="setAutoComplete"><span></span></label></div>
           <div class="setRow"><div class="lbl">構文チェック<small>JavaScript・TypeScript・JSON・CSS・Python の書き間違いを「問題」に表示します</small></div><label class="switch"><input type="checkbox" id="setLint"><span></span></label></div>
+          <h3>整形（Shift+Alt+F、Prettier）</h3>
+          <p class="note">JavaScript・TypeScript・JSON・HTML・CSS・SCSS・Less・Markdown・YAML・Vue を Prettier で整えます。字下げの幅と、タブかスペースかは上の設定に合わせます。ワークスペースの一番上に <code>.prettierrc</code>（JSON の書き方）があれば、その設定を優先します。そのほかの言語は字下げだけを整えます。</p>
+          <div class="setRow"><div class="lbl">文字列をシングルクォート（'）で囲む<small>オフなら "" で囲みます（JavaScript など）</small></div><label class="switch"><input type="checkbox" id="setFmtSingleQuote"><span></span></label></div>
+          <div class="setRow"><div class="lbl">文の終わりにセミコロン（;）を付ける</div><label class="switch"><input type="checkbox" id="setFmtSemi"><span></span></label></div>
+          <div class="setRow"><div class="lbl">1行の長さの目安（文字数）<small>これより長い行は折り返して整えます</small></div><input type="number" id="setFmtPrintWidth" min="40" max="240" step="10"></div>
+          <div class="setRow"><div class="lbl">整形の部品（Prettier）<small id="fmtNote"></small></div><div class="setBtns"><button id="fmtPrepare">今すぐ準備する</button><button id="fmtDelete" class="danger">削除</button></div></div>
         </div>
         <div data-pane="files" hidden>
           <div class="setRow"><div class="lbl">自動保存</div><select id="setAutoSave"><option value="off">オフ</option><option value="delay">入力が止まって1秒後</option><option value="focus">ほかのファイル・画面に移ったとき</option></select></div>
           <div class="setRow"><div class="lbl">保存時に行末の空白を削除</div><label class="switch"><input type="checkbox" id="setTrim"><span></span></label></div>
           <div class="setRow"><div class="lbl">保存時に最後に改行を入れる</div><label class="switch"><input type="checkbox" id="setFinalNewline"><span></span></label></div>
+          <div class="setRow"><div class="lbl">保存時に整形する<small>Ctrl+S で保存するときに、Shift+Alt+F と同じ整形をします（自動保存のときはしません）。書き方に誤りがあって整形できないときは、そのまま保存します</small></div><label class="switch"><input type="checkbox" id="setFormatOnSave"><span></span></label></div>
           <div class="setRow"><div class="lbl">プレビューを入力に合わせて自動で更新</div><label class="switch"><input type="checkbox" id="setPreviewAuto"><span></span></label></div>
           <p class="note">保存していない変更は、このブラウザの中に自動で控えを取っています。ページを閉じたり再読み込みしても、次に開いたときに元に戻ります（保存はされていないので、必要なら Ctrl+S で保存してください）。</p>
         </div>
@@ -681,7 +709,8 @@
         <tr><td>拡張機能（マーケットプレイス）</td><td>入れられません。使える言語・機能は内蔵のものだけです</td></tr>
         <tr><td>IntelliSense（言語サーバー）</td><td>定義へ移動（F12）・参照の検索・シンボルの名前の一括変更・ホバーでの型の表示はありません。入力候補はキーワード・タグ・CSS のプロパティ・ファイル内の単語などの簡単なものです</td></tr>
         <tr><td>型チェック（TypeScript など）</td><td>書き間違い（構文）だけを調べます。型のエラーは出ません</td></tr>
-        <tr><td>整形（Prettier など）</td><td>JSON だけ本格的に整形します。ほかの言語は字下げをそろえるだけです</td></tr>
+        <tr><td>整形（Prettier など）</td><td>Prettier を内蔵しています（JavaScript・TypeScript・HTML・CSS・Markdown・YAML など）。Prettier のプラグインは追加できず、<code>.prettierrc</code> は JSON の書き方でワークスペースの一番上にあるものだけを読みます。Python など、ほかの言語は字下げをそろえるだけです。初めて整形するときに部品の読み込みにインターネットが要ります</td></tr>
+        <tr><td>アウトライン・シンボルへ移動</td><td>開いているファイルの中だけです（構文から見つけるので、言語サーバーほど正確ではありません）。ワークスペース全体のシンボルの検索（Ctrl+T）はありません。パンくずリストにシンボルは出ません</td></tr>
         <tr><td>エディターの分割・複数のウィンドウ</td><td>左右の2つまで分割できます（Ctrl+\・タブの右クリック「右に分割」）。上下の分割、3つ以上の分割、別のウィンドウはありません</td></tr>
         <tr><td>スニペット・キー割り当ての変更</td><td>自分で作る・変えることはできません。Ctrl+N・Ctrl+W・Ctrl+Tab などブラウザが使うキーは Alt で代用しています（ヘルプ → キーボードショートカット）</td></tr>
         <tr><td>言語ごとの設定・.editorconfig</td><td>設定はエディター全体で1つです</td></tr>
@@ -719,7 +748,7 @@
 <div class="scrim" id="licDlg" hidden>
   <div class="modal">
     <h2>同梱ライブラリのライセンス<span style="flex:1"></span><button class="ghost icon" data-close title="閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h2>
-    <p class="note" style="margin-top:0">CodeMirror 6・marked など（MIT ライセンス）と、Python の実行に Pyodide（MPL-2.0、lib/pyodide。最初に使うときにダウンロード）を使っています。</p>
+    <p class="note" style="margin-top:0">CodeMirror 6・marked など（MIT ライセンス）、整形に Prettier（MIT、lib/prettier。最初に整形するときにダウンロード）、Python の実行に Pyodide（MPL-2.0、lib/pyodide。最初に使うときにダウンロード）を使っています。</p>
     <textarea id="licText" readonly></textarea>
   </div>
 </div>
@@ -743,6 +772,17 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.5.0",
+    "date": "2026-12-12",
+    "changes": [
+      "整形（Shift+Alt+F）を Prettier で行うようにした：JavaScript・TypeScript・HTML・CSS・SCSS・Less・Markdown・YAML・Vue に対応（JSON は今までどおりすべて展開して整形）。整形の部品は初めて使うときに読み込み（約 2.3 MB）、ブラウザに保存してオフラインでも使える",
+      "整形の設定：保存時に整形する・シングルクォート・セミコロン・1行の長さの目安。ワークスペースの一番上の .prettierrc（JSON）があれば優先。整形してもカーソルの位置が保たれるようにした",
+      "アウトライン：左のバーの新しいボタンで、開いているファイルの関数・クラス・メソッド・見出し（Markdown）・CSS のセレクター・HTML の要素・JSON／YAML のキーの一覧を表示。クリックでその場所へ移動、カーソルのある場所に印、名前で絞り込み",
+      "エディターのシンボルへ移動（Ctrl+Shift+O、またはコマンドパレットで @）：関数・見出しなどを名前で探して移動",
+      "移動の履歴：Alt+← で前にいた場所へ戻り、Alt+→ で進む（別のファイルに移ったときや、10 行以上離れた場所に移ったときを記録）。マウスの戻る・進むボタンも使える"
+    ]
+  },
   {
     "version": "R0.4.4",
     "date": "2026-12-12",
@@ -2304,6 +2344,17 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 
 ======================================================================
+prettier 3.10.2 (MIT)
+======================================================================
+Copyright © James Long and contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
 pyodide 314.0.8 (MPL-2.0)
 ======================================================================
 (license: MPL-2.0)
@@ -2532,10 +2583,11 @@ const DEFAULTS = {
   theme: 'system', fontSize: 14, fontFamily: '', tabSize: 2, insertSpaces: true, wordWrap: false, minimap: true, lineNumbers: true,
   indentGuides: true, whitespace: false, autoClose: true, autoComplete: true, lint: true, autoSave: 'off', trimWhitespace: false,
   finalNewline: false, previewAuto: true, autoUpdate: true, pyNet: false,
+  formatOnSave: false, fmtSingleQuote: false, fmtSemi: true, fmtPrintWidth: 80,
 };
 const S = {
   settings: { ...DEFAULTS },
-  ui: { sidebar: true, view: 'explorer', sideW: 260, panel: false, panelH: 200, panelTab: 'problems', preview: false, previewW: 0.45 },
+  ui: { sidebar: true, view: 'explorer', sideW: 260, panel: false, panelH: 200, panelTab: 'problems', preview: false, previewW: 0.45, olFollow: true },
   sessions: {},   // ワークスペースごとの開いているタブ・展開しているフォルダ
   lastWs: 'browser',
   search: { q: '', rep: '', cs: false, word: false, re: false, inc: '', exc: '', showRep: false },
@@ -2582,7 +2634,7 @@ const DB = {
   open() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
-      const r = indexedDB.open('code-editor', 2);
+      const r = indexedDB.open('code-editor', 3);
       r.onupgradeneeded = () => {
         const d = r.result;
         const mk = (n, k) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k }); };
@@ -2590,6 +2642,7 @@ const DB = {
         mk('backups', 'key');     // 保存していない変更の控え
         mk('handles', 'id');      // 開いたフォルダのハンドル（設定自動保存のフォルダは __settingsSave）
         mk('runtime', 'key');     // Python の実行環境（Pyodide）のファイル
+        mk('libs', 'key');        // 整形（Prettier）などの、あとから読み込む部品
       };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
@@ -2967,6 +3020,8 @@ function focusGroup(g) {
   const pk = d && !d.untitled && d.kind !== 'diff' ? previewKind(active) : null;
   if (pk && !d.external && previewPath !== active) { previewPath = active; if (S.ui.preview) schedulePreview(0); }
   renderBreadcrumbs(prev); renderBreadcrumbs(); renderStatus(); renderTreeActive(); updateProblems();
+  if (d && d.kind === 'text' && view) navNote(active, view.state.selection.main.head, view.state.doc);
+  if (Outline.visible()) Outline.refresh();
 }
 // もう一方のグループの EditorView を、そのファイルの今の内容にそろえる
 function syncOtherViews() {
@@ -3125,7 +3180,7 @@ function storeActive() {
 
 function activate(path, opts = {}) {
   if (path && !/^(untitled|settings|diff):/.test(path)) recentFiles = [path, ...recentFiles.filter(p => p !== path)].slice(0, 30);
-  if (active && active !== path) { storeActive(); if (S.settings.autoSave === 'focus') saveDoc(active, { quiet: true }); }
+  if (active && active !== path) { storeActive(); if (S.settings.autoSave === 'focus') saveDoc(active, { quiet: true, auto: true }); }
   active = path;
   const g = G();
   const d = docs.get(path);
@@ -3145,7 +3200,9 @@ function activate(path, opts = {}) {
     if (opts.line != null) gotoPos(opts.line, opts.col || 0, opts.len || 0);
     if (!opts.noFocus) view.focus();
     d.state = view.state;
+    navNote(path, view.state.selection.main.head, view.state.doc);
   } else if (d) renderMedia(d);
+  if (Outline.visible()) Outline.refresh();
   const pk = d && !d.untitled && d.kind !== 'diff' ? previewKind(path) : null;
   if (pk && !d.external) { previewPath = path; if (S.ui.preview) schedulePreview(0); }
   renderTabs(); renderBreadcrumbs(); renderStatus(); renderTreeActive(); updateProblems(); saveSession();
@@ -3359,6 +3416,9 @@ function onEditorUpdate(u) {
   const d = active && docs.get(active);
   if (!d || d.kind !== 'text') return;
   d.state = u.state;
+  if (u.docChanged) navMap(d.path, u.changes);
+  if (u.docChanged || u.selectionSet) navNote(d.path, u.state.selection.main.head, u.state.doc);
+  if (u.docChanged && Outline.visible()) outlineSoon(); else if (u.selectionSet) Outline.markHot();
   if (u.docChanged && !u.transactions.some(t => t.annotation(Mirror))) {
     // 同じファイルをもう一方のグループでも開いていれば、変更を写す
     const o = otherGroup();
@@ -3380,7 +3440,7 @@ function onEditorUpdate(u) {
   if (u.docChanged || u.selectionSet) renderPos();
   if (u.transactions.some(tr => tr.effects.some(e => e.is(Ln.setDiagnosticsEffect)))) updateProblems();
 }
-const autoSaveSoon = debounce(() => { for (const d of docs.values()) if (d.dirty && !d.untitled) saveDoc(d.path, { quiet: true }); }, 1000);
+const autoSaveSoon = debounce(() => { for (const d of docs.values()) if (d.dirty && !d.untitled) saveDoc(d.path, { quiet: true, auto: true }); }, 1000);
 
 /* 保存していない変更の控え（IndexedDB） */
 function backupKey(path) { return ws.fs.key + '|' + path; }
@@ -3405,7 +3465,18 @@ async function saveDoc(path, opts = {}) {
   if (d.untitled) return saveAs(d.path);
   if (!opts.force && !d.dirty && !opts.quiet) { /* 変更がなくても保存はする（VS Code と同じ） */ }
   if (opts.quiet && !d.dirty) return true;
-  // 保存時の整形
+  // 保存時の整形（Prettier。自動保存のときは入力中の文字が動かないよう整形しない）
+  if (S.settings.formatOnSave && !opts.auto && prettierTarget(d.path, d.lang)) {
+    const before = d.state.doc.toString();
+    try {
+      const out = await formatText(d, before);
+      if (path === active || !path) storeActive();
+      if (out != null && d.state.doc.toString() === before) {
+        const spec = applyFormatted(d.state, out);
+        if (spec) { if (active === d.path && view) { view.dispatch(spec); d.state = view.state; } else d.state = d.state.update(spec).state; }
+      }
+    } catch (e) { toast('整形できなかったため、そのまま保存します：' + fmtErrMsg(e), 5000, 'warn'); }
+  }
   let st = d.state;
   const changes = [];
   if (S.settings.trimWhitespace) {
@@ -4533,6 +4604,7 @@ function showView(v, toggle) {
   applyLayout(); persist();
   if (S.ui.sidebar && v === 'search') { const q = $('srQuery'); q.focus(); q.select(); }
   if (S.ui.sidebar && v === 'explorer') $('tree').focus();
+  if (S.ui.sidebar && v === 'outline') Outline.refresh();
 }
 function setPanel(on, tab) {
   S.ui.panel = on; if (tab) S.ui.panelTab = tab;
@@ -4550,6 +4622,8 @@ function applyLayout() {
   $('preview').style.width = (S.ui.previewW * 100) + '%';
   $('viewExplorer').hidden = S.ui.view !== 'explorer';
   $('viewSearch').hidden = S.ui.view !== 'search';
+  $('viewOutline').hidden = S.ui.view !== 'outline';
+  $('actOutline').classList.toggle('on', S.ui.sidebar && S.ui.view === 'outline');
   $('actExplorer').classList.toggle('on', S.ui.sidebar && S.ui.view === 'explorer');
   $('actSearch').classList.toggle('on', S.ui.sidebar && S.ui.view === 'search');
   $('actRun').classList.toggle('on', S.ui.preview);
@@ -4603,7 +4677,7 @@ const MENUS = {
   file: ['file.newFile', 'file.newFolder', 'file.newUntitled', '-', 'file.openFile', 'file.openFolder', 'file.browserWs', '-', 'file.save', 'file.saveAs', 'file.saveAll', '-', 'file.importFiles', 'file.importFolder', 'file.importZip', 'file.exportZip', 'file.download', '-', 'file.compareSaved', 'file.compareWith', '-', 'view.settings', '-', 'file.revert', 'file.close', 'file.closeAll'],
   edit: ['edit.undo', 'edit.redo', '-', 'edit.find', 'edit.replace', 'view.search', '-', 'edit.comment', 'edit.blockComment', 'edit.format', 'edit.trim', '-', 'edit.fold', 'edit.unfold', 'edit.foldAll', 'edit.unfoldAll'],
   select: ['sel.all', 'sel.line', 'sel.expand', '-', 'sel.next', 'sel.allMatches', 'sel.cursorAbove', 'sel.cursorBelow', '-', 'sel.moveUp', 'sel.moveDown', 'sel.copyUp', 'sel.copyDown', 'sel.deleteLine'],
-  view: ['view.palette', 'view.quickOpen', 'view.gotoLine', '-', 'view.explorer', 'view.search', 'view.sidebar', 'view.panel', 'view.problems', 'view.console', 'view.terminal', '-', 'view.split', 'view.splitClose', 'view.focusOther', '-', 'view.preview', 'view.wrap', 'view.minimap', 'view.whitespace', '-', 'view.theme', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset'],
+  view: ['view.palette', 'view.quickOpen', 'view.gotoLine', 'view.symbol', 'nav.back', 'nav.forward', '-', 'view.explorer', 'view.search', 'view.outline', 'view.sidebar', 'view.panel', 'view.problems', 'view.console', 'view.terminal', '-', 'view.split', 'view.splitClose', 'view.focusOther', '-', 'view.preview', 'view.wrap', 'view.minimap', 'view.whitespace', '-', 'view.theme', 'view.zoomIn', 'view.zoomOut', 'view.zoomReset'],
   run: ['run.run', 'py.runSelection', 'view.preview', 'run.previewExternal', '-', 'view.terminal', 'py.stop', 'py.restart', '-', 'view.console', 'run.clearConsole'],
   help: ['help.welcome', 'help.keys', 'help.vsdiff', '-', 'help.settingsSave', '-', 'help.update', 'help.about', 'help.licenses'],
 };
@@ -4681,6 +4755,10 @@ const COMMANDS = [
   { id: 'view.palette', title: 'コマンドパレット', key: 'Ctrl+Shift+P', run: () => openPalette('>') },
   { id: 'view.quickOpen', title: 'ファイルに移動…', key: 'Ctrl+P', run: () => openPalette('') },
   { id: 'view.gotoLine', title: '行へ移動…', key: 'Ctrl+G', run: () => openPalette(':'), when: hasText },
+  { id: 'view.symbol', title: 'エディターのシンボルへ移動…（関数・見出しなど）', key: 'Ctrl+Shift+O', run: () => openPalette('@'), when: hasText },
+  { id: 'view.outline', title: 'アウトラインを表示', run: () => showView('outline') },
+  { id: 'nav.back', title: '戻る（前にいた場所へ）', key: 'Alt+←', run: () => navGo(-1) },
+  { id: 'nav.forward', title: '進む', key: 'Alt+→', run: () => navGo(1) },
   { id: 'view.explorer', title: 'エクスプローラーを表示', key: 'Ctrl+Shift+E', run: () => showView('explorer') },
   { id: 'view.search', title: 'ワークスペース内を検索', key: 'Ctrl+Shift+F', run: () => { const v = view && view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to); if (v && !v.includes('\n') && hasText()) { $('srQuery').value = S.search.q = v; runSearchSoon(); } showView('search'); } },
   { id: 'view.sidebar', title: 'サイドバーの表示切り替え', key: 'Ctrl+B', run: () => { S.ui.sidebar = !S.ui.sidebar; applyLayout(); persist(); }, check: () => S.ui.sidebar },
@@ -4757,25 +4835,414 @@ async function revertActive() {
     flashStatus('保存した内容に戻しました');
   } catch (e) { toast('元に戻せませんでした：' + e.message, 5000, 'err'); }
 }
-function formatDoc() {
+/* ---------- 整形（Prettier。初めて使うときに lib/prettier/ から読み込み、ブラウザに保存） ---------- */
+const PRETTIER_VERSION = '3.10.2';
+const PRETTIER_PUBLIC_BASE = 'https://sousikifuyou.github.io/tools/pc/code-editor/lib/prettier/';
+// 拡張子ごとの parser と必要なプラグイン
+function prettierTarget(path, lang) {
+  const e = extOf(path);
+  const P = (parser, plugins) => ({ parser, plugins });
+  if (['js', 'mjs', 'cjs', 'jsx'].includes(e)) return P('babel', ['babel', 'estree']);
+  if (['ts', 'mts', 'cts', 'tsx'].includes(e)) return P('typescript', ['typescript', 'estree']);
+  if (e === 'json' || e === 'webmanifest' || e === 'map') return P('json', ['babel', 'estree']);
+  if (e === 'jsonc') return P('jsonc', ['babel', 'estree']);
+  if (e === 'css') return P('css', ['postcss']);
+  if (e === 'scss') return P('scss', ['postcss']);
+  if (e === 'less') return P('less', ['postcss']);
+  if (e === 'html' || e === 'htm' || e === 'xhtml') return P('html', ['html', 'babel', 'estree', 'postcss']);
+  if (e === 'vue') return P('vue', ['html', 'babel', 'estree', 'postcss', 'typescript']);
+  if (e === 'md' || e === 'markdown') return P('markdown', ['markdown']);
+  if (e === 'mdx') return P('mdx', ['markdown']);
+  if (e === 'yml' || e === 'yaml') return P('yaml', ['yaml']);
+  if (lang === 'javascript') return P('babel', ['babel', 'estree']);
+  if (lang === 'typescript' || lang === 'tsx') return P('typescript', ['typescript', 'estree']);
+  if (lang === 'json') return P('json', ['babel', 'estree']);
+  if (lang === 'css') return P('css', ['postcss']);
+  if (lang === 'html') return P('html', ['html', 'babel', 'estree', 'postcss']);
+  if (lang === 'markdown') return P('markdown', ['markdown']);
+  if (lang === 'yaml') return P('yaml', ['yaml']);
+  return null;
+}
+const Prettier = {
+  loaded: new Set(), loading: new Map(),
+  key(f) { return `prettier-${PRETTIER_VERSION}/${f}`; },
+  // 読み込む場所：http(s) で開いていれば同じ場所の lib/prettier/、ファイルとして開いていれば公開ページ
+  base() { return IS_LOCAL_FILE ? PRETTIER_PUBLIC_BASE : new URL('lib/prettier/', location.href).href; },
+  async fetchText(f) {
+    try { const r = await DB.get('libs', this.key(f)); if (r && r.text) return r.text; } catch (_) {}
+    let res;
+    try { res = await fetch(this.base() + f, { cache: 'no-cache' }); }
+    catch (e) { throw new Error(`整形の部品（${f}）を読み込めませんでした。インターネットにつながっているか確かめてください`); }
+    if (!res.ok) throw new Error(`整形の部品（${f}）を読み込めませんでした（${res.status}）`);
+    const text = await res.text();
+    try { await DB.put('libs', { key: this.key(f), text, t: Date.now() }); } catch (_) {}
+    return text;
+  },
+  async loadFile(f) {
+    if (this.loaded.has(f)) return;
+    if (!this.loading.has(f)) this.loading.set(f, (async () => {
+      const text = await this.fetchText(f);
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+      try {
+        await new Promise((res, rej) => {
+          const s = document.createElement('script');
+          s.src = url; s.onload = res; s.onerror = () => rej(new Error(`整形の部品（${f}）を実行できませんでした`));
+          document.head.append(s);
+        });
+      } finally { URL.revokeObjectURL(url); }
+      this.loaded.add(f);
+    })().catch(e => { this.loading.delete(f); throw e; }));
+    return this.loading.get(f);
+  },
+  async load(plugins) {
+    const first = !this.loaded.has('standalone.js');
+    if (first) flashStatus('整形の部品（Prettier）を読み込んでいます…');
+    await this.loadFile('standalone.js');
+    await Promise.all(plugins.map(p => this.loadFile(p + '.js')));
+    return { prettier: globalThis.prettier, plugins: plugins.map(p => globalThis.prettierPlugins && globalThis.prettierPlugins[p]).filter(Boolean) };
+  },
+  async cached() { try { const r = await DB.get('libs', this.key('standalone.js')); return !!r; } catch (_) { return false; } },
+  async clear() {
+    try { await DB.run('libs', 'readwrite', st => st.clear()); } catch (_) {}
+  },
+};
+// ワークスペース直下の .prettierrc（JSON）を読む
+async function prettierRc() {
+  for (const n of ['.prettierrc', '.prettierrc.json']) {
+    if (!ws.entries.has(n)) continue;
+    try {
+      const d = docs.get(n);
+      const raw = d && d.kind === 'text' ? d.state.doc.toString() : await ws.fs.read(n);
+      const text = typeof raw === 'string' ? raw : await raw.text();
+      const j = JSON.parse(text);
+      if (j && typeof j === 'object') { delete j.plugins; delete j.overrides; delete j.parser; return j; }
+    } catch (e) { toast(`「${n}」を読めないため使わずに整形します（JSON で書いてください）：${e.message}`, 5000, 'warn'); }
+  }
+  return null;
+}
+// 整形した文字列を返す（整形できない言語は null）
+async function prettierFormat(d, text) {
+  const t = prettierTarget(d.path, d.lang);
+  if (!t) return null;
+  const { prettier, plugins } = await Prettier.load(t.plugins);
+  const opts = {
+    parser: t.parser, plugins, tabWidth: Number(S.settings.tabSize) || 2, useTabs: !S.settings.insertSpaces,
+    printWidth: Number(S.settings.fmtPrintWidth) || 80, singleQuote: !!S.settings.fmtSingleQuote, semi: S.settings.fmtSemi !== false,
+    ...(await prettierRc() || {}),
+  };
+  opts.parser = t.parser; opts.plugins = plugins;
+  return prettier.format(text, opts);
+}
+// JSON は VS Code と同じく、すべて展開して整える（コメント入りなど JSON.parse で読めないときは Prettier）
+async function formatText(d, text) {
+  if (d.lang === 'json') {
+    let j;
+    try { j = JSON.parse(text); } catch (_) { j = undefined; }
+    if (j !== undefined) return JSON.stringify(j, null, S.settings.insertSpaces ? Number(S.settings.tabSize) : '\t') + (text.endsWith('\n') || S.settings.finalNewline ? '\n' : '');
+  }
+  return prettierFormat(d, text);
+}
+function fmtErrMsg(e) { return String(e && e.message || e).split('\n')[0].replace(/\x1b\[[0-9;]*m/g, ''); }
+// 今の内容を、カーソルの位置を保ったまま書き換える（違うところだけ）
+function applyFormatted(st, text) {
+  const old = st.doc.toString();
+  if (old === text) return null;
+  let changes;
+  try { changes = CM.textDiff(old, text).map(c => ({ from: c.fromA, to: c.toA, insert: text.slice(c.fromB, c.toB) })); }
+  catch (_) { changes = { from: 0, to: old.length, insert: text }; }
+  return { changes };
+}
+async function formatDoc() {
   const d = docs.get(active);
-  if (!d || !view) return;
-  const text = view.state.doc.toString();
-  const ind = S.settings.insertSpaces ? Number(S.settings.tabSize) : '\t';
+  if (!d || !view || d.kind !== 'text') return;
+  const v = view, path = d.path;
+  const text = v.state.doc.toString();
   let out = null;
-  try {
-    if (d.lang === 'json') out = JSON.stringify(JSON.parse(text), null, ind) + (text.endsWith('\n') ? '\n' : '');
-  } catch (e) { toast('JSON の書き方に誤りがあるため整形できません：' + e.message, 5000, 'err'); return; }
+  if (prettierTarget(d.path, d.lang)) {
+    try { out = await formatText(d, text); }
+    catch (e) {
+      if (/読み込めません|実行できません/.test(e.message)) toast(e.message, 6000, 'err');
+      else toast('書き方に誤りがあるため整形できません：' + fmtErrMsg(e), 6000, 'err');
+      return;
+    }
+    if (active !== path || view !== v || v.state.doc.toString() !== text) return;   // 読み込み中に変わった
+  }
   if (out == null) {
     // そのほかの言語：字下げをそろえ直す（CodeMirror の自動インデント）
-    view.dispatch({ selection: EditorSelection.single(0, view.state.doc.length) });
-    Cmd.indentSelection(view);
-    view.dispatch({ selection: EditorSelection.single(0) });
-    flashStatus('字下げをそろえました（JSON 以外は字下げだけを整えます）');
+    const sel = v.state.selection;
+    v.dispatch({ selection: EditorSelection.single(0, v.state.doc.length) });
+    Cmd.indentSelection(v);
+    v.dispatch({ selection: EditorSelection.single(Math.min(sel.main.head, v.state.doc.length)) });
+    flashStatus('字下げをそろえました（この言語は字下げだけを整えます）');
     return;
   }
-  if (out !== text) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: out } });
-  flashStatus('整形しました');
+  const tr = applyFormatted(v.state, out);
+  if (tr) v.dispatch(tr);
+  flashStatus(tr ? '整形しました' : '整形済みです（変更はありません）');
+}
+/* =====================================================================
+ *  アウトライン（関数・クラス・見出しの一覧）と、エディターのシンボルへ移動（Ctrl+Shift+O）
+ * ===================================================================== */
+const SYM_KIND = {   // 種類 → [記号, 色の変数, 日本語]
+  function: ['ƒ', '--syn-kw', '関数'], method: ['m', '--syn-kw', 'メソッド'], class: ['C', '--warn', 'クラス'], interface: ['I', '--warn', 'インターフェース'],
+  type: ['T', '--warn', '型'], enum: ['E', '--warn', '列挙型'], struct: ['S', '--warn', '構造体'], module: ['{}', '--warn', 'モジュール'],
+  variable: ['x', '--syn-tag', '変数'], property: ['p', '--syn-tag', 'プロパティ'], key: ['k', '--syn-tag', 'キー'],
+  selector: ['#', '--syn-type', 'セレクター'], rule: ['@', '--syn-type', '@規則'], heading: ['H', '--accent', '見出し'], element: ['<>', '--syn-type', '要素'],
+};
+const SYM_NAMES = ['VariableDefinition', 'TypeDefinition', 'PropertyDefinition', 'PrivatePropertyDefinition', 'Definition', 'VariableName', 'Name', 'TypeIdentifier', 'BoundIdentifier'];
+const SYM_RULES = {
+  // JavaScript・TypeScript（Java・PHP も同じ名前の部品を使う）
+  FunctionDeclaration: 'function', ClassDeclaration: 'class', MethodDeclaration: 'method', PropertyDeclaration: 'property', ConstructorDeclaration: 'method',
+  InterfaceDeclaration: 'interface', TypeAliasDeclaration: 'type', EnumDeclaration: 'enum', TraitDeclaration: 'class',
+  // Python
+  FunctionDefinition: 'function', ClassDefinition: 'class',
+  // Rust
+  FunctionItem: 'function', StructItem: 'struct', EnumItem: 'enum', TraitItem: 'interface', ModItem: 'module', UnionItem: 'struct', TypeItem: 'type', ConstItem: 'variable', StaticItem: 'variable',
+  // C・C++
+  StructSpecifier: 'struct', ClassSpecifier: 'class', UnionSpecifier: 'struct', EnumSpecifier: 'enum', NamespaceDefinition: 'module',
+};
+const HTML_BLOCK = new Set(['html', 'head', 'body', 'header', 'main', 'footer', 'nav', 'section', 'article', 'aside', 'div', 'form', 'table', 'ul', 'ol', 'dl',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'script', 'style', 'template', 'dialog', 'svg', 'canvas', 'figure', 'details', 'fieldset', 'iframe', 'video', 'audio', 'picture']);
+function symText(st, from, to, max = 80) { const t = st.sliceDoc(from, Math.min(to, from + 400)).replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; }
+// ファイルのシンボルを木の形で返す：[{ name, kind, detail, from, to, sel, children }]
+function docSymbols(st) {
+  const tree = Lg.ensureSyntaxTree(st, st.doc.length, 300) || Lg.syntaxTree(st);
+  const root = { children: [] };
+  const stack = [{ sym: root, node: null }];
+  const childOf = (n, names) => { for (let c = n.firstChild; c; c = c.nextSibling) if (names.includes(c.name)) return c; return null; };
+  const topLevel = n => { let p = n.parent; while (p && (p.name === 'ExportDeclaration' || p.name === 'DecoratedStatement')) p = p.parent; return !p || p.name === 'Script' || p.name === 'Program' || p.name === 'SourceFile'; };
+  tree.iterate({
+    enter(ref) {
+      const n = ref.node, nm = n.name;
+      let sym = null;
+      const mk = (name, kind, selNode, extra) => ({ name, kind, from: n.from, to: n.to, sel: selNode ? selNode.from : n.from, children: [], ...extra });
+      if (SYM_RULES[nm]) {
+        let kind = SYM_RULES[nm];
+        let nn = childOf(n, SYM_NAMES);
+        if (nm === 'FunctionDefinition' && !nn) {   // C・C++：int main() {…}
+          const fd = childOf(n, ['FunctionDeclarator']);
+          if (fd) nn = childOf(fd, ['Identifier', 'ScopedIdentifier', 'FieldIdentifier', 'DestructorName', 'OperatorName']);
+        }
+        if (/Specifier$/.test(nm) && !childOf(n, ['FieldDeclarationList', 'EnumeratorList'])) nn = null, kind = null;   // 使っているだけ（struct S x;）
+        else if (kind && (nm === 'FunctionDefinition' || nm === 'FunctionItem')) {
+          const top = stack[stack.length - 1].sym;
+          if (top.kind === 'class' || top.kind === 'struct' || top.implBlock) kind = 'method';
+        }
+        if (kind && (nn || nm === 'FunctionDeclaration')) sym = mk(nn ? st.sliceDoc(nn.from, nn.to) : '(名前なし)', kind, nn);
+      } else if (nm === 'ImplItem') {
+        const b = childOf(n, ['DeclarationList']);
+        sym = mk(symText(st, n.from, b ? b.from : n.to), 'class', null, { implBlock: true });
+      } else if (nm === 'VariableDeclaration') {
+        // const f = () => {} は関数、クラス式はクラス。そのほかは一番外側のものだけ変数として出す
+        const top = topLevel(n);
+        for (let c = n.firstChild; c; c = c.nextSibling) {
+          if (c.name !== 'VariableDefinition') continue;
+          let v = c.nextSibling; if (v && v.name === 'TypeAnnotation') v = v.nextSibling;
+          if (v && v.name === 'Equals') v = v.nextSibling; else v = null;
+          const k = v && (v.name === 'ArrowFunction' || v.name === 'FunctionExpression') ? 'function' : v && v.name === 'ClassExpression' ? 'class' : 'variable';
+          if (k === 'variable' && !top) continue;
+          stack[stack.length - 1].sym.children.push({ name: st.sliceDoc(c.from, c.to), kind: k, from: c.from, to: v ? v.to : c.to, sel: c.from, children: [] });
+        }
+      } else if (nm === 'AssignStatement') {   // Python：一番外側とクラスの中の代入
+        const p = n.parent;
+        const inClass = p && p.name === 'Body' && p.parent && p.parent.name === 'ClassDefinition';
+        if (p && (p.name === 'Script' || inClass)) { const v = childOf(n, ['VariableName']); if (v && v.from === n.from) sym = mk(st.sliceDoc(v.from, v.to), inClass ? 'property' : 'variable', v); }
+      } else if (nm === 'FieldDeclaration') {   // Java のフィールド・C++ のメンバー関数の宣言
+        const vd = childOf(n, ['VariableDeclarator']), fd = childOf(n, ['FunctionDeclarator']);
+        const d = vd && childOf(vd, ['Definition']);
+        if (d) sym = mk(st.sliceDoc(d.from, d.to), 'property', d);
+        else if (fd) { const id = childOf(fd, ['FieldIdentifier', 'Identifier']); if (id) sym = mk(st.sliceDoc(id.from, id.to), 'method', id); }
+      } else if (nm === 'RuleSet') {
+        const b = childOf(n, ['Block']);
+        sym = mk(symText(st, n.from, b ? b.from : n.to), 'selector');
+      } else if (/^(Media|Supports|Keyframes|Charset|Import|Namespace|Scope)Statement$/.test(nm) || nm === 'AtRule') {
+        const b = childOf(n, ['Block', 'KeyframeList']);
+        sym = mk(symText(st, n.from, b ? b.from : n.to), 'rule');
+      } else if (/^(ATX|Setext)Heading(\d)$/.test(nm)) {
+        const level = Number(nm.slice(-1));
+        const raw = st.sliceDoc(n.from, n.to);
+        const name = nm[0] === 'A' ? raw.replace(/^#+\s*/, '').replace(/\s+#+\s*$/, '') : raw.split('\n')[0];
+        sym = mk(name.trim() || '(空の見出し)', 'heading', null, { level });
+      } else if (nm === 'Property' && n.parent && n.parent.name === 'Object') {   // JSON
+        const k = childOf(n, ['PropertyName']);
+        if (k) { let s = st.sliceDoc(k.from, k.to); try { s = JSON.parse(s); } catch (_) {} sym = mk(String(s), 'key', k); }
+      } else if (nm === 'Pair') {   // YAML
+        const k = childOf(n, ['Key']);
+        if (k) sym = mk(symText(st, k.from, k.to), 'key', k);
+      } else if (nm === 'Element') {   // HTML：構造の要素と、id のある要素
+        const ot = childOf(n, ['OpenTag', 'SelfClosingTag']);
+        const tn = ot && childOf(ot, ['TagName']);
+        if (tn) {
+          const tag = st.sliceDoc(tn.from, tn.to).toLowerCase();
+          let id = '', cls = '';
+          for (let a = ot.firstChild; a; a = a.nextSibling) {
+            if (a.name !== 'Attribute') continue;
+            const an = childOf(a, ['AttributeName']), av = childOf(a, ['AttributeValue', 'UnquotedAttributeValue']);
+            if (!an || !av) continue;
+            const key = st.sliceDoc(an.from, an.to).toLowerCase(), val = st.sliceDoc(av.from, av.to).replace(/^["']|["']$/g, '').trim();
+            if (key === 'id' && val) id = '#' + val;
+            if (key === 'class' && val) cls = '.' + val.split(/\s+/).join('.');
+          }
+          if (HTML_BLOCK.has(tag) || id) {
+            let detail = '';
+            if (/^h[1-6]$/.test(tag)) { const ct = childOf(n, ['CloseTag']); detail = symText(st, ot.to, ct ? ct.from : n.to, 60).replace(/<[^>]*>/g, ''); }
+            sym = mk(tag + id + cls, 'element', tn, { detail });
+          }
+        }
+      }
+      if (sym) { stack[stack.length - 1].sym.children.push(sym); stack.push({ sym, node: n }); }
+    },
+    leave(ref) {
+      const t = stack[stack.length - 1];
+      if (t.node && t.node.from === ref.from && t.node.to === ref.to && t.node.name === ref.name) stack.pop();
+    },
+  });
+  // Markdown の見出しは、レベルで入れ子にする
+  const nestHeadings = list => {
+    if (!list.some(s => s.kind === 'heading')) { for (const s of list) s.children = nestHeadings(s.children); return list; }
+    const out = [], st2 = [];
+    for (const s of list) {
+      if (s.kind !== 'heading') { (st2.length ? st2[st2.length - 1].children : out).push(s); continue; }
+      while (st2.length && st2[st2.length - 1].level >= s.level) st2.pop();
+      (st2.length ? st2[st2.length - 1].children : out).push(s);
+      st2.push(s);
+    }
+    // 見出しの範囲：次の同じか上のレベルの見出しの前まで
+    const fix = (arr, end) => { arr.forEach((s, i) => { if (s.kind === 'heading') { const nx = arr.slice(i + 1).find(x => x.kind === 'heading'); s.to = nx ? nx.from : end; } fix(s.children, s.to); }); };
+    fix(out, Infinity);
+    return out;
+  };
+  return nestHeadings(root.children);
+}
+function flatSymbols(list, depth = 0, out = []) { for (const s of list) { out.push({ s, depth }); flatSymbols(s.children, depth + 1, out); } return out; }
+function symBadge(kind) { const k = SYM_KIND[kind] || ['?', '--muted', '']; return el('span', { class: 'symIcon', text: k[0], title: k[2], style: { color: `var(${k[1]})` } }); }
+
+const Outline = {
+  syms: [], path: null, collapsed: new Set(), filter: '', hot: null, follow: true,
+  visible() { return S.ui.sidebar && S.ui.view === 'outline'; },
+  refresh() {
+    const d = active && docs.get(active);
+    if (!d || d.kind !== 'text' || !view) { this.syms = []; this.path = null; }
+    else { try { this.syms = docSymbols(view.state); } catch (e) { this.syms = []; } this.path = d.path; }
+    this.render();
+  },
+  key(s) { return s.kind + ':' + s.name + ':' + s.sel; },
+  render() {
+    if (!this.visible()) return;
+    const box = $('outlineList');
+    const d = this.path && docs.get(this.path);
+    $('outlineFile').textContent = d ? displayName(d.path) : '';
+    if (!d) { box.replaceChildren(el('div', { class: 'emptyWs', text: 'ファイルを開くと、関数・クラス・見出しなどの一覧をここに表示します。' })); return; }
+    const q = this.filter.trim().toLowerCase();
+    const head = view ? view.state.selection.main.head : -1;
+    const rows = [];
+    let hot = null;
+    const walk = (list, depth) => {
+      for (const s of list) {
+        const match = !q || s.name.toLowerCase().includes(q);
+        const kids = [];
+        const sub = q ? flatSymbols(s.children).filter(x => x.s.name.toLowerCase().includes(q)) : null;
+        if (q && !match && !sub.length) continue;
+        const open = q ? true : !this.collapsed.has(this.key(s));
+        if (head >= s.from && head <= s.to) hot = s;
+        const r = el('div', { class: 'row symRow', style: { paddingLeft: (8 + depth * 14) + 'px' }, title: `${(SYM_KIND[s.kind] || [])[2] || ''}　${st2line(s.sel)} 行目`,
+          onclick: () => this.go(s) },
+          el('span', { class: 'chev', onclick: e => { e.stopPropagation(); const k = this.key(s); if (this.collapsed.has(k)) this.collapsed.delete(k); else this.collapsed.add(k); this.render(); } }, s.children.length ? svgIcon(ICONS.chev) : null),
+          symBadge(s.kind), el('span', { class: 'name', text: s.name }), s.detail ? el('span', { class: 'symDetail', text: s.detail }) : null);
+        r._sym = s;
+        if (s.children.length && open) r.classList.add('open');
+        rows.push(r);
+        if (s.children.length && open) walk(s.children, depth + 1);
+      }
+    };
+    walk(this.syms, 0);
+    box.replaceChildren(...(rows.length ? rows : [el('div', { class: 'emptyWs', text: q ? '一致するものはありません' : 'このファイルには、一覧に出せるもの（関数・クラス・見出しなど）がありません。' })]));
+    this.hot = hot;
+    this.markHot();
+  },
+  markHot() {
+    // カーソルのある、一番内側のシンボルに印を付ける
+    if (!this.visible()) return;
+    const head = view ? view.state.selection.main.head : -1;
+    let best = null;
+    for (const r of $('outlineList').children) { const s = r._sym; if (s && head >= s.from && head <= s.to && (!best || s.to - s.from <= best._sym.to - best._sym.from)) best = r; }
+    for (const r of $('outlineList').children) r.classList.toggle('active', r === best);
+    if (best && this.follow) best.scrollIntoView({ block: 'nearest' });
+  },
+  go(s) {
+    if (!view || active !== this.path) return;
+    navJump(() => {
+      view.dispatch({ selection: EditorSelection.single(s.sel), effects: EditorView.scrollIntoView(s.sel, { y: 'center' }) });
+    });
+    view.focus();
+  },
+};
+function st2line(pos) { return view ? view.state.doc.lineAt(Math.min(pos, view.state.doc.length)).number : 0; }
+const outlineSoon = debounce(() => Outline.refresh(), 350);
+$('outlineFilter').addEventListener('input', e => { Outline.filter = e.target.value; Outline.render(); });
+$('olCollapse').onclick = () => {
+  const all = flatSymbols(Outline.syms).filter(x => x.s.children.length).map(x => Outline.key(x.s));
+  if (all.some(k => !Outline.collapsed.has(k))) all.forEach(k => Outline.collapsed.add(k)); else Outline.collapsed.clear();
+  Outline.render();
+};
+$('olFollow').onclick = () => { Outline.follow = !Outline.follow; S.ui.olFollow = Outline.follow; persist(); $('olFollow').classList.toggle('on', Outline.follow); Outline.markHot(); };
+Outline.follow = S.ui.olFollow !== false; $('olFollow').classList.toggle('on', Outline.follow);
+const qq0 = q => q.slice(1).trim();
+
+/* ---------- 移動の履歴（Alt+← で戻る、Alt+→ で進む） ---------- */
+// VS Code と同じく、別のファイルに移ったときと、10 行以上離れた場所に移ったときに、元の場所を履歴に残す
+const Nav = { back: [], fwd: [], cur: null, busy: false, MAX: 50 };
+function navNote(path, pos, doc) {
+  if (!path || Nav.busy) { if (path) Nav.cur = { path, pos }; return; }
+  const c = Nav.cur;
+  if (c && (c.path !== path || (doc && Math.abs(doc.lineAt(Math.min(c.pos, doc.length)).number - doc.lineAt(Math.min(pos, doc.length)).number) >= 10))) {
+    const last = Nav.back[Nav.back.length - 1];
+    if (!last || last.path !== c.path || last.pos !== c.pos) Nav.back.push({ ...c });
+    if (Nav.back.length > Nav.MAX) Nav.back.shift();
+    Nav.fwd = [];
+  }
+  Nav.cur = { path, pos };
+}
+// 履歴に残す移動（シンボルへ移動など）。近い場所でも、移る前の場所を残す
+function navJump(fn) {
+  const d = active && docs.get(active);
+  if (d && view) {
+    const pos = view.state.selection.main.head;
+    const last = Nav.back[Nav.back.length - 1];
+    if (!last || last.path !== d.path || last.pos !== pos) Nav.back.push({ path: d.path, pos });
+    if (Nav.back.length > Nav.MAX) Nav.back.shift();
+    Nav.fwd = [];
+  }
+  Nav.busy = true;
+  try { fn(); } finally { Nav.busy = false; }
+  const d2 = active && docs.get(active);
+  if (d2 && view) Nav.cur = { path: d2.path, pos: view.state.selection.main.head };
+}
+// 編集で位置がずれた分を直す
+function navMap(path, changes) {
+  for (const e of [...Nav.back, ...Nav.fwd, ...(Nav.cur ? [Nav.cur] : [])]) if (e.path === path) e.pos = changes.mapPos(e.pos);
+}
+async function navGo(dir) {
+  const from = dir < 0 ? Nav.back : Nav.fwd, to = dir < 0 ? Nav.fwd : Nav.back;
+  while (from.length) {
+    const e = from.pop();
+    if (!docs.has(e.path) && !ws.entries.has(e.path)) continue;   // 閉じて消えたファイル
+    const d = active && docs.get(active);
+    if (d && view && d.kind === 'text') to.push({ path: d.path, pos: view.state.selection.main.head });
+    else if (Nav.cur) to.push({ ...Nav.cur });
+    Nav.busy = true;
+    try {
+      if (active !== e.path) { if (docs.has(e.path) && !tabs.includes(e.path) && otherGroup() && otherGroup().tabs.includes(e.path)) focusGroup(otherGroup()); await openFile(e.path); }
+      if (active === e.path && view && hasText()) {
+        const p = Math.min(e.pos, view.state.doc.length);
+        view.dispatch({ selection: EditorSelection.single(p), effects: EditorView.scrollIntoView(p, { y: 'center' }) });
+        view.focus();
+      }
+    } finally { Nav.busy = false; }
+    Nav.cur = { path: e.path, pos: e.pos };
+    return;
+  }
+  flashStatus(dir < 0 ? 'これより前の移動の履歴はありません' : 'これより先の移動の履歴はありません');
 }
 async function pickLanguage() {
   const d = docs.get(active); if (!d || d.kind !== 'text') return;
@@ -4829,7 +5296,7 @@ const KEYS = [
   ['Mod-s', 'file.save'], ['Mod-Shift-s', 'file.saveAs'], ['Mod-Alt-s', 'file.saveAll'], ['Mod-o', 'file.openFile'],
   ['Alt-n', 'file.newFile'], ['Alt-Shift-n', 'file.newUntitled'], ['Alt-w', 'file.close'], ['Alt-Shift-w', 'file.closeAll'],
   ['Mod-b', 'view.sidebar'], ['Mod-j', 'view.panel'], ['Mod-Shift-e', 'view.explorer'], ['Mod-Shift-f', 'view.search'], ['Mod-Shift-h', 'view.search'],
-  ['Mod-Shift-m', 'view.problems'], ['Mod-Shift-y', 'view.console'], ['Mod-Shift-v', 'view.preview'], ['Alt-z', 'view.wrap'],
+  ['Mod-Shift-o', 'view.symbol'], ['Alt-ArrowLeft', 'nav.back'], ['Alt-ArrowRight', 'nav.forward'], ['Mod-Shift-m', 'view.problems'], ['Mod-Shift-y', 'view.console'], ['Mod-Shift-v', 'view.preview'], ['Alt-z', 'view.wrap'],
   ['Mod-,', 'view.settings'], ['Mod-=', 'view.zoomIn'], ['Mod-+', 'view.zoomIn'], ['Mod-Shift-+', 'view.zoomIn'], ['Mod--', 'view.zoomOut'], ['Mod-0', 'view.zoomReset'],
   ['Alt-PageDown', 'view.nextTab'], ['Alt-PageUp', 'view.prevTab'], ['F5', 'run.run'], ['Alt-Shift-f', 'edit.format'],
   ['Mod-\\', 'view.split'], ['Mod-¥', 'view.split'], ['Mod-Alt-[', 'edit.foldAll'], ['Mod-Alt-]', 'edit.unfoldAll'], ['Mod-`', 'view.terminal'], ['Mod-@', 'view.terminal'],
@@ -4895,7 +5362,7 @@ function openPalette(prefix = '', pickOpts) {
   $('palette').hidden = false;
   const inp = $('palInput');
   inp.value = prefix;
-  inp.placeholder = pickOpts ? pickOpts.placeholder : 'ファイル名で検索（> でコマンド、: で行へ移動）';
+  inp.placeholder = pickOpts ? pickOpts.placeholder : 'ファイル名で検索（> でコマンド、: で行へ移動、@ で関数・見出しへ移動）';
   palHot = 0; renderPalette();
   inp.focus();
   inp.setSelectionRange(inp.value.length, inp.value.length);
@@ -4913,6 +5380,12 @@ function renderPalette() {
     const qq = q.slice(1).trim();
     items = COMMANDS.filter(c => !c.when || c.when()).map(c => ({ c, m: fuzzy(qq, c.title) })).filter(x => x.m).sort((a, b) => qq ? b.m.score - a.m.score : 0)
       .map(({ c, m }) => ({ label: hiText(c.title, m.idx), key: c.key, run: () => { closePalette(false); c.run(); } }));
+  } else if (q.startsWith('@')) {
+    const qq = q.slice(1).trim();
+    const flat = hasText() ? flatSymbols(docSymbols(view.state)) : [];
+    const list = qq ? flat.map(x => ({ ...x, m: fuzzy(qq, x.s.name) })).filter(x => x.m).sort((a, b) => b.m.score - a.m.score) : flat;
+    items = list.map(x => ({ icon: symBadge(x.s.kind), label: qq ? hiText(x.s.name, x.m.idx) : '\u2003'.repeat(x.depth) + x.s.name, sub: `${(SYM_KIND[x.s.kind] || [])[2] || ''}　${st2line(x.s.sel)} 行目`,
+      run: () => { closePalette(false); if (!hasText()) return; navJump(() => view.dispatch({ selection: EditorSelection.single(x.s.sel), effects: EditorView.scrollIntoView(x.s.sel, { y: 'center' }) })); view.focus(); } }));
   } else if (q.startsWith(':')) {
     const n = q.slice(1).split(/[:,]/).map(x => parseInt(x, 10));
     const total = view && hasText() ? view.state.doc.lines : 0;
@@ -4928,7 +5401,7 @@ function renderPalette() {
   palHot = Math.max(0, Math.min(palHot, items.length - 1));
   list.replaceChildren(...items.map((it, i) => el('div', { class: 'pi' + (i === palHot ? ' hot' : ''), onmousedown: e => { e.preventDefault(); it.run(); }, onmousemove: () => { if (palHot !== i) { palHot = i; markHot(); } } },
     it.icon || null, el('span', { class: 'lbl' }, it.label), it.sub ? el('span', { class: 'sub', text: it.sub }) : el('span', { class: 'sub' }), it.key ? el('span', { class: 'key', text: it.key }) : null, it.grp ? el('span', { class: 'grp', text: it.grp }) : null)));
-  if (!items.length) list.replaceChildren(el('div', { class: 'palHint', text: q.startsWith('>') ? '一致するコマンドはありません' : !palPick && !q.startsWith(':') && !filePaths().length ? 'ワークスペースにファイルがありません。「>」を入力するとコマンドを検索できます。' : '一致するものはありません' }));
+  if (!items.length) list.replaceChildren(el('div', { class: 'palHint', text: q.startsWith('>') ? '一致するコマンドはありません' : q.startsWith('@') ? (hasText() && !qq0(q) ? 'このファイルには、一覧に出せるもの（関数・クラス・見出しなど）がありません' : '一致するものはありません') : !palPick && !q.startsWith(':') && !filePaths().length ? 'ワークスペースにファイルがありません。「>」を入力するとコマンドを検索できます。' : '一致するものはありません' }));
 }
 function markHot() { [...$('palList').children].forEach((c, i) => c.classList.toggle('hot', i === palHot)); const h = $('palList').children[palHot]; if (h) h.scrollIntoView({ block: 'nearest' }); }
 $('palInput').addEventListener('input', () => { palHot = 0; renderPalette(); });
@@ -4970,7 +5443,7 @@ function openSettings(sec = 'look') {
   closeMenu();
   $('settingsDlg').hidden = false;
   showSettingsSec(sec);
-  syncSettingsForm(); renderVersionInfo(); renderKeysTable(); SettingsSave.render(); Py.renderRuntimeNote(); PyFolder.render();
+  syncSettingsForm(); renderVersionInfo(); renderKeysTable(); SettingsSave.render(); Py.renderRuntimeNote(); PyFolder.render(); renderFmtNote();
 }
 function showSettingsSec(sec) {
   for (const b of document.querySelectorAll('.setNav button')) b.classList.toggle('on', b.dataset.sec === sec);
@@ -4981,11 +5454,12 @@ for (const d of document.querySelectorAll('.scrim')) {
   d.addEventListener('mousedown', e => { if (e.target === d && d.id !== 'askDlg') d.hidden = true; });
   for (const c of d.querySelectorAll('[data-close]')) c.onclick = () => { d.hidden = true; };
 }
-const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setAutoUpdate: 'autoUpdate' };
+const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setAutoUpdate: 'autoUpdate', setFormatOnSave: 'formatOnSave', setFmtSingleQuote: 'fmtSingleQuote', setFmtSemi: 'fmtSemi' };
 function syncSettingsForm() {
   for (const b of $('setTheme').children) b.classList.toggle('on', b.dataset.v === S.settings.theme);
   $('setFontSize').value = S.settings.fontSize; $('setFontFamily').value = S.settings.fontFamily;
   $('setTabSize').value = String(S.settings.tabSize); $('setAutoSave').value = S.settings.autoSave;
+  $('setFmtPrintWidth').value = S.settings.fmtPrintWidth;
   for (const [id, k] of Object.entries(SET_BOOLS)) $(id).checked = !!S.settings[k];
   $('setWithUi').checked = !!S.backup.withUi;
   $('setLocalSave').checked = !!S.backup.localSave;
@@ -4995,6 +5469,17 @@ $('setFontSize').onchange = e => setSetting('fontSize', Math.max(9, Math.min(32,
 $('setFontFamily').onchange = e => setSetting('fontFamily', e.target.value.trim());
 $('setTabSize').onchange = e => setSetting('tabSize', Number(e.target.value));
 $('setAutoSave').onchange = e => setSetting('autoSave', e.target.value);
+$('setFmtPrintWidth').onchange = e => setSetting('fmtPrintWidth', Math.max(40, Math.min(240, Number(e.target.value) || 80)));
+async function renderFmtNote() {
+  const ok = Prettier.loaded.has('standalone.js') || await Prettier.cached();
+  $('fmtNote').textContent = ok ? `準備できています（版 ${PRETTIER_VERSION}、ブラウザに保存済み。オフラインでも使えます）` : `初めて整形するときに読み込み（約 2.3 MB）、ブラウザに保存します。${IS_LOCAL_FILE ? 'ファイルとして開いているので、公開ページから読み込みます（インターネットが必要）。' : ''}`;
+}
+$('fmtPrepare').onclick = async () => {
+  try { await Prettier.load(['babel', 'estree', 'typescript', 'postcss', 'html', 'markdown', 'yaml']); flashStatus('整形の部品を準備しました'); }
+  catch (e) { toast(e.message, 6000, 'err'); }
+  renderFmtNote();
+};
+$('fmtDelete').onclick = async () => { await Prettier.clear(); toast('ブラウザに保存した整形の部品を削除しました（読み込み済みの分は、ページを開き直すまで使えます）'); renderFmtNote(); };
 for (const [id, k] of Object.entries(SET_BOOLS)) $(id).onchange = e => { setSetting(k, e.target.checked); if (k === 'previewAuto' && e.target.checked) schedulePreview(0); if (k === 'pyNet') Py.netChanged(); };
 function renderKeysTable() {
   const rows = COMMANDS.filter(c => c.key).map(c => el('tr', null, el('td', { text: c.title }), el('td', null, ...c.key.split(/\+(?!$)/).flatMap((k, i) => [i ? '+' : null, el('kbd', { text: k })]))));
@@ -5147,6 +5632,9 @@ $('setAutoUpdate').addEventListener('change', e => { if (e.target.checked) check
 const run = id => () => { const c = COMMANDS.find(x => x.id === id); if (!c.when || c.when()) c.run(); };
 $('actExplorer').onclick = () => showView('explorer', true);
 $('actSearch').onclick = () => showView('search', true);
+$('actOutline').onclick = () => showView('outline', true);
+// マウスの戻る・進むボタン（エディターの上で押したとき。ブラウザのページの移動はしない）
+for (const t of ['mouseup', 'mousedown']) $('editorRow').addEventListener(t, e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); if (t === 'mouseup') navGo(e.button === 3 ? -1 : 1); } });
 $('actRun').onclick = () => setPreview(!S.ui.preview);
 $('actSettings').onclick = () => openSettings(pendingUpdate ? 'about' : 'look');
 $('tbSide').onclick = run('view.sidebar'); $('tbPanel').onclick = run('view.panel'); $('tbPreview').onclick = run('view.preview');
@@ -5195,7 +5683,7 @@ window.addEventListener('beforeunload', e => {
   const unsaved = [...docs.values()].some(d => d.dirty && (d.untitled || d.external || backupSoon.has(d.path)));
   if (unsaved) { e.preventDefault(); e.returnValue = ''; }
 });
-window.addEventListener('blur', () => { if (S.settings.autoSave === 'focus') { storeActive(); for (const d of docs.values()) if (d.dirty && !d.untitled) saveDoc(d.path, { quiet: true }); } });
+window.addEventListener('blur', () => { if (S.settings.autoSave === 'focus') { storeActive(); for (const d of docs.values()) if (d.dirty && !d.untitled) saveDoc(d.path, { quiet: true, auto: true }); } });
 
 
 /* =====================================================================
