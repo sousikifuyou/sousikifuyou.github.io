@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.5.0</title>
+<title>コードエディタ_R0.6.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -265,6 +265,11 @@
   .paneHead .title b { font-weight: 600; }
   #previewBody { flex: 1; position: relative; background: #fff; }
   #previewFrame { position: absolute; inset: 0; width: 100%; height: 100%; border: none; background: #fff; }
+  #previewBody.device { background: var(--panel2); overflow: hidden; }
+  #previewBody.device #previewFrame { inset: auto; left: 50%; top: 12px; transform-origin: top center; border-radius: 14px; box-shadow: 0 0 0 1px var(--border), 0 6px 24px var(--shadow); }
+  #pvSize { font-size: 11px; color: var(--muted); }
+  #pvSize:empty { display: none; }
+  .paneHead button.icon.on { background: var(--rowSel); color: var(--text); }
   #previewEmpty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--muted); background: var(--panel); line-height: 1.8; }
   #app.dragging iframe { pointer-events: none; }
 
@@ -549,6 +554,9 @@
         <div class="resizer v" id="previewResizer"></div>
         <div id="preview">
           <div class="paneHead"><span class="title" id="previewTitle">プレビュー</span>
+            <span id="pvSize"></span>
+            <button class="ghost icon" id="pvDevice" title="画面の大きさ（スマホ・タブレットの幅で表示）"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
+            <button class="ghost icon" id="pvStorage" title="プレビューの保存データ（localStorage）"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></button>
             <button class="ghost icon" id="pvReload" title="再読み込み"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
             <button class="ghost icon" id="pvExternal" title="ブラウザの別タブで開く"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
             <button class="ghost icon" id="pvClose" title="プレビューを閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -731,7 +739,7 @@
         <tr><td>Python（パソコンに入れた Python）</td><td>ブラウザの中で動く Python（Pyodide）です。subprocess・threading・ソケット通信は使えません。パッケージは Pyodide にあるものと、純粋な Python のもの（pip install）だけです。止めると変数などは消えます</td></tr>
         <tr><td>デバッガ（ブレークポイント・ステップ実行）</td><td>ありません。console.log・print で確かめてください</td></tr>
         <tr><td>タスク（tasks.json）・起動の設定（launch.json）</td><td>ありません</td></tr>
-        <tr><td>Live Server（ローカルのサーバー）</td><td>サーバーの代わりに、プレビューでワークスペースの CSS・JS・画像を埋め込んで表示します。プレビュー内の JS からは localStorage が使えず、<code>&lt;script type="module"&gt;</code> の import で別ファイルは読めません</td></tr>
+        <tr><td>Live Server（ローカルのサーバー）</td><td>サーバーの代わりに、プレビューでワークスペースの CSS・JS・画像を埋め込んで表示します。localStorage・sessionStorage と、<code>&lt;script type="module"&gt;</code> の import は使えます（代わりの仕組み）。IndexedDB・Cookie・サービスワーカー（sw.js）・fetch でのワークスペースのファイルの読み込みは使えません。スマホの幅で表示できますが、タッチ操作や iPhone の全画面表示（ホーム画面アプリ）までは再現しません</td></tr>
       </table>
       <h3>そのほか</h3>
       <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
@@ -772,6 +780,16 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.6.0",
+    "date": "2026-12-12",
+    "changes": [
+      "プレビューの中の JavaScript で localStorage・sessionStorage が使えるようにした（代わりのものを入れ、localStorage の中身はワークスペースごとにブラウザに保存。プレビューを再読み込みしても、エディターを開き直しても残る）。F5 での JavaScript の実行と、別タブで開いたプレビューでも使える",
+      "プレビューの上の「保存データ」ボタン：件数・大きさの表示、中身を JSON で見る、消して再読み込み",
+      "<script type=\"module\"> の import で、ワークスペースの別のファイル（./util.js・../data.json・/js/a.js など）を読めるようにした。import() と、モジュールの中の import も使える",
+      "スマホの幅でのプレビュー：プレビューの上のボタンで iPhone SE・iPhone 15・Pro Max・Android・iPad・パソコンの大きさに切り替え（入らないときは縮小）。横向きにもできる"
+    ]
+  },
   {
     "version": "R0.5.0",
     "date": "2026-12-12",
@@ -2587,7 +2605,7 @@ const DEFAULTS = {
 };
 const S = {
   settings: { ...DEFAULTS },
-  ui: { sidebar: true, view: 'explorer', sideW: 260, panel: false, panelH: 200, panelTab: 'problems', preview: false, previewW: 0.45, olFollow: true },
+  ui: { sidebar: true, view: 'explorer', sideW: 260, panel: false, panelH: 200, panelTab: 'problems', preview: false, previewW: 0.45, olFollow: true, pvDevice: '', pvLandscape: false },
   sessions: {},   // ワークスペースごとの開いているタブ・展開しているフォルダ
   lastWs: 'browser',
   search: { q: '', rep: '', cs: false, word: false, re: false, inc: '', exc: '', showRep: false },
@@ -2634,7 +2652,7 @@ const DB = {
   open() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
-      const r = indexedDB.open('code-editor', 3);
+      const r = indexedDB.open('code-editor', 4);
       r.onupgradeneeded = () => {
         const d = r.result;
         const mk = (n, k) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k }); };
@@ -2643,6 +2661,7 @@ const DB = {
         mk('handles', 'id');      // 開いたフォルダのハンドル（設定自動保存のフォルダは __settingsSave）
         mk('runtime', 'key');     // Python の実行環境（Pyodide）のファイル
         mk('libs', 'key');        // 整形（Prettier）などの、あとから読み込む部品
+        mk('kv', 'key');          // そのほか（プレビューの localStorage の代わりの中身：pvLocal|ワークスペース）
       };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
       r.onerror = () => rej(r.error);
@@ -4300,6 +4319,8 @@ function updateProblems() {
 let previewUses = new Set();   // 今のプレビューが読み込んでいるファイル（書き換えたら更新する）
 let previewTimer = null;
 let lastPreviewHtml = '';
+const PV_SHIM_MARK = '<!--ce-storage-->';   // ここに保存データの代わり（storageShim）を入れる。中身が変わってもプレビューを作り直さないよう、比べるときは印のまま
+function withShim(html) { const i = html.indexOf(PV_SHIM_MARK); return i < 0 ? html : html.slice(0, i) + storageShim() + html.slice(i + PV_SHIM_MARK.length); }
 function schedulePreview(ms) { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, ms); }
 
 const HOOK_SCRIPT = `<script>(function(){var send=function(t,a){try{parent.postMessage({__ce:1,type:t,args:[].map.call(a,function(x){try{if(typeof x==='string')return x;if(x instanceof Error)return x.stack||String(x);if(x===undefined)return 'undefined';if(typeof x==='function')return String(x);if(x instanceof Node)return '<'+(x.nodeName||'').toLowerCase()+'>';return JSON.stringify(x,null,1)}catch(e){return String(x)}})},'*')}catch(e){}};['log','info','warn','error','debug'].forEach(function(k){var o=console[k];console[k]=function(){send(k,arguments);o.apply(console,arguments)}});addEventListener('error',function(e){send('error',[(e.message||'エラー')+(e.lineno?'（'+e.lineno+' 行目）':'')])});addEventListener('unhandledrejection',function(e){send('error',['Uncaught (in promise) '+((e.reason&&e.reason.stack)||e.reason)])});addEventListener('message',function(e){var d=e.data;if(!d||d.__ce!=='eval')return;try{var r=(0,eval)(d.code);send('result',[r])}catch(err){send('error',[String(err)])}});document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||/^(#|[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(h))return;e.preventDefault();parent.postMessage({__ce:1,type:'nav',href:h},'*')},true)})();<\/script>`;
@@ -4319,13 +4340,105 @@ async function inlineCssUrls(css, dir) {
   }
   return css;
 }
+/* ---------- プレビューの保存データ（localStorage・sessionStorage の代わり） ----------
+ * プレビューは独立した環境（sandbox）で動くので、本物の localStorage は使えない。
+ * 同じ使い方ができる代わりのものを入れ、書き込みはエディターに送ってワークスペースごとに保存する（IndexedDB の kv）。 */
+const PvStore = {
+  wsKey: null, local: {}, session: {},
+  async load() {
+    const key = ws.fs.key;
+    if (this.wsKey === key) return;
+    let r = null;
+    try { r = await DB.get('kv', 'pvLocal|' + key); } catch (_) {}
+    this.wsKey = key; this.local = r && r.data ? r.data : {}; this.session = {};
+  },
+  apply(m) {
+    const t = m.kind === 'session' ? this.session : this.local;
+    if (m.op === 'set') t[m.k] = String(m.v);
+    else if (m.op === 'del') delete t[m.k];
+    else if (m.op === 'clear') for (const k of Object.keys(t)) delete t[k];
+    if (m.kind !== 'session') this.saveSoon();
+  },
+  saveSoon: debounce(function () { const key = PvStore.wsKey; if (key) DB.put('kv', { key: 'pvLocal|' + key, data: PvStore.local, t: Date.now() }).catch(() => {}); }, 400),
+  async clear() { await this.load(); this.local = {}; this.session = {}; try { await DB.del('kv', 'pvLocal|' + this.wsKey); } catch (_) {} },
+};
+function storageShim() {
+  const data = JSON.stringify({ local: PvStore.local, session: PvStore.session }).replace(/</g, '\\u003c');
+  return `<script>(function(){var D=${data};var P=window.parent!==window?window.parent:window.opener;
+function mk(kind,init){var d=Object.create(null),k;for(k in init)d[k]=String(init[k]);
+function post(op,k,v){try{P&&P.postMessage({__ce:1,type:'storage',kind:kind,op:op,k:k,v:v},'*')}catch(e){}}
+var api={getItem:function(k){k=String(k);return k in d?d[k]:null},setItem:function(k,v){k=String(k);v=String(v);d[k]=v;post('set',k,v)},
+removeItem:function(k){k=String(k);if(k in d){delete d[k];post('del',k)}},clear:function(){d=Object.create(null);post('clear')},
+key:function(i){var a=Object.keys(d);return i>=0&&i<a.length?a[i]:null}};
+return new Proxy({},{get:function(t,p){if(p==='length')return Object.keys(d).length;if(p in api)return api[p];if(p===Symbol.toStringTag)return 'Storage';if(typeof p==='string'&&p in d)return d[p];return undefined},
+set:function(t,p,v){if(typeof p==='string'&&!(p in api)&&p!=='length')api.setItem(p,v);return true},
+deleteProperty:function(t,p){api.removeItem(p);return true},has:function(t,p){return p in api||p in d},
+ownKeys:function(){return Object.keys(d)},getOwnPropertyDescriptor:function(t,p){if(typeof p==='string'&&p in d)return{value:d[p],writable:true,enumerable:true,configurable:true}}})}
+var L=mk('local',D.local),S=mk('session',D.session);
+try{Object.defineProperty(window,'localStorage',{value:L,configurable:true})}catch(e){}
+try{Object.defineProperty(window,'sessionStorage',{value:S,configurable:true})}catch(e){}})();<\/script>`;
+}
+
+/* ---------- プレビューの JavaScript モジュール（import で別のファイルを読む） ----------
+ * プレビューにはファイルの場所が無いので、ワークスペースのファイルに仮の URL（https://workspace.local/パス）を付け、
+ * import の書き方をその URL に書き換え、import map で中身（data: URL）につなぐ。 */
+const PV_BASE = 'https://workspace.local/';
+const MOD_EXT = { js: 'text/javascript', mjs: 'text/javascript', cjs: 'text/javascript', json: 'application/json', css: 'text/css', ts: 'text/javascript' };
+// import の指定（相対・/ で始まるもの）を仮の URL に書き換え、見つけたファイルを返す
+function rewriteImports(code, dir) {
+  const found = [];
+  const fix = spec => {
+    if (!/^(\.{1,2}\/|\/(?!\/))/.test(spec)) return spec;   // ライブラリ名・https:// などはそのまま
+    const p = resolvePath(dir, spec);
+    if (p == null || !ws.entries.has(p)) return spec;
+    found.push(p);
+    return PV_BASE + p.split('/').map(encodeURIComponent).join('/');
+  };
+  code = code
+    .replace(/(\b(?:import|export)\b[\w\s{},*$]*?\bfrom\s*)(['"])([^'"\n]+)\2/g, (m, a, q, s) => a + q + fix(s) + q)
+    .replace(/(\bimport\s*)(['"])([^'"\n]+)\2/g, (m, a, q, s) => a + q + fix(s) + q)
+    .replace(/(\bimport\s*\(\s*)(['"])([^'"\n]+)\2(\s*[,)])/g, (m, a, q, s, z) => a + q + fix(s) + q + z);
+  return { code, found };
+}
+// 入口のモジュールから import をたどり、import map の中身を作る
+async function buildModuleMap(starts) {
+  const map = {}, seen = new Set(), queue = [...starts];
+  while (queue.length) {
+    const p = queue.shift();
+    if (seen.has(p)) continue;
+    seen.add(p); previewUses.add(p);
+    const ext = extOf(p);
+    let text;
+    try { text = await readText(p); } catch (_) { continue; }
+    if (MOD_EXT[ext] === 'text/javascript') { const r = rewriteImports(text, dirname(p)); text = r.code + `\n//# sourceURL=${PV_BASE}${p}`; queue.push(...r.found); }
+    const mime = MOD_EXT[ext] || 'text/javascript';
+    map[PV_BASE + p.split('/').map(encodeURIComponent).join('/')] = `data:${mime};charset=utf-8,` + encodeURIComponent(text);
+  }
+  return map;
+}
 async function buildHtmlPreview(path, text) {
   const dir = dirname(path);
   const dp = new DOMParser().parseFromString(text, 'text/html');
   const has = p => p && ws.entries.has(p) && !isDirPath(p);
+  const modStarts = [];
   for (const s of dp.querySelectorAll('script[src]')) {
     const p = resolvePath(dir, s.getAttribute('src'));
-    if (has(p)) { previewUses.add(p); s.removeAttribute('src'); s.textContent = (await readText(p)).replace(/<\/script/gi, '<\\/script'); }
+    if (!has(p)) continue;
+    previewUses.add(p); s.removeAttribute('src');
+    if ((s.getAttribute('type') || '').toLowerCase() === 'module') { modStarts.push(p); s.textContent = `import ${JSON.stringify(PV_BASE + p.split('/').map(encodeURIComponent).join('/'))};`; }
+    else s.textContent = (await readText(p)).replace(/<\/script/gi, '<\\/script');
+  }
+  // <script type="module"> の中の import
+  for (const s of dp.querySelectorAll('script[type="module" i]:not([src])')) {
+    if (s.textContent.startsWith('import "' + PV_BASE)) continue;
+    const r = rewriteImports(s.textContent, dir); s.textContent = r.code; modStarts.push(...r.found);
+  }
+  if (modStarts.length) {
+    const imports = await buildModuleMap(modStarts);
+    // 自分で書いた import map があれば合わせる
+    for (const im of dp.querySelectorAll('script[type="importmap" i]')) { try { const j = JSON.parse(im.textContent); Object.assign(imports, j.imports || {}, imports); } catch (_) {} im.remove(); }
+    const ims = dp.createElement('script'); ims.type = 'importmap'; ims.textContent = JSON.stringify({ imports }).replace(/<\/script/gi, '<\\/script');
+    dp.head.prepend(ims);
   }
   for (const l of dp.querySelectorAll('link[rel~=stylesheet][href]')) {
     const p = resolvePath(dir, l.getAttribute('href'));
@@ -4339,7 +4452,7 @@ async function buildHtmlPreview(path, text) {
     }
   }
   for (const n of dp.querySelectorAll('[style*="url("]')) n.setAttribute('style', await inlineCssUrls(n.getAttribute('style'), dir));
-  dp.head.insertAdjacentHTML('afterbegin', HOOK_SCRIPT);
+  dp.head.insertAdjacentHTML('afterbegin', HOOK_SCRIPT + PV_SHIM_MARK);
   return '<!DOCTYPE html>\n' + dp.documentElement.outerHTML;
 }
 function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
@@ -4349,7 +4462,7 @@ async function buildMdPreview(path, text) {
   for (const n of dp.querySelectorAll('img[src]')) { const p = resolvePath(dirname(path), n.getAttribute('src')); if (p && ws.entries.has(p)) { try { n.setAttribute('src', await fileDataUrl(p)); } catch (_) {} } }
   for (const s of dp.querySelectorAll('script')) s.remove();
   const c = n => cssVar(n);
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8">${HOOK_SCRIPT}<style>
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8">${HOOK_SCRIPT}${PV_SHIM_MARK}<style>
   body{font:15px/1.75 "Segoe UI","Yu Gothic UI",Meiryo,sans-serif;color:${c('--text')};background:${c('--edBg')};margin:0;padding:20px 28px;max-width:900px;word-wrap:break-word;color-scheme:${isDark() ? 'dark' : 'light'}}
   h1,h2{border-bottom:1px solid ${c('--border')};padding-bottom:.3em}h1,h2,h3,h4{margin:1.3em 0 .6em;line-height:1.3}
   a{color:${c('--accent')}}code{font:.9em Consolas,"BIZ UDGothic",monospace;background:${c('--panel2')};padding:.15em .4em;border-radius:4px}
@@ -4369,6 +4482,7 @@ async function renderPreview() {
   const path = previewPath, kind = previewKind(path);
   $('previewTitle').replaceChildren('プレビュー：', el('b', { text: basename(path) }));
   previewUses = new Set([path]);
+  await PvStore.load();
   let html;
   try {
     const text = await readText(path);
@@ -4380,7 +4494,7 @@ async function renderPreview() {
   lastPreviewHtml = html;
   runActiveTarget = 'preview';
   // スクロール位置は保てない（別のオリジンなので）。Markdown は割合で近づける
-  frame.srcdoc = html;
+  frame.srcdoc = withShim(html);
 }
 function setPreview(on) {
   S.ui.preview = on; persist();
@@ -4395,7 +4509,8 @@ function setPreview(on) {
 window.addEventListener('message', e => {
   const d = e.data;
   if (!d || d.__ce !== 1) return;
-  if (e.source !== $('previewFrame').contentWindow && e.source !== (runFrame && runFrame.contentWindow)) return;
+  if (e.source !== $('previewFrame').contentWindow && e.source !== (runFrame && runFrame.contentWindow) && !(pvExtWin && e.source === pvExtWin)) return;
+  if (d.type === 'storage') { if (PvStore.wsKey === ws.fs.key) PvStore.apply(d); return; }
   if (d.type === 'nav') {
     const p = resolvePath(dirname(previewPath || ''), d.href);
     if (p && ws.entries.has(p) && previewKind(p)) { previewPath = p; lastPreviewHtml = ''; schedulePreview(0); }
@@ -4445,7 +4560,8 @@ async function runActive() {
   runFrame = el('iframe', { sandbox: 'allow-scripts allow-modals', style: { display: 'none' } });
   runActiveTarget = 'run';
   const code = d.state.doc.toString().replace(/<\/script/gi, '<\\/script');
-  runFrame.srcdoc = `<!DOCTYPE html><html><head>${HOOK_SCRIPT}</head><body><script>${code}\n<\/script></body></html>`;
+  await PvStore.load();
+  runFrame.srcdoc = `<!DOCTYPE html><html><head>${HOOK_SCRIPT}${storageShim()}</head><body><script>${code}\n<\/script></body></html>`;
   document.body.append(runFrame);
 }
 
@@ -5282,11 +5398,57 @@ function toggleEol() {
   d.dirty = true; renderTabs(); renderStatus(); scheduleBackup(d.path);
   flashStatus(`改行コードを ${d.eol} にしました（保存すると反映されます）`);
 }
+/* ---------- 画面の大きさ（スマホ・タブレットの幅でプレビュー） ---------- */
+const PV_DEVICES = [
+  { id: '', label: '自動（プレビューの広さに合わせる）' },
+  { id: 'se', label: 'iPhone SE', w: 375, h: 667 },
+  { id: 'iphone', label: 'iPhone 15・16', w: 393, h: 852 },
+  { id: 'promax', label: 'iPhone 15・16 Pro Max', w: 430, h: 932 },
+  { id: 'android', label: 'Android（Pixel 8）', w: 412, h: 915 },
+  { id: 'ipadmini', label: 'iPad mini', w: 744, h: 1133 },
+  { id: 'ipad', label: 'iPad Air', w: 820, h: 1180 },
+  { id: 'pc', label: 'パソコン（1280×800）', w: 1280, h: 800 },
+];
+function pvDevice() { return PV_DEVICES.find(d => d.id === (S.ui.pvDevice || '')) || PV_DEVICES[0]; }
+function layoutPreviewDevice() {
+  const body = $('previewBody'), f = $('previewFrame'), dv = pvDevice();
+  body.classList.toggle('device', !!dv.w);
+  $('pvDevice').classList.toggle('on', !!dv.w);
+  if (!dv.w) { f.style.width = f.style.height = f.style.transform = ''; $('pvSize').textContent = ''; return; }
+  const land = !!S.ui.pvLandscape, w = land ? dv.h : dv.w, h = land ? dv.w : dv.h;
+  const sc = Math.min(1, (body.clientWidth - 24) / w, (body.clientHeight - 24) / h);
+  f.style.width = w + 'px'; f.style.height = h + 'px';
+  f.style.transform = `translateX(-50%) scale(${Math.max(0.1, sc)})`;
+  $('pvSize').textContent = `${w}×${h}${sc < 1 ? `・${Math.round(sc * 100)}%` : ''}`;
+}
+new ResizeObserver(() => { if (pvDevice().w) layoutPreviewDevice(); }).observe($('previewBody'));
+layoutPreviewDevice();
+$('pvDevice').onclick = e => {
+  const r = e.currentTarget.getBoundingClientRect(), cur = pvDevice();
+  const set = (k, v) => { S.ui[k] = v; persist(); layoutPreviewDevice(); };
+  showMenu(r.right - 260, r.bottom + 2, [
+    ...PV_DEVICES.map(d => ({ label: d.label + (d.w ? `　${d.w}×${d.h}` : ''), check: d.id === cur.id, run: () => set('pvDevice', d.id) })),
+    '-',
+    { label: '横向きにする', check: !!S.ui.pvLandscape, dis: !cur.w, run: () => cur.w && set('pvLandscape', !S.ui.pvLandscape) },
+  ]);
+};
+$('pvStorage').onclick = async e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  await PvStore.load();
+  const n = Object.keys(PvStore.local).length, size = JSON.stringify(PvStore.local).length;
+  showMenu(r.right - 300, r.bottom + 2, [
+    { label: `保存データ（localStorage）：${n} 件・${fmtSize(size)}`, dis: true, run: () => {} },
+    { label: '中身を JSON で見る', dis: !n, run: () => newUntitled(JSON.stringify(PvStore.local, null, 2), 'json') },
+    { label: '保存データを消して再読み込み', run: async () => { await PvStore.clear(); lastPreviewHtml = ''; renderPreview(); flashStatus('プレビューの保存データを消しました'); } },
+  ]);
+};
+let pvExtWin = null;   // 別タブで開いたプレビュー（保存データ・コンソールを受け取る）
 async function previewExternal() {
   if (!previewPath) { toast('プレビューするファイル（HTML・Markdown・SVG）を開いてください'); return; }
   if (!lastPreviewHtml) await renderPreview();
-  const u = URL.createObjectURL(new Blob([lastPreviewHtml], { type: 'text/html' }));
-  window.open(u, '_blank');
+  await PvStore.load();
+  const u = URL.createObjectURL(new Blob([withShim(lastPreviewHtml)], { type: 'text/html' }));
+  pvExtWin = window.open(u, '_blank');
   setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
 
