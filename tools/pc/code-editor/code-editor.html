@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.8.0</title>
+<title>コードエディタ_R0.9.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -181,6 +181,43 @@
   #searchMsg { padding: 0 12px 6px; font-size: 12px; color: var(--muted); }
   #searchResults { flex: 1; overflow: auto; padding-bottom: 20px; }
 
+  /* ソース管理（Git） */
+  #gitBody { flex: 1; overflow: auto; padding-bottom: 30px; }
+  #gitBody .emptyWs button { width: 100%; margin: 10px 0 6px; }
+  .gitNote { color: var(--muted); font-size: 12px; line-height: 1.6; padding: 4px 12px; }
+  .gitBranch { padding: 0 12px 6px; font-size: 12px; color: var(--muted); }
+  #gitMsg { display: block; width: calc(100% - 20px); margin: 0 10px 6px; resize: vertical; min-height: 44px; font: inherit; padding: 5px 7px; }
+  .gitCommit { display: block; width: calc(100% - 20px); margin: 0 10px 8px; background: var(--accent2); color: #fff; border-color: transparent; }
+  .gitCommit:disabled { opacity: .5; }
+  .gitSec { display: flex; align-items: center; gap: 2px; padding: 6px 8px 2px; font-size: 11px; font-weight: 600; color: var(--muted); cursor: default; }
+  .gitSec .chev svg { width: 12px; height: 12px; transition: transform .1s; }
+  .gitSec .chev.open svg, .row.gitLog.open .chev svg { transform: rotate(90deg); }
+  .gitSec:has(.chev) { cursor: pointer; }
+  .row.gitRow { padding-left: 8px; }
+  .row.gitRow.sub { padding-left: 30px; }
+  .row.gitLog { padding-left: 4px; }
+  .row.gitRow input[type=checkbox] { margin: 0 2px 0 0; flex: none; }
+  .gitDir { color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 0; }
+  .gitAct { display: none; gap: 0; flex: none; margin-left: auto; }
+  .gitAct button.icon { width: 22px; height: 22px; }
+  .row.gitRow:hover .gitAct { display: inline-flex; }
+  .gitBadge { flex: none; margin-left: auto; font: 600 11px var(--mono); width: 14px; text-align: center; }
+  .row.gitRow:hover .gitAct + .gitBadge { margin-left: 0; }
+  .gitM, .gitBadge.gM, .name.gM { color: var(--warn); }
+  .gitBadge.gU, .gitBadge.gA, .name.gU, .name.gA { color: var(--ok); }
+  .gitBadge.gD, .name.gD, .gitDel { color: var(--err); text-decoration: line-through; }
+  .gitBadge.gD { text-decoration: none; }
+  .gitBadge.gdot { color: var(--warn); opacity: .8; }
+  .name.gdot { color: var(--warn); }
+  #activity button { position: relative; }
+  .actBadge { position: absolute; right: 5px; bottom: 5px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--accent2); color: #fff; font: 600 9.5px/15px system-ui, sans-serif; text-align: center; }
+  .cm-gitGutter { width: 4px; }
+  .cm-gitGutter .cm-gutterElement { padding: 0 !important; }
+  .cm-gitMark { width: 3px; height: 100%; margin-left: 1px; }
+  .cm-gitMark.add { background: var(--ok); }
+  .cm-gitMark.mod { background: #3b8eea; }
+  .cm-gitMark.del { height: 0; border-left: 4px solid var(--err); border-top: 4px solid transparent; border-bottom: 4px solid transparent; width: 0; margin-top: -4px; }
+
   /* アウトライン */
   #outlineFile { padding: 0 12px 4px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .olFilter { padding: 0 10px 6px 8px; }
@@ -244,6 +281,21 @@
   .diffBody .cm-mergeView { min-height: 100%; }
   .diffBody .cm-editor { background: var(--edBg); }
   .diffSame { padding: 30px; text-align: center; color: var(--muted); }
+  .emedia.tbl { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; color: var(--text); }
+  .tblHead .tblFilter { width: 220px; flex: none; }
+  .tblChk { display: flex; align-items: center; gap: 4px; color: var(--muted); white-space: nowrap; cursor: pointer; }
+  .tblBody { flex: 1; min-height: 0; overflow: auto; }
+  .tblGrid { border-collapse: separate; border-spacing: 0; font: 12px/1.5 var(--mono, monospace); color: var(--text); }
+  .tblGrid th, .tblGrid td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 2px 8px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+  .tblGrid th { position: sticky; top: 0; background: var(--panel); font-weight: 600; cursor: pointer; user-select: none; z-index: 1; font-family: inherit; }
+  .tblGrid th:hover { background: var(--rowHover); }
+  .tblGrid th.sorted { color: var(--accent); }
+  .tblGrid .rn { position: sticky; left: 0; background: var(--panel); color: var(--muted); text-align: right; min-width: 36px; z-index: 1; }
+  .tblGrid th.rn { z-index: 2; cursor: default; }
+  .tblGrid td.num, .tblGrid th.num { text-align: right; }
+  .tblGrid td.obj { color: var(--muted); }
+  .tblGrid td.lit { color: var(--accent); }
+  .tblGrid tbody tr:hover td { background: var(--rowHover); }
   .ehost > .cm-editor { position: absolute; inset: 0; }
   .emedia { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px; background: var(--edBg); overflow: auto; padding: 20px; color: var(--muted); }
   .emedia img { max-width: 100%; max-height: calc(100% - 40px); background: repeating-conic-gradient(#8884 0 25%, transparent 0 50%) 50% / 16px 16px; box-shadow: 0 2px 12px var(--shadow); }
@@ -418,6 +470,18 @@
   table.keys { border-collapse: collapse; width: 100%; }
   table.keys td { padding: 4px 8px; border-bottom: 1px solid var(--border); }
   table.keys td:last-child { text-align: right; white-space: nowrap; }
+  table.keys td:nth-child(2) { white-space: nowrap; }
+  table.keys tr.capturing td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  table.keys .keyBtns button { padding: 1px 8px; font-size: 12px; }
+  table.keys .keyChanged, table.keys .keyNote { margin-left: 6px; font-size: 11px; color: var(--accent); border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; }
+  table.keys .keyNote { color: var(--muted); }
+  table.keys .keyNone { color: var(--muted); font-size: 12px; }
+  table.keys .keyMsg { color: var(--accent); font-size: 12px; white-space: normal; }
+  table.keys .keyMsg.err { color: var(--err); }
+  table.keys tr.keysSub td { color: var(--muted); font-size: 12px; padding-top: 14px; text-align: left; }
+  .keysBar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .keysBar input[type=search] { flex: 1; }
+  .keysBar .chk { display: flex; align-items: center; gap: 4px; white-space: nowrap; color: var(--muted); font-size: 12px; }
   #licText { width: 100%; height: 50vh; font: 11px/1.5 var(--mono); white-space: pre; }
   .askInput { width: 100%; margin-top: 6px; }
 
@@ -470,6 +534,7 @@
       <button id="actExplorer" title="エクスプローラー（Ctrl+Shift+E）"><svg class="i" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7z"/><path d="M14 3v4h4"/><path d="M9 21h8a2 2 0 0 0 2-2"/></svg></button>
       <button id="actSearch" title="検索（Ctrl+Shift+F）"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.8-4.8"/></svg></button>
       <button id="actOutline" title="アウトライン（関数・見出しの一覧）"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M12 12h8M12 18h8"/></svg></button>
+      <button id="actGit" title="ソース管理（Git）"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11 7"/></svg><span class="actBadge" id="gitCnt" hidden></span></button>
       <button id="actRun" title="プレビューと実行（Ctrl+Shift+V / F5）"><svg class="i" viewBox="0 0 24 24"><path d="M7 5v14l11-7z"/></svg></button>
       <div class="spacer"></div>
       <button id="actSettings" title="設定（Ctrl+,）"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="badge" id="updBadge" hidden>1</span></button>
@@ -513,6 +578,13 @@
         <div id="searchMsg"></div>
         <div id="searchResults"></div>
       </div>
+      <!-- ソース管理（Git） -->
+      <div class="sideView" id="viewGit" hidden>
+        <div class="sideHead"><span class="title">ソース管理（Git）</span>
+          <button class="ghost icon" id="gitRefresh" title="最新の情報に更新"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+        </div>
+        <div id="gitBody"></div>
+      </div>
       <!-- アウトライン -->
       <div class="sideView" id="viewOutline" hidden>
         <div class="sideHead"><span class="title">アウトライン</span>
@@ -551,16 +623,17 @@
                 </div>
                 <div id="wRecent"></div>
                 <table>
-                  <tr><td>すべてのコマンドを表示</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td></tr>
-                  <tr><td>ファイルに移動</td><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td></tr>
-                  <tr><td>ワークスペース内を検索</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td></tr>
-                  <tr><td>新しいファイル</td><td><kbd>Alt</kbd>+<kbd>N</kbd></td></tr>
-                  <tr><td>プレビュー（HTML・Markdown）</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td></tr>
-                  <tr><td>エディターを右に分割</td><td><kbd>Ctrl</kbd>+<kbd>\</kbd></td></tr>
+                  <tr><td>すべてのコマンドを表示</td><td data-cmds="view.palette"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td></tr>
+                  <tr><td>ファイルに移動</td><td data-cmds="view.quickOpen"><kbd>Ctrl</kbd>+<kbd>P</kbd></td></tr>
+                  <tr><td>ワークスペース内を検索</td><td data-cmds="view.search"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td></tr>
+                  <tr><td>新しいファイル</td><td data-cmds="file.newFile"><kbd>Alt</kbd>+<kbd>N</kbd></td></tr>
+                  <tr><td>プレビュー（HTML・Markdown）</td><td data-cmds="view.preview"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td></tr>
+                  <tr><td>エディターを右に分割</td><td data-cmds="view.split"><kbd>Ctrl</kbd>+<kbd>\</kbd></td></tr>
                   <tr><td>Emmet・スニペットの展開（例：<code>ul&gt;li*3</code>）</td><td><kbd>Tab</kbd></td></tr>
-                  <tr><td>整形（コードを整える）</td><td><kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd></td></tr>
-                  <tr><td>関数・見出しへ移動 ／ 前にいた場所へ戻る</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> ／ <kbd>Alt</kbd>+<kbd>←</kbd></td></tr>
-                  <tr><td>サイドバー／パネルの表示</td><td><kbd>Ctrl</kbd>+<kbd>B</kbd> ／ <kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
+                  <tr><td>整形（コードを整える）</td><td data-cmds="edit.format"><kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd></td></tr>
+                  <tr><td>関数・見出しへ移動 ／ 前にいた場所へ戻る</td><td data-cmds="view.symbol,nav.back"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> ／ <kbd>Alt</kbd>+<kbd>←</kbd></td></tr>
+                  <tr><td>ソース管理（Git）・表として表示（CSV・JSON）</td><td>左のバー ／ ファイルの「…」</td></tr>
+                  <tr><td>サイドバー／パネルの表示</td><td data-cmds="view.sidebar,view.panel"><kbd>Ctrl</kbd>+<kbd>B</kbd> ／ <kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
                 </table>
               </div>
             </div>
@@ -687,6 +760,8 @@
           <div class="setRow"><div class="lbl">保存時に行末の空白を削除</div><label class="switch"><input type="checkbox" id="setTrim"><span></span></label></div>
           <div class="setRow"><div class="lbl">保存時に最後に改行を入れる</div><label class="switch"><input type="checkbox" id="setFinalNewline"><span></span></label></div>
           <div class="setRow"><div class="lbl">保存時に整形する<small>Ctrl+S で保存するときに、Shift+Alt+F と同じ整形をします（自動保存のときはしません）。書き方に誤りがあって整形できないときは、そのまま保存します</small></div><label class="switch"><input type="checkbox" id="setFormatOnSave"><span></span></label></div>
+          <div class="setRow"><div class="lbl">Git：コミットに記録する名前<small>ソース管理（Git）でコミットするときに、誰が変えたかとして記録します</small></div><input type="text" id="setGitName" spellcheck="false"></div>
+          <div class="setRow"><div class="lbl">Git：コミットに記録するメールアドレス<small>空欄でもかまいません（GitHub などに送るときは、そのアカウントのものにします）</small></div><input type="text" id="setGitEmail" spellcheck="false"></div>
           <div class="setRow"><div class="lbl">プレビューを入力に合わせて自動で更新</div><label class="switch"><input type="checkbox" id="setPreviewAuto"><span></span></label></div>
           <p class="note">保存していない変更は、このブラウザの中に自動で控えを取っています。ページを閉じたり再読み込みしても、次に開いたときに元に戻ります（保存はされていないので、必要なら Ctrl+S で保存してください）。</p>
         </div>
@@ -720,7 +795,8 @@
           <p class="note">ファイルから開いたとき（file://）と Web で開いたときは、ブラウザの中の保存場所が別です。同じフォルダを選ぶと、片方で保存した設定をもう片方で「フォルダから復元」できます。</p>
         </div>
         <div data-pane="keys" hidden>
-          <p class="note" style="margin-top:0">VS Code とほぼ同じキー操作です。Ctrl+N・Ctrl+W・Ctrl+Tab などブラウザが使うキーは、Alt で代用しています。</p>
+          <p class="note" style="margin-top:0">VS Code とほぼ同じキー操作です。Ctrl+N・Ctrl+W・Ctrl+Tab などブラウザが使うキーは、Alt で代用しています。「変更」を押してからキーを押すと、割り当てを変えられます（ほかのコマンドで使っているキーは、そちらから外します）。</p>
+          <div class="keysBar"><input type="search" id="keysFilter" placeholder="コマンド名・キーで絞り込み"><label class="chk"><input type="checkbox" id="keysAll"> キーの無いコマンドも表示</label><button id="keysResetAll">すべて初めに戻す</button></div>
           <table class="keys" id="keysTable"></table>
         </div>
         <div data-pane="about" hidden>
@@ -752,7 +828,7 @@
         <tr><td>アウトライン・シンボルへ移動</td><td>開いているファイルの中だけです（構文から見つけるので、言語サーバーほど正確ではありません）。ワークスペース全体のシンボルの検索（Ctrl+T）はありません。パンくずリストにシンボルは出ません</td></tr>
         <tr><td>エディターの分割・複数のウィンドウ</td><td>左右の2つまで分割できます（Ctrl+\・タブの右クリック「右に分割」）。上下の分割、3つ以上の分割、別のウィンドウはありません</td></tr>
         <tr><td>スニペット・Emmet</td><td>使えます（設定 → エディター）。スニペットの変数（<code>$TM_FILENAME</code> など）と、ファイルごとのスニペット（.code-snippets）はありません。Emmet は HTML・CSS だけです（JSX・Markdown では使えません）</td></tr>
-        <tr><td>キー割り当ての変更</td><td>変えることはできません。Ctrl+N・Ctrl+W・Ctrl+Tab などブラウザが使うキーは Alt で代用しています（ヘルプ → キーボードショートカット）</td></tr>
+        <tr><td>キー割り当ての変更</td><td>設定 → ショートカットで変えられます（keybindings.json の書き方・when の条件はありません）。エディターの中で効くキー（Ctrl+D など）は変えられず、別のキーを足すだけです。Ctrl+N・Ctrl+W・Ctrl+Tab などブラウザが使うキーは使えないため、Alt で代用しています</td></tr>
         <tr><td>言語ごとの設定・.editorconfig</td><td>設定はエディター全体で1つです</td></tr>
         <tr><td>差分の表示（2つのファイルの比較）</td><td>見るだけです（「保存した内容と比較」「ファイルを比較」）。差分の画面で直接書き換えたり、変更を1か所ずつ取り込んだりはできません</td></tr>
       </table>
@@ -775,7 +851,8 @@
       </table>
       <h3>そのほか</h3>
       <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
-        <tr><td>ソース管理（Git）</td><td>差分・コミット・ブランチなどはありません</td></tr>
+        <tr><td>ソース管理（Git）</td><td>簡単なものだけです（リポジトリを作る・変わったファイルの一覧・コミット・最後のコミットとの比較・変更の取り消し・履歴）。push・pull・clone（GitHub などとのやりとり）、ブランチの作成・切り替え、マージ、ステージ（ファイルの一部だけをコミット）はありません。パソコンのフォルダでは、パソコンに入れた Git と同じ .git を使うので、続き（push など）はパソコンの Git でできます</td></tr>
+        <tr><td>CSV・JSON の表示（拡張機能）</td><td>「表として表示」で見られます（並べ替え・絞り込み）。表の中で書き換えることはできません</td></tr>
         <tr><td>リモート開発（SSH・WSL・コンテナ）・Live Share</td><td>ありません</td></tr>
         <tr><td>AI の補助（GitHub Copilot など）</td><td>ありません</td></tr>
         <tr><td>設定の同期（Settings Sync）</td><td>アカウントでの同期はありません。設定の書き出し・読み込みか、フォルダへの設定自動保存で移せます（設定 → 設定の保存）</td></tr>
@@ -788,7 +865,7 @@
 <div class="scrim" id="licDlg" hidden>
   <div class="modal">
     <h2>同梱ライブラリのライセンス<span style="flex:1"></span><button class="ghost icon" data-close title="閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h2>
-    <p class="note" style="margin-top:0">CodeMirror 6・marked など（MIT ライセンス）、整形に Prettier（MIT、lib/prettier。最初に整形するときにダウンロード）、Python の実行に Pyodide（MPL-2.0、lib/pyodide。最初に使うときにダウンロード）を使っています。</p>
+    <p class="note" style="margin-top:0">CodeMirror 6・marked など（MIT ライセンス）、整形に Prettier（MIT、lib/prettier。最初に整形するときにダウンロード）、Git に isomorphic-git（MIT、lib/git。最初に使うときにダウンロード）、Python の実行に Pyodide（MPL-2.0、lib/pyodide。最初に使うときにダウンロード）を使っています。</p>
     <textarea id="licText" readonly></textarea>
   </div>
 </div>
@@ -812,6 +889,15 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.9.0",
+    "date": "2026-12-12",
+    "changes": [
+      "簡単な Git：左のバーに「ソース管理」を追加。ワークスペースをリポジトリにする（git init）、変わったファイルの一覧（変更 M・新しい U・削除 D）、選んだファイルのコミット、最後のコミットとの比較、変更の取り消し、コミットの履歴（それぞれのコミットで変わったファイルと差分）。エクスプローラーにも印を付け、エディターの行番号の横に変わった行の色の印を表示。パソコンのフォルダでも、ブラウザ内のワークスペースでも使える（push・pull・ブランチの切り替えはなし）",
+      "CSV・TSV・JSON を表として表示：ファイルのメニュー（…）・エクスプローラーの右クリック・コマンドパレットの「表として表示」。列の見出しを押して並べ替え、絞り込み、CSV の1行目を見出しにするかの切り替え。JSON はオブジェクトの配列を列に分けて表示（見るだけ）",
+      "キー割り当ての変更：設定 → ショートカットで「変更」を押してからキーを押すと、コマンドのキーを変えられる（ほかのコマンドで使っているキーは、そちらから外す）。外す・戻す・すべて初めに戻す。設定の書き出しにも入る"
+    ]
+  },
   {
     "version": "R0.8.0",
     "date": "2026-12-12",
@@ -2450,6 +2536,86 @@ MIT License
     SOFTWARE
 
 ======================================================================
+async-lock 1.5.0 (MIT)
+======================================================================
+The MIT License (MIT)
+
+Copyright (c) 2016 Rogier Schouten <github@workingcode.ninja>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+======================================================================
+base64-js 1.5.1 (MIT)
+======================================================================
+The MIT License (MIT)
+
+Copyright (c) 2014 Jameson Little
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+======================================================================
+buffer 6.0.3 (MIT)
+======================================================================
+The MIT License (MIT)
+
+Copyright (c) Feross Aboukhadijeh, and other contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+======================================================================
+clean-git-ref 2.0.1 (Apache-2.0)
+======================================================================
+(license: Apache-2.0)
+
+======================================================================
 codemirror 6.0.2 (MIT)
 ======================================================================
 MIT License
@@ -2475,6 +2641,211 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ======================================================================
+crc-32 1.2.2 (Apache-2.0)
+======================================================================
+Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "{}"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright (C) 2014-present   SheetJS LLC
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+======================================================================
 crelt 1.0.7 (MIT)
 ======================================================================
 Copyright (C) 2020 by Marijn Haverbeke <marijn@haverbeke.berlin>
@@ -2496,6 +2867,24 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+======================================================================
+decompress-response 6.0.0 (MIT)
+======================================================================
+MIT License
+
+Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
+diff3 0.0.3 (MIT)
+======================================================================
+(license: MIT)
 
 ======================================================================
 emmet 2.4.11 (MIT)
@@ -2521,6 +2910,109 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+======================================================================
+ieee754 1.2.1 (BSD-3-Clause)
+======================================================================
+Copyright 2008 Fair Oaks Labs, Inc.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+======================================================================
+ignore 5.3.2 (MIT)
+======================================================================
+Copyright (c) 2013 Kael Zhang <i@kael.me>, contributors
+http://kael.me/
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
+isomorphic-git 1.45.7 (MIT)
+======================================================================
+Copyright 2017-2023 the 'isomorphic-git' authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Third-party code
+
+### path-browserify
+
+`src/utils/join.js` contains the POSIX path normalisation from
+[path-browserify](https://github.com/browserify/path-browserify), which
+extracted it from Node.js.
+
+MIT License
+
+Copyright (c) 2013 James Halliday
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The Node.js code it was extracted from carries its own notice:
+
+Copyright Joyent, Inc. and other Node contributors.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the
+following conditions:
+
+The above copyright notice and this permission notice shall be included
+in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ======================================================================
 marked 18.4.1 (MIT)
@@ -2571,6 +3063,103 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 
 ======================================================================
+mimic-response 3.1.0 (MIT)
+======================================================================
+MIT License
+
+Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (https://sindresorhus.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
+minimist 1.2.8 (MIT)
+======================================================================
+This software is released under the MIT license:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
+minimisted 2.0.1 (MIT)
+======================================================================
+(license: MIT)
+
+======================================================================
+once 1.4.0 (ISC)
+======================================================================
+The ISC License
+
+Copyright (c) Isaac Z. Schlueter and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+======================================================================
+pako 1.0.11 ((MIT AND Zlib))
+======================================================================
+(The MIT License)
+
+Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+======================================================================
+pify 4.0.1 (MIT)
+======================================================================
+MIT License
+
+Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
 prettier 3.10.2 (MIT)
 ======================================================================
 Copyright © James Long and contributors
@@ -2585,6 +3174,54 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 pyodide 314.0.8 (MPL-2.0)
 ======================================================================
 (license: MPL-2.0)
+
+======================================================================
+simple-concat 1.0.1 (MIT)
+======================================================================
+The MIT License (MIT)
+
+Copyright (c) Feross Aboukhadijeh
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+======================================================================
+simple-get 4.0.1 (MIT)
+======================================================================
+The MIT License (MIT)
+
+Copyright (c) Feross Aboukhadijeh
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ======================================================================
 style-mod 4.1.5 (MIT)
@@ -2631,6 +3268,25 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+======================================================================
+wrappy 1.0.2 (ISC)
+======================================================================
+The ISC License
+
+Copyright (c) Isaac Z. Schlueter and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
+IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ======================================================================
 ws 8.23.2 (MIT)
@@ -2811,11 +3467,11 @@ const DEFAULTS = {
   indentGuides: true, whitespace: false, autoClose: true, autoComplete: true, lint: true, autoSave: 'off', trimWhitespace: false,
   finalNewline: false, previewAuto: true, autoUpdate: true, pyNet: false,
   formatOnSave: false, fmtSingleQuote: false, fmtSemi: true, fmtPrintWidth: 80,
-  emmet: true, snippets: {}, pyReq: true,
+  emmet: true, snippets: {}, pyReq: true, gitName: '', gitEmail: '', keybindings: {},
 };
 const S = {
   settings: { ...DEFAULTS },
-  ui: { sidebar: true, view: 'explorer', sideW: 260, panel: false, panelH: 200, panelTab: 'problems', preview: false, previewW: 0.45, olFollow: true, pvDevice: '', pvLandscape: false },
+  ui: { sidebar: true, view: 'explorer', sideW: 260, panel: false, panelH: 200, panelTab: 'problems', preview: false, previewW: 0.45, olFollow: true, pvDevice: '', pvLandscape: false, gitLog: false },
   sessions: {},   // ワークスペースごとの開いているタブ・展開しているフォルダ
   lastWs: 'browser',
   search: { q: '', rep: '', cs: false, word: false, re: false, inc: '', exc: '', showRep: false },
@@ -2862,7 +3518,7 @@ const DB = {
   open() {
     if (this.db) return Promise.resolve(this.db);
     return new Promise((res, rej) => {
-      const r = indexedDB.open('code-editor', 4);
+      const r = indexedDB.open('code-editor', 5);
       r.onupgradeneeded = () => {
         const d = r.result;
         const mk = (n, k) => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: k }); };
@@ -2871,6 +3527,7 @@ const DB = {
         mk('handles', 'id');      // 開いたフォルダのハンドル（設定自動保存のフォルダは __settingsSave）
         mk('runtime', 'key');     // Python の実行環境（Pyodide）のファイル
         mk('libs', 'key');        // 整形（Prettier）などの、あとから読み込む部品
+        mk('git', 'path');        // ブラウザ内のワークスペースの Git（.git の中身）
         mk('kv', 'key');          // そのほか（プレビューの localStorage の代わりの中身：pvLocal|ワークスペース）
       };
       r.onsuccess = () => { this.db = r.result; res(this.db); };
@@ -3375,12 +4032,408 @@ async function insertSnippet() {
   view.focus();
 }
 
+/* =====================================================================
+ *  簡単な Git（isomorphic-git。初めて使うときに lib/git/ から読み込み、ブラウザに保存）
+ * ===================================================================== */
+const GIT_VERSION = '1.45.7';
+const GIT_PUBLIC_BASE = 'https://sousikifuyou.github.io/tools/pc/code-editor/lib/git/';
+const GitLib = {
+  loaded: null,
+  key() { return `isomorphic-git-${GIT_VERSION}/isomorphic-git.min.js`; },
+  base() { return IS_LOCAL_FILE ? GIT_PUBLIC_BASE : new URL('lib/git/', location.href).href; },
+  load() {
+    if (this.loaded) return this.loaded;
+    this.loaded = (async () => {
+      let text = null;
+      try { const r = await DB.get('libs', this.key()); if (r && r.text) text = r.text; } catch (_) {}
+      if (!text) {
+        let res;
+        try { res = await fetch(this.base() + 'isomorphic-git.min.js', { cache: 'no-cache' }); }
+        catch (_) { throw new Error('Git の部品を読み込めませんでした。インターネットにつながっているか確かめてください'); }
+        if (!res.ok) throw new Error(`Git の部品を読み込めませんでした（${res.status}）`);
+        text = await res.text();
+        try { await DB.put('libs', { key: this.key(), text, t: Date.now() }); } catch (_) {}
+      }
+      const url = URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
+      try { await new Promise((res, rej) => { const s = document.createElement('script'); s.src = url; s.onload = res; s.onerror = () => rej(new Error('Git の部品を実行できませんでした')); document.head.append(s); }); }
+      finally { URL.revokeObjectURL(url); }
+      return window.IsoGit;
+    })().catch(e => { this.loaded = null; throw e; });
+    return this.loaded;
+  },
+};
+const fsErr = (code, path) => { const e = new Error(`${code}: ${path}`); e.code = code; return e; };
+const gitEnc = new TextEncoder(), gitDec = new TextDecoder();
+const wantText = o => o === 'utf8' || (o && o.encoding === 'utf8');
+function mkStat(isDir, size, mtime) {
+  const t = mtime || 0;
+  return { type: isDir ? 'dir' : 'file', mode: isDir ? 0o40000 : 0o100644, size: size || 0, ino: 0, uid: 1, gid: 1, dev: 1,
+    mtimeMs: t, ctimeMs: t, mtime: new Date(t), ctime: new Date(t), isFile: () => !isDir, isDirectory: () => isDir, isSymbolicLink: () => false };
+}
+const parts = p => String(p).split('/').filter(s => s && s !== '.');
+// パソコンのフォルダ（File System Access API）を、isomorphic-git が使う fs の形にする
+function folderGitFs(root) {
+  const nav = async (segs, create) => {
+    let h = root;
+    for (const s of segs) {
+      try { h = await h.getDirectoryHandle(s, { create: !!create }); }
+      catch (e) { throw fsErr(e && e.name === 'TypeMismatchError' ? 'ENOTDIR' : 'ENOENT', segs.join('/')); }
+    }
+    return h;
+  };
+  const entry = async p => {
+    const s = parts(p);
+    if (!s.length) return { dir: root };
+    const parent = await nav(s.slice(0, -1));
+    const n = s[s.length - 1];
+    try { return { file: await parent.getFileHandle(n), parent, name: n }; } catch (_) {}
+    try { return { dir: await parent.getDirectoryHandle(n), parent, name: n }; } catch (_) {}
+    throw fsErr('ENOENT', p);
+  };
+  const P = {
+    async readFile(p, o) { const e = await entry(p); if (!e.file) throw fsErr('EISDIR', p); const f = await e.file.getFile(); return wantText(o) ? f.text() : new Uint8Array(await f.arrayBuffer()); },
+    async writeFile(p, data) { const s = parts(p); const d = await nav(s.slice(0, -1), true); const w = await (await d.getFileHandle(s[s.length - 1], { create: true })).createWritable(); await w.write(data); await w.close(); },
+    async unlink(p) { const e = await entry(p); if (!e.file) throw fsErr('EISDIR', p); await e.parent.removeEntry(e.name); },
+    async readdir(p) { const e = await entry(p); if (!e.dir) throw fsErr('ENOTDIR', p); const out = []; for await (const [n] of e.dir.entries()) out.push(n); return out; },
+    async mkdir(p) { const s = parts(p); const parent = await nav(s.slice(0, -1)); try { await parent.getDirectoryHandle(s[s.length - 1]); throw fsErr('EEXIST', p); } catch (e) { if (e.code === 'EEXIST') throw e; } await parent.getDirectoryHandle(s[s.length - 1], { create: true }); },
+    async rmdir(p) { const e = await entry(p); if (!e.dir) throw fsErr('ENOTDIR', p); try { await e.parent.removeEntry(e.name); } catch (_) { throw fsErr('ENOTEMPTY', p); } },
+    async stat(p) { const e = await entry(p); if (e.dir) return mkStat(true); const f = await e.file.getFile(); return mkStat(false, f.size, f.lastModified); },
+    async lstat(p) { return P.stat(p); },
+    async readlink(p) { throw fsErr('ENOENT', p); },
+    async symlink(t, p) { throw fsErr('EPERM', p); },
+    async chmod() {},
+  };
+  return { promises: P };
+}
+// ブラウザ内のワークスペース：作業中のファイルは files、.git の中身は git の入れ物（IndexedDB）
+function browserGitFs() {
+  const isGit = s => s[0] === '.git';
+  const all = async () => { const f = await DB.all('files'); const g = await DB.all('git'); return { f, g }; };
+  const getRec = async s => isGit(s) ? DB.get('git', s.join('/')) : DB.get('files', s.join('/'));
+  const toBytes = async c => typeof c === 'string' ? gitEnc.encode(c) : c instanceof Blob ? new Uint8Array(await c.arrayBuffer()) : c instanceof Uint8Array ? c : gitEnc.encode(String(c ?? ''));
+  const P = {
+    async readFile(p, o) {
+      const s = parts(p), r = await getRec(s);
+      if (!r) throw fsErr('ENOENT', p);
+      if (r.dir) throw fsErr('EISDIR', p);
+      const c = isGit(s) ? r.data : r.content;
+      if (wantText(o)) return typeof c === 'string' ? c : gitDec.decode(await toBytes(c));
+      return toBytes(c);
+    },
+    async writeFile(p, data) {
+      const s = parts(p), path = s.join('/');
+      if (isGit(s)) { await DB.put('git', { path, data: typeof data === 'string' ? gitEnc.encode(data) : new Uint8Array(data), mtime: Date.now() }); return; }
+      let content = data;
+      if (typeof data !== 'string') { try { content = new TextDecoder('utf-8', { fatal: true }).decode(data); } catch (_) { content = new Blob([data]); } }
+      await ws.fs.write(path, content);
+    },
+    async unlink(p) { const s = parts(p); if (isGit(s)) await DB.del('git', s.join('/')); else await DB.del('files', s.join('/')); },
+    async readdir(p) {
+      const s = parts(p), pre = s.length ? s.join('/') + '/' : '';
+      if (s.length && !(await P.stat(p)).isDirectory()) throw fsErr('ENOTDIR', p);
+      const { f, g } = await all(), names = new Set();
+      for (const r of isGit(s) ? g : s.length ? f : [...f, ...g]) if (r.path.startsWith(pre)) names.add(r.path.slice(pre.length).split('/')[0]);
+      names.delete('');
+      return [...names];
+    },
+    async mkdir(p) { const s = parts(p); if (isGit(s)) await DB.put('git', { path: s.join('/'), dir: true }); else await ws.fs.mkdir(s.join('/')); },
+    async rmdir(p) { const s = parts(p); if ((await P.readdir(p)).length) throw fsErr('ENOTEMPTY', p); if (isGit(s)) await DB.del('git', s.join('/')); else await DB.del('files', s.join('/')); },
+    async stat(p) {
+      const s = parts(p);
+      if (!s.length) return mkStat(true);
+      const r = await getRec(s);
+      if (r) { if (r.dir) return mkStat(true); const c = isGit(s) ? r.data : r.content; return mkStat(false, typeof c === 'string' ? gitEnc.encode(c).length : (c && (c.size ?? c.length)) || 0, r.mtime); }
+      // 記録のないフォルダ（中のファイルだけがある）
+      const pre = s.join('/') + '/';
+      const list = isGit(s) ? await DB.all('git') : await DB.all('files');
+      if (list.some(x => x.path.startsWith(pre))) return mkStat(true);
+      throw fsErr('ENOENT', p);
+    },
+    async lstat(p) { return P.stat(p); },
+    async readlink(p) { throw fsErr('ENOENT', p); },
+    async symlink(t, p) { throw fsErr('EPERM', p); },
+    async chmod() {},
+  };
+  return { promises: P };
+}
+const GIT_STATE_NAMES = { M: '変更', U: '新しいファイル（追跡していない）', A: '追加', D: '削除' };
+const Git = {
+  lib: null, repo: null, wsKey: null, status: new Map(), branch: '', head: null, baseCache: new Map(), busy: false, log: null, openCommit: null, selected: new Map(),
+  fs() { return ws.fs instanceof FolderFS ? folderGitFs(ws.fs.root) : ws.fs instanceof BrowserFS ? browserGitFs() : null; },
+  args(extra) { return { fs: this.fs(), dir: '/', ...extra }; },
+  supported() { return !!(ws.fs && (ws.fs instanceof FolderFS || ws.fs instanceof BrowserFS)); },
+  // ワークスペースが Git のリポジトリかを調べる（.git があるか）
+  async detect() {
+    if (!this.supported()) { this.repo = false; this.wsKey = ws.fs && ws.fs.key; return false; }
+    if (this.wsKey !== ws.fs.key) { this.wsKey = ws.fs.key; this.status = new Map(); this.baseCache = new Map(); this.log = null; this.head = null; this.selected = new Map(); }
+    try { this.repo = (await this.fs().promises.stat('/.git')).isDirectory(); } catch (_) { this.repo = false; }
+    return this.repo;
+  },
+  async ready() { if (!this.lib) this.lib = await GitLib.load(); return this.lib; },
+  async init() {
+    try {
+      const g = await this.ready();
+      await g.init(this.args({ defaultBranch: 'main' }));
+      if (ws.fs instanceof FolderFS) { addEntry('.git', true, true); renderTree(); }
+      toast('Git のリポジトリを作りました（.git フォルダ）。変更を「コミット」して記録できます');
+      await this.refresh();
+    } catch (e) { toast('リポジトリを作れませんでした：' + e.message, 6000, 'err'); }
+  },
+  async refresh() {
+    if (this.busy) { this.again = true; return; }
+    this.busy = true;
+    try {
+      await this.detect();
+      if (!this.repo) { this.status = new Map(); this.render(); this.paintTree(); this.updateGutters(); return; }
+      const g = await this.ready();
+      this.branch = (await g.currentBranch(this.args({ fullname: false })).catch(() => '')) || '';
+      const head = await g.resolveRef(this.args({ ref: 'HEAD' })).catch(() => null);
+      if (head !== this.head) { this.head = head; this.baseCache = new Map(); this.log = null; }
+      const rows = await g.statusMatrix(this.args({ filter: f => !f.startsWith('.git/') }));
+      const st = new Map();
+      for (const [f, h, w, s] of rows) {
+        let k = null;
+        if (h === 0 && w === 2) k = s === 2 || s === 3 ? 'A' : 'U';
+        else if (h === 1 && w === 2) k = 'M';
+        else if (h === 1 && w === 0) k = 'D';
+        else if (h === 1 && w === 1 && s !== 1) k = 'M';
+        if (k) st.set(f, k);
+      }
+      this.status = st;
+      for (const f of [...this.selected.keys()]) if (!st.has(f)) this.selected.delete(f);
+    } catch (e) { console.warn(e); this.error = e.message; }
+    finally { this.busy = false; }
+    this.render(); this.paintTree(); this.updateGutters();
+    if (this.again) { this.again = false; this.refresh(); }
+  },
+  refreshSoon: debounce(() => { if (Git.repo || Git.visible()) Git.refresh(); }, 800),
+  visible() { return S.ui.sidebar && S.ui.view === 'git'; },
+  // HEAD（最後のコミット）の中身
+  async headText(path) {
+    if (!this.repo || !this.head) return null;
+    if (this.baseCache.has(path)) return this.baseCache.get(path);
+    let t = null;
+    try { const g = await this.ready(); const { blob } = await g.readBlob(this.args({ oid: this.head, filepath: path })); t = gitDec.decode(blob); } catch (_) { t = null; }
+    this.baseCache.set(path, t);
+    return t;
+  },
+  async textAt(oid, path) {
+    try { const g = await this.ready(); const { blob } = await g.readBlob(this.args({ oid, filepath: path })); return gitDec.decode(blob); } catch (_) { return ''; }
+  },
+  diffWithHead(path) {
+    openDiff(`${basename(path)}（最後のコミット ↔ 今）`, `${path}：最後のコミット（左） ↔ 今のファイル（右）`,
+      { label: '最後のコミット（HEAD）', get: async () => (await this.headText(path)) ?? '' },
+      { label: '今のファイル', get: () => ws.entries.has(path) ? readText(path) : '' }, langOf(path));
+  },
+  async discard(path) {
+    const k = this.status.get(path);
+    if (!k) return;
+    const isNew = k === 'U' || k === 'A';
+    const r = await ask({ title: '変更を取り消しますか？', message: isNew ? `「${path}」は最後のコミットに無い新しいファイルです。削除しますか？（元に戻せません）` : `「${path}」を最後のコミットの内容に戻しますか？保存した変更は失われます（元に戻せません）。`, buttons: [{ v: 'ok', label: isNew ? '削除' : '取り消す', danger: true }, { v: 'cancel', label: 'キャンセル' }] });
+    if (r !== 'ok') return;
+    try {
+      const g = await this.ready();
+      if (isNew) {
+        await ws.fs.remove(path);
+        try { await g.remove(this.args({ filepath: path })); } catch (_) {}
+        closeEverywhere && closeEverywhere(path, true);
+        ws.entries.delete(path); fsGen++; renderTree();
+      } else {
+        const t = await this.headText(path);
+        await ws.fs.write(path, t ?? '');
+        await g.resetIndex(this.args({ filepath: path })).catch(() => {});
+        if (!ws.entries.has(path)) { addEntry(path, false); renderTree(); }
+        const d = docs.get(path);
+        if (d && d.kind === 'text') { if (d.dirty) delBackup(path); replaceDocText(d, t ?? ''); await noteMtime(d); }
+        fsGen++;
+      }
+      flashStatus('変更を取り消しました：' + path);
+    } catch (e) { toast('取り消せませんでした：' + e.message, 6000, 'err'); }
+    this.refresh();
+  },
+  async commit() {
+    const msg = $('gitMsg').value.trim();
+    const files = [...this.status.keys()].filter(f => this.selected.get(f) !== false);
+    if (!files.length) { toast('コミットする変更がありません'); return; }
+    if (!msg) { toast('コミットのメッセージ（何を変えたか）を書いてください', 4000, 'warn'); $('gitMsg').focus(); return; }
+    const dirty = files.filter(f => docs.get(f) && docs.get(f).dirty);
+    if (dirty.length) {
+      const r = await ask({ title: '保存していないファイルがあります', message: `「${dirty.join('」「')}」は保存していません。コミットには保存した内容が入ります。保存してからコミットしますか？`, buttons: [{ v: 'save', label: '保存してコミット', primary: true }, { v: 'go', label: 'そのままコミット' }, { v: 'cancel', label: 'キャンセル' }] });
+      if (r === 'cancel' || r == null) return;
+      if (r === 'save') for (const f of dirty) await saveDoc(f, { quiet: true });
+    }
+    let name = S.settings.gitName;
+    if (!name) {
+      name = await ask({ title: 'コミットに記録する名前', message: 'コミットには、誰が変えたかの名前を記録します（このパソコンの中だけ。あとで設定 → ファイル・プレビューで変えられます）。', input: S.settings.gitName || '', buttons: [{ v: true, label: 'OK', primary: true }, { v: null, label: 'キャンセル' }] });
+      if (!name || typeof name !== 'string') return;
+      setSetting('gitName', name.trim());
+      name = name.trim();
+    }
+    try {
+      const g = await this.ready();
+      for (const f of files) {
+        if (this.status.get(f) === 'D') await g.remove(this.args({ filepath: f }));
+        else await g.add(this.args({ filepath: f }));
+      }
+      const oid = await g.commit(this.args({ message: msg, author: { name, email: S.settings.gitEmail || '' } }));
+      $('gitMsg').value = '';
+      flashStatus(`コミットしました（${oid.slice(0, 7)}・${files.length} 個のファイル）`);
+    } catch (e) { toast('コミットできませんでした：' + e.message, 7000, 'err'); }
+    this.refresh();
+  },
+  async loadLog() {
+    try { const g = await this.ready(); this.log = await g.log(this.args({ depth: 100 })); } catch (_) { this.log = []; }
+  },
+  // コミットで変わったファイル（1つ前のコミットとの比較）
+  async commitFiles(c) {
+    const g = await this.ready();
+    const parent = c.commit.parent[0];
+    const trees = parent ? [g.TREE({ ref: c.oid }), g.TREE({ ref: parent })] : [g.TREE({ ref: c.oid })];
+    const out = [];
+    await g.walk(this.args({ trees, map: async (f, [a, b]) => {
+      if (f === '.') return;
+      const ta = a && await a.type(), tb = b && await b.type();
+      if (ta === 'tree' || tb === 'tree') return true;
+      const oa = a && await a.oid(), ob = b && await b.oid();
+      if (oa !== ob) out.push({ path: f, k: !b ? 'A' : !a ? 'D' : 'M' });
+      return true;
+    } }));
+    return out;
+  },
+  render() {
+    if (!this.visible()) return;
+    const box = $('gitBody');
+    const btn = (text, fn, cls) => el('button', { text, onclick: fn, class: cls || '' });
+    if (!this.supported()) { box.replaceChildren(el('div', { class: 'emptyWs', text: 'ワークスペースを開くと使えます。' })); return; }
+    if (this.repo === null) { box.replaceChildren(el('div', { class: 'emptyWs', text: '調べています…' })); return; }
+    if (!this.repo) {
+      box.replaceChildren(el('div', { class: 'emptyWs' },
+        el('div', { text: 'このワークスペースは Git で管理されていません。' }),
+        el('div', { class: 'gitNote', text: 'リポジトリを作ると、ファイルの変更を「コミット」として記録し、あとから前の内容と比べたり、元に戻したりできます。' }),
+        btn('リポジトリを作る（git init）', () => this.init()),
+        el('div', { class: 'gitNote', text: ws.fs instanceof FolderFS ? 'パソコンのフォルダに .git フォルダを作ります（VS Code やほかの Git のソフトでもそのまま使えます）。' : 'ブラウザの中に記録します（ZIP の書き出しには入りません）。' })));
+      return;
+    }
+    const files = [...this.status.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const nSel = files.filter(([f]) => this.selected.get(f) !== false).length;
+    const changeRows = files.map(([f, k]) => {
+      const cb = el('input', { type: 'checkbox', title: 'コミットに入れる' });
+      cb.checked = this.selected.get(f) !== false;
+      cb.onclick = e => { e.stopPropagation(); this.selected.set(f, cb.checked); this.render(); };
+      return el('div', { class: 'row gitRow', title: `${f}（${GIT_STATE_NAMES[k]}）`, onclick: () => k === 'D' ? this.diffWithHead(f) : this.diffWithHead(f) },
+        cb, fileIcon(f), el('span', { class: 'name' + (k === 'D' ? ' gitDel' : ''), text: basename(f) }), el('span', { class: 'gitDir', text: dirname(f) }),
+        el('span', { class: 'gitAct' },
+          k !== 'D' ? el('button', { class: 'ghost icon', title: 'ファイルを開く', onclick: e => { e.stopPropagation(); openFile(f); } }, svgIcon('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>')) : null,
+          el('button', { class: 'ghost icon', title: '変更を取り消す', onclick: e => { e.stopPropagation(); this.discard(f); } }, svgIcon('<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'))),
+        el('span', { class: 'gitBadge g' + k, text: k }));
+    });
+    const histHead = el('div', { class: 'gitSec', onclick: () => { S.ui.gitLog = !S.ui.gitLog; persist(); this.render(); } }, el('span', { class: 'chev' + (S.ui.gitLog ? ' open' : '') }, svgIcon(ICONS.chev)), '履歴（コミット）');
+    const kids = [
+      el('div', { class: 'gitBranch', text: `ブランチ：${this.branch || '（なし）'}${this.head ? '' : '　まだコミットがありません'}` }),
+      el('textarea', { id: 'gitMsg', placeholder: 'メッセージ（何を変えたか）　Ctrl+Enter でコミット', rows: 2, spellcheck: 'false' }),
+      el('button', { class: 'gitCommit', text: nSel ? `コミット（${nSel} 個のファイル）` : 'コミット', onclick: () => this.commit(), disabled: !nSel }),
+      el('div', { class: 'gitSec' }, `変更（${files.length}）`),
+      ...(changeRows.length ? changeRows : [el('div', { class: 'gitNote', text: '最後のコミットから変わったファイルはありません（保存した内容で比べます）。' })]),
+      histHead,
+    ];
+    const keepMsg = $('gitMsg') ? $('gitMsg').value : '';
+    box.replaceChildren(...kids);
+    $('gitMsg').value = keepMsg;
+    $('gitMsg').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.commit(); } };
+    if (S.ui.gitLog) this.renderLog(box);
+  },
+  async renderLog(box) {
+    if (!this.log) { box.append(el('div', { class: 'gitNote', text: '読み込んでいます…' })); await this.loadLog(); if (this.visible()) this.render(); return; }
+    if (!this.log.length) { box.append(el('div', { class: 'gitNote', text: 'まだコミットがありません。' })); return; }
+    for (const c of this.log) {
+      const when = new Date(c.commit.author.timestamp * 1000);
+      const open = this.openCommit === c.oid;
+      const row = el('div', { class: 'row gitLog' + (open ? ' open' : ''), title: `${c.oid}\n${c.commit.author.name}　${when.toLocaleString()}\n\n${c.commit.message}`, onclick: () => { this.openCommit = open ? null : c.oid; this.render(); } },
+        el('span', { class: 'chev' }, svgIcon(ICONS.chev)), el('span', { class: 'name', text: c.commit.message.split('\n')[0] }), el('span', { class: 'gitDir', text: `${when.toLocaleString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} ${c.oid.slice(0, 7)}` }));
+      box.append(row);
+      if (open) {
+        const holder = el('div', { class: 'gitNote', text: '読み込んでいます…' });
+        box.append(holder);
+        this.commitFiles(c).then(list => {
+          const parent = c.commit.parent[0];
+          holder.replaceWith(...(list.length ? list : [{ path: '（変更なし）', k: '' }]).map(x => el('div', { class: 'row gitRow sub', title: x.path, onclick: () => x.k && openDiff(`${basename(x.path)}（${c.oid.slice(0, 7)}）`, `${x.path}：1つ前のコミット（左） ↔ コミット ${c.oid.slice(0, 7)}「${c.commit.message.split('\n')[0]}」（右）`,
+            { label: '1つ前のコミット', get: () => parent && x.k !== 'A' ? this.textAt(parent, x.path) : '' }, { label: 'このコミット', get: () => x.k !== 'D' ? this.textAt(c.oid, x.path) : '' }, langOf(x.path)) },
+            fileIcon(x.path), el('span', { class: 'name', text: basename(x.path) }), el('span', { class: 'gitDir', text: dirname(x.path) }), x.k ? el('span', { class: 'gitBadge g' + x.k, text: x.k }) : null)));
+        }).catch(e => { holder.textContent = '読み込めませんでした：' + e.message; });
+      }
+    }
+  },
+  // エクスプローラーのファイル名に印（M・U・D）
+  paintTree() {
+    const dirs = new Map();
+    for (const [f, k] of this.status) { let d = dirname(f); while (d) { if (!dirs.has(d)) dirs.set(d, k); d = dirname(d); } }
+    this.dirMarks = dirs;
+    for (const r of $('tree').querySelectorAll('.row[data-path]')) gitDecorate(r, r.dataset.path, dirs);
+    $('gitCnt').hidden = !this.status.size; $('gitCnt').textContent = this.status.size > 99 ? '99+' : this.status.size;
+  },
+  // 開いているファイルの行の印（最後のコミットとの違い）
+  async updateGutters() {
+    for (const g of Groups.list) {
+      const v = g === Groups.cur ? view : g.view, p = groupActive(g);
+      if (!v || !p) continue;
+      const d = docs.get(p);
+      if (!d || d.kind !== 'text') continue;
+      const base = this.repo && !/^(untitled|settings|diff):/.test(p) && !d.external ? await this.headText(p) : null;
+      if ((g === Groups.cur ? view : g.view) !== v || groupActive(g) !== p) continue;
+      if (v.state.field(gitField).base !== base) v.dispatch({ effects: setGitBase.of(base) });
+    }
+  },
+};
+function gitDecorate(row, path, dirs) {
+  const k = Git.status.get(path) || (dirs || Git.dirMarks || new Map()).get(path) && '•';
+  let b = row.querySelector('.gitBadge');
+  const name = row.querySelector('.name');
+  if (name) name.classList.remove('gM', 'gU', 'gA', 'gD', 'gdot');
+  if (!k) { if (b) b.remove(); return; }
+  const cls = k === '•' ? 'gdot' : 'g' + k;
+  if (name) name.classList.add(cls);
+  if (!b) { b = el('span', { class: 'gitBadge' }); row.append(b); }
+  b.className = 'gitBadge ' + cls; b.textContent = k;
+}
+/* 行の印（エディターの左の細い線）：最後のコミットとの違い */
+const setGitBase = CM.state.StateEffect.define();
+class GitMark extends CM.view.GutterMarker { constructor(k) { super(); this.k = k; } eq(o) { return o.k === this.k; } toDOM() { return el('div', { class: 'cm-gitMark ' + this.k }); } }
+const GIT_MARKS = { add: new GitMark('add'), mod: new GitMark('mod'), del: new GitMark('del') };
+function gitMarksFor(base, doc) {
+  if (base == null) return CM.state.RangeSet.empty;
+  const text = doc.toString();
+  if (text.length > 500000 || base.length > 500000) return CM.state.RangeSet.empty;
+  let ch;
+  try { ch = CM.textDiff(base, text); } catch (_) { return CM.state.RangeSet.empty; }
+  const marks = new Map();
+  for (const c of ch) {
+    if (c.fromB === c.toB) { const ln = doc.lineAt(Math.min(c.fromB, doc.length)); if (!marks.has(ln.from)) marks.set(ln.from, 'del'); continue; }
+    const kind = c.fromA === c.toA ? 'add' : 'mod';
+    let a = doc.lineAt(c.fromB).number, b = doc.lineAt(Math.max(c.fromB, c.toB - 1)).number;
+    if (kind === 'add' && text[c.fromB - 1] === '\n' && text[c.toB - 1] === '\n' && c.fromB === doc.line(a).from) { /* 行ごと足した */ }
+    for (let i = a; i <= b; i++) marks.set(doc.line(i).from, kind);
+  }
+  return CM.state.RangeSet.of([...marks].sort((x, y) => x[0] - y[0]).map(([pos, k]) => GIT_MARKS[k].range(pos)));
+}
+const gitField = CM.state.StateField.define({
+  create: () => ({ base: null, set: CM.state.RangeSet.empty }),
+  update(v, tr) {
+    let base = v.base, changed = false;
+    for (const e of tr.effects) if (e.is(setGitBase)) { base = e.value; changed = true; }
+    if (!changed && !tr.docChanged) return v;
+    if (base == null) return { base, set: CM.state.RangeSet.empty };
+    return { base, set: gitMarksFor(base, tr.state.doc) };
+  },
+});
+const gitGutterExt = [gitField, CM.view.gutter({ class: 'cm-gitGutter', markers: v => v.state.field(gitField).set })];
+
 function makeState(text, lang) {
   return EditorState.create({
     doc: text,
     extensions: [
       EditorState.phrases.of(PHRASES),
       comp.lineNums.of(S.settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
+      gitGutterExt,
       Lg.foldGutter({ openText: '⌄', closedText: '›' }),
       highlightSpecialChars(),
       Cmd.history(),
@@ -3459,7 +4512,7 @@ function focusGroup(g) {
     if ((adopt ? view._gen : d.gen) !== settingsGen) view.dispatch({ effects: settingEffects(d.lang) });
     view._gen = d.gen = settingsGen; d.state = view.state;
   }
-  const pk = d && !d.untitled && d.kind !== 'diff' ? previewKind(active) : null;
+  const pk = d && !d.untitled && d.kind !== 'diff' && d.kind !== 'table' ? previewKind(active) : null;
   if (pk && !d.external && previewPath !== active) { previewPath = active; if (S.ui.preview) schedulePreview(0); }
   renderBreadcrumbs(prev); renderBreadcrumbs(); renderStatus(); renderTreeActive(); updateProblems();
   if (d && d.kind === 'text' && view) navNote(active, view.state.selection.main.head, view.state.doc);
@@ -3621,7 +4674,7 @@ function storeActive() {
 }
 
 function activate(path, opts = {}) {
-  if (path && !/^(untitled|settings|diff):/.test(path)) recentFiles = [path, ...recentFiles.filter(p => p !== path)].slice(0, 30);
+  if (path && !/^(untitled|settings|diff|table):/.test(path)) recentFiles = [path, ...recentFiles.filter(p => p !== path)].slice(0, 30);
   if (active && active !== path) { storeActive(); if (S.settings.autoSave === 'focus') saveDoc(active, { quiet: true, auto: true }); }
   active = path;
   const g = G();
@@ -3630,6 +4683,7 @@ function activate(path, opts = {}) {
   if (!d && g === Groups.list[0]) renderWelcomeRecent();
   g.media.hidden = !d || d.kind === 'text';
   if (g.media.merge && (!d || d.kind !== 'diff')) { g.media.merge.destroy(); g.media.merge = null; g.media.classList.remove('diff'); }
+  if (!d || d.kind !== 'table') g.media.classList.remove('tbl');
   if (view) view.dom.hidden = !d || d.kind !== 'text';
   if (d && d.kind === 'text') {
     if (!view) {
@@ -3644,9 +4698,10 @@ function activate(path, opts = {}) {
     if (!opts.noFocus) view.focus();
     d.state = view.state;
     navNote(path, view.state.selection.main.head, view.state.doc);
+    if (Git.repo) Git.updateGutters();
   } else if (d) renderMedia(d);
   if (Outline.visible()) Outline.refresh();
-  const pk = d && !d.untitled && d.kind !== 'diff' ? previewKind(path) : null;
+  const pk = d && !d.untitled && d.kind !== 'diff' && d.kind !== 'table' ? previewKind(path) : null;
   if (pk && !d.external) { previewPath = path; if (S.ui.preview) schedulePreview(0); }
   renderTabs(); renderBreadcrumbs(); renderStatus(); renderTreeActive(); updateProblems(); saveSession();
 }
@@ -3654,6 +4709,7 @@ function activate(path, opts = {}) {
 function renderMedia(d) {
   const mv = G().media;
   if (d.kind === 'diff') { renderDiff(d, mv); return; }
+  if (d.kind === 'table') { renderTable(d, mv); return; }
   if (d.kind === 'image') {
     if (!d.url) d.url = URL.createObjectURL(d.blob);
     const img = el('img', { src: d.url, alt: basename(d.path) });
@@ -3703,7 +4759,7 @@ async function closeTab(path, force) {
 }
 async function closeTabs(list) { for (const p of [...list]) if (!(await closeTab(p))) return false; return true; }
 
-function displayName(path) { return /^(untitled|external|settings|diff):/.test(path) ? path.slice(path.indexOf(':') + 1) : basename(path); }
+function displayName(path) { if (path.startsWith('table:')) return basename(path.slice(6)) + '（表）'; return /^(untitled|external|settings|diff):/.test(path) ? path.slice(path.indexOf(':') + 1) : basename(path); }
 
 /* ---------- 差分の表示（比較） ---------- */
 let compareBase = null;   // エクスプローラーの「比較対象として選択」
@@ -3779,6 +4835,151 @@ async function renderDiff(d, mv) {
   cnt.textContent = `変更 ${mv.merge.chunks.length} か所`;
 }
 
+/* ---------- CSV／TSV／JSON の表の表示 ---------- */
+const TABLE_MAX_ROWS = 5000;
+const isTablePath = p => !!p && /\.(csv|tsv|tab|json|jsonc|geojson)$/i.test(p);
+function csvDelim(text, path) {
+  if (/\.(tsv|tab)$/i.test(path)) return '\t';
+  const line = text.slice(0, 5000).split('\n').slice(0, 5).join('\n').replace(/"[^"]*"/g, '');
+  const cnt = c => line.split(c).length - 1;
+  return [',', '\t', ';'].reduce((a, c) => cnt(c) > cnt(a) ? c : a, ',');
+}
+// RFC 4180 の CSV（"" で囲んだ値・値の中の改行・"" の書き方）
+function parseCSV(text, delim) {
+  const rows = []; let row = [], cell = '', q = false, i = 0;
+  const n = text.length;
+  if (text.charCodeAt(0) === 0xFEFF) i = 1;
+  for (; i < n; i++) {
+    const ch = text[i];
+    if (q) {
+      if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += ch;
+    } else if (ch === '"' && cell === '') q = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const cellText = v => v === undefined ? '' : v === null ? 'null' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+// 表の形にする：{ cols: [名前], rows: [[値]], note }
+function tableFrom(text, path, header) {
+  if (/\.(json|jsonc|geojson)$/i.test(path)) {
+    let v;
+    try { v = JSON.parse(text.replace(/^﻿/, '')); }
+    catch (e) { throw new Error('JSON として読めません（' + e.message + '）'); }
+    if (v && !Array.isArray(v) && typeof v === 'object') {
+      // GeoJSON などでよくある「配列を1つ持つオブジェクト」は、その配列を表にする
+      const arrKeys = Object.keys(v).filter(k => Array.isArray(v[k]) && v[k].length && v[k].every(x => x && typeof x === 'object' && !Array.isArray(x)));
+      const vals = Object.values(v);
+      if (vals.length && vals.every(x => x && typeof x === 'object' && !Array.isArray(x))) {
+        const cols = ['(キー)'], seen = new Set();
+        for (const x of vals) for (const k of Object.keys(x)) if (!seen.has(k)) { seen.add(k); cols.push(k); }
+        return { cols, rows: Object.entries(v).map(([k, x]) => [k, ...cols.slice(1).map(c => x[c])]), json: true, note: 'オブジェクトの各キーを1行にしています' };
+      }
+      if (arrKeys.length === 1 && Object.keys(v).length <= 5) { const t = tableFrom(JSON.stringify(v[arrKeys[0]]), 'a.json'); t.note = `「${arrKeys[0]}」の配列を表にしています`; return t; }
+      return { cols: ['キー', '値'], rows: Object.entries(v).map(([k, x]) => [k, x]), json: true, note: 'キーと値を1行ずつ並べています' };
+    }
+    if (!Array.isArray(v)) return { cols: ['値'], rows: [[v]], json: true };
+    if (v.length && v.every(x => x && typeof x === 'object' && !Array.isArray(x))) {
+      const cols = [], seen = new Set();
+      for (const x of v) for (const k of Object.keys(x)) if (!seen.has(k)) { seen.add(k); cols.push(k); }
+      return { cols, rows: v.map(x => cols.map(c => x[c])), json: true };
+    }
+    if (v.length && v.every(Array.isArray)) {
+      const w = Math.max(...v.map(r => r.length));
+      return { cols: Array.from({ length: w }, (_, i) => String(i + 1)), rows: v.map(r => Array.from({ length: w }, (_, i) => r[i])), json: true };
+    }
+    return { cols: ['値'], rows: v.map(x => [x]), json: true };
+  }
+  const delim = csvDelim(text, path);
+  const all = parseCSV(text, delim).filter((r, i, a) => !(i === a.length - 1 && r.length === 1 && r[0] === ''));
+  const w = Math.max(0, ...all.map(r => r.length));
+  let cols, rows = all;
+  if (header && all.length) { cols = Array.from({ length: w }, (_, i) => all[0][i] ?? ''); rows = all.slice(1); }
+  else cols = Array.from({ length: w }, (_, i) => colLetter(i));
+  rows = rows.map(r => r.length < w ? [...r, ...Array(w - r.length).fill('')] : r);
+  return { cols, rows, delim };
+}
+function colLetter(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+const numOf = v => typeof v === 'number' ? v : typeof v === 'string' && /^\s*[-+]?(\d[\d,]*\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i.test(v) ? Number(v.replace(/,/g, '')) : NaN;
+function openTable(p = active) {
+  if (!p || /^(diff|table|settings):/.test(p)) return;
+  if (!isTablePath(p)) { toast('表として表示できるのは CSV・TSV・JSON のファイルです'); return; }
+  const path = 'table:' + p;
+  let d = docs.get(path);
+  if (!d) { d = { path, kind: 'table', src: p, scroll: 0, gen: -1, header: true, sort: null, filter: '' }; docs.set(path, d); }
+  if (!tabs.includes(path)) { const i = active ? tabs.indexOf(active) : -1; tabs.splice(i >= 0 ? i + 1 : tabs.length, 0, path); }
+  activate(path);
+}
+async function renderTable(d, mv) {
+  const tok = mv._tok = (mv._tok || 0) + 1;
+  mv.classList.add('tbl'); mv.hidden = false;
+  let t;
+  try { t = tableFrom(await readText(d.src), d.src, d.header); }
+  catch (e) { if (tok === mv._tok) mv.replaceChildren(el('div', { class: 'diffSame', text: '表にできませんでした：' + e.message }), el('button', { text: '元のファイルを開く', onclick: () => openFile(d.src) })); return; }
+  if (tok !== mv._tok) return;
+  const info = el('span', { class: 'cnt' });
+  const filter = el('input', { type: 'search', class: 'tblFilter', placeholder: '絞り込み（すべての列から探す）', value: d.filter || '' });
+  const body = el('div', { class: 'tblBody' });
+  const head = el('div', { class: 'diffHead tblHead' },
+    el('span', { class: 'side' }, el('b', { text: d.src }), t.note ? '　' + t.note : t.delim ? `　区切り：${t.delim === '\t' ? 'タブ' : t.delim === ';' ? 'セミコロン' : 'カンマ'}` : ''),
+    filter, info,
+    t.json ? null : el('label', { class: 'tblChk', title: '1行目を列の名前として使う' }, el('input', { type: 'checkbox', checked: d.header, onchange: e => { d.header = e.target.checked; d.sort = null; renderTable(d, mv); } }), '1行目は見出し'),
+    el('button', { class: 'ghost', text: '更新', title: '今の内容で表を作り直す（編集中の内容も反映）', onclick: () => renderTable(d, mv) }),
+    el('button', { class: 'ghost', text: '元のファイル', title: '元のファイルをエディターで開く', onclick: () => openFile(d.src) }));
+  const numCol = t.cols.map((_, c) => { let n = 0, k = 0; for (const r of t.rows.slice(0, 200)) { const v = r[c]; if (v === '' || v == null) continue; k++; if (!isNaN(numOf(v))) n++; } return k > 0 && n / k > 0.8; });
+  const draw = () => {
+    const q = (d.filter || '').toLowerCase();
+    let idx = t.rows.map((_, i) => i);
+    if (q) idx = idx.filter(i => t.rows[i].some(v => cellText(v).toLowerCase().includes(q)));
+    if (d.sort && d.sort.col < t.cols.length) {
+      const c = d.sort.col, s = d.sort.dir;
+      const coll = new Intl.Collator('ja', { numeric: true });
+      idx.sort((a, b) => {
+        const x = t.rows[a][c], y = t.rows[b][c];
+        const ex = x === '' || x == null, ey = y === '' || y == null;
+        if (ex || ey) return ex === ey ? a - b : ex ? 1 : -1;   // 空は最後
+        const nx = numOf(x), ny = numOf(y);
+        const r = !isNaN(nx) && !isNaN(ny) ? nx - ny : coll.compare(cellText(x), cellText(y));
+        return (r || a - b) * (r ? s : 1);
+      });
+    }
+    const shown = idx.slice(0, TABLE_MAX_ROWS);
+    info.textContent = `${q ? `${idx.length} / ` : ''}${t.rows.length} 行 × ${t.cols.length} 列` + (idx.length > shown.length ? `（先頭の ${TABLE_MAX_ROWS} 行を表示）` : '');
+    const thead = el('tr', {}, el('th', { class: 'rn', text: '#' }), ...t.cols.map((c, i) => el('th', {
+      class: (numCol[i] ? 'num ' : '') + (d.sort && d.sort.col === i ? 'sorted' : ''), title: `${c}（クリックで並べ替え：昇順 → 降順 → 元の順）`,
+      onclick: () => { d.sort = !d.sort || d.sort.col !== i ? { col: i, dir: 1 } : d.sort.dir === 1 ? { col: i, dir: -1 } : null; draw(); },
+    }, el('span', { text: c === '' ? '(空)' : c }), el('span', { class: 'sortMark', text: d.sort && d.sort.col === i ? (d.sort.dir === 1 ? ' ▲' : ' ▼') : '' }))));
+    const tb = document.createElement('tbody');
+    const frag = document.createDocumentFragment();
+    for (const i of shown) {
+      const tr = document.createElement('tr');
+      const rn = document.createElement('td'); rn.className = 'rn'; rn.textContent = i + 1; tr.append(rn);
+      const r = t.rows[i];
+      for (let c = 0; c < t.cols.length; c++) {
+        const td = document.createElement('td'), v = r[c], s = cellText(v);
+        td.textContent = s.length > 300 ? s.slice(0, 300) + '…' : s;
+        if (s.length > 40 || s.includes('\n')) td.title = s.slice(0, 2000);
+        if (numCol[c]) td.className = 'num';
+        if (t.json && v !== null && typeof v === 'object') td.className = 'obj';
+        if (t.json && (v === null || typeof v === 'boolean')) td.className = 'lit';
+        tr.append(td);
+      }
+      frag.append(tr);
+    }
+    tb.append(frag);
+    const sc = body.scrollTop;
+    body.replaceChildren(t.cols.length ? el('table', { class: 'tblGrid' }, el('thead', {}, thead), tb) : el('div', { class: 'diffSame', text: 'データがありません' }));
+    body.scrollTop = sc;
+  };
+  let ft = 0;
+  filter.oninput = () => { clearTimeout(ft); ft = setTimeout(() => { d.filter = filter.value; draw(); }, 150); };
+  mv.replaceChildren(head, body);
+  draw();
+}
+
 /* ---------- ほかのソフトで変えたファイルの検知（パソコンのフォルダ・外のファイル） ---------- */
 async function noteMtime(d) {
   if (!d || d.untitled) return;
@@ -3817,7 +5018,7 @@ async function checkExternalChanges() {
     const isFolder = ws.fs instanceof FolderFS;
     const reloaded = [];
     for (const d of [...docs.values()]) {
-      if (d.untitled || d.settingsDoc || d.kind === 'diff' || !docs.has(d.path)) continue;
+      if (d.untitled || d.settingsDoc || d.kind === 'diff' || d.kind === 'table' || !docs.has(d.path)) continue;
       if (!isFolder && !d.external) continue;
       let f;
       try { f = d.external ? await d.external.getFile() : await ws.fs.read(d.path); }
@@ -3849,7 +5050,7 @@ async function checkExternalChanges() {
   finally { extChecking = false; }
 }
 const checkExternalSoon = debounce(checkExternalChanges, 300);
-window.addEventListener('focus', () => checkExternalSoon());
+window.addEventListener('focus', () => { checkExternalSoon(); Git.refreshSoon(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkExternalSoon(); });
 
 /* ---------- 編集のたびに ---------- */
@@ -3947,6 +5148,7 @@ async function saveDoc(path, opts = {}) {
   if (d.encoding === 'Shift_JIS' || d.encoding === 'UTF-16 LE') { toast(`「${basename(d.path)}」は ${d.encoding} から UTF-8 に変えて保存しました`, 5000, 'warn'); d.encoding = 'UTF-8'; }
   renderTabs(); renderTreeDirty(); renderStatus();
   if (!opts.quiet) flashStatus(`保存しました：${d.path}`);
+  if (Git.repo) Git.refreshSoon();
   if (S.ui.preview && previewPath) schedulePreview(100);
   return true;
 }
@@ -4029,6 +5231,7 @@ async function openWorkspace(fs) {
     if (list.length) { await splitRight(list[0], { noFocus: true }); for (const p of list.slice(1)) if (isSplit()) await openFile(p, { noFocus: true }); }
     if (isSplit()) { if (sp.active && tabs.includes(sp.active)) activate(sp.active, { noFocus: true }); if (!sp.focus) focusGroup(Groups.list[0]); }
   }
+  Git.repo = null; Git.status = new Map(); Git.refresh();
   renderTree();
   if (S.ui.preview) schedulePreview(0);
 }
@@ -4048,7 +5251,7 @@ async function loadLazy(path) {
 
 function saveSession() {
   if (!ws.fs) return;
-  const keep = p => !/^(untitled|settings|diff):/.test(p) && !(docs.get(p) || {}).external;
+  const keep = p => !/^(untitled|settings|diff|table):/.test(p) && !(docs.get(p) || {}).external;
   const p = Groups.list[0], s = Groups.list[1];
   const pa = groupActive(p);
   const sess = { tabs: groupTabs(p).filter(keep), active: pa && keep(pa) ? pa : null, expanded: [...ws.expanded], recent: recentFiles.filter(keep).slice(0, 30) };
@@ -4427,6 +5630,7 @@ function childrenOf(dir) {
 }
 function renderTree() {
   const tree = $('tree');
+  if (Git.repo) Git.refreshSoon();
   if (!ws.fs) { tree.replaceChildren(); return; }
   const frag = document.createDocumentFragment();
   const rows = [];
@@ -4458,6 +5662,7 @@ function renderTree() {
       c.dir ? folderIcon(open) : fileIcon(c.path),
       el('span', { class: 'name' + (d && d.dirty ? ' dirty' : ''), text: basename(c.path) }));
       for (let k = 0; k < depth; k++) row.append(el('span', { class: 'guide', style: { left: (k * 12 + 11) + 'px' } }));
+      if (Git.status.size) gitDecorate(row, c.path);
       frag.append(row); rows.push(row);
       if (open) walk(c.path, depth + 1);
     }
@@ -4522,6 +5727,7 @@ $('tree').addEventListener('contextmenu', e => {
     items.push('-');
     if (!isDirPath(p)) {
       if (previewKind(p)) items.push({ label: 'プレビューで開く', run: async () => { await openFile(p); setPreview(true); } });
+      if (isTablePath(p)) items.push({ label: '表として表示', run: () => openTable(p) });
       if (/^(js|mjs)$/.test(extOf(p))) items.push({ label: 'JavaScript を実行', run: async () => { await openFile(p); runActive(); } });
       items.push({ label: '横に開く（右に分割）', run: () => isSplit() && Groups.cur !== Groups.list[0] ? openFile(p) : splitRight(p) });
       items.push({ label: '比較対象として選択', run: () => { compareBase = p; flashStatus(`比較対象：${p}（ほかのファイルを右クリックして「…と比較」）`, 5000); } });
@@ -4590,8 +5796,8 @@ function renderGroupTabs(g) {
   list.replaceChildren(...T.map(p => {
     const d = docs.get(p);
     const n = displayName(p);
-    const t = el('div', { class: 'tab' + (p === A ? ' active' : '') + (d && d.dirty ? ' dirty' : '') + (p.startsWith('untitled:') ? ' untitled' : ''), 'data-path': p, draggable: 'true', title: d && d.external ? d.external.name + '（ワークスペースの外のファイル）' : d && d.kind === 'diff' ? d.title : p },
-      p.startsWith('untitled:') ? fileIcon('a.txt') : p.startsWith('diff:') ? fileIcon('a.diff') : fileIcon(p),
+    const t = el('div', { class: 'tab' + (p === A ? ' active' : '') + (d && d.dirty ? ' dirty' : '') + (p.startsWith('untitled:') ? ' untitled' : ''), 'data-path': p, draggable: 'true', title: d && d.external ? d.external.name + '（ワークスペースの外のファイル）' : d && d.kind === 'diff' ? d.title : d && d.kind === 'table' ? d.src + '（表として表示）' : p },
+      p.startsWith('untitled:') ? fileIcon('a.txt') : p.startsWith('diff:') ? fileIcon('a.diff') : p.startsWith('table:') ? fileIcon(p.slice(6)) : fileIcon(p),
       el('span', { class: 'tname', text: n }),
       names[n] > 1 && dirname(p) && !/^\w+:/.test(p) ? el('span', { class: 'tdir', text: basename(dirname(p)) }) : null,
       d && d.external ? el('span', { class: 'tdir', text: '外部' }) : null,
@@ -4711,6 +5917,7 @@ function renderBreadcrumbs(g = G()) {
   bc.hidden = false;
   const d = docs.get(active);
   if (d && d.kind === 'diff') { bc.replaceChildren(el('span', { class: 'crumb', text: '比較：' + d.title })); return; }
+  if (d && d.kind === 'table') { bc.replaceChildren(el('span', { class: 'crumb', text: '表として表示：' + d.src + '（見るだけ）' })); return; }
   if (d && d.settingsDoc) { bc.replaceChildren(el('span', { class: 'crumb', text: d.settingsDoc === 'snippets' ? '自分のスニペット（JSON）・保存すると反映' : '設定（JSON）・保存すると反映' })); return; }
   if (active.startsWith('untitled:') || (d && d.external)) { bc.replaceChildren(el('span', { class: 'crumb', text: d && d.external ? d.external.name + '（ワークスペースの外）' : displayName(active) })); return; }
   const parts = active.split('/');
@@ -5173,6 +6380,7 @@ function showView(v, toggle) {
   if (S.ui.sidebar && v === 'search') { const q = $('srQuery'); q.focus(); q.select(); }
   if (S.ui.sidebar && v === 'explorer') $('tree').focus();
   if (S.ui.sidebar && v === 'outline') Outline.refresh();
+  if (S.ui.sidebar && v === 'git') { Git.render(); Git.refresh().catch(e => toast(e.message, 6000, 'err')); }
 }
 function setPanel(on, tab) {
   S.ui.panel = on; if (tab) S.ui.panelTab = tab;
@@ -5191,6 +6399,8 @@ function applyLayout() {
   $('viewExplorer').hidden = S.ui.view !== 'explorer';
   $('viewSearch').hidden = S.ui.view !== 'search';
   $('viewOutline').hidden = S.ui.view !== 'outline';
+  $('viewGit').hidden = S.ui.view !== 'git';
+  $('actGit').classList.toggle('on', S.ui.sidebar && S.ui.view === 'git');
   $('actOutline').classList.toggle('on', S.ui.sidebar && S.ui.view === 'outline');
   $('actExplorer').classList.toggle('on', S.ui.sidebar && S.ui.view === 'explorer');
   $('actSearch').classList.toggle('on', S.ui.sidebar && S.ui.view === 'search');
@@ -5258,7 +6468,7 @@ for (const b of document.querySelectorAll('.menubtn')) {
   b.addEventListener('click', () => { if (openMenuBtn === b) closeMenu(); else open(); });
   b.addEventListener('mouseenter', () => { if (openMenuBtn && openMenuBtn !== b) open(); });
 }
-function cmdItem(id) { const c = COMMANDS.find(x => x.id === id); return { label: c.title, key: c.key, run: c.run, check: c.check ? c.check() : false, dis: c.when ? !c.when() : false }; }
+function cmdItem(id) { const c = COMMANDS.find(x => x.id === id); return { label: c.title, key: keyLabel(c), run: c.run, check: c.check ? c.check() : false, dis: c.when ? !c.when() : false }; }
 
 /* =====================================================================
  *  コマンド（メニュー・パレット・キー操作で共通）
@@ -5292,7 +6502,8 @@ const COMMANDS = [
   { id: 'file.close', title: 'エディターを閉じる', key: 'Alt+W', run: () => active && closeTab(active), when: () => !!active },
   { id: 'file.closeAll', title: 'すべてのエディターを閉じる', key: 'Alt+Shift+W', run: () => closeAllEditors() },
   { id: 'file.compareSaved', title: '保存した内容と比較', run: () => compareWithSaved(active), when: () => { const d = active && docs.get(active); return !!(d && d.kind === 'text' && !d.untitled && !d.settingsDoc); } },
-  { id: 'file.compareWith', title: 'ファイルを比較…（今のファイルと選んだファイル）', run: () => compareWithPicked(), when: () => !!active && !active.startsWith('diff:') },
+  { id: 'file.compareWith', title: 'ファイルを比較…（今のファイルと選んだファイル）', run: () => compareWithPicked(), when: () => !!active && !/^(diff|table):/.test(active) },
+  { id: 'view.table', title: '表として表示（CSV・TSV・JSON）', run: () => openTable(active), when: () => !!active && isTablePath(active) && !/^(diff|table|settings):/.test(active) },
   { id: 'view.split', title: 'エディターを右に分割', key: 'Ctrl+\\', run: () => isSplit() ? openInOther() : splitRight() , when: () => !!active },
   { id: 'view.splitClose', title: '分割を閉じる', run: () => closeSplit(), when: isSplit },
   { id: 'view.focusOther', title: 'もう一方のエディターグループに移る', run: () => { focusGroup(otherGroup()); if (view && hasText()) view.focus(); }, when: isSplit },
@@ -5933,13 +7144,74 @@ function keyName(e) {
   if (e.code === 'Backquote') k = '`';
   return (e.ctrlKey || e.metaKey ? 'Mod-' : '') + (e.altKey ? 'Alt-' : '') + (e.shiftKey ? 'Shift-' : '') + k;
 }
+/* ---------- キー割り当ての変更（設定 → ショートカット） ---------- */
+const KEY_SYM = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Escape: 'Esc', Delete: 'Delete', Backspace: 'Backspace' };
+function fmtKey(k) { return String(k).split(/-(?!$)/).map(s => s === 'Mod' ? 'Ctrl' : KEY_SYM[s] || (s.length === 1 ? s.toUpperCase() : s)).join('+'); }
+const KEYS_IDS = new Set(KEYS.map(x => x[1]));
+const isEditorKeyCmd = c => !!c.key && !KEYS_IDS.has(c.id);   // CodeMirror のキー（エディターの中で効く）を持つコマンド
+function userKeys() {
+  const o = S.settings.keybindings, out = {};
+  if (o && typeof o === 'object' && !Array.isArray(o)) for (const [id, v] of Object.entries(o)) out[id] = (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).filter(x => typeof x === 'string' && x);
+  return out;
+}
+// 今効いているキーの一覧（自分で決めたものを先に見る）
+function effectiveKeys() {
+  const u = userKeys(), out = [];
+  for (const [id, ks] of Object.entries(u)) for (const k of ks) out.push([k, id]);
+  for (const x of KEYS) if (!(x[1] in u)) out.push(x);
+  return out;
+}
+const keysFor = id => [...new Set(effectiveKeys().filter(x => x[1] === id).map(x => x[0]))];
+// メニュー・パレットに出すキーの表示
+function keyLabel(c) {
+  if (!c) return '';
+  const u = userKeys();
+  if (!(c.id in u)) return c.key || '';
+  const mine = u[c.id].map(fmtKey);
+  return (isEditorKeyCmd(c) ? [c.key, ...mine] : mine).join('／');
+}
+function keyProblem(k) {
+  if (/^Alt-\d$/.test(k)) return 'Alt+数字は「n 番目のタブへ」に使っています';
+  if (!/^(Mod-|Alt-)/.test(k) && !/(^|-)F\d{1,2}$/.test(k)) return '文字の入力と区別できないので、Ctrl か Alt と組み合わせるか、F1〜F12 を使ってください';
+  if (/^Mod-(Shift-)?(n|t|w|Tab)$/.test(k)) return 'このキーはブラウザが使うため、ページでは受け取れません';
+  return '';
+}
+function assignKey(id, k) {
+  const u = userKeys();
+  const taken = [...new Set(effectiveKeys().filter(([kk, cid]) => kk === k && cid !== id).map(x => x[1]))];
+  for (const cid of taken) u[cid] = keysFor(cid).filter(x => x !== k);
+  u[id] = [k];
+  setSetting('keybindings', u);
+  return taken;
+}
+function resetKey(id) { const u = userKeys(); delete u[id]; setSetting('keybindings', u); }
+function removeKey(id) { const u = userKeys(); u[id] = []; setSetting('keybindings', u); }
+let keyCapture = null;
+window.addEventListener('keydown', e => {
+  if (!keyCapture) return;
+  if ($('settingsDlg').hidden) { keyCapture = null; return; }
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) { keyCapture = null; renderKeysTable(); return; }
+  if (/^(Control|Alt|Shift|Meta|OS|AltGraph|Process|Unidentified|Dead|Hyper|Super|CapsLock)$/.test(e.key)) return;   // 修飾キーだけのときは次のキーを待つ
+  const k = keyName(e), bad = keyProblem(k);
+  const { id, msg } = keyCapture;
+  if (bad) { msg.textContent = `${fmtKey(k)}：${bad}`; msg.className = 'keyMsg err'; return; }
+  keyCapture = null;
+  const taken = assignKey(id, k);
+  const editorSame = COMMANDS.find(c => isEditorKeyCmd(c) && c.id !== id && c.key === fmtKey(k));
+  const notes = [];
+  if (taken.length) notes.push(`「${taken.map(t => (COMMANDS.find(c => c.id === t) || { title: t }).title).join('」「')}」から外しました`);
+  if (editorSame) notes.push(`エディターの「${editorSame.title}」と同じキーです。こちらが優先されます`);
+  renderKeysTable();
+  toast(`${(COMMANDS.find(c => c.id === id) || {}).title}：${fmtKey(k)} にしました` + (notes.length ? `（${notes.join('。')}）` : ''), notes.length ? 7000 : 3000, notes.length ? 'warn' : undefined);
+}, true);
 document.addEventListener('keydown', e => {
-  if (!$('askDlg').hidden) return;
+  if (!$('askDlg').hidden || keyCapture) return;
   const k = keyName(e);
   // Alt+1〜9：n 番目のタブ
   const m = /^Alt-(\d)$/.exec(k);
   if (m && tabs.length) { e.preventDefault(); const n = Number(m[1]); activate(tabs[n === 9 ? tabs.length - 1 : Math.min(n, tabs.length) - 1]); return; }
-  const hit = KEYS.find(([kk]) => kk === k);
+  const hit = effectiveKeys().find(([kk]) => kk === k);
   if (!hit) {
     if (e.key === 'Escape') { if (openMenuEl) closeMenu(); else if (!$('palette').hidden) closePalette(); else for (const d of document.querySelectorAll('.scrim:not([hidden])')) d.hidden = true; }
     return;
@@ -5999,7 +7271,7 @@ function renderPalette() {
   } else if (q.startsWith('>')) {
     const qq = q.slice(1).trim();
     items = COMMANDS.filter(c => !c.when || c.when()).map(c => ({ c, m: fuzzy(qq, c.title) })).filter(x => x.m).sort((a, b) => qq ? b.m.score - a.m.score : 0)
-      .map(({ c, m }) => ({ label: hiText(c.title, m.idx), key: c.key, run: () => { closePalette(false); c.run(); } }));
+      .map(({ c, m }) => ({ label: hiText(c.title, m.idx), key: keyLabel(c), run: () => { closePalette(false); c.run(); } }));
   } else if (q.startsWith('@')) {
     const qq = q.slice(1).trim();
     const flat = hasText() ? flatSymbols(docSymbols(view.state)) : [];
@@ -6080,6 +7352,7 @@ function syncSettingsForm() {
   $('setFontSize').value = S.settings.fontSize; $('setFontFamily').value = S.settings.fontFamily;
   $('setTabSize').value = String(S.settings.tabSize); $('setAutoSave').value = S.settings.autoSave;
   $('setFmtPrintWidth').value = S.settings.fmtPrintWidth;
+  $('setGitName').value = S.settings.gitName; $('setGitEmail').value = S.settings.gitEmail;
   for (const [id, k] of Object.entries(SET_BOOLS)) $(id).checked = !!S.settings[k];
   $('setWithUi').checked = !!S.backup.withUi;
   $('setLocalSave').checked = !!S.backup.localSave;
@@ -6087,6 +7360,8 @@ function syncSettingsForm() {
 for (const b of $('setTheme').children) b.onclick = () => { S.settings.theme = b.dataset.v; persist(); applyTheme(); syncSettingsForm(); };
 $('setFontSize').onchange = e => setSetting('fontSize', Math.max(9, Math.min(32, Number(e.target.value) || 14)));
 $('setFontFamily').onchange = e => setSetting('fontFamily', e.target.value.trim());
+$('setGitName').onchange = e => setSetting('gitName', e.target.value.trim());
+$('setGitEmail').onchange = e => setSetting('gitEmail', e.target.value.trim());
 $('setTabSize').onchange = e => setSetting('tabSize', Number(e.target.value));
 $('setAutoSave').onchange = e => setSetting('autoSave', e.target.value);
 $('setSnippets').onclick = () => openSnippetsDoc();
@@ -6102,11 +7377,50 @@ $('fmtPrepare').onclick = async () => {
 };
 $('fmtDelete').onclick = async () => { await Prettier.clear(); toast('ブラウザに保存した整形の部品を削除しました（読み込み済みの分は、ページを開き直すまで使えます）'); renderFmtNote(); };
 for (const [id, k] of Object.entries(SET_BOOLS)) $(id).onchange = e => { setSetting(k, e.target.checked); if (k === 'previewAuto' && e.target.checked) schedulePreview(0); if (k === 'pyNet') Py.netChanged(); };
-function renderKeysTable() {
-  const rows = COMMANDS.filter(c => c.key).map(c => el('tr', null, el('td', { text: c.title }), el('td', null, ...c.key.split(/\+(?!$)/).flatMap((k, i) => [i ? '+' : null, el('kbd', { text: k })]))));
-  const extra = [['複数のカーソル（クリックした所に追加）', 'Alt+クリック'], ['矩形選択', 'Shift+Alt+ドラッグ'], ['入力候補を表示', 'Ctrl+Space'], ['n 番目のタブへ', 'Alt+1〜9'], ['次の問題へ', 'F8'], ['対応する括弧へ', 'Ctrl+Shift+\\'], ['空の行を下に入れる', 'Ctrl+Enter'], ['字下げを増やす／減らす', 'Tab／Shift+Tab'], ['Python の選択範囲をターミナルで実行', 'Shift+Enter'], ['ターミナルの実行を止める', 'Ctrl+C（ターミナル内）']];
-  $('keysTable').replaceChildren(...rows, ...extra.map(([t, k]) => el('tr', null, el('td', { text: t }), el('td', null, el('kbd', { text: k })))));
+// ようこその画面のキーの表を、今の割り当てに合わせる
+function renderWelcomeKeys() {
+  for (const td of document.querySelectorAll('td[data-cmds]')) {
+    if (!td._orig) td._orig = td.innerHTML;
+    const u = userKeys(), ids = td.dataset.cmds.split(',');
+    if (!ids.some(id => id in u)) { td.innerHTML = td._orig; continue; }
+    const labels = ids.map(id => keyLabel(COMMANDS.find(c => c.id === id)) || '（なし）');
+    td.replaceChildren(...labels.flatMap((l, j) => [j ? ' ／ ' : null, ...l.split('／')[0].split(/\+(?!$)/).flatMap((k, i) => [i ? '+' : null, l === '（なし）' ? k : el('kbd', { text: k })])]).filter(x => x != null));
+  }
 }
+function renderKeysTable() {
+  const kbds = label => label ? label.split('／').flatMap((one, j) => [j ? '／' : null, ...one.split(/\+(?!$)/).flatMap((k, i) => [i ? '+' : null, el('kbd', { text: k })])]) : [el('span', { class: 'keyNone', text: '（なし）' })];
+  const q = ($('keysFilter').value || '').trim().toLowerCase();
+  const u = userKeys();
+  const list = COMMANDS.filter(c => !c.hidden && (!q || (c.title + ' ' + keyLabel(c) + ' ' + c.id).toLowerCase().includes(q)))
+    .filter(c => q || $('keysAll').checked || keyLabel(c) || c.id in u);
+  const rows = list.map(c => {
+    const changed = c.id in u, cap = keyCapture && keyCapture.id === c.id;
+    const msg = el('span', { class: 'keyMsg', text: 'キーを押してください（Esc で取り消し）' });
+    if (cap) keyCapture.msg = msg;
+    return el('tr', { class: (changed ? 'changed' : '') + (cap ? ' capturing' : '') },
+      el('td', null, c.title, changed ? el('span', { class: 'keyChanged', text: '変更済み' }) : null,
+        isEditorKeyCmd(c) ? el('span', { class: 'keyNote', title: 'エディターの中で効くキーは変えられません。ここで決めたキーは追加で使えます', text: 'エディター内' }) : null),
+      el('td', null, ...(cap ? [msg] : kbds(keyLabel(c)))),
+      el('td', { class: 'keyBtns' },
+        el('button', { class: 'ghost', text: cap ? '取り消し' : '変更', title: 'キーを押して割り当てる', onclick: () => { keyCapture = cap ? null : { id: c.id }; renderKeysTable(); } }),
+        !isEditorKeyCmd(c) && keyLabel(c) && !cap ? el('button', { class: 'ghost', text: '外す', title: 'キーを割り当てない', onclick: () => { removeKey(c.id); renderKeysTable(); } }) : null,
+        changed && !cap ? el('button', { class: 'ghost', text: '戻す', title: '初めのキーに戻す', onclick: () => { resetKey(c.id); renderKeysTable(); } }) : null));
+  });
+  const extra = [['複数のカーソル（クリックした所に追加）', 'Alt+クリック'], ['矩形選択', 'Shift+Alt+ドラッグ'], ['入力候補を表示', 'Ctrl+Space'], ['n 番目のタブへ', 'Alt+1〜9'], ['次の問題へ', 'F8'], ['対応する括弧へ', 'Ctrl+Shift+\\'], ['空の行を下に入れる', 'Ctrl+Enter'], ['字下げを増やす／減らす', 'Tab／Shift+Tab'], ['Python の選択範囲をターミナルで実行', 'Shift+Enter'], ['ターミナルの実行を止める', 'Ctrl+C（ターミナル内）']]
+    .filter(([t, k]) => !q || (t + ' ' + k).toLowerCase().includes(q));
+  $('keysTable').replaceChildren(...rows, ...(extra.length ? [el('tr', { class: 'keysSub' }, el('td', { colspan: 3, text: '変えられないキー（エディター・ターミナルの中）' }))] : []),
+    ...extra.map(([t, k]) => el('tr', null, el('td', { text: t }), el('td', null, el('kbd', { text: k })), el('td'))));
+  $('keysResetAll').disabled = !Object.keys(u).length;
+  renderWelcomeKeys();
+}
+$('keysFilter').oninput = () => renderKeysTable();
+$('keysAll').onchange = () => renderKeysTable();
+$('keysResetAll').onclick = async () => {
+  const r = await ask({ title: 'キーの割り当てを初めに戻しますか？', message: '自分で変えたキーの割り当てを、すべて初めの状態に戻します。', buttons: [{ v: 'ok', label: '初めに戻す', danger: true }, { v: 'cancel', label: 'キャンセル' }] });
+  if (r !== 'ok') return;
+  setSetting('keybindings', {}); renderKeysTable(); toast('キーの割り当てを初めに戻しました');
+};
+renderWelcomeKeys();
 function openLicenses() {
   closeMenu();
   const t = $('thirdPartyLicenses');
@@ -6254,6 +7568,8 @@ const run = id => () => { const c = COMMANDS.find(x => x.id === id); if (!c.when
 $('actExplorer').onclick = () => showView('explorer', true);
 $('actSearch').onclick = () => showView('search', true);
 $('actOutline').onclick = () => showView('outline', true);
+$('actGit').onclick = () => showView('git', true);
+$('gitRefresh').onclick = () => { Git.log = null; Git.refresh(); };
 // マウスの戻る・進むボタン（エディターの上で押したとき。ブラウザのページの移動はしない）
 for (const t of ['mouseup', 'mousedown']) $('editorRow').addEventListener(t, e => { if (e.button === 3 || e.button === 4) { e.preventDefault(); if (t === 'mouseup') navGo(e.button === 3 ? -1 : 1); } });
 $('actRun').onclick = () => setPreview(!S.ui.preview);
@@ -6266,7 +7582,7 @@ $('exMore').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); 
 $('wsName').onclick = e => switchWorkspaceMenu(e.currentTarget);
 $('sbWs').onclick = e => switchWorkspaceMenu(e.currentTarget);
 $('taPreview').onclick = run('view.preview'); $('taRun').onclick = run('run.run');
-$('taMore').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); showMenu(r.right - 240, r.bottom + 2, ['file.save', 'file.saveAs', 'file.revert', 'file.download', 'file.compareSaved', '-', 'view.split', 'view.splitClose', '-', 'view.wrap', 'view.minimap', 'view.language', 'edit.format', '-', 'file.close', 'file.closeAll'].map(id => id === '-' ? '-' : cmdItem(id))); };
+$('taMore').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); showMenu(r.right - 240, r.bottom + 2, ['file.save', 'file.saveAs', 'file.revert', 'file.download', 'file.compareSaved', 'view.table', '-', 'view.split', 'view.splitClose', '-', 'view.wrap', 'view.minimap', 'view.language', 'edit.format', '-', 'file.close', 'file.closeAll'].map(id => id === '-' ? '-' : cmdItem(id))); };
 $('wNewFile').onclick = () => startNew(false); $('wOpenFolder').onclick = pickFolder; $('wOpenFile').onclick = openFileDialog; $('wPalette').onclick = () => openPalette('>');
 $('pvReload').onclick = () => { lastPreviewHtml = ''; renderPreview(); };
 $('pvExternal').onclick = previewExternal;
@@ -6327,7 +7643,7 @@ const UI_DEFAULTS = { ...S.ui }, SEARCH_DEFAULTS = { ...S.search };
 function applySettingsData(j) {
   if (!j || typeof j !== 'object' || !j.settings || (j.app && j.app !== 'code-editor')) throw new Error('コードエディタの設定ファイルではありません');
   const n = pickKnown(S.settings, j.settings, DEFAULTS) + pickKnown(S.ui, j.ui, UI_DEFAULTS) + pickKnown(S.search, j.search, SEARCH_DEFAULTS);
-  persist(); applyTheme(); settingsChanged(); applyLayout(); initSearchView(); Py.netChanged();
+  persist(); applyTheme(); settingsChanged(); applyLayout(); initSearchView(); Py.netChanged(); renderWelcomeKeys();
   return n;
 }
 function exportSettings() {
