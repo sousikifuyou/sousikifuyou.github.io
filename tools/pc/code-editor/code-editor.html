@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.4.0</title>
+<title>コードエディタ_R0.4.1</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -223,6 +223,7 @@
   .ewelcome { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--edBg); }
   #editorGroup2 { flex: 1 1 0; }
   #app:not(.split) #editorGroup2, #app:not(.split) #splitResizer { display: none; }
+  .egroup.dropTarget .ehost::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 14%, transparent); outline: 2px dashed var(--accent); outline-offset: -4px; pointer-events: none; z-index: 5; }
   #app.split .egroup:not(.focused) .tab.active::before { background: var(--muted); opacity: .5; }
   .g2Actions { margin-left: auto; display: flex; align-items: center; padding: 0 6px; flex: none; position: sticky; right: 0; background: var(--panel); }
   .emedia.diff { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; gap: 0; overflow: hidden; color: var(--text); }
@@ -741,6 +742,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.4.1",
+    "date": "2026-12-12",
+    "changes": [
+      "分割したときに、タブをもう一方のタブバーの空いている所やエディターの中にドラッグしても移せなかったのを直しました（落とせる所は紫の枠で表示します）"
+    ]
+  },
   {
     "version": "R0.4.0",
     "date": "2026-12-12",
@@ -2935,7 +2943,7 @@ function focusGroup(g) {
   }
   const pk = d && !d.untitled && d.kind !== 'diff' ? previewKind(active) : null;
   if (pk && !d.external && previewPath !== active) { previewPath = active; if (S.ui.preview) schedulePreview(0); }
-  renderTabs(); renderBreadcrumbs(prev); renderBreadcrumbs(); renderStatus(); renderTreeActive(); updateProblems();
+  renderBreadcrumbs(prev); renderBreadcrumbs(); renderStatus(); renderTreeActive(); updateProblems();
 }
 // もう一方のグループの EditorView を、そのファイルの今の内容にそろえる
 function syncOtherViews() {
@@ -4064,32 +4072,44 @@ function bindGroup(g) {
     ].filter(Boolean));
   });
   list.addEventListener('dragstart', e => { const t = e.target.closest('.tab'); if (t) { dragTab = t.dataset.path; dragGroup = g; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-tab', dragTab); } });
-  list.addEventListener('dragover', e => { if (!dragTab) return; e.preventDefault(); for (const x of list.querySelectorAll('.dragover')) x.classList.remove('dragover'); const t = e.target.closest('.tab'); if (t) t.classList.add('dragover'); });
-  list.addEventListener('drop', async e => {
-    if (!dragTab) return; e.preventDefault(); e.stopPropagation();
-    const t = e.target.closest('.tab');
-    const path = dragTab, from = dragGroup;
-    dragTab = null; dragGroup = null;
-    if (from !== g) {   // もう一方のグループから移す
-      if (!Groups.list.includes(from)) return;
-      focusGroup(g);
-      if (!tabs.includes(path)) {
-        const to = t ? tabs.indexOf(t.dataset.path) : -1;
-        tabs.splice(to < 0 ? tabs.length : to, 0, path);
-      }
-      activate(path);
-      focusGroup(from); await closeTab(path, true);
-      if (Groups.list.includes(g)) focusGroup(g);
-      saveSession(); return;
-    }
+  // タブバー全体（空いている所も）とエディターの中に落とせる
+  const clearMarks = () => { for (const x of document.querySelectorAll('.tab.dragover')) x.classList.remove('dragover'); for (const x of document.querySelectorAll('.egroup.dropTarget')) x.classList.remove('dropTarget'); };
+  for (const zone of [g.tabsEl, g.host]) {
+    zone.addEventListener('dragover', e => {
+      if (!dragTab) return;
+      e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move';
+      clearMarks();
+      const t = zone === g.tabsEl && e.target.closest('.tab');
+      if (t) t.classList.add('dragover'); else if (dragGroup !== g) g.root.classList.add('dropTarget');
+    });
+    zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) clearMarks(); });
+    zone.addEventListener('drop', e => { if (!dragTab) return; e.preventDefault(); e.stopPropagation(); clearMarks(); dropTab(g, zone === g.tabsEl ? e.target.closest('.tab') : null); });
+  }
+  list.addEventListener('dragend', () => { dragTab = null; dragGroup = null; clearMarks(); });
+}
+async function dropTab(g, t) {
+  const path = dragTab, from = dragGroup;
+  dragTab = null; dragGroup = null;
+  if (!path) return;
+  if (from !== g) {   // もう一方のグループから移す
+    if (!Groups.list.includes(from)) return;
     focusGroup(g);
-    const fi = tabs.indexOf(path);
-    tabs.splice(fi, 1);
-    const to = t ? tabs.indexOf(t.dataset.path) : tabs.length;
-    tabs.splice(to < 0 ? tabs.length : to, 0, path);
-    renderTabs(); saveSession();
-  });
-  list.addEventListener('dragend', () => { dragTab = null; dragGroup = null; for (const x of list.querySelectorAll('.dragover')) x.classList.remove('dragover'); });
+    if (!tabs.includes(path)) {
+      const to = t ? tabs.indexOf(t.dataset.path) : -1;
+      tabs.splice(to < 0 ? tabs.length : to, 0, path);
+    }
+    activate(path);
+    focusGroup(from); await closeTab(path, true);
+    if (Groups.list.includes(g)) focusGroup(g);
+    saveSession(); return;
+  }
+  focusGroup(g);
+  const fi = tabs.indexOf(path);
+  if (fi < 0) return;
+  tabs.splice(fi, 1);
+  const to = t ? tabs.indexOf(t.dataset.path) : tabs.length;
+  tabs.splice(to < 0 ? tabs.length : to, 0, path);
+  renderTabs(); saveSession();
 }
 bindGroup(Groups.list[0]); bindGroup(Groups.g2);
 $('g2Close').onclick = e => { e.stopPropagation(); closeSplit(); };
