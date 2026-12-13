@@ -69,7 +69,8 @@
   - 次のときはマージせずに止めて、ユーザーに確認する：main との競合がある、テストや確認で問題が見つかった、ユーザーの判断が要る変更（大きな仕様変更・データの削除など）、ユーザーが「PR だけ」「マージしないで」と言った
   - **例外：ローカルLLM（`tools/pc/local-llm-html/`）だけは main に直接コミット・プッシュする**（PR は作らない）。詳しくはそのフォルダの `CLAUDE.md`
 - **ソフトを更新したら**：ファイル内の版数・更新履歴に加えて、そのフォルダの `CLAUDE.md` の「今の状態」を書き直します
-- **ソフトを追加・移動したら**：`index.html` のリンク、下の「ソフト一覧」、`README.md` のフォルダ構成・一覧を更新し、新しいフォルダには `CLAUDE.md`（何をするか・仕組み・今の状態）を作ります（`index.html` のリンクは自動で別タブで開きます）
+- **ツールの更新履歴ページ**（`changelog/`）：`.github/workflows/update-changelog.yml` が main への push のたびに各ソフトの HTML の更新履歴（`versionHistory` など）を読み、`changelog/changelog.json` を作り直す。ソフトの更新履歴を書いておけば手作業は要らない
+- **ソフトを追加・移動したら**：`index.html` のリンク、下の「ソフト一覧」、`README.md` のフォルダ構成・一覧、`changelog/scripts/build_changelog.py` の `TOOLS` を更新し、新しいフォルダには `CLAUDE.md`（何をするか・仕組み・今の状態）を作ります（`index.html` のリンクは自動で別タブで開きます）
 - フォルダ名は小文字とハイフン（`tools/pc/〇〇`、`tools/ios/iphone-〇〇`、`games/ios/iphone-〇〇`）
 
 ## ソフト一覧
@@ -101,6 +102,10 @@
 ├── index.html                  トップページ（各ツール・ゲームへのリンク）
 ├── README.md                   リポジトリの紹介（人向け）
 ├── CLAUDE.md                   Claude Code 向け：共通ルールとソフト一覧
+├── changelog/                  ツールの更新履歴ページ（各ツールの版数と変更点を新しい順に一覧）
+│   ├── index.html              ページ本体（changelog.json を読んで表示）
+│   ├── changelog.json          自動生成データ（.github/workflows/update-changelog.yml が main への push ごとに更新）
+│   └── scripts/                集計スクリプト（各ツールの HTML の更新履歴を読み取る）
 ├── tools/
 │   ├── pc/                     PC 向けツール
 │   │   ├── html-editor/        HTML コードエディタ
