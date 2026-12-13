@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R0.2.0</title>
+<title>無料ゲーム_R0.3.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.0", "date": "2026-12-13", "changes": [
+    "前に開いたあとに増えたゲームに「NEW」の印",
+    "Steam の評価（非常に好評・賛否両論など）とゲームの概要を表示。Epic のゲームも Steam に同じゲームがあれば Steam での評価と日本語の概要を表示（設定で表示のオン・オフ）",
+    "過去の配布をゲームの名前で検索",
+    "引き継ぎ：受け取り済み・見送り・設定を、QR コード・引き継ぎコード・JSON ファイルで別の端末へ移せる"
+  ] },
   { "version": "R0.2.0", "date": "2026-12-13", "changes": [
     "カードを左にスワイプで「見送る」、右にスワイプで「受け取った」（直後は画面下の「元に戻す」で取り消せる）",
     "見送ったものは一覧から消え、「見送ったもの」の欄から戻せる（近日無料もスワイプで見送れる）",
@@ -26,7 +32,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.2.0';
+  const VERSION = 'R0.3.0';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -123,6 +129,32 @@
   .list .swipe .row{position:relative;z-index:1;background:var(--surface);touch-action:pan-y}
   .list .swipe + .swipe .row,.list .swipe:not(:first-child) .row{border-top:1px solid var(--line)}
   .hint{font-size:12px;color:var(--muted);margin:-4px 2px 8px}
+  .badge.new{background:#e5484d}
+  .review{font-size:12.5px;font-weight:600}
+  .review.good{color:var(--steam)} .review.mixed{color:var(--warn)} .review.bad{color:var(--danger)}
+  .review small{font-weight:500;color:var(--muted);font-size:11.5px}
+  .desc{font-size:12.5px;color:var(--muted);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  body.view-list .desc{display:none}
+  body.view-list .review{grid-column:1/3;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.hide-review .review,body.hide-desc .desc{display:none}
+  .new-tag{display:inline-block;font-size:10px;font-weight:700;color:#fff;background:#e5484d;border-radius:4px;padding:0 4px;margin-right:4px;vertical-align:1px}
+  .search{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;padding:8px 12px;font-size:16px;margin:0 0 8px;font-family:inherit}
+  .search:focus{outline:none;border-color:var(--accent)}
+  .sec h4{font-size:13px;margin:12px 0 4px}
+  .sec textarea{width:100%;border:1px solid var(--line);background:var(--surface-2);color:var(--text);border-radius:10px;padding:8px;font-size:14px;font-family:ui-monospace,Menlo,monospace;resize:vertical}
+  #qrbox{text-align:center;margin:8px 0}
+  #qrbox canvas{max-width:100%;image-rendering:pixelated;border-radius:8px}
+  .x-status{font-size:13px;margin:8px 0 0;color:var(--text)}
+  /* QRコードの読み取り画面・取り込みの確認（開いている間だけ置く） */
+  .scan,.modal{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+  .scan{background:rgba(0,0,0,.92)}
+  .modal{background:rgba(0,0,0,.55)}
+  .modal .sec{width:min(100%,420px);margin:0}
+  .scan-in{position:relative;width:min(88vw,420px);aspect-ratio:1;border-radius:16px;overflow:hidden;background:#000}
+  .scan-in video{width:100%;height:100%;object-fit:cover;display:block}
+  .scan-frame{position:absolute;inset:14%;border:3px solid rgba(255,255,255,.9);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+  .scan-msg{color:#fff;font-size:15px;text-align:center;margin:0;max-width:420px}
   .skipped-row{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
   .skipped-row:first-child{border-top:0}
   .skipped-row img,.skipped-row .ph{width:72px;aspect-ratio:2/1;object-fit:cover;border-radius:6px;background:var(--surface-2);flex:none}
@@ -251,6 +283,7 @@
     </details>
     <details class="more" id="history-wrap">
       <summary>過去の配布 <span class="n" id="n-history" style="font-weight:500;color:var(--muted);font-size:12px"></span></summary>
+      <input type="search" class="search" id="hist-q" placeholder="ゲームの名前で検索（前に無料だったか調べる）" autocomplete="off">
       <div id="history"></div>
     </details>
   </div>
@@ -268,7 +301,27 @@
       <h3>表示</h3>
       <label class="sw-row">受け取り済みを隠す<input type="checkbox" id="hide-claimed"></label>
       <label class="sw-row">DLC も表示する<input type="checkbox" id="show-dlc"></label>
+      <label class="sw-row">評価（Steam のレビュー）を表示する<input type="checkbox" id="show-review"></label>
+      <label class="sw-row">ゲームの概要を表示する（カード表示）<input type="checkbox" id="show-desc"></label>
       <div class="btns"><button class="btn sub" id="clear-claimed">受け取り済みの印をすべて消す</button><button class="btn sub" id="clear-skipped">見送りをすべて戻す</button></div>
+    </div>
+    <div class="sec">
+      <h3>引き継ぎ（ほかの端末へ）</h3>
+      <p class="note" style="margin-top:0">受け取り済み・見送りの印と設定を書き出し、別の端末（iPhone・iPad・PC）で読み込めます。読み込むと、両方の端末の印を合わせた状態になります（今の印は消えません）。</p>
+      <h4>方法1：QR コード（おすすめ）</h4>
+      <p class="note" style="margin-top:0">元の端末で QR コードを表示し、もう一方の端末の「カメラで読み取る」で映します。</p>
+      <div class="btns"><button class="btn primary" id="qr-show" style="flex:1">表示する</button><button class="btn sub" id="qr-scan" style="flex:1">カメラで読み取る</button></div>
+      <div id="qrbox" hidden></div>
+      <h4>方法2：引き継ぎコード</h4>
+      <p class="note" style="margin-top:0">コードをコピーして、メモ・メール・AirDrop などで別の端末に送り、貼り付けて読み込みます。</p>
+      <div class="btns"><button class="btn sub" id="code-copy">コードをコピー</button></div>
+      <textarea id="code-in" rows="3" placeholder="ここに引き継ぎコード（または JSON）を貼り付け"></textarea>
+      <div class="btns"><button class="btn sub" id="code-load">貼り付けたコードを読み込む</button></div>
+      <h4>方法3：JSON ファイル</h4>
+      <p class="note" style="margin-top:0">ファイルとして保存し、iCloud Drive などを経由して読み込みます。</p>
+      <div class="btns"><button class="btn sub" id="file-export">ファイルに書き出す</button><button class="btn sub" id="file-import">ファイルを読み込む</button></div>
+      <input type="file" id="file-in" accept=".json,application/json,text/plain" hidden>
+      <p class="x-status" id="x-status"></p>
     </div>
     <div class="sec">
       <h3>更新の確認</h3>
@@ -281,7 +334,8 @@
       <h3>データについて</h3>
       <p class="note" style="margin-top:0">Epic Games Store と Steam で「期間限定で無料（受け取ればずっと遊べる）」になっているものを、GitHub Actions が約12時間ごと（と Epic の入れ替え直後）に取得しています（free-games.json）。
         Epic は木曜の深夜（日本時間 金曜 1:00）に入れ替わります。開始・終了の判定はこの端末の時計で行うので、取得が少し遅れても終わったものは表示しません。
-        受け取りは各ストアのページで行ってください（ログインが必要です）。受け取り済みの印はこの端末だけに保存されます。</p>
+        受け取りは各ストアのページで行ってください（ログインが必要です）。受け取り済みの印はこの端末だけに保存されます（「引き継ぎ」で別の端末へ移せます）。
+        評価は Steam のレビューです。Epic のゲームは、Steam に同じ名前のゲームがあるときだけ Steam での評価を表示します。</p>
       <p class="note" id="data-detail"></p>
     </div>
     <div class="sec">
@@ -299,7 +353,8 @@ const IS_FILE = location.protocol === 'file:';
 const DATA_URL = IS_FILE ? PUBLIC_DIR + 'free-games.json' : './free-games.json';
 const LS = { data:'freegames.data', claimed:'freegames.claimed', theme:'freegames.theme', filter:'freegames.filter',
              hideClaimed:'freegames.hideClaimed', showDlc:'freegames.showDlc', view:'freegames.view',
-             skipped:'freegames.skipped', hintSeen:'freegames.swipeHintSeen' };
+             skipped:'freegames.skipped', hintSeen:'freegames.swipeHintSeen',
+             showReview:'freegames.showReview', showDesc:'freegames.showDesc', seen:'freegames.seen' };
 const VERSION_HISTORY = JSON.parse(document.getElementById('versionHistory').textContent);
 const CUR_VERSION = VERSION_HISTORY[0].version;
 const $ = id => document.getElementById(id);
@@ -315,6 +370,10 @@ let hideClaimed = lsGet(LS.hideClaimed, false);
 let showDlc = lsGet(LS.showDlc, true);
 let view = lsGet(LS.view, 'card');
 let skipped = lsGet(LS.skipped, {});
+let showReview = lsGet(LS.showReview, true);
+let showDesc = lsGet(LS.showDesc, true);
+let seen = lsGet(LS.seen, null);   // 見たことのあるゲーム（id → 初めて見た時刻）。null は初めて開いたとき
+let newIds = new Set();            // 前に開いたあとに増えたもの（NEW）
 
 /* ================= テーマ ================= */
 function themePref(){ try{ return localStorage.getItem(LS.theme) || 'system'; }catch(e){ return 'system'; } }
@@ -377,6 +436,14 @@ function imgSrc(x, w){
   return x.image;
 }
 
+const REVIEW_LABEL = ['', '圧倒的に不評', '非常に不評', '不評', 'やや不評', '賛否両論', 'やや好評', '好評', '非常に好評', '圧倒的に好評'];
+function fmtCount(n){ return n >= 10000 ? (n / 10000).toFixed(n >= 100000 ? 0 : 1) + '万' : Number(n).toLocaleString(); }
+function reviewHTML(x){
+  const r = x.review; if (!r || !r.score) return '';
+  const cls = r.score >= 7 ? 'good' : r.score >= 5 ? 'mixed' : 'bad';
+  return `<div class="review ${cls}">${x.store !== 'steam' ? '<small>Steam：</small>' : ''}${REVIEW_LABEL[r.score] || ''}
+    <small>（${r.percent != null ? r.percent + '%・' : ''}${fmtCount(r.count)}件）</small></div>`;
+}
 function remainHTML(x, now){
   const e = t(x.end);
   if (isNaN(e)) return `<div class="remain" data-end="">終了日時はストアで確認</div>`;
@@ -399,11 +466,13 @@ function cardHTML(x, now){
   <div class="card${got ? ' claimed' : ''}">
     <a class="thumb" href="${esc(x.url)}" target="_blank" rel="noopener" draggable="false">
       ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 640))}" onerror="this.remove()">` : ''}<div class="noimg"${x.image ? ' style="z-index:-1"' : ''}>画像なし</div>
-      <div class="badges"><span class="badge ${x.store}">${storeName(x.store)}</span>${kind ? `<span class="badge kind">${kind}</span>` : ''}</div>
+      <div class="badges">${newIds.has(x.id) ? '<span class="badge new">NEW</span>' : ''}<span class="badge ${x.store}">${storeName(x.store)}</span>${kind ? `<span class="badge kind">${kind}</span>` : ''}</div>
     </a>
     <div class="body">
       <a class="title" href="${esc(x.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(x.title)}</a>
       <div class="price">${x.originalPrice ? `<s>${esc(x.originalPrice)}</s>` : ''}<b>無料</b>${x.seller ? ` ・ ${esc(x.seller)}` : ''}</div>
+      ${reviewHTML(x)}
+      ${x.description ? `<div class="desc">${esc(x.description)}</div>` : ''}
       <div class="rline">${remainHTML(x, now)}${x.end ? `<span class="endshort">${fmtDate(x.end)} まで</span>` : ''}</div>
       ${barHTML(x, now)}
       ${period ? `<div class="period">${period}</div>` : ''}
@@ -418,7 +487,7 @@ function cardHTML(x, now){
 function rowHTML(x, sub){
   return `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener" draggable="false">
     ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 240))}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>'}
-    <div class="t"><b>${esc(x.title)}</b><span>${storeName(x.store)}${kindName(x.kind) ? '・' + kindName(x.kind) : ''} ・ ${sub}</span></div>
+    <div class="t"><b>${newIds.has(x.id) && sub.includes('data-start') ? '<span class="new-tag">NEW</span>' : ''}${esc(x.title)}</b><span>${storeName(x.store)}${kindName(x.kind) ? '・' + kindName(x.kind) : ''} ・ ${sub}</span>${sub.includes('data-start') ? reviewHTML(x) : ''}</div>
     ${claimed[x.id] ? '<span class="chk">✓</span>' : skipped[x.id] ? '<span class="chk" style="color:var(--muted)">見送り</span>' : ''}
   </a>`;
 }
@@ -441,7 +510,8 @@ function render(){
   const { cur, up } = splitItems(now);
   const curF = cur.filter(passFilter).filter(x => !skipped[x.id] && !(hideClaimed && claimed[x.id]));
   const hiddenN = cur.filter(passFilter).filter(x => !skipped[x.id]).length - curF.length;
-  $('n-current').textContent = data ? `${curF.length} 件${hiddenN ? `（受け取り済み ${hiddenN} 件を非表示）` : ''}` : '';
+  const newN = curF.filter(x => newIds.has(x.id)).length;
+  $('n-current').textContent = data ? `${curF.length} 件${newN ? `（新着 ${newN}）` : ''}${hiddenN ? `（受け取り済み ${hiddenN} 件を非表示）` : ''}` : '';
   $('current').innerHTML = !data ? '<div class="empty">データを読み込めませんでした</div>'
     : curF.length ? `<div class="grid">${curF.map(x => cardHTML(x, now)).join('')}</div>`
     : `<div class="empty">${hiddenN ? 'すべて受け取り済みです' : '今無料のゲームはありません'}</div>`;
@@ -457,22 +527,54 @@ function render(){
   $('skipped').innerHTML = skF.length ? `<div class="list">${skF.map(x => skippedRowHTML(x, now)).join('')}</div>` : '';
   $('swipe-hint').style.display = curF.length && !lsGet(LS.hintSeen, false) ? '' : 'none';
 
+  renderHistory(cur, up, now);
+
+  renderStatus();
+}
+// 検索用に文字をそろえる（全角半角・大文字小文字・カタカナとひらがな）
+function normQ(t){
+  return String(t || '').normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/[\s・:：\-–—_'’"“”!！?？.,、。™®©]/g, '');
+}
+function renderHistory(cur, up, now){
+  now = now || Date.now();
+  if (!cur) ({ cur, up } = splitItems(now));
   // 過去の配布：履歴のうち、今無料でも近日でもないもの
   const activeKeys = new Set([...cur, ...up].map(x => x.id + '|' + (x.start || '')));
-  const hist = (data && data.history || []).filter(h => {
+  const all = (data && data.history || []).filter(h => {
     if (!passFilter(h)) return false;
     const e = t(h.end);
     if (!isNaN(e) && e > now && !h.ended) return false;
     return !activeKeys.has(h.id + '|' + (h.start || '')) || (!isNaN(e) && e <= now);
   });
-  $('n-history').textContent = data ? `${hist.length} 件` : '';
-  $('history').innerHTML = hist.length ? `<div class="list">${hist.map(h => {
+  const q = normQ($('hist-q').value);
+  const hist = q ? all.filter(h => normQ(h.title).includes(q)) : all;
+  $('n-history').textContent = data ? `${all.length} 件` : '';
+  $('history').innerHTML = hist.length ? `${q ? `<div class="hint" style="margin:0 2px 6px">${hist.length} 件見つかりました</div>` : ''}<div class="list">${hist.map(h => {
       const s = h.start || h.firstSeen;
       return rowHTML(h, `${s ? fmtDate(s).replace(/ .*/, '') : '?'} 〜 ${h.end ? fmtDate(h.end).replace(/ .*/, '') : '?'}${h.endApprox ? 'ごろ' : ''}`);
-    }).join('')}</div>` : '<div class="empty">まだ記録がありません</div>';
-
-  renderStatus();
+    }).join('')}</div>`
+    : `<div class="empty">${q ? '見つかりませんでした（データを取り始めた 2026-12-13 以降の記録だけです）' : 'まだ記録がありません'}</div>`;
 }
+$('hist-q').addEventListener('input', () => renderHistory());
+
+/* ---- NEW の印：前に開いたあとに増えたもの ---- */
+function updateSeen(newSession){
+  if (!data) return;
+  if (newSession) newIds = new Set();
+  const { cur, up } = splitItems(Date.now());
+  const first = seen === null;
+  if (first) seen = {};
+  for (const x of [...cur, ...up]) {
+    if (x.id in seen) continue;
+    seen[x.id] = Date.now();
+    if (!first) newIds.add(x.id);
+  }
+  // 古いものは消す（履歴にも無く、半年以上前に見たもの）
+  const keep = new Set([...(data.history || []), ...cur, ...up].map(x => x.id));
+  for (const id of Object.keys(seen)) if (!keep.has(id) && Date.now() - seen[id] > 180 * 864e5) delete seen[id];
+  lsSet(LS.seen, seen);
+}
+
 function startText(x, now){ return `${fmtDate(x.start)} から（あと ${fmtSpan(t(x.start) - now)}）`; }
 
 function renderStatus(){
@@ -512,7 +614,7 @@ function tick(){
 }
 setInterval(tick, 30000);
 
-let loading = false, lastLoad = 0;
+let loading = false, lastLoad = 0, newSessionPending = false, hiddenAt = 0;
 async function loadData(){
   if (loading) return;
   loading = true; lastLoad = Date.now();
@@ -531,6 +633,7 @@ async function loadData(){
   }finally{
     loading = false;
     $('reload').classList.remove('spin');
+    updateSeen(newSessionPending); newSessionPending = false;
     tick.sig = null; render();
   }
 }
@@ -668,6 +771,16 @@ function syncTabs(){
 $('reload').addEventListener('click', loadData);
 $('hide-claimed').addEventListener('change', e => { hideClaimed = e.target.checked; lsSet(LS.hideClaimed, hideClaimed); render(); });
 $('show-dlc').addEventListener('change', e => { showDlc = e.target.checked; lsSet(LS.showDlc, showDlc); render(); });
+$('show-review').addEventListener('change', e => { showReview = e.target.checked; lsSet(LS.showReview, showReview); syncDisplay(); });
+$('show-desc').addEventListener('change', e => { showDesc = e.target.checked; lsSet(LS.showDesc, showDesc); syncDisplay(); });
+function syncDisplay(){
+  document.body.classList.toggle('hide-review', !showReview);
+  document.body.classList.toggle('hide-desc', !showDesc);
+  $('hide-claimed').checked = hideClaimed;
+  $('show-dlc').checked = showDlc;
+  $('show-review').checked = showReview;
+  $('show-desc').checked = showDesc;
+}
 $('clear-skipped').addEventListener('click', () => {
   if (!Object.keys(skipped).length) { alert('見送ったものはありません'); return; }
   if (!confirm('見送りをすべて戻しますか？')) return;
@@ -761,22 +874,234 @@ function renderVersionHistory(){
      <ul>${(h.changes || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('');
 }
 
+/* ================= 引き継ぎ（書き出し・読み込み） ================= */
+const APP_ID = 'freegames';
+const CODE_PREFIX = 'FREEGAMES1.';   // deflate して base64url
+const CODE0_PREFIX = 'FREEGAMES0.';  // 圧縮なし（CompressionStream が無いブラウザ）
+function settingsObj(){ return { theme: themePref(), filter, view, hideClaimed, showDlc, showReview, showDesc }; }
+function exportObj(){
+  return { app: APP_ID, format: 1, version: CUR_VERSION, exportedAt: new Date().toISOString(),
+           settings: settingsObj(), data: { claimed, skipped } };
+}
+const b64u = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; return Uint8Array.from(atob(str), c => c.charCodeAt(0)); };
+async function streamBytes(bytes, ts){ return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(ts)).arrayBuffer()); }
+async function makeCode(){
+  // コードには日時を入れず、id だけにして短くする
+  const o = { s: settingsObj(), c: Object.keys(claimed), k: Object.keys(skipped).filter(id => !claimed[id]) };
+  const bytes = new TextEncoder().encode(JSON.stringify(o));
+  if (typeof CompressionStream === 'function') {
+    try{ return CODE_PREFIX + b64u(await streamBytes(bytes, new CompressionStream('deflate-raw'))); }catch(e){}
+  }
+  return CODE0_PREFIX + b64u(bytes);
+}
+function extractCode(text){
+  text = String(text || '').trim();
+  const i = text.indexOf('#/i/'); if (i >= 0) text = decodeURIComponent(text.slice(i + 4));
+  return text.replace(/\s+/g, '');
+}
+async function parseImport(text){
+  const raw = String(text || '').trim();
+  const code = extractCode(raw);
+  let o = null;
+  const now = new Date().toISOString();
+  const fromCode = c => ({ settings: c.s || null,
+    claimed: Object.fromEntries((c.c || []).map(id => [id, now])), skipped: Object.fromEntries((c.k || []).map(id => [id, now])) });
+  if (code.startsWith(CODE_PREFIX)) {
+    const bytes = await streamBytes(unb64u(code.slice(CODE_PREFIX.length)), new DecompressionStream('deflate-raw'));
+    return fromCode(JSON.parse(new TextDecoder().decode(bytes)));
+  }
+  if (code.startsWith(CODE0_PREFIX)) return fromCode(JSON.parse(new TextDecoder().decode(unb64u(code.slice(CODE0_PREFIX.length)))));
+  o = JSON.parse(raw);
+  if (!o || o.app !== APP_ID || !o.data) throw new Error('format');
+  return { settings: o.settings || null, claimed: o.data.claimed || {}, skipped: o.data.skipped || {} };
+}
+function importSummary(imp){
+  const c = Object.keys(imp.claimed).filter(id => !claimed[id]).length;
+  const k = Object.keys(imp.skipped).filter(id => !claimed[id] && !skipped[id] && !imp.claimed[id]).length;
+  return { c, k, total: Object.keys(imp.claimed).length + Object.keys(imp.skipped).length };
+}
+function mergeImport(imp, withSettings){
+  const sum = importSummary(imp);
+  for (const [id, v] of Object.entries(imp.claimed)) { if (!claimed[id]) claimed[id] = v; delete skipped[id]; }
+  for (const [id, v] of Object.entries(imp.skipped)) { if (!claimed[id] && !skipped[id]) skipped[id] = v; }
+  lsSet(LS.claimed, claimed); lsSet(LS.skipped, skipped);
+  if (withSettings && imp.settings) {
+    const st = imp.settings;
+    if (['system', 'light', 'dark'].includes(st.theme)) { try{ localStorage.setItem(LS.theme, st.theme); }catch(e){} }
+    if (['all', 'epic', 'steam'].includes(st.filter)) { filter = st.filter; lsSet(LS.filter, filter); }
+    if (['card', 'list'].includes(st.view)) { view = st.view; lsSet(LS.view, view); }
+    for (const [k, key] of [['hideClaimed', LS.hideClaimed], ['showDlc', LS.showDlc], ['showReview', LS.showReview], ['showDesc', LS.showDesc]])
+      if (typeof st[k] === 'boolean') lsSet(key, st[k]);
+    hideClaimed = lsGet(LS.hideClaimed, false); showDlc = lsGet(LS.showDlc, true);
+    showReview = lsGet(LS.showReview, true); showDesc = lsGet(LS.showDesc, true);
+    applyTheme(); syncTabs(); syncDisplay();
+  }
+  render();
+  return `読み込みました（受け取り済み +${sum.c}・見送り +${sum.k}${withSettings && imp.settings ? '・設定も反映' : ''}）`;
+}
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && 'ontouchend' in document);
+const isStandalone = () => navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+
+// 取り込む前の確認（読み込む中身の件数と、設定も読み込むか）
+function confirmImport(imp, code){
+  document.querySelector('.modal')?.remove();
+  const sum = importSummary(imp);
+  const warnSafari = code && isIOS() && !isStandalone();
+  const m = document.createElement('div');
+  m.className = 'modal';
+  m.innerHTML = `<div class="sec">
+    <h3>引き継ぎの取り込み</h3>
+    <div style="font-size:14px">読み込む印：${sum.total} 件<br>この端末で増える印：受け取り済み <b>${sum.c}</b> 件・見送り <b>${sum.k}</b> 件</div>
+    ${imp.settings ? '<label class="sw-row">設定（テーマ・表示）も読み込む<input type="checkbox" id="imp-set" checked></label>' : ''}
+    <p class="note">取り込むと、この端末の印と合わせた状態になります（今の印は消えません）。</p>
+    ${warnSafari ? `<p class="note" style="color:var(--warn)">iPhone・iPad では、Safari とホーム画面に追加したアプリの記録は別々に保存されます。ホーム画面のアプリに取り込むには、アプリの「設定 ＞ カメラで読み取る」で読み取るか、下のボタンでコードをコピーしてアプリに貼り付けてください。</p>
+      <div class="btns"><button class="btn sub" id="imp-copy">引き継ぎコードをコピー</button></div>` : ''}
+    <div class="btns"><button class="btn primary" id="imp-ok" style="flex:1">取り込む</button><button class="btn sub" id="imp-no" style="flex:1">やめる</button></div>
+  </div>`;
+  document.body.appendChild(m);
+  return new Promise(res => {
+    m.querySelector('#imp-ok').onclick = () => { const ws = !!m.querySelector('#imp-set')?.checked; m.remove(); res(mergeImport(imp, ws)); };
+    m.querySelector('#imp-no').onclick = () => { m.remove(); res(null); };
+    const cp = m.querySelector('#imp-copy');
+    if (cp) cp.onclick = async () => { try{ await navigator.clipboard.writeText(code); cp.textContent = 'コピーしました'; }catch(e){ prompt('長押ししてコピーしてください', code); } };
+  });
+}
+async function importText(text, label){
+  const st = $('x-status');
+  let imp;
+  try{ imp = await parseImport(text); }
+  catch(e){ st.textContent = `${label}を読み込めませんでした。コードが途中で切れていないか、無料ゲームで書き出したものか確認してください。`; return; }
+  const msg = await confirmImport(imp, '');  // アプリの中で読み込むときは Safari／ホーム画面の注意は出さない
+  if (msg) { st.textContent = msg; toast(msg); }
+}
+// QR コードを標準のカメラで読んだとき：#/i/コード で開く
+async function handleImportHash(){
+  if (!location.hash.startsWith('#/i/')) return;
+  const code = extractCode(location.hash);
+  history.replaceState(null, '', location.pathname + location.search);
+  let imp;
+  try{ imp = await parseImport(code); }catch(e){ toast('この QR コード（リンク）は読み込めませんでした'); return; }
+  const msg = await confirmImport(imp, code);
+  if (msg) toast(msg);
+}
+
+$('code-copy').onclick = async () => {
+  const st = $('x-status'), c = await makeCode();
+  $('code-in').value = c;
+  try{ await navigator.clipboard.writeText(c); st.textContent = 'コードをコピーしました。別の端末の「設定 ＞ 引き継ぎ」で貼り付けてください。'; }
+  catch(e){ $('code-in').select(); st.textContent = '上の欄にコードを表示しました。長押しでコピーしてください。'; }
+};
+$('code-load').onclick = () => importText($('code-in').value, 'コード');
+$('file-export').onclick = async () => {
+  const st = $('x-status');
+  const d = new Date(), ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  const name = `freegames-backup-${ymd}.json`, blob = new Blob([JSON.stringify(exportObj(), null, 2)], { type: 'application/json' });
+  try{
+    const f = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [f] }) && isIOS()) { await navigator.share({ files: [f], title: name }); st.textContent = '書き出しました。'; return; }
+  }catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  st.textContent = `「${name}」を書き出しました。`;
+};
+$('file-import').onclick = () => $('file-in').click();
+$('file-in').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  importText(await f.text(), 'ファイル');
+};
+
+/* ライブラリは使うときだけ読み込む（オフラインでも sw.js のキャッシュから読める） */
+const libCache = {};
+function loadLib(src){
+  return libCache[src] || (libCache[src] = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = src; sc.onload = res;
+    sc.onerror = () => { delete libCache[src]; rej(new Error('load')); };
+    document.head.appendChild(sc);
+  }));
+}
+// QR に入れるもの：標準のカメラで読んでもアプリが開くように、このページの URL ＋コード
+async function qrText(){
+  const code = await makeCode();
+  const base = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : PUBLIC_HTML;
+  return base + '#/i/' + code;
+}
+$('qr-show').onclick = async () => {
+  const box = $('qrbox'), st = $('x-status');
+  if (!box.hidden) { box.hidden = true; $('qr-show').textContent = '表示する'; return; }
+  try{ await loadLib('lib/qrcode.min.js'); }catch(e){ st.textContent = 'QR コードの部品を読み込めませんでした。通信できる状態で一度開いてください。'; return; }
+  let qr;
+  try{ qr = qrcode(0, 'L'); qr.addData(await qrText()); qr.make(); }
+  catch(e){ st.textContent = '印が多すぎて QR コードに入りません。引き継ぎコードか JSON ファイルを使ってください。'; return; }
+  const n = qr.getModuleCount(), q = 4, cell = Math.max(2, Math.floor(300 / (n + q * 2))), size = (n + q * 2) * cell;
+  const c = document.createElement('canvas'); c.width = size; c.height = size; c.style.width = size + 'px';
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, size, size); x.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (qr.isDark(r, k)) x.fillRect((k + q) * cell, (r + q) * cell, cell, cell);
+  box.innerHTML = ''; box.appendChild(c);
+  box.insertAdjacentHTML('beforeend', '<p class="note">もう一方の端末の「設定 ＞ 引き継ぎ ＞ カメラで読み取る」で読み取ってください。標準のカメラで読み取ることもできます。</p>');
+  box.hidden = false; $('qr-show').textContent = '閉じる'; st.textContent = '';
+};
+$('qr-scan').onclick = async () => {
+  const st = $('x-status');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { st.textContent = 'この環境ではカメラを使えません。引き継ぎコードを使ってください。'; return; }
+  const ov = document.createElement('div'); ov.className = 'scan';
+  ov.innerHTML = `<div class="scan-in"><video playsinline muted autoplay></video><div class="scan-frame"></div></div>
+    <p class="scan-msg">カメラを準備しています…</p><button class="btn sub" style="min-width:160px">閉じる</button>`;
+  document.body.appendChild(ov);
+  const msg = ov.querySelector('.scan-msg');
+  let stream = null, alive = true, timer = null;
+  const close = () => { alive = false; clearTimeout(timer); if (stream) stream.getTracks().forEach(t => t.stop()); ov.remove(); };
+  ov.querySelector('button').onclick = close;
+  try{
+    await loadLib('lib/jsqr.min.js');
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  }catch(e){
+    if (!alive) return;
+    msg.textContent = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'カメラの使用が許可されませんでした。iPhone の「設定」でカメラの許可を確認するか、引き継ぎコードを使ってください。'
+      : e && e.message === 'load' ? '読み取りの部品を読み込めませんでした。通信できる状態で一度開いてください。' : 'カメラを起動できませんでした。引き継ぎコードを使ってください。';
+    return;
+  }
+  if (!alive) { stream.getTracks().forEach(t => t.stop()); return; }
+  const v = ov.querySelector('video'); v.srcObject = stream; try{ await v.play(); }catch(e){}
+  msg.textContent = 'QR コードを枠の中に映してください';
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+  const scan = () => {
+    if (!alive) return;
+    if (v.readyState >= 2 && v.videoWidth) {
+      const sc = Math.min(1, 720 / Math.max(v.videoWidth, v.videoHeight)), w = Math.round(v.videoWidth * sc), h = Math.round(v.videoHeight * sc);
+      cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h);
+      const r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+      if (r && r.data) {
+        const code = extractCode(r.data);
+        if (code.startsWith(CODE_PREFIX) || code.startsWith(CODE0_PREFIX)) { close(); importText(code, 'QR コード'); return; }
+        msg.textContent = 'このアプリの QR コードではないようです';
+      }
+    }
+    timer = setTimeout(scan, 160);
+  };
+  scan();
+};
+
 /* ================= 起動 ================= */
 applyTheme();
 renderVersionHistory();
 bindUpdateButtons();
 syncTabs();
-$('hide-claimed').checked = hideClaimed;
-$('show-dlc').checked = showDlc;
-{ const c = lsGet(LS.data, null); if (c) { data = c; render(); } }
+syncDisplay();
+{ const c = lsGet(LS.data, null); if (c) { data = c; updateSeen(true); render(); } }
 loadData();
+handleImportHash();
+window.addEventListener('hashchange', handleImportHash);
 checkUpdate(false);
 let lastCheck = Date.now();
 // アプリに戻ったとき：データを読み直し、更新を確認する（知らせるだけで勝手に読み込み直さない）
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
+  if (document.visibilityState !== 'visible') { hiddenAt = Date.now(); return; }
   tick();
-  if (Date.now() - lastLoad > 10 * 60e3) loadData();
+  // 10分以上離れていたら「開き直した」とみなす（NEW の印は、その間に増えたものに付け直す）
+  if (hiddenAt && Date.now() - hiddenAt > 10 * 60e3) newSessionPending = true;
+  if (Date.now() - lastLoad > 10 * 60e3 || newSessionPending) loadData();
   if (Date.now() - lastCheck > 30 * 60e3) { lastCheck = Date.now(); checkUpdate(false); }
 });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))

@@ -2,8 +2,8 @@
    ・オンライン時: 常にネットワークから最新を取得し、キャッシュも更新（ネットワーク優先）
    ・オフライン時／通信が遅い時（4秒）: キャッシュから表示
    ・ゲームの画像（Epic・Steam のサイト）はキャッシュしない */
-const CACHE = 'freegames-v1';
-const ASSETS = ['./iPhone無料ゲーム.html', './apple-touch-icon.png', './free-games.json'];
+const CACHE = 'freegames-v2';
+const ASSETS = ['./iPhone無料ゲーム.html', './apple-touch-icon.png', './free-games.json', './lib/qrcode.min.js', './lib/jsqr.min.js'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

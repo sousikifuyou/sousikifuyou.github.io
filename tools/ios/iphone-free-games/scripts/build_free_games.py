@@ -14,7 +14,8 @@
 - Epic: 公式サイトが使っている freeGamesPromotions（ログイン不要）。開始・終了日時が入っている。
   無料期間中は定価が 0 になっているため、定価は取れない
 - Steam: ストアの検索結果（価格が無料・セール中）から 100% オフのものを拾い、
-  IStoreBrowseService/GetItems（ログイン・キー不要）で終了日時（free_to_keep_ends）・定価・画像を取る。
+  IStoreBrowseService/GetItems（ログイン・キー不要）で終了日時（free_to_keep_ends）・定価・画像・評価を取る。
+- Epic のゲームは、Steam に同じ名前のゲームがあれば（storesearch で探す）Steam での評価と日本語の概要を付ける
   終了日時が取れないときはストアのページのカウントダウンから読む
 """
 import html
@@ -131,6 +132,8 @@ def fetch_epic(now):
             "seller": None if re.search(r"(?i)test account", (el.get("seller") or {}).get("name") or "") else (el.get("seller") or {}).get("name"),
             "description": (el.get("description") or "").strip()[:200] or None,
         }
+        if base["description"] and norm_title(base["description"]) == norm_title(base["title"]):
+            base["description"] = None  # 名前と同じだけの説明は出さない
         key = f"epic:{el.get('namespace')}:{el.get('id')}"
         for start, end in epic_free_offers(promos.get("promotionalOffers")):
             if end and end <= now:
@@ -186,13 +189,88 @@ def steam_items(appids):
         req = {
             "ids": [{"appid": a} for a in ids[i:i + 50]],
             "context": {"language": "japanese", "country_code": "JP", "steam_realm": 1},
-            "data_request": {"include_assets": True, "include_all_purchase_options": True, "include_basic_info": True},
+            "data_request": {"include_assets": True, "include_all_purchase_options": True, "include_basic_info": True,
+                             "include_reviews": True},
         }
         raw = get(STEAM_ITEMS + urllib.parse.quote(json.dumps(req, separators=(",", ":"))))
         for it in ((json.loads(raw).get("response") or {}).get("store_items") or []):
             if it.get("appid"):
                 out[int(it["appid"])] = it
     return out
+
+
+def steam_review(it, appid):
+    """GetItems の reviews から評価を取り出す（score は 1〜9：9 が「圧倒的に好評」）"""
+    r = it.get("reviews") or {}
+    sm = r.get("summary_filtered") or r.get("summary_unfiltered") or {}
+    if not sm.get("review_count"):
+        return None
+    return {"score": sm.get("review_score"), "percent": sm.get("percent_positive"),
+            "count": sm.get("review_count"), "source": "steam", "appid": appid}
+
+
+HAS_JA = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
+EDITION = re.compile(r"\s*[-:–]?\s*(digital\s+)?(deluxe|standard|complete|definitive|ultimate|gold|goty|game of the year|enhanced|"
+                     r"special|anniversary|director'?s cut|remastered)(\s+edition)?\s*$")
+
+
+def norm_title(t, strip_edition=False):
+    import unicodedata
+    t = unicodedata.normalize("NFKC", re.sub(r"[™®©]", "", t or "")).lower().strip()
+    if strip_edition:
+        t = EDITION.sub("", t)
+    return re.sub(r"[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]+", "", t)
+
+
+def steam_find_app(title):
+    """Epic のゲームと同じ名前のゲームを Steam で探す（見つからなければ None）"""
+    import unicodedata
+    plain = unicodedata.normalize("NFKC", re.sub(r"[™®©]", "", title)).strip()
+    terms = [plain]
+    short = EDITION.sub("", plain.lower())
+    if short and short != plain.lower():
+        terms.append(short)
+    for term in terms:
+        raw = get("https://store.steampowered.com/api/storesearch/?term=" + urllib.parse.quote(term) + "&l=english&cc=JP", retries=2)
+        cands = [x for x in (json.loads(raw).get("items") or []) if x.get("type") == "app" and x.get("id")]
+        log(f"    search '{term}': {[x.get('name') for x in cands[:5]]}")
+        for strip in (False, True):
+            want = norm_title(title, strip)
+            for x in cands:
+                if want and norm_title(x.get("name"), strip) == want:
+                    return int(x["id"])
+    return None
+
+
+def enrich_epic(items):
+    """Epic のゲームに、Steam での評価と日本語の概要を付ける（取れなくても Epic の取得は失敗にしない）"""
+    titles = {}
+    for x in items:
+        if x["store"] == "epic" and not re.search(r"(?i)mystery game", x["title"]):
+            titles.setdefault(x["title"], []).append(x)
+    found = {}
+    for title in titles:
+        try:
+            appid = steam_find_app(title)
+        except Exception as e:  # noqa: BLE001
+            log(f"  epic→steam search failed: {title}: {e}")
+            continue
+        log(f"  epic→steam: {title} → {appid}")
+        if appid:
+            found[title] = appid
+    if not found:
+        return
+    info = steam_items(set(found.values()))
+    for title, appid in found.items():
+        it = info.get(appid) or {}
+        rv = steam_review(it, appid)
+        desc = ((it.get("basic_info") or {}).get("short_description") or "").strip()[:200]
+        for x in titles[title]:
+            if rv:
+                x["review"] = rv
+            x["steamUrl"] = f"https://store.steampowered.com/app/{appid}/"
+            if desc and HAS_JA.search(desc) and not HAS_JA.search(x.get("description") or ""):
+                x["description"] = desc
 
 
 def steam_page_end(appid):
@@ -266,6 +344,7 @@ def fetch_steam(now):
             "originalPrice": (opt or {}).get("formatted_original_price"),
             "seller": ((basic.get("publishers") or [{}])[0] or {}).get("name") or None,
             "description": (basic.get("short_description") or "").strip()[:200] or None,
+            "review": steam_review(it, appid),
             "start": None,
             "end": iso(end),
         })
@@ -320,6 +399,12 @@ def main(out_path):
                 out.append(x)
         return sorted(out, key=sort_key)
     current, upcoming = dedup(current), dedup(upcoming)
+    if sources.get("epic", {}).get("ok"):
+        log("[epic → steam の評価]")
+        try:
+            enrich_epic(current + upcoming)
+        except Exception as e:  # noqa: BLE001
+            log(f"  FAILED: {e!r}")
 
     # 履歴：これまでに無料になったもの（今無料のものも含む）
     history = {(h["id"], h.get("start") or h.get("firstSeen")): h for h in prev.get("history") or []}
