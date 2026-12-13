@@ -11,9 +11,10 @@
 - 中身が変わらなければファイルを書き換えない（毎回のコミットを避けるため）
 
 データの取り方:
-- Epic: 公式サイトが使っている freeGamesPromotions（ログイン不要）。開始・終了日時が入っている
+- Epic: 公式サイトが使っている freeGamesPromotions（ログイン不要）。開始・終了日時が入っている。
+  無料期間中は定価が 0 になっているため、定価は取れない
 - Steam: ストアの検索結果（価格が無料・セール中）から 100% オフのものを拾い、
-  IStoreBrowseService/GetItems（ログイン・キー不要）で終了日時・定価・画像を取る。
+  IStoreBrowseService/GetItems（ログイン・キー不要）で終了日時（free_to_keep_ends）・定価・画像を取る。
   終了日時が取れないときはストアのページのカウントダウンから読む
 """
 import html
@@ -26,8 +27,6 @@ import urllib.request
 from datetime import datetime, timezone
 
 SCHEMA = 1
-import os
-DEBUG = bool(os.environ.get("FG_DEBUG"))
 HISTORY_MAX = 400
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 STEAM_COOKIE = "birthtime=0; lastagecheckage=1-0-1990; wants_mature_content=1; Steam_Language=japanese"
@@ -119,8 +118,6 @@ def fetch_epic(now):
     els = (((data.get("data") or {}).get("Catalog") or {}).get("searchStore") or {}).get("elements") or []
     current, upcoming = [], []
     for el in els:
-        if DEBUG:
-            log("DEBUG epic:", el.get("title"), json.dumps(el.get("price"), ensure_ascii=False)[:600])
         promos = el.get("promotions") or {}
         price = (el.get("price") or {}).get("totalPrice") or {}
         fmt = price.get("fmtPrice") or {}
@@ -192,8 +189,6 @@ def steam_items(appids):
             "data_request": {"include_assets": True, "include_all_purchase_options": True, "include_basic_info": True},
         }
         raw = get(STEAM_ITEMS + urllib.parse.quote(json.dumps(req, separators=(",", ":"))))
-        if DEBUG:
-            log("DEBUG GetItems:", raw[:6000])
         for it in ((json.loads(raw).get("response") or {}).get("store_items") or []):
             if it.get("appid"):
                 out[int(it["appid"])] = it
@@ -207,12 +202,6 @@ def steam_page_end(appid):
     except Exception as e:  # noqa: BLE001
         log(f"  steam page {appid}: {e}")
         return None
-    if DEBUG:
-        for mm in re.finditer(r"(?i)countdown|discount_end|DailyDeal", page):
-            log("DEBUG page:", appid, page[max(0, mm.start() - 200):mm.start() + 300].replace("\n", " "))
-            break
-        i = page.find("game_area_purchase_game")
-        log("DEBUG purchase:", appid, page[i:i + 2500].replace("\n", " ") if i >= 0 else "(none)")
     m = re.search(r"InitDailyDealTimer\(\s*\$DiscountCountdown\s*,\s*(\d{9,})", page)
     if m:
         return datetime.fromtimestamp(int(m.group(1)), timezone.utc)
@@ -229,7 +218,10 @@ def steam_image(it, appid):
 
 def free_option(it):
     """100% オフになっている購入方法を探す"""
-    opts = [it.get("best_purchase_option")] + list(it.get("purchase_options") or [])
+    opts = [o for o in [it.get("best_purchase_option")] + list(it.get("purchase_options") or []) if o]
+    for o in opts:
+        if o.get("is_free_to_keep"):
+            return o
     for o in opts:
         if not o:
             continue
@@ -254,7 +246,9 @@ def fetch_steam(now):
         if not opt and pct != 100:
             continue
         end = None
-        for d in (opt or {}).get("active_discounts") or []:
+        if (opt or {}).get("free_to_keep_ends"):
+            end = datetime.fromtimestamp(int(opt["free_to_keep_ends"]), timezone.utc)
+        for d in [] if end else (opt or {}).get("active_discounts") or []:
             if d.get("discount_end_date"):
                 end = datetime.fromtimestamp(int(d["discount_end_date"]), timezone.utc)
         if not end:
