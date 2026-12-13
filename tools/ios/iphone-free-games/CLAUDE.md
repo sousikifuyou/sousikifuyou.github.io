@@ -15,12 +15,13 @@
     - 中身（`updatedAt`・`lastSuccess` を除く）が変わらなければファイルを書き換えない（無駄なコミットを避けるため）
   - `free-games.json` の形：`{ schema, updatedAt, sources:{epic,steam}, current:[…], upcoming:[…], history:[…] }`。1件は `{ id, store, kind(game|dlc|bundle), title, url, image, originalPrice, seller, description, start, end }`（日時は UTC の ISO 形式、Steam は `start` が null）
     - `history`：これまでに無料になったもの（今無料のものも含む）を新しい順に最大400件。`firstSeen`（初めて見つけた日時）、`ended`（終わった）、`endApprox`（終了日時が分からず、一覧から消えた時刻を終了とした）
-  - アプリ：HTML 1ファイル＋ホーム画面用アイコン＋`sw.js`（ネットワーク優先、HTML・アイコン・JSON をキャッシュ。ゲームの画像はキャッシュしない）。`free-games.json` を読み、localStorage にも保存（読めないときは前回のデータを表示）。開始・終了の判定は端末の時計で行うので、取得が遅れても終わったものは出さず、近日無料は開始時刻になると「今無料」に移る。残り時間は30秒ごとに書き換え。アプリに戻ったとき、10分以上たっていればデータを読み直す
+  - アプリ：HTML 1ファイル＋ホーム画面用アイコン（`apple-touch-icon.png`。元の絵は `icon.svg`：紫の背景にゲームパッドの入ったギフト箱。Playwright で 180×180 の PNG にした）＋`sw.js`（ネットワーク優先、HTML・アイコン・JSON をキャッシュ。ゲームの画像はキャッシュしない）。`free-games.json` を読み、localStorage にも保存（読めないときは前回のデータを表示）。開始・終了の判定は端末の時計で行うので、取得が遅れても終わったものは出さず、近日無料は開始時刻になると「今無料」に移る。残り時間は30秒ごとに書き換え。アプリに戻ったとき、10分以上たっていればデータを読み直す
   - NEW の印：localStorage `freegames.seen`（id → 初めて見た時刻）に無いものが新しく出たら NEW。アプリを開いたとき・10分以上離れて戻ったときに印を付け直す（初めて開いたときは全部を見たことにして NEW を付けない）
   - 引き継ぎ：コードは `FREEGAMES1.` ＋ id の一覧と設定の JSON を deflate-raw（CompressionStream）して base64url（無いブラウザは `FREEGAMES0.` で圧縮なし）。QR コードは `ページの URL#/i/コード`（レベル L。印が多すぎて入らないときはコードかファイルを使うよう表示）。JSON ファイルは `{ app:"freegames", format:1, version, exportedAt, settings, data:{ claimed, skipped } }`。取り込むと印は合わせ（受け取り済みが優先）、設定は「設定も読み込む」にチェックしたときだけ上書き。`lib/` は生成AI 学習ノートと同じ qrcode.js と jsQR
   - ファイルとして開いたとき（`file://`）は公開ページの `free-games.json` を読む（GitHub Pages は CORS を許可している）
   - 共通ルールどおり：`versionHistory`・更新の確認（知らせるだけ）・ライト／ダークのテーマ（設定画面）・上端は不透明な sticky ヘッダー（全画面表示のとき上の余白 4px）
-- **今の状態**（2026-12-13 時点）：R0.3.2
+- **今の状態**（2026-12-13 時点）：R0.3.3
+  - R0.3.3：ホーム画面のアイコンを変更（4案からユーザーが選んだ「ギフト箱＋ゲームパッド」を、今までの紫の色で）
   - R0.3.2：リスト表示の「受け取った」ボタンをなくした（ユーザーの希望）。受け取り済みはカードを薄くし「✓ 受け取り済み」（`.got-mark`）を出す。印はスワイプか、タップで開くカードから付ける
   - R0.3.1：設定画面の一番上に「更新の確認」、「引き継ぎ」は `<details class="sec fold">` で折りたたみ（初めは閉じている）。下から開くカード（`.sheet-back`／`.sheet`）は開くときに作り、閉じたら消す（閉じている fixed の重ねを残さない）。下にスワイプ・背景のタップ・×・Esc で閉じる。カード表示のカードは今までどおりタップでストアを開く。概要を全文出せるよう、スクリプトの概要の文字数の上限を 200→1000 にした
   - R0.3.0：NEW の印、Steam の評価・概要（Epic のゲームも Steam で探して表示）、過去の配布の検索、引き継ぎ（QR コード・コード・JSON ファイル、設定も含む）。作業用ブランチで Actions を動かし、Steam の評価と、Skull and Bones（Epic）→ Steam の評価・日本語の概要が取れることを確認済み
