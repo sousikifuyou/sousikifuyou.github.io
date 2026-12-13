@@ -9,10 +9,14 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.8</title>
+<title>議事録エディタ_R0.3.9</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.9", "date": "2026-12-13", "changes": [
+    "バージョン情報：「更新を確認する」などのボタンを結果の上に固定し、確認してもボタンの位置が動かないようにした",
+    "更新履歴はふだん閉じておき、押すと開くようにした"
+  ]},
   { "version": "R0.3.8", "date": "2026-12-13", "changes": [
     "右クリックのメニューを追加：その場所に合う操作だけを出す（画像の幅・削除、選んだ文字の切り取り・コピー、リンクの編集・解除、表の行・列、段落の種類、議題・ToDo の行・決定事項・保留事項・大項目・画像・区切り線の追加、議題・大項目の削除）。Shift+右クリックでブラウザのメニュー"
   ]},
@@ -273,6 +277,9 @@ body.imgDrag{cursor:nwse-resize}
 #previewDlg .box{width:96vw;height:92vh;max-height:none;display:flex;flex-direction:column;padding:8px 10px}
 #previewHost{flex:1;min-height:0;display:flex}
 #previewFrame{flex:1;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%;height:100%}
+.vhd>summary{cursor:pointer;font-weight:700;font-size:13px;padding:4px 0;user-select:none}
+.vhd>summary .note{font-weight:400;margin-left:6px}
+.vhd[open]>summary{margin-bottom:4px}
 #vhist>div{border-top:1px solid var(--line);padding:5px 0;font-size:12px;line-height:1.5}
 #vhist b{margin-right:6px}
 #vhist ul{margin:3px 0 0;padding-left:1.3em}
@@ -587,9 +594,9 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <p class="note" style="margin:12px 0 0">使い方・キー操作は、上の「？」（使い方）にまとめています。</p>
   <h4>バージョン情報・更新</h4>
   <div>議事録エディタ <b id="vcur"></b></div>
-  <div id="vmsg" style="margin-top:4px"></div>
-  <div class="fr" style="margin:8px 0 10px"><button class="tb pri" id="vcheck">更新を確認する</button><button class="tb out" id="vapply" hidden>更新する</button><button class="tb out" id="vsave" title="使っている版の HTML ファイルを保存する（会社の PC などに持って行き、ファイルとして開いて使えます）">この版の HTML を保存</button></div>
-  <h4>更新履歴</h4><div id="vhist"></div>
+  <div class="fr" style="margin:8px 0 6px"><button class="tb pri" id="vcheck">更新を確認する</button><button class="tb out" id="vapply" hidden>更新する</button><button class="tb out" id="vsave" title="使っている版の HTML ファイルを保存する（会社の PC などに持って行き、ファイルとして開いて使えます）">この版の HTML を保存</button></div>
+  <div id="vmsg" style="margin-bottom:10px"></div>
+  <details class="vhd"><summary>更新履歴<span class="note" id="vhcount"></span></summary><div id="vhist"></div></details>
 </div></div>
 
 <!-- ひな形（「新規」で使う）。textarea の中は &lt;/textarea&gt; 以外そのままの文字として扱われる -->
@@ -725,7 +732,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.8';
+const VERSION='R0.3.9';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -1901,6 +1908,7 @@ async function checkUpdate(byUser){
 function openSettings(){
   $('vcur').textContent=VERSION; $('vmsg').textContent=''; $('vapply').hidden=true;
   if(latest) showNews(); else if(!WEB) $('vmsg').textContent='ファイルとして開いているため、「更新を確認する」は公開中の版と比べます（自動では更新できません）。';
+  $('vhcount').textContent=`（${VERSION_HISTORY.length} 版。押すと開きます）`;
   $('vhist').innerHTML=VERSION_HISTORY.map(h=>`<div><b>${esc(h.version)}</b><span class="note">${esc(h.date||'')}</span>${h.version===VERSION?'<span class="note">（使用中）</span>':''}<ul>${(h.changes||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`).join('');
   $('setDlg').hidden=false;
 }
