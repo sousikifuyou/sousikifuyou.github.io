@@ -9,10 +9,13 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.2</title>
+<title>議事録エディタ_R0.3.3</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.3", "date": "2026-12-13", "changes": [
+    "確認プレビューを一度閉じてから開き直すと表示されないことがある問題の対策。開くたびにプレビューの枠（iframe）を作り直し、画面を出してから中身を入れるようにした。閉じたときは枠を片付ける"
+  ] },
   { "version": "R0.3.2", "date": "2026-12-13", "changes": [
     "サイドバーを左に置いたときは、サイドバーの表示ボタンも書式のボタンの左端に置くようにした（アイコンの向きも合わせる）"
   ] },
@@ -212,7 +215,8 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:2px 10px
 .dlg h4{margin:14px 0 6px;font-size:13px;border-bottom:1px solid var(--line);padding-bottom:3px}
 .dlg .note{color:var(--muted);font-size:12px;margin-left:6px}
 #previewDlg .box{width:96vw;height:92vh;max-height:none;display:flex;flex-direction:column;padding:8px 10px}
-#previewFrame{flex:1;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%}
+#previewHost{flex:1;min-height:0;display:flex}
+#previewFrame{flex:1;border:1px solid var(--line);border-radius:6px;background:#fff;width:100%;height:100%}
 #vhist>div{border-top:1px solid var(--line);padding:5px 0;font-size:12px;line-height:1.5}
 #vhist b{margin-right:6px}
 #vhist ul{margin:3px 0 0;padding-left:1.3em}
@@ -421,7 +425,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
 
 <div class="dlg" id="previewDlg" hidden><div class="box">
   <div class="head"><b>確認プレビュー（保存される内容。ページ内のスクリプトを動かして表示）</b><span><button class="tb out" id="bPreviewReload">再表示</button> <button class="tb out" data-close>閉じる</button></span></div>
-  <iframe id="previewFrame" sandbox="allow-scripts" title="確認プレビュー"></iframe>
+  <div id="previewHost"></div>
 </div></div>
 
 <div class="dlg" id="setDlg" hidden><div class="box">
@@ -591,7 +595,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.2';
+const VERSION='R0.3.3';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -1422,7 +1426,19 @@ src.addEventListener('input',()=>{ if(!st.loaded) return; srcPending=true; setDi
 src.addEventListener('keydown',e=>{ if(e.key==='Tab'){ e.preventDefault(); document.execCommand('insertText',false,'  '); } });
 
 /* ---------- 確認プレビュー ---------- */
-async function showPreview(){ if(!needDoc()) return; await flushSrc(); $('previewFrame').srcdoc=serialize(); $('previewDlg').hidden=false; }
+// 開くたびに iframe を作り直す。非表示（display:none）にした iframe を表示し直すと、
+// Windows の Edge・Chrome で中身が描かれず真っ白のままになることがあるため。先に画面を出してから中身を入れる
+async function showPreview(){
+  if(!needDoc()) return; await flushSrc();
+  const html=serialize();
+  $('previewDlg').hidden=false;
+  const host=$('previewHost'); host.textContent='';
+  const fr=document.createElement('iframe'); fr.id='previewFrame'; fr.title='確認プレビュー'; fr.setAttribute('sandbox','allow-scripts');
+  host.appendChild(fr);
+  requestAnimationFrame(()=>{ fr.srcdoc=html; });
+}
+// 閉じたら iframe を片付ける（ページ内スクリプトを止め、メモリも空ける）
+new MutationObserver(()=>{ if($('previewDlg').hidden) $('previewHost').textContent=''; }).observe($('previewDlg'),{attributes:true,attributeFilter:['hidden']});
 $('bPreview').onclick=showPreview; $('bPreviewReload').onclick=showPreview;
 document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{ if(e.target===d||e.target.hasAttribute('data-close')) d.hidden=true; }));
 
