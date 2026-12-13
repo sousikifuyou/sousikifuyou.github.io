@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ツールの更新履歴 — sousikifuyou.github.io</title>
+<meta name="theme-color" content="#ffffff">
+<script>
+// テーマ：保存値（auto／light／dark）を描画前に適用。auto は OS の設定に合わせる
+(function(){ var t='auto'; try{ t=localStorage.getItem('siteChangelog.theme')||'auto'; }catch(e){}
+  var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
+</script>
+<style>
+  :root, html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #ffffff; --fg: #222; --muted: #666; --line: #ddd; --card: #f6f7f9;
+    --head: #ffffff; --link: #0b57d0; --chip: #eef1f6; --chip-on: #0b57d0; --chip-on-fg: #fff;
+    --pc: #0b57d0; --ios: #0a7f4f; --game: #a14a00; --ver: #fff3c4; --ver-fg: #5a4300;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1e1e1e; --fg: #ddd; --muted: #aaa; --line: #3a3a3a; --card: #262729;
+    --head: #1e1e1e; --link: #8ab4f8; --chip: #2e3035; --chip-on: #8ab4f8; --chip-on-fg: #111;
+    --pc: #8ab4f8; --ios: #6dd3a0; --game: #f0a868; --ver: #4a3f15; --ver-fg: #ffe28a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.7;
+         font-family: system-ui, -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  a { color: var(--link); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--head); border-bottom: 1px solid var(--line); }
+  .bar { max-width: 760px; margin: 0 auto; padding: 0.6rem 1rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+  .bar h1 { font-size: 1.15rem; margin: 0; flex: 1; min-width: 10em; }
+  .bar a.top { font-size: 0.85rem; white-space: nowrap; }
+  select, input[type="search"] { font: inherit; font-size: 0.9rem; padding: 0.25rem 0.4rem; border: 1px solid var(--line);
+         border-radius: 6px; background: var(--bg); color: var(--fg); }
+  main { max-width: 760px; margin: 0 auto; padding: 0 1rem 3rem; }
+  h2 { font-size: 1.05rem; margin: 1.6rem 0 0.5rem; border-bottom: 1px solid var(--line); }
+  .note { color: var(--muted); font-size: 0.85rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: normal; font-size: 0.8rem; }
+  td.d { white-space: nowrap; }
+  tr.pick { cursor: pointer; }
+  tr.pick:hover td { background: var(--card); }
+  .tag { display: inline-block; font-size: 0.7rem; padding: 0 0.4em; border-radius: 4px; border: 1px solid currentColor; margin-right: 0.3em; vertical-align: 1px; white-space: nowrap; }
+  .tag.PC { color: var(--pc); } .tag.iPhone { color: var(--ios); } .tag.ゲーム { color: var(--game); }
+  .ver { display: inline-block; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; padding: 0 0.4em;
+         border-radius: 4px; background: var(--ver); color: var(--ver-fg); white-space: nowrap; }
+  .filters { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; margin: 0.8rem 0 0; }
+  .chip { font: inherit; font-size: 0.85rem; border: none; border-radius: 999px; padding: 0.2rem 0.8rem; background: var(--chip); color: var(--fg); cursor: pointer; }
+  .chip.on { background: var(--chip-on); color: var(--chip-on-fg); }
+  .filters input[type="search"] { flex: 1; min-width: 8em; }
+  .day { margin-top: 1.4rem; }
+  .day > h3 { font-size: 0.95rem; margin: 0 0 0.4rem; position: sticky; top: var(--head-h, 3rem); background: var(--bg); padding: 0.2rem 0; z-index: 2; }
+  .day > h3 small { color: var(--muted); font-weight: normal; margin-left: 0.4em; }
+  .tool { background: var(--card); border-radius: 8px; padding: 0.5rem 0.8rem; margin: 0 0 0.5rem; }
+  .tool .name { font-weight: bold; }
+  .tool .name a { text-decoration: none; }
+  .rel { margin-top: 0.3rem; }
+  .rel ul { margin: 0.15rem 0 0; padding-left: 1.3rem; font-size: 0.9rem; }
+  .rel .empty { font-size: 0.85rem; color: var(--muted); margin-left: 0.3rem; }
+  details.summary > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+  #more { display: block; margin: 1.2rem auto 0; font: inherit; padding: 0.4rem 1.2rem; border-radius: 6px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); cursor: pointer; }
+  mark { background: var(--ver); color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>ツールの更新履歴</h1>
+    <label class="note">テーマ
+      <select id="theme">
+        <option value="auto">OS の設定に合わせる</option>
+        <option value="light">ライト</option>
+        <option value="dark">ダーク</option>
+      </select>
+    </label>
+    <a class="top" href="../">← トップページ</a>
+  </div>
+</header>
+<main>
+  <p class="note">各ツールの版数と変更点を、新しい順に並べています。GitHub Actions が各ツールの HTML の更新履歴から自動で集めています。<span id="gen"></span></p>
+
+  <details class="summary" open>
+    <summary>ツールごとの最新版</summary>
+    <table>
+      <thead><tr><th>ツール</th><th>版</th><th>最終更新</th></tr></thead>
+      <tbody id="latest"></tbody>
+    </table>
+    <p class="note">行を押すと、そのツールの更新履歴だけを表示します。</p>
+  </details>
+
+  <h2>更新の一覧</h2>
+  <div class="filters" id="groups"></div>
+  <div class="filters">
+    <select id="tool"><option value="">すべてのツール</option></select>
+    <input type="search" id="q" placeholder="変更点を検索">
+  </div>
+  <div id="list"><p class="note">読み込み中…</p></div>
+  <button id="more" hidden>もっと見る</button>
+</main>
+
+<script>
+(function(){
+  // ---------- テーマ ----------
+  var KEY = 'siteChangelog.theme';
+  var sel = document.getElementById('theme');
+  var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+  function saved(){ try { return localStorage.getItem(KEY) || 'auto'; } catch(e) { return 'auto'; } }
+  function applyTheme(){
+    var t = saved();
+    var dark = t === 'dark' || (t === 'auto' && mq && mq.matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--head').trim());
+  }
+  sel.value = saved();
+  sel.addEventListener('change', function(){ try { localStorage.setItem(KEY, sel.value); } catch(e) {} applyTheme(); });
+  if (mq) (mq.addEventListener ? mq.addEventListener('change', applyTheme) : mq.addListener(applyTheme));
+  applyTheme();
+
+  // 日付の見出しをヘッダーのすぐ下に止める
+  function headH(){ document.documentElement.style.setProperty('--head-h', document.querySelector('header').offsetHeight + 'px'); }
+  window.addEventListener('resize', headH); headH();
+
+  // ---------- 表示 ----------
+  var GROUPS = ['すべて', 'PC', 'iPhone', 'ゲーム'];
+  var state = { group: 'すべて', tool: '', q: '', limit: 30 };
+  var DATA = null;
+  var WD = ['日','月','火','水','木','金','土'];
+
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function hl(s){
+    var t = esc(s); if (!state.q) return t;
+    var q = esc(state.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return t.replace(new RegExp(q, 'gi'), function(m){ return '<mark>' + m + '</mark>'; });
+  }
+  function todayJST(){ var d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); }
+  function daysAgo(date){
+    var a = Date.parse(todayJST() + 'T00:00:00Z'), b = Date.parse(date + 'T00:00:00Z');
+    var n = Math.round((a - b) / 864e5);
+    return n <= 0 ? '今日' : n === 1 ? '昨日' : n + '日前';
+  }
+  function fmtDate(date){
+    var d = new Date(date + 'T00:00:00Z');
+    return date.replace(/-/g, '/') + '（' + WD[d.getUTCDay()] + '）';
+  }
+  function toolLink(t){ return '<a href="' + esc(encodeURI(t.url)) + '" target="_blank" rel="noopener">' + esc(t.name) + '</a>'; }
+  function lastDate(t){
+    var d = null;
+    t.entries.forEach(function(e){ if (e.date && (!d || e.date > d)) d = e.date; });
+    return d || t.lastModified || '';
+  }
+
+  function renderLatest(){
+    var rows = DATA.tools.slice().sort(function(a, b){ return lastDate(b).localeCompare(lastDate(a)); });
+    document.getElementById('latest').innerHTML = rows.map(function(t){
+      var d = lastDate(t);
+      return '<tr class="pick" data-id="' + esc(t.id) + '"><td><span class="tag ' + esc(t.group) + '">' + esc(t.group) + '</span>' + toolLink(t) + '</td>'
+        + '<td>' + (t.version ? '<span class="ver">' + esc(t.version) + '</span>' : '<span class="note">版数なし</span>') + '</td>'
+        + '<td class="d">' + (d ? esc(d.replace(/-/g, '/')) + ' <small class="note">' + daysAgo(d) + '</small>' : '') + '</td></tr>';
+    }).join('');
+  }
+
+  function renderFilters(){
+    document.getElementById('groups').innerHTML = GROUPS.map(function(g){
+      return '<button class="chip' + (state.group === g ? ' on' : '') + '" data-g="' + esc(g) + '">' + esc(g) + '</button>';
+    }).join('');
+    var ts = document.getElementById('tool');
+    var keep = state.tool;
+    ts.innerHTML = '<option value="">すべてのツール</option>' + DATA.tools
+      .filter(function(t){ return state.group === 'すべて' || t.group === state.group; })
+      .map(function(t){ return '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>'; }).join('');
+    ts.value = keep;
+    if (ts.value !== keep) state.tool = '';
+  }
+
+  function renderList(){
+    var q = state.q.toLowerCase();
+    var days = {};
+    DATA.tools.forEach(function(t, ti){
+      if (state.group !== 'すべて' && t.group !== state.group) return;
+      if (state.tool && t.id !== state.tool) return;
+      t.entries.forEach(function(e, ei){
+        if (q && !(e.version || '').toLowerCase().includes(q) && !t.name.toLowerCase().includes(q)
+            && !e.changes.some(function(c){ return c.toLowerCase().includes(q); })) return;
+        var d = e.date || '';
+        (days[d] = days[d] || []).push({ t: t, ti: ti, e: e, ei: ei });
+      });
+    });
+    var keys = Object.keys(days).sort(function(a, b){ return a === '' ? 1 : b === '' ? -1 : b.localeCompare(a); });
+    var html = [], count = 0, shown = 0;
+    keys.forEach(function(d){
+      if (shown >= state.limit) { count += days[d].length; return; }
+      // その日のなかは、ツールごとにまとめる（ツールの並びは一覧の順、版は新しい順）
+      var byTool = [];
+      days[d].sort(function(a, b){ return a.ti - b.ti || a.ei - b.ei; }).forEach(function(x){
+        var last = byTool[byTool.length - 1];
+        if (last && last.t === x.t) last.items.push(x.e); else byTool.push({ t: x.t, items: [x.e] });
+      });
+      html.push('<section class="day"><h3>' + (d ? fmtDate(d) + '<small>' + daysAgo(d) + '</small>' : '日付なし') + '</h3>');
+      byTool.forEach(function(g){
+        html.push('<div class="tool"><div class="name"><span class="tag ' + esc(g.t.group) + '">' + esc(g.t.group) + '</span>' + toolLink(g.t) + '</div>');
+        g.items.forEach(function(e){
+          html.push('<div class="rel">' + (e.version ? '<span class="ver">' + hl(e.version) + '</span>' : '<span class="ver">版数なし</span>'));
+          if (e.noHistory) html.push('<span class="empty">このツールには更新履歴が無いため、ファイルが最後に変わった日だけを表示しています</span>');
+          else if (!e.changes.length) html.push('<span class="empty">（変更点の記載なし）</span>');
+          else html.push('<ul>' + e.changes.map(function(c){ return '<li>' + hl(c) + '</li>'; }).join('') + '</ul>');
+          html.push('</div>');
+          shown++;
+        });
+        html.push('</div>');
+      });
+      html.push('</section>');
+    });
+    document.getElementById('list').innerHTML = html.length ? html.join('') : '<p class="note">当てはまる更新はありません。</p>';
+    var more = document.getElementById('more');
+    more.hidden = count === 0;
+    more.textContent = 'もっと見る（残り ' + count + ' 件）';
+  }
+
+  function render(){ renderFilters(); renderList(); }
+
+  document.getElementById('groups').addEventListener('click', function(ev){
+    var b = ev.target.closest('.chip'); if (!b) return;
+    state.group = b.getAttribute('data-g'); state.limit = 30; render();
+  });
+  document.getElementById('tool').addEventListener('change', function(ev){ state.tool = ev.target.value; state.limit = 30; renderList(); });
+  document.getElementById('q').addEventListener('input', function(ev){ state.q = ev.target.value.trim(); state.limit = 30; renderList(); });
+  document.getElementById('more').addEventListener('click', function(){ state.limit += 50; renderList(); });
+  document.getElementById('latest').addEventListener('click', function(ev){
+    if (ev.target.closest('a')) return;
+    var tr = ev.target.closest('tr.pick'); if (!tr) return;
+    state.group = 'すべて'; state.tool = tr.getAttribute('data-id'); state.limit = 1e9; render();
+    document.getElementById('tool').value = state.tool;
+    document.querySelector('h2').scrollIntoView({ behavior: 'smooth' });
+  });
+
+  fetch('changelog.json', { cache: 'no-cache' }).then(function(r){
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }).then(function(data){
+    DATA = data;
+    if (data.generatedAt) {
+      var g = new Date(data.generatedAt);
+      document.getElementById('gen').textContent = '（最終集計：' + g.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) + '）';
+    }
+    renderLatest(); render();
+  }).catch(function(err){
+    document.getElementById('list').innerHTML = '<p class="note">更新履歴のデータ（changelog.json）を読み込めませんでした：' + esc(err.message)
+      + '。ファイルとして開いている場合は、公開ページ（https://sousikifuyou.github.io/changelog/）で開いてください。</p>';
+  });
+})();
+</script>
+</body>
+</html>

@@ -5,6 +5,8 @@
 
 公開ページ：https://sousikifuyou.github.io/ （`index.html` が各ソフトへのリンク集）
 
+ツールの更新履歴：https://sousikifuyou.github.io/changelog/ （各ツールの版数と変更点を新しい順に一覧。GitHub Actions が自動で集める）
+
 開発用の説明は `CLAUDE.md`（共通ルール・一覧）と、各ソフトのフォルダの `CLAUDE.md`（何をするか・仕組み・今の状態）にあります。
 
 ## ソフト一覧
@@ -36,6 +38,10 @@
 ├── index.html                  トップページ（各ツール・ゲームへのリンク）
 ├── README.md                   リポジトリの紹介（人向け）
 ├── CLAUDE.md                   Claude Code 向け：共通ルールとソフト一覧
+├── changelog/                  ツールの更新履歴ページ（各ツールの版数と変更点を新しい順に一覧）
+│   ├── index.html              ページ本体（changelog.json を読んで表示）
+│   ├── changelog.json          自動生成データ（.github/workflows/update-changelog.yml が main への push ごとに更新）
+│   └── scripts/                集計スクリプト（各ツールの HTML の更新履歴を読み取る）
 ├── tools/
 │   ├── pc/                     PC 向けツール
 │   │   ├── html-editor/        HTML コードエディタ
