@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>無料ゲーム_R0.1.0</title>
+<script type="application/json" id="versionHistory">
+[
+  { "version": "R0.1.0", "date": "2026-12-13", "changes": [
+    "最初の版：Epic Games Store・Steam で今無料のゲームを一覧で表示",
+    "無料期間の残り時間（あと〇日〇時間）と終了日時、Epic の来週の無料ゲーム、過去の配布の履歴",
+    "受け取ったゲームに印を付けられる（この端末に保存）",
+    "データは GitHub Actions が6時間ごとに取得（free-games.json）",
+    "ライト／ダークのテーマ、更新の確認、オフライン表示（sw.js）"
+  ] }
+]
+</script>
+<script>
+  // 古い版が版数を読むときの書き方も残す
+  const VERSION = 'R0.1.0';
+  // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
+  if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
+  // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
+  if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
+  // テーマを表示前に決める（読み込み時に白く光らないように）
+  (function(){
+    let pref='system'; try{ pref=localStorage.getItem('freegames.theme')||'system'; }catch(e){}
+    const dark = pref==='dark' || (pref==='system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark?'dark':'light';
+  })();
+</script>
+<meta name="theme-color" content="#f4f5f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="無料ゲーム">
+<!-- ステータスバーは default（theme-color＝ヘッダーの色で塗られる）。ページはステータスバーのすぐ下から描画する。
+     ※この設定はホーム画面に追加した時点のものが使われ続けるため、変えたら追加し直す -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./apple-touch-icon.png">
+<style>
+  :root{
+    --font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans JP",sans-serif;
+  }
+  html[data-theme="light"]{
+    color-scheme:light;
+    --bg:#f4f5f8; --header:#f4f5f8; --surface:#ffffff; --surface-2:#eef0f4; --line:rgba(20,30,60,.10);
+    --text:#161a24; --muted:#6a7183; --accent:#5b4fe0; --accent-ink:#fff;
+    --ok:#178a55; --warn:#c2410c; --danger:#d12f3b;
+    --epic:#2a2a2a; --steam:#1b4f8a; --shadow:0 1px 2px rgba(20,30,60,.06),0 6px 18px rgba(20,30,60,.07);
+  }
+  html[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#0f1117; --header:#0f1117; --surface:#191c25; --surface-2:#232733; --line:rgba(255,255,255,.08);
+    --text:#eceef4; --muted:#949bb0; --accent:#9b92ff; --accent-ink:#14102e;
+    --ok:#4fd18f; --warn:#ffa25c; --danger:#ff6b76;
+    --epic:#e6e6e6; --steam:#66b0ff; --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 8px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  html{background:var(--bg)}
+  body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:15px;line-height:1.5;
+    -webkit-text-size-adjust:100%;padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
+  button{font:inherit;color:inherit}
+  a{color:var(--accent)}
+
+  /* ===== ヘッダー（不透明・sticky。全画面表示のときは上の余白 4px） ===== */
+  header{position:sticky;top:0;z-index:10;background:var(--header);border-bottom:1px solid var(--line);
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 8px}
+  html.standalone header{padding-top:4px}
+  .hrow{display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto}
+  .hrow h1{font-size:19px;margin:0;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hrow h1 small{font-size:11px;color:var(--muted);font-weight:500;margin-left:6px}
+  .icon-btn{border:0;background:var(--surface-2);border-radius:10px;width:38px;height:38px;display:grid;place-items:center;cursor:pointer;flex:none}
+  .icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .icon-btn.spin svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .tabs{display:flex;gap:6px;max-width:760px;margin:8px auto 0;overflow-x:auto;scrollbar-width:none}
+  .tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 13px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .tabs button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+
+  main{max-width:760px;margin:0 auto;padding:10px 14px}
+  .status{font-size:12px;color:var(--muted);margin:2px 2px 10px;display:flex;flex-wrap:wrap;gap:4px 12px}
+  .status .bad{color:var(--warn)}
+  .banner{background:var(--surface);border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin-bottom:12px;
+    display:flex;align-items:center;gap:10px;font-size:14px}
+  .banner span{flex:1}
+  h2{font-size:15px;margin:18px 2px 8px;display:flex;align-items:baseline;gap:8px}
+  h2 .n{font-size:12px;color:var(--muted);font-weight:500}
+  .empty{color:var(--muted);font-size:14px;background:var(--surface);border-radius:12px;padding:16px;text-align:center}
+
+  /* ===== カード ===== */
+  .grid{display:grid;grid-template-columns:1fr;gap:12px}
+  @media (min-width:600px){ .grid{grid-template-columns:1fr 1fr} }
+  .card{background:var(--surface);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+  .card.claimed{opacity:.55}
+  .thumb{position:relative;aspect-ratio:16/9;background:var(--surface-2);display:block}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb .noimg{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px}
+  .badges{position:absolute;left:8px;top:8px;display:flex;gap:5px}
+  .badge{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(0,0,0,.72);color:#fff;letter-spacing:.02em}
+  .badge.steam{background:#1b2838}
+  .badge.kind{background:rgba(91,79,224,.9)}
+  .body{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .title{font-weight:700;font-size:16px;line-height:1.35;word-break:break-word}
+  .price{font-size:13px;color:var(--muted)}
+  .price s{margin-right:6px}
+  .price b{color:var(--ok)}
+  .remain{font-size:15px;font-weight:700}
+  .remain.soon{color:var(--danger)}
+  .remain.mid{color:var(--warn)}
+  .period{font-size:12px;color:var(--muted)}
+  .bar{height:5px;background:var(--surface-2);border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+  .actions{display:flex;gap:8px;margin-top:auto;padding-top:4px}
+  .btn{border:0;border-radius:10px;padding:9px 12px;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;text-align:center}
+  .btn.primary{background:var(--accent);color:var(--accent-ink);flex:1}
+  .btn.sub{background:var(--surface-2);color:var(--text)}
+  .btn.sub.on{color:var(--ok)}
+
+  /* ===== 近日・履歴（リスト） ===== */
+  .list{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .row{display:flex;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);color:inherit;text-decoration:none}
+  .row:first-child{border-top:0}
+  .row img,.row .ph{width:92px;aspect-ratio:16/9;object-fit:cover;border-radius:7px;background:var(--surface-2);flex:none}
+  .row .t{flex:1;min-width:0}
+  .row .t b{display:block;font-size:14px;line-height:1.35;word-break:break-word}
+  .row .t span{font-size:12px;color:var(--muted)}
+  .row .chk{font-size:12px;color:var(--ok);flex:none}
+  details.more summary{cursor:pointer;font-size:15px;font-weight:700;margin:18px 2px 8px;list-style:none}
+  details.more summary::-webkit-details-marker{display:none}
+  details.more summary::before{content:"▸ ";color:var(--muted)}
+  details.more[open] summary::before{content:"▾ "}
+
+  /* ===== 設定 ===== */
+  #settings{display:none}
+  body.show-settings #settings{display:block}
+  body.show-settings #list-view,body.show-settings .tabs{display:none}
+  .sec{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:12px}
+  .sec h3{font-size:14px;margin:0 0 8px}
+  .seg{display:flex;background:var(--surface-2);border-radius:10px;padding:3px;gap:3px}
+  .seg button{flex:1;border:0;background:transparent;border-radius:8px;padding:7px 4px;font-size:13px;cursor:pointer}
+  .seg button.on{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+  .sw-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;font-size:14px}
+  .sw-row input{width:20px;height:20px;accent-color:var(--accent)}
+  .note{font-size:12px;color:var(--muted);margin:6px 0 0}
+  .upd-msg{font-size:14px;margin:8px 0 0}
+  .upd-changes{font-size:12px;color:var(--muted);margin:6px 0 0}
+  .upd-changes div{font-weight:600;margin-top:6px}
+  .upd-changes ul,.hist ul{margin:2px 0 0;padding-left:1.3em}
+  .hist{font-size:12px;color:var(--muted)}
+  .hist .v{font-weight:700;color:var(--text);margin-top:8px}
+  .hist .cur{color:var(--accent);font-weight:600;margin-left:6px}
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <button class="icon-btn" id="back" aria-label="戻る" style="display:none"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1 id="htitle">無料ゲーム<small id="ver"></small></h1>
+    <button class="icon-btn" id="reload" aria-label="データを読み込み直す"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+    <button class="icon-btn" id="open-settings" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="tabs" id="tabs">
+    <button data-f="all" class="on">すべて</button>
+    <button data-f="epic">Epic</button>
+    <button data-f="steam">Steam</button>
+  </div>
+</header>
+
+<main>
+  <div id="list-view">
+    <div id="banner"></div>
+    <div class="status" id="status">読み込み中…</div>
+    <h2>今無料 <span class="n" id="n-current"></span></h2>
+    <div id="current"></div>
+    <div id="upcoming-wrap"></div>
+    <details class="more" id="history-wrap">
+      <summary>過去の配布 <span class="n" id="n-history" style="font-weight:500;color:var(--muted);font-size:12px"></span></summary>
+      <div id="history"></div>
+    </details>
+  </div>
+
+  <div id="settings">
+    <div class="sec">
+      <h3>テーマ</h3>
+      <div class="seg" id="theme-seg">
+        <button data-v="system">OS の設定に合わせる</button>
+        <button data-v="light">ライト</button>
+        <button data-v="dark">ダーク</button>
+      </div>
+    </div>
+    <div class="sec">
+      <h3>表示</h3>
+      <label class="sw-row">受け取り済みを隠す<input type="checkbox" id="hide-claimed"></label>
+      <label class="sw-row">DLC も表示する<input type="checkbox" id="show-dlc"></label>
+      <div class="btns"><button class="btn sub" id="clear-claimed">受け取り済みの印をすべて消す</button></div>
+    </div>
+    <div class="sec">
+      <h3>更新の確認</h3>
+      <div>使用中の版：<b id="cur-ver"></b></div>
+      <div class="btns" id="upd-btns"><button class="btn primary" id="check-update" style="flex:none">更新を確認</button></div>
+      <div class="upd-msg" id="upd-msg"></div>
+      <div class="upd-changes" id="upd-changes"></div>
+    </div>
+    <div class="sec">
+      <h3>データについて</h3>
+      <p class="note" style="margin-top:0">Epic Games Store と Steam で「期間限定で無料（受け取ればずっと遊べる）」になっているものを、GitHub Actions が約6時間ごとに取得しています（free-games.json）。
+        Epic は木曜の深夜（日本時間 金曜 1:00）に入れ替わります。開始・終了の判定はこの端末の時計で行うので、取得が少し遅れても終わったものは表示しません。
+        受け取りは各ストアのページで行ってください（ログインが必要です）。受け取り済みの印はこの端末だけに保存されます。</p>
+      <p class="note" id="data-detail"></p>
+    </div>
+    <div class="sec">
+      <h3>更新履歴</h3>
+      <div class="hist" id="history-list"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+'use strict';
+const PUBLIC_DIR = 'https://sousikifuyou.github.io/tools/ios/iphone-free-games/';
+const PUBLIC_HTML = PUBLIC_DIR + encodeURIComponent('iPhone無料ゲーム.html');
+const IS_FILE = location.protocol === 'file:';
+const DATA_URL = IS_FILE ? PUBLIC_DIR + 'free-games.json' : './free-games.json';
+const LS = { data:'freegames.data', claimed:'freegames.claimed', theme:'freegames.theme', filter:'freegames.filter',
+             hideClaimed:'freegames.hideClaimed', showDlc:'freegames.showDlc' };
+const VERSION_HISTORY = JSON.parse(document.getElementById('versionHistory').textContent);
+const CUR_VERSION = VERSION_HISTORY[0].version;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lsGet = (k, d) => { try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } };
+const lsSet = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+
+let data = null;          // free-games.json の中身
+let dataInfo = '';        // 読み込みの状態（キャッシュから、など）
+let filter = lsGet(LS.filter, 'all');
+let claimed = lsGet(LS.claimed, {});
+let hideClaimed = lsGet(LS.hideClaimed, false);
+let showDlc = lsGet(LS.showDlc, true);
+
+/* ================= テーマ ================= */
+function themePref(){ try{ return localStorage.getItem(LS.theme) || 'system'; }catch(e){ return 'system'; } }
+const mqDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+function applyTheme(){
+  const p = themePref();
+  const dark = p === 'dark' || (p === 'system' && mqDark && mqDark.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const hc = getComputedStyle(document.documentElement).getPropertyValue('--header').trim();
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', hc || (dark ? '#0f1117' : '#f4f5f8'));
+  document.querySelectorAll('#theme-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === p));
+}
+if (mqDark) (mqDark.addEventListener ? mqDark.addEventListener('change', applyTheme) : mqDark.addListener(applyTheme));
+$('theme-seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try{ localStorage.setItem(LS.theme, b.dataset.v); }catch(err){}
+  applyTheme();
+});
+
+/* ================= 日時の表示 ================= */
+const WD = ['日','月','火','水','木','金','土'];
+function fmtDate(iso){
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]}) ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function fmtSpan(ms){
+  if (ms <= 0) return '0分';
+  const m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60;
+  if (d >= 1) return `${d}日 ${h}時間`;
+  if (h >= 1) return `${h}時間 ${mi}分`;
+  return `${mi}分`;
+}
+const t = iso => iso ? Date.parse(iso) : NaN;
+
+/* ================= データ ================= */
+function splitItems(now){
+  const cur = [], up = [];
+  if (!data) return { cur, up };
+  const seen = new Set();
+  for (const x of [...(data.current || []), ...(data.upcoming || [])]) {
+    const k = x.id + '|' + x.start + '|' + x.end;
+    if (seen.has(k)) continue; seen.add(k);
+    const s = t(x.start), e = t(x.end);
+    if (!isNaN(e) && e <= now) continue;            // もう終わった
+    if (!isNaN(s) && s > now) up.push(x); else cur.push(x);
+  }
+  cur.sort((a, b) => (t(a.end) || Infinity) - (t(b.end) || Infinity));
+  up.sort((a, b) => t(a.start) - t(b.start));
+  return { cur, up };
+}
+const passFilter = x => (filter === 'all' || x.store === filter) && (showDlc || x.kind !== 'dlc');
+const storeName = s => s === 'epic' ? 'Epic' : s === 'steam' ? 'Steam' : s;
+const kindName = k => k === 'dlc' ? 'DLC' : k === 'bundle' ? 'セット' : '';
+function imgSrc(x, w){
+  if (!x.image) return '';
+  // Epic の画像は大きいので縮小して読む
+  if (x.store === 'epic' && /epicgames\.com/.test(x.image) && !/[?&]w=/.test(x.image))
+    return x.image + (x.image.includes('?') ? '&' : '?') + `h=${Math.round(w*9/16)}&w=${w}&resize=1&quality=medium`;
+  return x.image;
+}
+
+function remainHTML(x, now){
+  const e = t(x.end);
+  if (isNaN(e)) return `<div class="remain" data-end="">終了日時はストアで確認</div>`;
+  const ms = e - now;
+  const cls = ms < 864e5 ? 'soon' : ms < 3*864e5 ? 'mid' : '';
+  return `<div class="remain ${cls}" data-end="${esc(x.end)}">あと ${fmtSpan(ms)}</div>`;
+}
+function barHTML(x, now){
+  const s = t(x.start), e = t(x.end);
+  if (isNaN(s) || isNaN(e) || e <= s) return '';
+  const p = Math.max(0, Math.min(100, (e - now) / (e - s) * 100));
+  return `<div class="bar" title="残りの割合"><i data-s="${s}" data-e="${e}" style="width:${p.toFixed(1)}%"></i></div>`;
+}
+function cardHTML(x, now){
+  const got = !!claimed[x.id];
+  const kind = kindName(x.kind);
+  const period = x.start ? `${fmtDate(x.start)} 〜 ${fmtDate(x.end) || '?'}` : (x.end ? `${fmtDate(x.end)} まで` : '');
+  return `<div class="card${got ? ' claimed' : ''}">
+    <a class="thumb" href="${esc(x.url)}" target="_blank" rel="noopener">
+      ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 640))}" onerror="this.remove()">` : ''}<div class="noimg"${x.image ? ' style="z-index:-1"' : ''}>画像なし</div>
+      <div class="badges"><span class="badge ${x.store}">${storeName(x.store)}</span>${kind ? `<span class="badge kind">${kind}</span>` : ''}</div>
+    </a>
+    <div class="body">
+      <div class="title">${esc(x.title)}</div>
+      <div class="price">${x.originalPrice ? `<s>${esc(x.originalPrice)}</s>` : ''}<b>無料</b>${x.seller ? ` ・ ${esc(x.seller)}` : ''}</div>
+      ${remainHTML(x, now)}
+      ${barHTML(x, now)}
+      ${period ? `<div class="period">${period}</div>` : ''}
+      <div class="actions">
+        <a class="btn primary" href="${esc(x.url)}" target="_blank" rel="noopener">ストアで受け取る</a>
+        <button class="btn sub${got ? ' on' : ''}" data-claim="${esc(x.id)}">${got ? '✓ 受け取った' : '受け取った'}</button>
+      </div>
+    </div>
+  </div>`;
+}
+function rowHTML(x, sub){
+  return `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener">
+    ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 240))}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>'}
+    <div class="t"><b>${esc(x.title)}</b><span>${storeName(x.store)}${kindName(x.kind) ? '・' + kindName(x.kind) : ''} ・ ${sub}</span></div>
+    ${claimed[x.id] ? '<span class="chk">✓</span>' : ''}
+  </a>`;
+}
+
+function render(){
+  const now = Date.now();
+  const { cur, up } = splitItems(now);
+  const curF = cur.filter(passFilter).filter(x => !(hideClaimed && claimed[x.id]));
+  const hiddenN = cur.filter(passFilter).length - curF.length;
+  $('n-current').textContent = data ? `${curF.length} 件${hiddenN ? `（受け取り済み ${hiddenN} 件を非表示）` : ''}` : '';
+  $('current').innerHTML = !data ? '<div class="empty">データを読み込めませんでした</div>'
+    : curF.length ? `<div class="grid">${curF.map(x => cardHTML(x, now)).join('')}</div>`
+    : `<div class="empty">${hiddenN ? 'すべて受け取り済みです' : '今無料のゲームはありません'}</div>`;
+
+  const upF = up.filter(passFilter);
+  $('upcoming-wrap').innerHTML = upF.length ? `<h2>近日無料 <span class="n">${upF.length} 件</span></h2>
+    <div class="list">${upF.map(x => rowHTML(x, `<span data-start="${esc(x.start)}">${startText(x, now)}</span>`)).join('')}</div>` : '';
+
+  // 過去の配布：履歴のうち、今無料でも近日でもないもの
+  const activeKeys = new Set([...cur, ...up].map(x => x.id + '|' + (x.start || '')));
+  const hist = (data && data.history || []).filter(h => {
+    if (!passFilter(h)) return false;
+    const e = t(h.end);
+    if (!isNaN(e) && e > now && !h.ended) return false;
+    return !activeKeys.has(h.id + '|' + (h.start || '')) || (!isNaN(e) && e <= now);
+  });
+  $('n-history').textContent = data ? `${hist.length} 件` : '';
+  $('history').innerHTML = hist.length ? `<div class="list">${hist.map(h => {
+      const s = h.start || h.firstSeen;
+      return rowHTML(h, `${s ? fmtDate(s).replace(/ .*/, '') : '?'} 〜 ${h.end ? fmtDate(h.end).replace(/ .*/, '') : '?'}${h.endApprox ? 'ごろ' : ''}`);
+    }).join('')}</div>` : '<div class="empty">まだ記録がありません</div>';
+
+  renderStatus();
+}
+function startText(x, now){ return `${fmtDate(x.start)} から（あと ${fmtSpan(t(x.start) - now)}）`; }
+
+function renderStatus(){
+  const st = $('status');
+  if (!data) { st.innerHTML = esc(dataInfo || '読み込み中…'); return; }
+  const parts = [`データ更新：${fmtDate(data.updatedAt)}`];
+  if (dataInfo) parts.push(`<span class="bad">${esc(dataInfo)}</span>`);
+  for (const [k, s] of Object.entries(data.sources || {}))
+    if (!s.ok) parts.push(`<span class="bad">${storeName(k)} の取得に失敗（${s.lastSuccess ? fmtDate(s.lastSuccess) + ' 時点' : '前回'}のデータ）</span>`);
+  st.innerHTML = parts.join('');
+  $('data-detail').innerHTML = Object.entries(data.sources || {}).map(([k, s]) =>
+    `${storeName(k)}：${s.ok ? '取得成功' : '取得失敗' + (s.error ? '（' + esc(s.error) + '）' : '')}${s.lastSuccess ? `・最後に成功 ${fmtDate(s.lastSuccess)}` : ''}`).join('<br>')
+    + `<br>データの更新：${fmtDate(data.updatedAt)}（内容が変わったときだけ更新）`;
+}
+
+// 残り時間だけを書き換える（画像を読み直さないように）
+function tick(){
+  if (!data) return;
+  const now = Date.now();
+  const { cur, up } = splitItems(now);
+  // 終わったもの・始まったものがあれば全体を描き直す
+  const sig = cur.map(x => x.id + x.start).join() + '/' + up.map(x => x.id + x.start).join();
+  if (sig !== tick.sig) { tick.sig = sig; render(); return; }
+  document.querySelectorAll('.remain[data-end]').forEach(el => {
+    const e = t(el.dataset.end); if (isNaN(e)) return;
+    const ms = e - now;
+    el.textContent = 'あと ' + fmtSpan(ms);
+    el.className = 'remain ' + (ms < 864e5 ? 'soon' : ms < 3*864e5 ? 'mid' : '');
+  });
+  document.querySelectorAll('.bar i').forEach(el => {
+    const s = +el.dataset.s, e = +el.dataset.e;
+    el.style.width = Math.max(0, Math.min(100, (e - now) / (e - s) * 100)).toFixed(1) + '%';
+  });
+  document.querySelectorAll('[data-start]').forEach(el => {
+    el.textContent = startText({ start: el.dataset.start }, now);
+  });
+}
+setInterval(tick, 30000);
+
+let loading = false, lastLoad = 0;
+async function loadData(){
+  if (loading) return;
+  loading = true; lastLoad = Date.now();
+  $('reload').classList.add('spin');
+  try{
+    const res = await fetch(DATA_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const j = await res.json();
+    if (!j || !Array.isArray(j.current)) throw new Error('データの形が違います');
+    data = j; dataInfo = '';
+    lsSet(LS.data, j);
+  }catch(e){
+    const c = lsGet(LS.data, null);
+    if (c) { data = c; dataInfo = `最新のデータを取れませんでした（${e.message || e}）。前に読み込んだデータを表示しています`; }
+    else { dataInfo = `データを読み込めませんでした（${e.message || e}）`; }
+  }finally{
+    loading = false;
+    $('reload').classList.remove('spin');
+    tick.sig = null; render();
+  }
+}
+
+/* ================= 操作 ================= */
+$('current').addEventListener('click', e => {
+  const b = e.target.closest('[data-claim]'); if (!b) return;
+  const id = b.dataset.claim;
+  if (claimed[id]) delete claimed[id]; else claimed[id] = new Date().toISOString();
+  lsSet(LS.claimed, claimed);
+  render();
+});
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  filter = b.dataset.f; lsSet(LS.filter, filter);
+  syncTabs(); render();
+});
+function syncTabs(){ document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === filter)); }
+$('reload').addEventListener('click', loadData);
+$('hide-claimed').addEventListener('change', e => { hideClaimed = e.target.checked; lsSet(LS.hideClaimed, hideClaimed); render(); });
+$('show-dlc').addEventListener('change', e => { showDlc = e.target.checked; lsSet(LS.showDlc, showDlc); render(); });
+$('clear-claimed').addEventListener('click', () => {
+  if (!Object.keys(claimed).length) { alert('受け取り済みの印はありません'); return; }
+  if (!confirm('受け取り済みの印をすべて消しますか？')) return;
+  claimed = {}; lsSet(LS.claimed, claimed); render();
+});
+function showSettings(on){
+  document.body.classList.toggle('show-settings', on);
+  $('back').style.display = on ? '' : 'none';
+  $('reload').style.display = on ? 'none' : '';
+  $('open-settings').style.display = on ? 'none' : '';
+  $('htitle').firstChild.textContent = on ? '設定' : '無料ゲーム';
+  window.scrollTo(0, 0);
+}
+$('open-settings').addEventListener('click', () => showSettings(true));
+$('back').addEventListener('click', () => showSettings(false));
+
+/* ================= 更新の確認 ================= */
+function parseVer(v){
+  const m = String(v || '').match(/R?(\d+)\.(\d+)(?:\.(\d+))?/);
+  if (!m) return null;
+  // 2つの数字の旧形式（R0.50 など）は R0.5.0 と同じとして扱う
+  if (m[3] == null) { const mid = m[2].length > 1 && m[2].endsWith('0') ? m[2].slice(0, -1) : m[2]; return [+m[1], +mid, 0]; }
+  return [+m[1], +m[2], +m[3]];
+}
+function cmpVer(a, b){
+  const x = parseVer(a), y = parseVer(b);
+  if (!x || !y) return 0;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+async function fetchPublicHistory(){
+  const res = await fetch(PUBLIC_HTML + '?t=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const text = await res.text();
+  const m = text.match(/<script type="application\/json" id="versionHistory">([\s\S]*?)<\/script>/);
+  if (m) return { hist: JSON.parse(m[1]), text };
+  const v = text.match(/const VERSION\s*=\s*'([^']+)'/);
+  if (v) return { hist: [{ version: v[1], date: '', changes: [] }], text };
+  throw new Error('公開中の版数を読み取れませんでした');
+}
+let newerFound = null;
+async function checkUpdate(manual){
+  const msg = $('upd-msg'), ch = $('upd-changes');
+  if (manual) { msg.textContent = '確認中…'; ch.innerHTML = ''; }
+  try{
+    const { hist, text } = await fetchPublicHistory();
+    const latest = hist[0].version;
+    if (cmpVer(latest, CUR_VERSION) > 0) {
+      newerFound = { latest, hist, text };
+      msg.textContent = `新しい版があります（公開中：${latest}／使用中：${CUR_VERSION}）`;
+      ch.innerHTML = hist.filter(h => cmpVer(h.version, CUR_VERSION) > 0).map(h =>
+        `<div>${esc(h.version)}${h.date ? `（${esc(h.date)}）` : ''}</div><ul>${(h.changes || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('');
+      $('upd-btns').innerHTML = `<button class="btn primary" id="check-update" style="flex:none">更新を確認</button>
+        <button class="btn primary" id="do-update" style="flex:none">${IS_FILE ? '新しい版をダウンロード' : '更新する'}</button>`;
+      bindUpdateButtons();
+      $('banner').innerHTML = `<div class="banner"><span>新しい版 ${esc(latest)} があります</span><button class="btn primary" id="banner-go" style="flex:none">内容を見る</button></div>`;
+      $('banner-go').onclick = () => showSettings(true);
+    } else if (manual) {
+      msg.textContent = `最新版です（公開中のバージョン：${latest}）`;
+    }
+  }catch(e){
+    if (manual) msg.textContent = `更新を確認できませんでした（${e.message || e}）。今の版（${CUR_VERSION}）のまま使えます`;
+  }
+}
+function bindUpdateButtons(){
+  $('check-update').onclick = () => checkUpdate(true);
+  const d = $('do-update');
+  if (d) d.onclick = async () => {
+    if (!IS_FILE) {
+      try{ const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); }catch(e){}
+      location.reload();
+      return;
+    }
+    const blob = new Blob([newerFound.text], { type: 'text/html' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'iPhone無料ゲーム.html' });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+}
+
+function renderVersionHistory(){
+  $('ver').textContent = CUR_VERSION;
+  $('cur-ver').textContent = CUR_VERSION;
+  $('history-list').innerHTML = VERSION_HISTORY.map((h, i) =>
+    `<div class="v">${esc(h.version)}${h.date ? `（${esc(h.date)}）` : ''}${i === 0 ? '<span class="cur">使用中</span>' : ''}</div>
+     <ul>${(h.changes || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('');
+}
+
+/* ================= 起動 ================= */
+applyTheme();
+renderVersionHistory();
+bindUpdateButtons();
+syncTabs();
+$('hide-claimed').checked = hideClaimed;
+$('show-dlc').checked = showDlc;
+{ const c = lsGet(LS.data, null); if (c) { data = c; render(); } }
+loadData();
+checkUpdate(false);
+let lastCheck = Date.now();
+// アプリに戻ったとき：データを読み直し、更新を確認する（知らせるだけで勝手に読み込み直さない）
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  tick();
+  if (Date.now() - lastLoad > 10 * 60e3) loadData();
+  if (Date.now() - lastCheck > 30 * 60e3) { lastCheck = Date.now(); checkUpdate(false); }
+});
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))
+  navigator.serviceWorker.register('./sw.js').catch(e => console.warn('sw register failed:', e));
+</script>
+</body>
+</html>
