@@ -9,10 +9,15 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.3</title>
+<title>議事録エディタ_R0.3.4</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.4", "date": "2026-12-13", "changes": [
+    "「段落の種類」で選んでも変わらないことがあった問題を修正（一覧を開いたときに編集画面のカーソルが消えても、覚えておいた位置に戻してから変える）。変えたときは下にメッセージを出す",
+    "使い方の画面を追加（設定ボタンの左の「？」）。基本の流れ、各ボタン・サイドバーの説明、キー操作",
+    "プレビューのボタンを、編集のボタンの行の右側に移した"
+  ] },
   { "version": "R0.3.3", "date": "2026-12-13", "changes": [
     "確認プレビューを一度閉じてから開き直すと表示されないことがある問題の対策。開くたびにプレビューの枠（iframe）を作り直し、画面を出してから中身を入れるようにした。閉じたときは枠を片付ける"
   ] },
@@ -127,7 +132,7 @@ header{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .tb .badge{font-size:10px;font-weight:700;background:var(--warn);color:#fff;border-radius:8px;padding:0 5px;margin-left:2px;line-height:15px}
 .tb .badge:empty,#dockTabs .badge:empty{display:none}
 #dockTabs .badge{font-size:10px;font-weight:700;background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:0 5px;margin-left:4px}
-.colorA .mk svg{width:15px;height:15px}
+.colorA svg.mk{width:15px;height:15px}
 .titlebox i svg{color:var(--muted)}
 .pop .menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 .pop .menu button:disabled{opacity:.4;cursor:default;background:none}
@@ -223,6 +228,14 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:2px 10px
 .vnews h5{margin:8px 0 2px;font-size:12px;color:var(--muted)}
 .vnews ul{margin:2px 0 4px;padding-left:20px;color:var(--muted);font-size:12px}
 table.keys td{padding:2px 12px 2px 0;font-size:12px}
+.dlg .box.help{width:min(760px,94vw)}
+.help ol,.help ul{margin:4px 0;padding-left:1.4em;line-height:1.7}
+.help p{margin:4px 0;line-height:1.6}
+.help svg{width:16px;height:16px;display:inline-block;vertical-align:-3px}
+table.hl{border-collapse:collapse;width:100%;font-size:12.5px}
+table.hl td{border-top:1px solid var(--line);padding:5px 8px;vertical-align:top}
+table.hl td:nth-child(odd){white-space:nowrap;width:1%;color:var(--text)}
+.kw{border:1px solid var(--field-line);border-radius:4px;padding:0 5px;font-size:12px}
 table.keys td:nth-child(odd){white-space:nowrap}
 kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font:11px Consolas,monospace;background:var(--panel2)}
 </style>
@@ -239,7 +252,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <div class="sep"></div>
     <label class="titlebox" title="ページのタイトル（保存時のファイル名）"><i data-ic="title"></i><input id="docTitle" placeholder="ページのタイトル（保存時のファイル名）" spellcheck="false"></label>
     <div class="grow"></div>
-    <button class="tb ic" id="bPreview" title="確認プレビュー：保存される内容を、ページ内のスクリプト（目次など）を動かして確認"><i data-ic="eye"></i></button>
+    <button class="tb ic" id="bHelp" title="使い方"><i data-ic="help"></i></button>
     <button class="tb ic" id="bSettings" title="全般の設定（テーマ・設定の保存・キー操作・更新の確認）"><i data-ic="gear"></i></button>
   </div>
 </header>
@@ -250,8 +263,8 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <button class="tb ic" data-act="undo" title="元に戻す（Ctrl+Z）"><i data-ic="undo"></i></button>
     <button class="tb ic" data-act="redo" title="やり直し（Ctrl+Y）"><i data-ic="redo"></i></button>
     <div class="sep"></div>
-    <select id="block" title="段落・見出しの種類">
-      <option value="">段落の種類</option>
+    <select id="block" title="段落の種類：カーソルのある段落が今どの種類かを表示します。選ぶと、その段落を本文・見出しに変えます（目次に出るのは見出し2・3）">
+      <option value="">段落の種類…</option>
       <option value="p">本文（段落）</option>
       <option value="h2">見出し2（大項目）</option>
       <option value="h3">見出し3（議題）</option>
@@ -281,6 +294,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <button class="tb" data-pop="insPop" title="挿入：議題・ToDo の行・決定事項など"><i data-ic="plus"></i><span class="car">▼</span></button>
     <button class="tb" data-pop="tblPop" title="表：行・列の追加と削除、表の挿入"><i data-ic="table"></i><span class="car">▼</span></button>
     <div class="grow"></div>
+    <button class="tb" id="bPreview" title="確認プレビュー：保存される内容を、ページ内のスクリプト（目次など）を動かして確認"><i data-ic="eye"></i><span>プレビュー</span></button>
     <div class="sep" id="sideSep" hidden></div>
     <button class="tb ic" id="bSide" title="サイドバー（検索・置換／発言者／チェック／ソース）を表示・非表示"><i data-ic="side"></i><span class="badge checkBadge"></span></button>
   </div>
@@ -428,6 +442,55 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <div id="previewHost"></div>
 </div></div>
 
+<div class="dlg" id="helpDlg" hidden><div class="box help">
+  <div class="head"><b>使い方</b><button class="tb out" data-close>閉じる</button></div>
+  <h4>基本の流れ</h4>
+  <ol>
+    <li><b>開く</b>：<i data-ic="open"></i> で議事録の HTML を選ぶ（画面にドラッグしても開けます）。新しく書くときは <i data-ic="new"></i> でひな形から。</li>
+    <li><b>直す</b>：画面の文字をそのままクリックして書き換えます。左の目次は見出しから自動で作られ、押すとその見出しへ移動します。</li>
+    <li><b>確かめる</b>：<i data-ic="side"></i> でサイドバーを開き「チェック」で ToDo の空欄や「要確認」などを確認。「発言者」で名前をそろえます。</li>
+    <li><b>保存</b>：<i data-ic="save"></i>（Ctrl+S）で上書き保存。<i data-ic="saveas"></i> は名前を付けて保存（初めは上のタイトルがファイル名）。保存される見た目は「<i data-ic="eye"></i> プレビュー」で確認できます。</li>
+  </ol>
+  <h4>上の行</h4>
+  <table class="hl">
+    <tr><td><i data-ic="new"></i></td><td>新規（ひな形から）</td><td><i data-ic="open"></i></td><td>開く（Ctrl+O）</td></tr>
+    <tr><td><i data-ic="save"></i></td><td>上書保存（Ctrl+S）</td><td><i data-ic="saveas"></i></td><td>名前を付けて保存（Ctrl+Shift+S）</td></tr>
+    <tr><td><i data-ic="title"></i></td><td>ページのタイトル（保存時のファイル名）</td><td><i data-ic="help"></i> <i data-ic="gear"></i></td><td>使い方（この画面）・全般の設定</td></tr>
+  </table>
+  <h4>編集のボタン（編集画面の上）</h4>
+  <table class="hl">
+    <tr><td><i data-ic="undo"></i> <i data-ic="redo"></i></td><td>元に戻す・やり直し（Ctrl+Z／Ctrl+Y）</td></tr>
+    <tr><td><span class="kw">段落の種類…</span></td><td>カーソルのある段落が今どの種類か（本文・見出し2〜4）を表示。選ぶとその段落を変えます。見出し2・3は目次に出ます（見出し2＝大項目、見出し3＝議題）</td></tr>
+    <tr><td><b>B</b> <i style="font-family:serif;font-style:italic">I</i> <u>U</u> <s>S</s></td><td>太字・斜体・下線・取り消し線（選んだ文字に）</td></tr>
+    <tr><td><span class="kw" style="color:#d00000">A</span>▼ <i data-ic="marker"></i>▼</td><td>文字色・マーカー。左を押すと前に使った色、▼で色を選ぶ</td></tr>
+    <tr><td><i data-ic="eraser"></i></td><td>太字・色などの装飾を消す</td></tr>
+    <tr><td><i data-ic="ul"></i> <i data-ic="ol"></i> <i data-ic="outdent"></i> <i data-ic="indent"></i></td><td>箇条書き・番号付き・字下げを戻す・字下げ（リストの中で Tab／Shift+Tab でも）</td></tr>
+    <tr><td><i data-ic="link"></i></td><td>リンクの設定・解除（Ctrl+K）。編集中にリンクを押しても移動しません（Ctrl+クリックで開く）</td></tr>
+    <tr><td><i data-ic="plus"></i>▼</td><td>挿入：議題（直前の議題と同じ形で、報告内容・議論内容・結論つき）、ToDo の行、決定事項・保留事項の項目、区切り線</td></tr>
+    <tr><td><i data-ic="table"></i>▼</td><td>表：行・列の追加と削除（表のセルの中にカーソルを置いてから）、表の挿入</td></tr>
+    <tr><td><i data-ic="eye"></i></td><td>プレビュー：保存される内容を、目次などのスクリプトを動かして表示</td></tr>
+    <tr><td><i data-ic="side"></i></td><td>サイドバーの表示・非表示（数字はチェックの件数）</td></tr>
+  </table>
+  <h4>サイドバー</h4>
+  <ul>
+    <li><b>検索・置換</b>（Ctrl+F／Ctrl+H）：見つかった所に色が付きます。前へ・次へ・置換・すべて置換。</li>
+    <li><b>発言者</b>：「発言者：内容」と ToDo の担当者から名前を集めます。右の欄に新しい名前を書いて「置き換える」と、文書全体の名前をまとめて置き換えます（短い名前は別の言葉の中にも当たるので、「全○」の数を確かめてから）。</li>
+    <li><b>チェック</b>：ToDo の担当者・期日・内容の空欄や「未定」、確認が要る文字（要確認・不明・（氏名）など）、下書きの注記を一覧にします。押すとその場所へ移動します。</li>
+    <li><b>ソース</b>：HTML のコードを表示・編集。直すと編集画面にすぐ反映され、編集画面で押した所までスクロールします。</li>
+    <li>サイドバーの幅は境界線をドラッグ、左右は ⇆ で入れ替え（全般の設定でも選べます）。</li>
+  </ul>
+  <h4>保存のときに自動で行うこと</h4>
+  <p>目次はページを開いたときにスクリプトが作り直すので、保存するときは中身を空にします（開くたびに目次が増えることはありません）。読み込んだときに、紛れ込んだ広告ブロッカーのスクリプトや空のリスト項目も取り除きます（内容は「チェック」の下に表示）。</p>
+  <p>保存していない編集内容はブラウザに一時保存され、次に開いたときに復元できます。</p>
+  <h4>キー操作</h4>
+  <table class="keys">
+    <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>上書保存</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>名前を付けて保存</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>開く</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>元に戻す / やり直し</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>H</kbd></td><td>検索 / 置換</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>リンク</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>I</kbd> <kbd>U</kbd></td><td>太字・斜体・下線</td><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>リストの字下げ／戻す、表では次／前のセルへ</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+クリック</td><td>リンクを別タブで開く</td><td><kbd>Esc</kbd></td><td>吹き出し・画面を閉じる</td></tr>
+  </table>
+</div></div>
 <div class="dlg" id="setDlg" hidden><div class="box">
   <div class="head"><b>全般の設定</b><button class="tb out" data-close>閉じる</button></div>
   <h4>表示</h4>
@@ -447,14 +510,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <div style="margin-top:8px"><label class="chk" style="color:inherit;font-size:13px"><input type="checkbox" id="autoSave"> <span>設定をフォルダに自動保存する（変えるたびに約2秒後、minutes-editor-settings.json に保存）</span></label></div>
   <div class="fr" style="margin-top:6px"><button class="tb out" id="asPick">保存先フォルダを選ぶ</button><button class="tb out" id="asRestore">フォルダから復元</button><button class="tb out" id="asResume" hidden>自動保存を再開</button></div>
   <div id="asNote" class="note" style="margin:4px 0 0"></div>
-  <h4>キー操作</h4>
-  <table class="keys">
-    <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>上書保存</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>名前を付けて保存</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>O</kbd></td><td>開く</td><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></td><td>元に戻す / やり直し</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>H</kbd></td><td>検索 / 置換</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>リンク</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>I</kbd> <kbd>U</kbd></td><td>太字・斜体・下線</td><td><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>リストの字下げ／戻す、表では次／前のセルへ</td></tr>
-    <tr><td><kbd>Ctrl</kbd>+クリック</td><td>リンクを別タブで開く</td><td><kbd>Esc</kbd></td><td>吹き出し・画面を閉じる</td></tr>
-  </table>
+  <p class="note" style="margin:12px 0 0">使い方・キー操作は、上の「？」（使い方）にまとめています。</p>
   <h4>バージョン情報・更新</h4>
   <div>議事録エディタ <b id="vcur"></b></div>
   <div id="vmsg" style="margin-top:4px"></div>
@@ -595,7 +651,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.3';
+const VERSION='R0.3.4';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -628,9 +684,10 @@ const ICONS={
   link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   table:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r=".6" fill="currentColor"/>',
   side:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16"/>',
 };
-document.querySelectorAll('i[data-ic]').forEach(i=>{ i.outerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[i.dataset.ic]}</svg>`; });
+document.querySelectorAll('i[data-ic]').forEach(i=>{ i.outerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" class="${i.className}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[i.dataset.ic]}</svg>`; });
 const st={
   loaded:false,     // 文書を開いているか
   handle:null,      // File System Access のファイル（上書保存先）
@@ -831,7 +888,16 @@ function putCaret(el,selectAll){ const r=D.createRange(); r.selectNodeContents(e
 function selectRange(r){ const s=D.getSelection(); s.removeAllRanges(); s.addRange(r); }
 function flash(el){ if(!el||!el.classList) return; el.classList.remove('me-flash'); void el.offsetWidth; el.classList.add('me-flash'); setTimeout(()=>el.classList.remove('me-flash'),1700); }
 // カーソルの場所に合わせて、段落の種類・表のボタン・下の表示を変える
+// 編集画面のカーソル位置を覚えておく（ボタンや一覧を押したときに消えても戻せるように）
+let lastRange=null;
+function rememberSel(){ if(!D) return; const s=D.getSelection(); if(s&&s.rangeCount&&D.body.contains(s.anchorNode)&&!s.anchorNode.parentNode?.closest?.('[data-me-gen]')) lastRange=s.getRangeAt(0).cloneRange(); }
+function restoreSel(force){
+  if(!D||!lastRange||!D.body.contains(lastRange.startContainer)) return;
+  const s=D.getSelection();
+  if(force||!s.rangeCount||!D.body.contains(s.anchorNode)){ s.removeAllRanges(); s.addRange(lastRange); }
+}
 function onSel(){
+  rememberSel();
   const n=selNode();
   const b=n&&n.closest('p,h1,h2,h3,h4,h5,h6,li,td,th,div');
   const t=b?b.tagName.toLowerCase():''; $('block').value=['p','h2','h3','h4'].includes(t)?t:'';
@@ -845,11 +911,17 @@ function onSel(){
 /* ---------- 書式のコマンド ---------- */
 function needDoc(){ if(!D){ msg('先にファイルを開くか「新規」を押してください',true); return false; } return true; }
 function focusFrame(){ frame.contentWindow.focus(); }
-function exec(cmd,val){ if(!needDoc()) return; focusFrame(); D.execCommand(cmd,false,val); afterCmd(); }
+function exec(cmd,val,force){ if(!needDoc()) return; focusFrame(); restoreSel(force); D.execCommand(cmd,false,val); afterCmd(); }
 document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click',()=>exec(b.dataset.cmd)));
 // ツールバーを押しても編集画面の選択が外れないように
 document.querySelectorAll('#tools .tb,.pop button').forEach(b=>b.addEventListener('mousedown',e=>e.preventDefault()));
-$('block').addEventListener('change',()=>{ const v=$('block').value; if(v) exec('formatBlock','<'+v+'>'); fillToc(); });
+// 段落の種類：一覧を開くと編集画面のカーソルが消えることがあるので、覚えておいた位置に戻してから変える
+$('block').addEventListener('change',()=>{
+  const v=$('block').value; if(!v||!needDoc()) return;
+  if(!lastRange){ msg('先に、変えたい段落の中をクリックしてください',true); onSel(); return; }
+  exec('formatBlock','<'+v+'>',true); fillToc();
+  msg('カーソルのある段落を「'+$('block').selectedOptions[0].textContent+'」にしました（元に戻すで戻せます）');
+});
 
 // 文字色・マーカー
 const FG=['#111111','#d00000','#e65100','#1d4ed8','#15803d','#7e22ce','#6b7280','#b45309','#0e7490','#be185d','#1e3a8a','#ffffff'];
@@ -1490,6 +1562,7 @@ function openSettings(){
   $('setDlg').hidden=false;
 }
 $('appname').onclick=$('bSettings').onclick=openSettings;
+$('bHelp').onclick=()=>{ $('helpDlg').hidden=false; };
 $('vcheck').onclick=()=>checkUpdate(true);
 $('vapply').onclick=async()=>{
   if(WEB){ saveDraft(); st.dirty=false; $('vmsg').textContent=`新しい版 ${latest} を読み込みます…`; setTimeout(()=>location.reload(),300); return; }
