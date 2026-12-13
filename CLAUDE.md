@@ -70,6 +70,7 @@
   - **例外：ローカルLLM（`tools/pc/local-llm-html/`）だけは main に直接コミット・プッシュする**（PR は作らない）。詳しくはそのフォルダの `CLAUDE.md`
 - **ソフトを更新したら**：ファイル内の版数・更新履歴に加えて、そのフォルダの `CLAUDE.md` の「今の状態」を書き直します
 - **ツールの更新履歴ページ**（`changelog/`）：`.github/workflows/update-changelog.yml` が main への push のたびに各ソフトの HTML の更新履歴（`versionHistory` など）を読み、`changelog/changelog.json` を作り直す。ソフトの更新履歴を書いておけば手作業は要らない
+  - **更新履歴を持っていないソフト**（HTML Code Editor・FFT解析・方位・水準器・HTMLオープン・こけにわ）は、このページに版数と「ファイルが最後に変わった日」しか出ない。**Claude Code でこれらのソフトを書き換えるときは、そのソフトに更新履歴（`<script type="application/json" id="versionHistory">`、上の「ソフトの更新の確認」の形）を足す**。最初の1件はその回の版と変更点でよい（過去の分は分かる範囲で）。足したら `changelog/CLAUDE.md` の「更新履歴の無いソフト」の一覧からも外す
 - **ソフトを追加・移動したら**：`index.html` のリンク、下の「ソフト一覧」、`README.md` のフォルダ構成・一覧、`changelog/scripts/build_changelog.py` の `TOOLS` を更新し、新しいフォルダには `CLAUDE.md`（何をするか・仕組み・今の状態）を作ります（`index.html` のリンクは自動で別タブで開きます）
 - フォルダ名は小文字とハイフン（`tools/pc/〇〇`、`tools/ios/iphone-〇〇`、`games/ios/iphone-〇〇`）
 
