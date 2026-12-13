@@ -9,10 +9,16 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.2.1</title>
+<title>議事録エディタ_R0.3.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.0", "date": "2026-12-13", "changes": [
+    "設定の保存を追加（全般の設定 → 設定の保存）。テーマ・貼り付け・色・パネルの位置と幅などを JSON ファイルに書き出す／読み込む",
+    "設定の自動保存：選んだフォルダの minutes-editor-settings.json に、設定を変えるたびに約2秒後に保存（ローカルLLM・コードエディタと同じ）。同じフォルダを選ぶと保存済みの設定を読み込むか聞く。フォルダから復元。ブラウザを開き直して書き込みの許可が切れたときは、下の帯の「設定の自動保存を再開」",
+    "「この版の HTML を保存」を追加（公開ページで開いているとき）。会社の PC などに持って行き、ファイルとして開いて使える",
+    "ファイルとして開いているときの「新しい版をダウンロード」で、保存先を選べるようにした"
+  ] },
   { "version": "R0.2.1", "date": "2026-12-13", "changes": [
     "見出し2ごとにカード（section.card）が分かれている議事録で、編集画面の目次に最初の項目しか出なかった不具合を直した（目次のあるサイドバー以外の見出し2・3をすべて表示）",
     "パネル（検索・置換／発言者／チェック／ソース）を左にも置けるようにした（パネルの ⇆ ボタン、または全般の設定）",
@@ -191,6 +197,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:2px 10px
 .vnews h5{margin:8px 0 2px;font-size:12px;color:var(--muted)}
 .vnews ul{margin:2px 0 4px;padding-left:20px;color:var(--muted);font-size:12px}
 table.keys td{padding:2px 12px 2px 0;font-size:12px}
+table.keys td:nth-child(odd){white-space:nowrap}
 kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font:11px Consolas,monospace;background:var(--panel2)}
 </style>
 </head>
@@ -347,6 +354,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
 <footer>
   <span id="fname">（ファイルなし）</span>
   <span id="dirty"></span>
+  <button class="tb sm out" id="asResumeBar" hidden title="ブラウザを開き直したため、設定の自動保存の書き込み許可が切れています">設定の自動保存を再開</button>
   <span id="where"></span>
   <span id="msg"></span>
 </footer>
@@ -397,6 +405,13 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   </div>
   <h4>編集</h4>
   <label class="chk" style="color:inherit;font-size:13px"><input type="checkbox" id="plainPaste"> 貼り付けは文字だけにする（Word・Teams などの書式を持ち込まない）</label>
+  <h4>設定の保存</h4>
+  <p class="note" style="margin:0 0 6px">テーマ・貼り付け・色・パネルの位置と幅などの設定です（編集中の議事録は含みません）。</p>
+  <div class="fr"><button class="tb out" id="setExport">設定を書き出す</button><button class="tb out" id="setImport">設定を読み込む</button></div>
+  <input type="file" id="setImportFile" accept=".json,application/json" hidden>
+  <div style="margin-top:8px"><label class="chk" style="color:inherit;font-size:13px"><input type="checkbox" id="autoSave"> <span>設定をフォルダに自動保存する（変えるたびに約2秒後、minutes-editor-settings.json に保存）</span></label></div>
+  <div class="fr" style="margin-top:6px"><button class="tb out" id="asPick">保存先フォルダを選ぶ</button><button class="tb out" id="asRestore">フォルダから復元</button><button class="tb out" id="asResume" hidden>自動保存を再開</button></div>
+  <div id="asNote" class="note" style="margin:4px 0 0"></div>
   <h4>キー操作</h4>
   <table class="keys">
     <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>上書保存</td><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>名前を付けて保存</td></tr>
@@ -408,7 +423,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <h4>バージョン情報・更新</h4>
   <div>議事録エディタ <b id="vcur"></b></div>
   <div id="vmsg" style="margin-top:4px"></div>
-  <div class="fr" style="margin:8px 0 10px"><button class="tb pri" id="vcheck">更新を確認する</button><button class="tb out" id="vapply" hidden>更新する</button></div>
+  <div class="fr" style="margin:8px 0 10px"><button class="tb pri" id="vcheck">更新を確認する</button><button class="tb out" id="vapply" hidden>更新する</button><button class="tb out" id="vsave" title="使っている版の HTML ファイルを保存する（会社の PC などに持って行き、ファイルとして開いて使えます）">この版の HTML を保存</button></div>
   <h4>更新履歴</h4><div id="vhist"></div>
 </div></div>
 
@@ -545,12 +560,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.2.1';
+const VERSION='R0.3.0';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
 const lsGet=k=>{ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } };
-const lsSet=(k,v)=>{ try{ localStorage.setItem(LS+k,v); }catch(e){} };
+// 設定として書き出し・自動保存するもの（編集中の内容 draft は含めない）
+const SETTING_KEYS=['theme','plainPaste','fg','bg','dock','dockW','dockSide'];
+const lsSet=(k,v)=>{ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); };
 const lsDel=k=>{ try{ localStorage.removeItem(LS+k); }catch(e){} };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -1401,10 +1418,119 @@ $('appname').onclick=openSettings;
 $('vcheck').onclick=()=>checkUpdate(true);
 $('vapply').onclick=async()=>{
   if(WEB){ saveDraft(); st.dirty=false; $('vmsg').textContent=`新しい版 ${latest} を読み込みます…`; setTimeout(()=>location.reload(),300); return; }
-  try{ const r=await fetch(PUBLIC_URL+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
-    download('minutes-editor.html',await r.text()); $('vmsg').textContent='ダウンロードしました。今の minutes-editor.html と置き換えて開き直してください。'; }
-  catch(e){ window.open(PUBLIC_URL,'_blank'); }
+  if(!(await saveHtmlFile(true))) window.open(PUBLIC_URL,'_blank');
 };
+// この版（latest のときは公開中の最新版）の HTML ファイルを保存する
+async function saveHtmlFile(latest){
+  const url=latest||!WEB?PUBLIC_URL:location.href.split('#')[0].split('?')[0];
+  let text;
+  try{ const r=await fetch(url+'?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); text=await r.text(); }
+  catch(e){ $('vmsg').textContent='HTML ファイルを取得できませんでした：'+e.message; return false; }
+  const done=latest?'保存しました。今の minutes-editor.html と置き換えて開き直すと、新しい版で起動します（設定はブラウザに残っているので、そのまま使えます）。':'保存しました。ダブルクリックで Edge・Chrome で開いて使えます。';
+  if(window.showSaveFilePicker){
+    try{ const h=await showSaveFilePicker({id:'minutes-editor-html',suggestedName:'minutes-editor.html',types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]});
+      await writeTo(h,text); $('vmsg').textContent=done; return true; }
+    catch(e){ if(e.name==='AbortError') return true; }
+  }
+  download('minutes-editor.html',text); $('vmsg').textContent='minutes-editor.html をダウンロードしました。'+(latest?'今のファイルと置き換えて開き直してください。':'');
+  return true;
+}
+$('vsave').hidden=!WEB;  // ファイルとして開いているときは自分自身を読めないので出さない
+$('vsave').onclick=()=>saveHtmlFile(false);
+
+/* ---------- 設定の保存（書き出し・読み込み・フォルダへの自動保存） ---------- */
+const SETTINGS_FILE='minutes-editor-settings.json';
+function settingsJSON(){
+  const o={}; SETTING_KEYS.forEach(k=>{ const v=lsGet(k); if(v!=null) o[k]=v; });
+  return JSON.stringify({app:'minutes-editor',version:VERSION,savedAt:new Date().toISOString(),settings:o},null,2);
+}
+// 設定を取り込んで、画面にすぐ反映する
+function importSettings(text){
+  const j=JSON.parse(text); const o=j&&j.settings;
+  if(!o||typeof o!=='object'||(j.app&&j.app!=='minutes-editor')) throw new Error('議事録エディタの設定ファイルではありません');
+  loadingSettings=true;
+  try{
+    SETTING_KEYS.forEach(k=>{ if(typeof o[k]==='string') lsSet(k,o[k]); });
+    applyTheme(); $('plainPaste').checked=lsGet('plainPaste')!=='0';
+    fgColor=lsGet('fg')||fgColor; bgColor=lsGet('bg')||bgColor; showColors();
+    setDockSide(lsGet('dockSide')==='left');
+    const w=parseFloat(lsGet('dockW')); if(w>5&&w<95) $('dock').style.width=w+'%';
+    setDock(lsGet('dock')||null);
+  } finally { loadingSettings=false; }
+}
+$('setExport').onclick=async()=>{
+  const text=settingsJSON();
+  if(window.showSaveFilePicker){
+    try{ const h=await showSaveFilePicker({id:'minutes-editor-settings',suggestedName:SETTINGS_FILE,types:[{description:'JSON ファイル',accept:{'application/json':['.json']}}]});
+      await writeTo(h,text); msg('設定を書き出しました'); return; }
+    catch(e){ if(e.name==='AbortError') return; }
+  }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'application/json'})); a.download=SETTINGS_FILE; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  msg('設定をダウンロードしました');
+};
+$('setImport').onclick=()=>{ $('setImportFile').value=''; $('setImportFile').click(); };
+$('setImportFile').addEventListener('change',async()=>{ const f=$('setImportFile').files[0]; if(!f) return;
+  try{ importSettings(await f.text()); msg('設定を読み込みました'); }catch(e){ msg('読み込めませんでした：'+e.message,true); } });
+
+// フォルダのハンドルは IndexedDB に覚える（localStorage には入れられないため）
+const HDB={
+  open(){ return new Promise((res,rej)=>{ const r=indexedDB.open('minutesEditor',1); r.onupgradeneeded=()=>r.result.createObjectStore('handles'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); },
+  async get(k){ const db=await this.open(); return new Promise(res=>{ const q=db.transaction('handles').objectStore('handles').get(k); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }); },
+  async set(k,v){ try{ const db=await this.open(); return await new Promise(res=>{ const t=db.transaction('handles','readwrite'); t.objectStore('handles').put(v,k); t.oncomplete=()=>res(); t.onerror=()=>res(); }); }catch(e){ /* 覚えられなくても今回は使える */ } },
+};
+// var：lsSet（起動の途中でも呼ばれる）から先に参照されるため
+var asDir=null, asT=0, asReady=false, loadingSettings=false;
+const asOn=()=>lsGet('autoSave')==='1';
+function asStatus(t){ $('asNote').textContent=t; }
+async function asPerm(ask){
+  if(!asDir) return false;
+  const o={mode:'readwrite'};
+  if((await asDir.queryPermission(o))==='granted') return true;
+  return ask?(await asDir.requestPermission(o))==='granted':false;
+}
+function showResume(v){ $('asResume').hidden=$('asResumeBar').hidden=!v; }
+function scheduleAutoSave(){ if(!asReady||loadingSettings||!asOn()||!asDir) return; clearTimeout(asT); asT=setTimeout(autoSaveNow,2000); }
+async function autoSaveNow(){
+  if(!asOn()||!asDir) return;
+  try{
+    if(!(await asPerm(false))){ showResume(true); asStatus('書き込みの許可が切れています。「自動保存を再開」を押してください。'); return; }
+    const fh=await asDir.getFileHandle(SETTINGS_FILE,{create:true}); const w=await fh.createWritable(); await w.write(settingsJSON()); await w.close();
+    showResume(false); asStatus(`保存先：${asDir.name}／${SETTINGS_FILE}（最後の保存 ${new Date().toLocaleTimeString()}）`);
+  }catch(e){ asStatus('自動保存できませんでした：'+e.message); }
+}
+async function readFolderSettings(){ const fh=await asDir.getFileHandle(SETTINGS_FILE); return (await fh.getFile()).text(); }
+async function pickFolder(){
+  if(!window.showDirectoryPicker){ asStatus('このブラウザではフォルダへの保存が使えません（Edge・Chrome で使えます）'); return false; }
+  try{ asDir=await showDirectoryPicker({id:'minutes-editor-settings',mode:'readwrite'}); }catch(e){ return false; }
+  await HDB.set('settingsDir',asDir);
+  // 前に保存した設定があれば、読み込むか聞く
+  let text=null; try{ text=await readFolderSettings(); }catch(e){}
+  if(text&&confirm('このフォルダには保存済みの設定があります。読み込みますか？\n（「キャンセル」で今の設定を上書き保存します）')){
+    try{ importSettings(text); msg('フォルダの設定を読み込みました'); }catch(e){ msg('読み込めませんでした：'+e.message,true); }
+  }
+  showResume(false); await autoSaveNow(); return true;
+}
+$('autoSave').addEventListener('change',async()=>{
+  if($('autoSave').checked){
+    if(!asDir&&!(await pickFolder())){ $('autoSave').checked=false; return; }
+    lsSet('autoSave','1'); await autoSaveNow();
+  } else { lsSet('autoSave','0'); clearTimeout(asT); showResume(false); asStatus(asDir?`保存先：${asDir.name}（自動保存はオフ）`:''); }
+});
+$('asPick').onclick=async()=>{ if(await pickFolder()&&!asOn()){ lsSet('autoSave','1'); $('autoSave').checked=true; await autoSaveNow(); } };
+$('asRestore').onclick=async()=>{
+  if(!asDir&&!(await pickFolder())) return;
+  try{ if(!(await asPerm(true))) throw new Error('読み込みが許可されませんでした'); importSettings(await readFolderSettings()); msg('フォルダから設定を復元しました'); }
+  catch(e){ msg('復元できませんでした：'+(e.name==='NotFoundError'?SETTINGS_FILE+' がありません':e.message),true); }
+};
+$('asResume').onclick=$('asResumeBar').onclick=async()=>{ if(await asPerm(true)){ showResume(false); await autoSaveNow(); msg('設定の自動保存を再開しました'); } };
+(async()=>{
+  $('autoSave').checked=asOn();
+  if(!window.showDirectoryPicker){ ['autoSave','asPick','asRestore'].forEach(id=>$(id).disabled=true); asStatus('このブラウザではフォルダへの保存が使えません（Edge・Chrome で使えます）'); return; }
+  try{ asDir=await HDB.get('settingsDir'); }catch(e){}
+  if(asDir) asStatus(`保存先：${asDir.name}／${SETTINGS_FILE}${asOn()?'':'（自動保存はオフ）'}`);
+  if(asOn()&&asDir&&!(await asPerm(false))){ showResume(true); asStatus('ブラウザを開き直したため、書き込みの許可が切れています。「自動保存を再開」を押してください。'); }
+  asReady=true;
+})();
 
 /* ---------- 起動 ---------- */
 $('vlabel').textContent=VERSION;
