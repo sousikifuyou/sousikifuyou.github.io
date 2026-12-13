@@ -132,6 +132,8 @@ def fetch_epic(now):
             "seller": None if re.search(r"(?i)test account", (el.get("seller") or {}).get("name") or "") else (el.get("seller") or {}).get("name"),
             "description": (el.get("description") or "").strip()[:200] or None,
         }
+        if base["description"] and norm_title(base["description"]) == norm_title(base["title"]):
+            base["description"] = None  # 名前と同じだけの説明は出さない
         key = f"epic:{el.get('namespace')}:{el.get('id')}"
         for start, end in epic_free_offers(promos.get("promotionalOffers")):
             if end and end <= now:
@@ -222,13 +224,21 @@ def norm_title(t, strip_edition=False):
 
 def steam_find_app(title):
     """Epic のゲームと同じ名前のゲームを Steam で探す（見つからなければ None）"""
-    raw = get("https://store.steampowered.com/api/storesearch/?term=" + urllib.parse.quote(title) + "&l=english&cc=JP", retries=2)
-    cands = [x for x in (json.loads(raw).get("items") or []) if x.get("type") == "app" and x.get("id")]
-    for strip in (False, True):
-        want = norm_title(title, strip)
-        for x in cands:
-            if want and norm_title(x.get("name"), strip) == want:
-                return int(x["id"])
+    import unicodedata
+    plain = unicodedata.normalize("NFKC", re.sub(r"[™®©]", "", title)).strip()
+    terms = [plain]
+    short = EDITION.sub("", plain.lower())
+    if short and short != plain.lower():
+        terms.append(short)
+    for term in terms:
+        raw = get("https://store.steampowered.com/api/storesearch/?term=" + urllib.parse.quote(term) + "&l=english&cc=JP", retries=2)
+        cands = [x for x in (json.loads(raw).get("items") or []) if x.get("type") == "app" and x.get("id")]
+        log(f"    search '{term}': {[x.get('name') for x in cands[:5]]}")
+        for strip in (False, True):
+            want = norm_title(title, strip)
+            for x in cands:
+                if want and norm_title(x.get("name"), strip) == want:
+                    return int(x["id"])
     return None
 
 
