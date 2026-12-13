@@ -9,10 +9,17 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.2.0</title>
+<title>議事録エディタ_R0.2.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.1", "date": "2026-12-13", "changes": [
+    "見出し2ごとにカード（section.card）が分かれている議事録で、編集画面の目次に最初の項目しか出なかった不具合を直した（目次のあるサイドバー以外の見出し2・3をすべて表示）",
+    "パネル（検索・置換／発言者／チェック／ソース）を左にも置けるようにした（パネルの ⇆ ボタン、または全般の設定）",
+    "ソースと編集画面の反映を速くした（ソース→編集画面は 0.4 秒後）。編集画面で直したときに、ソースのスクロール位置が先頭に戻らないようにした",
+    "ソースを開いているとき、編集画面で押した所の近くまでソースをスクロールするようにした",
+    "発言者：「議題1：」などを名前として拾わないようにし、「一郎・五郎：」は2人に分けて数えるようにした"
+  ] },
   { "version": "R0.2.0", "date": "2026-12-13", "changes": [
     "画面の配置を見直した。上段はファイル・タイトル・パネル、下段は書式。検索・置換／発言者／チェック／ソースは右側のパネルにまとめ、編集しながら使えるようにした（境界線をドラッグして幅を変更）",
     "検索・置換（Ctrl+F／Ctrl+H）：一致した所を色付けし、前へ・次へ・置換・すべて置換。大文字と小文字の区別・正規表現も選べる",
@@ -92,6 +99,7 @@ header{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .lbl{color:var(--muted);font-size:12px;margin:0 2px 0 4px}
 
 #main{flex:1;display:flex;min-height:0;position:relative}
+.dockLeft #main{flex-direction:row-reverse}
 #editPane{flex:1;min-width:240px;position:relative;background:#fff}
 #frame{width:100%;height:100%;border:0;display:block;background:#fff}
 #splitter{width:5px;cursor:col-resize;background:var(--line);flex:none}
@@ -277,6 +285,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
       <button data-tab="spk">発言者</button>
       <button data-tab="check">チェック</button>
       <button data-tab="src">ソース</button>
+      <button class="x" id="dockSide" title="パネルを左右入れ替える">⇆</button>
       <button class="x" id="dockClose" title="パネルを閉じる">✕</button>
     </div>
 
@@ -327,7 +336,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     </div>
 
     <div class="pane" id="srcPane" data-pane="src" hidden>
-      <p class="help">HTML ソース（ここを直すと左に反映されます）</p>
+      <p class="help">HTML ソース（ここを直すと 0.4 秒後に編集画面に反映。編集画面で直した内容もこちらに反映され、編集画面で押した所までスクロールします）</p>
       <textarea id="src" spellcheck="false" wrap="off"></textarea>
     </div>
   </aside>
@@ -382,6 +391,9 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <div class="fr"><span>テーマ</span>
     <select id="theme"><option value="auto">OS の設定に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select>
     <span class="note">議事録の画面そのものは、議事録の色のまま表示します</span>
+  </div>
+  <div class="fr" style="margin-top:6px"><span>パネル（検索・置換／発言者／チェック／ソース）の位置</span>
+    <select id="dockSideSel"><option value="right">右</option><option value="left">左</option></select>
   </div>
   <h4>編集</h4>
   <label class="chk" style="color:inherit;font-size:13px"><input type="checkbox" id="plainPaste"> 貼り付けは文字だけにする（Word・Teams などの書式を持ち込まない）</label>
@@ -533,7 +545,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.2.0';
+const VERSION='R0.2.1';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -651,8 +663,9 @@ function fillToc(){
   if(!D) return;
   const toc=D.getElementById('toc'); if(!toc) return;
   toc.contentEditable='false';
-  const container=D.querySelector('.card')||D.body;
-  tocHeads=[...container.querySelectorAll('h2,h3')].filter(h=>!h.closest('#toc')&&!h.closest('nav'));
+  // 目次のあるサイドバー以外の h2・h3 をすべて（見出し2ごとに .card が分かれている議事録もある）
+  const side=toc.closest('aside,nav,.sidebar')||toc;
+  tocHeads=[...D.body.querySelectorAll('h2,h3')].filter(h=>!side.contains(h)&&!h.closest('#toc,[data-me-gen]'));
   const key=tocHeads.map(h=>h.tagName+h.textContent.trim()).join('\n');
   if(toc.dataset.meKey===key) return;
   toc.dataset.meKey=key;
@@ -663,7 +676,18 @@ function fillToc(){
     li.appendChild(a); toc.appendChild(li);
   });
 }
+// ソースを開いているとき、編集画面で押した所の近くまでソースをスクロールする（段落の文字で探す）
+function revealInSrc(target){
+  if(dockTab!=='src'||!target||!target.closest) return;
+  const blk=target.closest('li,p,td,th,h1,h2,h3,h4,h5,h6'); if(!blk) return;
+  const own=blk.tagName==='LI'?ownText(blk):blk.textContent.replace(/\s+/g,' ').trim();
+  const key=own.split(/[<>&]/)[0].slice(0,16); if(key.length<2) return;
+  const i=src.value.indexOf(key); if(i<0) return;
+  const line=src.value.slice(0,i).split('\n').length-1, lh=parseFloat(getComputedStyle(src).lineHeight)||18;
+  src.scrollTop=Math.max(0,line*lh-src.clientHeight/3);
+}
 function onFrameClick(e){
+  revealInSrc(e.target);
   const a=e.target.closest&&e.target.closest('a'); if(!a) return;
   e.preventDefault(); // 編集中はリンク先へ移動しない
   if(a.dataset.meIdx!=null){ const h=tocHeads[+a.dataset.meIdx]; if(h&&h.isConnected) h.scrollIntoView({behavior:'smooth',block:'start'}); return; }
@@ -714,13 +738,13 @@ function onEdit(){ clearTimeout(snapT); snapT=setTimeout(snap,500); changed(); }
 function changed(){
   setDirty(true);
   clearTimeout(tocT); tocT=setTimeout(fillToc,300);
-  clearTimeout(syncT); syncT=setTimeout(syncSrc,400);
+  clearTimeout(syncT); syncT=setTimeout(syncSrc,250);
   clearTimeout(panelT); panelT=setTimeout(()=>refreshPanel(true),600);
   clearTimeout(draftT); draftT=setTimeout(saveDraft,1500);
 }
 // コマンドの後：すぐに履歴に積む
 function afterCmd(){ clearTimeout(snapT); snap(); changed(); }
-function syncSrc(){ if(dockTab==='src'&&document.activeElement!==src&&D) src.value=serialize(); }
+function syncSrc(){ if(dockTab==='src'&&document.activeElement!==src&&D){ const t=src.scrollTop,l=src.scrollLeft; src.value=serialize(); src.scrollTop=t; src.scrollLeft=l; } }
 
 /* ---------- 一時保存（保存していない編集内容をブラウザに残す） ---------- */
 function saveDraft(){ if(!D||!st.dirty) return; try{ localStorage.setItem(LS+'draft',JSON.stringify({html:serialize(),name:st.name,time:Date.now()})); }catch(e){} }
@@ -1053,9 +1077,9 @@ function openFind(replace){
 const NOT_NAME=/^(日時|日付|時間|場所|会場|出席者|参加者|欠席者|欠席|司会|書記|記録者|議題|目的|備考|次回|会議名|内容|結論|報告|報告内容|議論|議論内容|決定|決定事項|補足|注記|期日|期限|担当|担当者|発言者|所要時間|形式|方法|URL|資料|その他)$/;
 function ownText(li){ let t=''; li.childNodes.forEach(x=>{ if(!(x.nodeType===1&&x.matches('ul,ol'))) t+=x.textContent; }); return t.replace(/\s+/g,' ').trim(); }
 function collectSpeakers(){
-  const map=new Map(); const add=(name,kind)=>{ name=name.replace(/^[\s・\-*]+|[\s]+$/g,''); if(!name||name.length>30||NOT_NAME.test(name)||/^[（(].*[)）]$/.test(name)) return;
+  const map=new Map(); const add=(name,kind)=>{ name=name.replace(/^[\s・\-*]+|[\s]+$/g,''); if(!name||name.length>30||NOT_NAME.test(name)||/^(議題|#)\s*[0-9０-９]+$/.test(name)||/^[（(].*[)）]$/.test(name)) return;
     const o=map.get(name)||{name,talk:0,todo:0}; o[kind]++; map.set(name,o); };
-  D.body.querySelectorAll('li').forEach(li=>{ if(li.closest('#toc,[data-me-gen]')) return; const m=/^([^：:]{1,30})[：:]/.exec(ownText(li)); if(m) add(m[1],'talk'); });
+  D.body.querySelectorAll('li').forEach(li=>{ if(li.closest('#toc,[data-me-gen]')) return; const m=/^([^：:]{1,30})[：:]/.exec(ownText(li)); if(m) m[1].split(/[・、,，]/).forEach(x=>add(x,'talk')); });
   const sec=findSection(RE_TODO), table=sec&&firstIn(sec,'table');
   if(table){ const hd=[...table.rows[0].cells].map(c=>c.textContent.trim()); const ci=hd.findIndex(t=>/担当/.test(t));
     if(ci>=0) [...table.rows].slice(1).forEach(r=>{ const c=r.cells[ci]; if(!c) return; c.textContent.split(/[、,，／/]/).forEach(x=>add(x,'todo')); }); }
@@ -1167,13 +1191,18 @@ function refreshPanel(fromEdit){
 document.querySelectorAll('[data-dock]').forEach(b=>b.addEventListener('click',()=>{ const t=b.dataset.dock; if(dockTab===t) setDock(null); else if(t==='find') openFind(); else setDock(t); }));
 document.querySelectorAll('#dockTabs [data-tab]').forEach(b=>b.addEventListener('click',()=>setDock(b.dataset.tab)));
 $('dockClose').onclick=()=>setDock(null);
+function setDockSide(left){ document.body.classList.toggle('dockLeft',left); lsSet('dockSide',left?'left':'right'); $('dockSideSel').value=left?'left':'right'; }
+$('dockSide').onclick=()=>setDockSide(!document.body.classList.contains('dockLeft'));
+$('dockSideSel').addEventListener('change',()=>setDockSide($('dockSideSel').value==='left'));
+setDockSide(lsGet('dockSide')==='left');
 // 境界線のドラッグ
 (()=>{
   const sp=$('splitter'), pane=$('dock'), main=$('main'), cover=$('dragCover');
   const w=parseFloat(lsGet('dockW')); if(w>5&&w<95) pane.style.width=w+'%';
   sp.addEventListener('pointerdown',e=>{ e.preventDefault(); sp.setPointerCapture(e.pointerId); sp.classList.add('drag'); cover.style.display='block'; });
   sp.addEventListener('pointermove',e=>{ if(!sp.classList.contains('drag')) return; const r=main.getBoundingClientRect();
-    const pct=Math.min(80,Math.max(15,(r.right-e.clientX)/r.width*100)); pane.style.width=pct+'%'; });
+    const px=document.body.classList.contains('dockLeft')?e.clientX-r.left:r.right-e.clientX;
+    const pct=Math.min(80,Math.max(15,px/r.width*100)); pane.style.width=pct+'%'; });
   const end=()=>{ if(!sp.classList.contains('drag')) return; sp.classList.remove('drag'); cover.style.display='none'; lsSet('dockW',parseFloat(pane.style.width)||34); };
   sp.addEventListener('pointerup',end); sp.addEventListener('pointercancel',end);
   sp.addEventListener('dblclick',()=>{ pane.style.width='34%'; lsSet('dockW',34); });
@@ -1313,7 +1342,7 @@ document.addEventListener('drop',e=>{ e.preventDefault(); onDropFiles(e); });
 /* ---------- ソース ---------- */
 let srcT=0, srcPending=false;
 function applySrc(){ srcPending=false; if(!st.loaded) return Promise.resolve(); return loadIntoFrame(src.value,{keepScroll:true,report:false}).then(()=>{ snap(); }); }
-src.addEventListener('input',()=>{ if(!st.loaded) return; srcPending=true; setDirty(true); clearTimeout(srcT); srcT=setTimeout(applySrc,700); clearTimeout(draftT); draftT=setTimeout(saveDraft,2500); });
+src.addEventListener('input',()=>{ if(!st.loaded) return; srcPending=true; setDirty(true); clearTimeout(srcT); srcT=setTimeout(applySrc,400); clearTimeout(draftT); draftT=setTimeout(saveDraft,2500); });
 src.addEventListener('keydown',e=>{ if(e.key==='Tab'){ e.preventDefault(); document.execCommand('insertText',false,'  '); } });
 
 /* ---------- 確認プレビュー ---------- */
