@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.10.0</title>
+<title>コードエディタ_R0.11.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -322,6 +322,25 @@
   .paneHead .title { flex: 1; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
   .paneHead .title b { font-weight: 600; }
   #previewBody { flex: 1; position: relative; background: #fff; }
+  #cssPick { position: absolute; bottom: 8px; right: 8px; width: min(420px, calc(100% - 16px)); max-height: min(60%, calc(100% - 16px)); display: flex; flex-direction: column; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px var(--shadow); z-index: 6; font-size: 12px; }
+  #cssPick[hidden] { display: none; }
+  #cssPick .cpTop { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--border); }
+  #cssPick .cpTop b { font: 600 12px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #cssPick .cpNote { flex: 1; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #cssPick .cpList { overflow: auto; padding: 4px; }
+  #cssPick .cpItem { padding: 6px 8px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  #cssPick .cpItem:hover { background: var(--rowHover); border-color: var(--border); }
+  #cssPick .cpItem.noloc { cursor: default; }
+  #cssPick .cpItem.state { opacity: .75; }
+  #cssPick .cpHead { display: flex; align-items: baseline; gap: 6px; }
+  #cssPick .cpSel { font: 600 12px var(--mono); color: var(--accent); word-break: break-all; }
+  #cssPick .cpState { font-size: 11px; color: var(--warn); white-space: nowrap; }
+  #cssPick .cpLoc { margin-left: auto; color: var(--muted); font-size: 11px; white-space: nowrap; text-decoration: underline dotted; }
+  #cssPick .cpItem.noloc .cpLoc { text-decoration: none; }
+  #cssPick .cpCond { color: var(--muted); font: 11px var(--mono); margin-top: 1px; }
+  #cssPick .cpDecl { font: 12px/1.6 var(--mono); padding-left: 14px; word-break: break-all; }
+  #cssPick .cpDecl.over { text-decoration: line-through; color: var(--muted); }
+  #cssPick .cpEmpty { padding: 16px; color: var(--muted); text-align: center; }
   #previewFrame { position: absolute; inset: 0; width: 100%; height: 100%; border: none; background: #fff; }
   #previewBody.device { background: var(--panel2); overflow: hidden; }
   #previewBody.device #previewFrame { inset: auto; left: 50%; top: 12px; transform-origin: top center; border-radius: 14px; box-shadow: 0 0 0 1px var(--border), 0 6px 24px var(--shadow); }
@@ -632,7 +651,7 @@
                   <tr><td>Emmet・スニペットの展開（例：<code>ul&gt;li*3</code>）</td><td><kbd>Tab</kbd></td></tr>
                   <tr><td>整形（コードを整える）</td><td data-cmds="edit.format"><kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd></td></tr>
                   <tr><td>関数・見出しへ移動 ／ 前にいた場所へ戻る</td><td data-cmds="view.symbol,nav.back"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> ／ <kbd>Alt</kbd>+<kbd>←</kbd></td></tr>
-                  <tr><td>プレビューの要素からコードへ移動</td><td><kbd>Alt</kbd>+クリック（プレビューの中）</td></tr>
+                  <tr><td>プレビューの要素から HTML ／ CSS へ移動</td><td><kbd>Alt</kbd>+クリック ／ <kbd>Alt</kbd>+<kbd>Shift</kbd>+クリック</td></tr>
                   <tr><td>ソース管理（Git）・表として表示（CSV・JSON）</td><td>左のバー ／ ファイルの「…」</td></tr>
                   <tr><td>サイドバー／パネルの表示</td><td data-cmds="view.sidebar,view.panel"><kbd>Ctrl</kbd>+<kbd>B</kbd> ／ <kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
                 </table>
@@ -652,7 +671,7 @@
         <div id="preview">
           <div class="paneHead"><span class="title" id="previewTitle">プレビュー</span>
             <span id="pvSize"></span>
-            <button class="ghost icon" id="pvInspect" title="要素を選んでコードに移動（プレビューの要素をクリック。Alt+クリックならいつでも）" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 4l6.5 16 2.3-6.7L19.5 11z"/><path d="M13 13l6 6"/></svg></button>
+            <button class="ghost icon" id="pvInspect" title="要素を選んでコードに移動（クリックで HTML、右クリックで CSS。Alt+クリック・Alt+Shift+クリックならいつでも）" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 4l6.5 16 2.3-6.7L19.5 11z"/><path d="M13 13l6 6"/></svg></button>
             <button class="ghost icon" id="pvDevice" title="画面の大きさ（スマホ・タブレットの幅で表示）"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
             <button class="ghost icon" id="pvStorage" title="プレビューの保存データ（localStorage）"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></button>
             <button class="ghost icon" id="pvReload" title="再読み込み"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -660,6 +679,7 @@
             <button class="ghost icon" id="pvClose" title="プレビューを閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
           </div>
           <div id="previewBody">
+            <div id="cssPick" hidden></div>
             <iframe id="previewFrame" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads" title="プレビュー"></iframe>
             <div id="previewEmpty">HTML・Markdown・SVG のファイルを開くと、ここにプレビューを表示します。<br>CSS や JS を書き換えたときも、そのファイルを読み込んでいる HTML のプレビューが自動で更新されます。</div>
           </div>
@@ -851,7 +871,7 @@
         <tr><td>デバッガ（ブレークポイント・ステップ実行）</td><td>ありません。console.log・print で確かめてください</td></tr>
         <tr><td>タスク（tasks.json）・起動の設定（launch.json）</td><td>ありません</td></tr>
         <tr><td>Live Server（ローカルのサーバー）</td><td>サーバーの代わりに、プレビューでワークスペースの CSS・JS・画像を埋め込んで表示します。localStorage・sessionStorage と、<code>&lt;script type="module"&gt;</code> の import は使えます（代わりの仕組み）。IndexedDB・Cookie・サービスワーカー（sw.js）・fetch でのワークスペースのファイルの読み込みは使えません。スマホの幅で表示できますが、タッチ操作や iPhone の全画面表示（ホーム画面アプリ）までは再現しません</td></tr>
-        <tr><td>要素の検証（開発者ツールの要素の選択）</td><td>プレビューの要素をクリックして HTML の開始タグに移動できます（プレビューの上の矢印のボタン・Alt+クリック）。効いている CSS の規則への移動、プレビューでのその場の書き換えはありません（ブラウザの開発者ツールで、プレビューの枠の中を調べることはできます）</td></tr>
+        <tr><td>要素の検証（開発者ツールの要素の選択）</td><td>プレビューの要素をクリックして HTML の開始タグに移動できます（プレビューの上の矢印のボタン・Alt+クリック）。効いている CSS の規則の一覧と移動もあります（Alt+Shift+クリック・選択モードの右クリック）。継承した値・計算後の値（Computed）の表示、プレビューでのその場の書き換えはありません（ブラウザの開発者ツールで、プレビューの枠の中を調べることはできます）</td></tr>
       </table>
       <h3>そのほか</h3>
       <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
@@ -893,6 +913,15 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.11.0",
+    "date": "2026-12-13",
+    "changes": [
+      "HTML のプレビューから CSS に移動：Alt+Shift+クリック（選択モードでは右クリック）で、その要素に効いている CSS の規則の一覧をプレビューの右下に出します。上ほど優先される順で、ファイル名と行・セレクター・中身を表示し、ほかの規則に上書きされた指定には打ち消し線を付けます。押すとその規則に移動します（規則が1つだけなら、そのまま移動）",
+      "読み込んだ CSS ファイル・HTML の中の <style>・タグの style 属性に対応。@media は今の画面の大きさで効いているものだけを出します。:hover のときの規則や ::before などの疑似要素は「:hover のとき」などと添えて下に出します",
+      "カーソルのある要素をプレビューで示すとき、head の中など見えない要素は示さないようにしました"
+    ]
+  },
   {
     "version": "R0.10.0",
     "date": "2026-12-13",
@@ -6157,7 +6186,7 @@ function pvInspectMain() {
     ensure(); cur = el;
     var r = el.getBoundingClientRect();
     box.style.display = 'block'; box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; box.style.width = Math.max(r.width, 2) + 'px'; box.style.height = Math.max(r.height, 2) + 'px';
-    var lab = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+    var lab = labelOf(el);
     tip.textContent = lab + '  ' + Math.round(r.width) + '×' + Math.round(r.height);
     tip.style.display = 'block'; tip.style.left = Math.max(0, r.left) + 'px'; tip.style.top = (r.top >= 20 ? r.top - 20 : Math.min(innerHeight - 18, r.bottom + 2)) + 'px';
   }
@@ -6165,16 +6194,119 @@ function pvInspectMain() {
   function setOn(v) { on = v; document.documentElement.style.cursor = v ? 'crosshair' : ''; if (!v) hide(); }
   addEventListener('mousemove', function (e) { if (!on) return; var s = srcOf(e.target); if (s) show(s.el); else hide(); }, true);
   addEventListener('scroll', function () { if (cur && on) show(cur); else if (!on) hide(); }, true);
-  ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick', 'contextmenu'].forEach(function (t) {
-    addEventListener(t, function (e) { if (on || (e.altKey && t !== 'contextmenu')) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); } }, true);
+  // ---- 要素に効いている CSS の規則を集める（Alt+Shift+クリック・選択モードの右クリック） ----
+  function labelOf(el) { return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''); }
+  function splitSel(s) {
+    var out = [], d = 0, q = null, cur = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (q) { if (c === q) q = null; }
+      else if (c === '"' || c === "'") q = c;
+      else if (c === '(' || c === '[') d++;
+      else if (c === ')' || c === ']') d--;
+      else if (c === ',' && d === 0) { out.push(cur.trim()); cur = ''; continue; }
+      cur += c;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+  var STATE = /::?(hover|focus-visible|focus-within|focus|active|visited|target|before|after|first-line|first-letter|placeholder|selection|marker|backdrop|file-selector-button)(?![\w-])/g;
+  var PSEUDO_EL = /before|after|first-l|placeholder|selection|marker|backdrop|file-selector/;
+  function spec(sel) {
+    var c = 0, s = sel.replace(/\\./g, '_').replace(/"[^"]*"|'[^']*'/g, '').replace(/:where\([^)]*\)/g, '');
+    s = s.replace(/::[\w-]+/g, function () { c++; return ''; }).replace(/:(before|after|first-line|first-letter)(?![\w-])/g, function () { c++; return ''; });
+    var a = (s.match(/#[\w-]+/g) || []).length;
+    var b = (s.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+(?![\w(-])/g) || []).length;
+    s = s.replace(/\[[^\]]*\]/g, '').replace(/:[\w-]+\(/g, '(');
+    c += (s.match(/(^|[\s>+~(,])[a-zA-Z][\w-]*/g) || []).length;
+    return a * 10000 + b * 100 + c;
+  }
+  function matchInfo(el, selText) {
+    var best = null;
+    splitSel(selText).forEach(function (p) {
+      // :hover などは、クリックした時の状態に関係なく「そのときに効く規則」として扱う
+      var states = [], ok = false, p2 = p.replace(STATE, function (m) { states.push(m); return ''; }).trim();
+      if (states.length) { if (!p2 || /[>+~]$/.test(p2)) p2 += '*'; } else p2 = p;
+      try { ok = el.matches(p2); } catch (_) {}
+      if (!ok) return;
+      var m = { spec: spec(p), states: states, pseudo: states.some(function (x) { return PSEUDO_EL.test(x); }) };
+      if (!best || (best.states.length && !m.states.length) || (!!best.states.length === !!m.states.length && m.spec > best.spec)) best = m;
+    });
+    return best;
+  }
+  function declList(st) {
+    var t = st.cssText.replace(/url\((["']?)data:[^)]*\)/g, 'url(…)');
+    return t.split(/;\s*(?=[-\w]+\s*:)/).map(function (x) { return x.replace(/;\s*$/, '').trim(); }).filter(Boolean);
+  }
+  function cssFor(el) {
+    var items = [], order = 0;
+    if (el.getAttribute('style')) items.push({ kind: 'inline', pos: map.has(el) ? map.get(el) : -1, selector: 'style 属性（タグに直接書いたスタイル）', spec: 1e9, order: 1e9, states: [], style: el.style });
+    for (var si = 0; si < document.styleSheets.length; si++) {
+      var sh = document.styleSheets[si], ow = sh.ownerNode, origin, rules;
+      if (!ow) origin = { ext: '' };
+      else if (ow.getAttribute && ow.getAttribute('data-ce-css')) origin = { file: ow.getAttribute('data-ce-css') };
+      else if (map.has(ow)) origin = { html: map.get(ow) };
+      else origin = { ext: ow.tagName === 'LINK' ? (ow.getAttribute('href') || '') : '' };
+      try { rules = sh.cssRules; } catch (_) { continue; }
+      var idx = 0;
+      (function walk(list, active, cond) {
+        for (var i = 0; i < list.length; i++) {
+          var r = list[i];
+          if (window.CSSStyleRule && r instanceof CSSStyleRule) {
+            var n = idx++;
+            if (!active) continue;
+            var m = matchInfo(el, r.selectorText);
+            if (m) items.push({ kind: 'rule', origin: origin, index: n, selector: r.selectorText, spec: m.spec, states: m.states, pseudo: m.pseudo, cond: cond, order: order++, style: r.style });
+          } else if (r.cssRules && !(window.CSSKeyframesRule && r instanceof CSSKeyframesRule) && !(window.CSSPageRule && r instanceof CSSPageRule) && !(window.CSSFontFeatureValuesRule && r instanceof CSSFontFeatureValuesRule)) {
+            var ok = true, c = cond;
+            if (window.CSSMediaRule && r instanceof CSSMediaRule) { ok = matchMedia(r.media.mediaText).matches; c = '@media ' + r.media.mediaText; }
+            else if (window.CSSSupportsRule && r instanceof CSSSupportsRule) { try { ok = CSS.supports(r.conditionText); } catch (_) {} c = '@supports ' + r.conditionText; }
+            else if (window.CSSContainerRule && r instanceof CSSContainerRule) c = '@container ' + r.conditionText;
+            else if (window.CSSLayerBlockRule && r instanceof CSSLayerBlockRule) c = '@layer ' + r.name;
+            walk(r.cssRules, active && ok, c);
+          }
+        }
+      })(rules, true, '');
+    }
+    // 優先される順（ふつうの規則 → :hover のときなど・疑似要素）
+    items.sort(function (x, y) { return (!!x.states.length - !!y.states.length) || (y.spec - x.spec) || (y.order - x.order); });
+    var win = {};
+    items.forEach(function (it) {
+      var st = it.style, live = !it.states.length, over = {};
+      for (var i = 0; i < st.length; i++) {
+        var p = st[i], imp = st.getPropertyPriority(p) === 'important';
+        if (!live) continue;
+        var w = win[p];
+        if (w && (w.imp || !imp)) over[p] = 1; else win[p] = { imp: imp };
+      }
+      it.decls = declList(st).map(function (d) {
+        var name = d.split(':')[0].trim(), keys = [];
+        for (var i = 0; i < st.length; i++) if (st[i] === name || st[i].indexOf(name + '-') === 0) keys.push(st[i]);
+        return { t: d, over: !!(live && keys.length && keys.every(function (k) { return over[k]; })) };
+      });
+      delete it.style;
+    });
+    return items;
+  }
+  function askCss(e) {
+    var el = e.target && e.target.nodeType === 1 ? e.target : null;
+    if (!el) return;
+    var items = [];
+    try { items = cssFor(el); } catch (err) { items = []; }
+    try { parent.postMessage({ __ce: 1, type: 'pickCss', label: labelOf(el), rules: items }, '*'); } catch (_) {}
+  }
+  ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick'].forEach(function (t) {
+    addEventListener(t, function (e) { if (on || e.altKey) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); } }, true);
   });
   addEventListener('click', function (e) {
     if (!on && !e.altKey) return;
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    if (e.altKey && e.shiftKey) { askCss(e); if (on) setOn(false); return; }
     var s = srcOf(e.target);
     try { parent.postMessage({ __ce: 1, type: 'pick', pos: s ? s.pos : -1, tag: e.target.tagName ? e.target.tagName.toLowerCase() : '', mode: on }, '*'); } catch (_) {}
     if (on) setOn(false);
   }, true);
+  addEventListener('contextmenu', function (e) { if (!on && !(e.altKey && e.shiftKey)) return; e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); askCss(e); if (on) setOn(false); }, true);
   addEventListener('keydown', function (e) { if (on && e.key === 'Escape') { setOn(false); try { parent.postMessage({ __ce: 1, type: 'inspectOff' }, '*'); } catch (_) {} } }, true);
   addEventListener('message', function (e) {
     var d = e.data; if (!d || typeof d !== 'object') return;
@@ -6184,6 +6316,7 @@ function pvInspectMain() {
       clearTimeout(hideT);
       if (!el || !el.isConnected || el === document.documentElement || el === document.body || el === document.head) { if (!on) hide(); return; }
       var r = el.getBoundingClientRect();
+      if ((!r.width && !r.height) || (document.head && document.head.contains(el))) { if (!on) hide(); return; }   // 見えない要素（head の中など）は示さない
       if (r.bottom < 0 || r.top > innerHeight) el.scrollIntoView({ block: 'center' });
       show(el);
       if (!on) hideT = setTimeout(hide, 1800);
@@ -6198,7 +6331,7 @@ function setPvInspect(on, fromFrame) {
   pvInspectOn = !!on;
   $('pvInspect').classList.toggle('on', pvInspectOn);
   if (!fromFrame) postToPreview({ __ce: 'inspect', on: pvInspectOn });
-  if (pvInspectOn) flashStatus('プレビューの要素をクリックすると、そのコードに移動します（Esc で終わる。Alt+クリックならいつでも移動）', 5000);
+  if (pvInspectOn) flashStatus('プレビューの要素をクリックで HTML、右クリックで効いている CSS の一覧（Esc で終わる。Alt+クリック・Alt+Shift+クリックならいつでも）', 6000);
 }
 // 前に作った内容での位置を、今の内容での位置に直す
 function mapPosText(a, b, pos) {
@@ -6223,6 +6356,141 @@ async function gotoPreviewSource(pos) {
   view.dispatch({ selection: EditorSelection.single(pos, Math.min(end, view.state.doc.length)), effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
   view.focus();
   Nav.cur = { path, pos };
+}
+// CSS の規則を順に拾う（ブラウザの cssRules と同じ数え方：@media・@supports・@layer などの中も数え、@keyframes・@font-face などは飛ばす）
+function scanCssRules(css) {
+  const out = [], n = css.length;
+  const skipStr = j => { const q = css[j]; j++; while (j < n && css[j] !== q) { if (css[j] === '\\') j++; j++; } return j + 1; };
+  const skipComment = j => { const k = css.indexOf('*/', j + 2); return k < 0 ? n : k + 2; };
+  const skipBlock = j => {   // j は { の位置。対応する } の次を返す
+    let d = 0;
+    while (j < n) {
+      const c = css[j];
+      if (c === '/' && css[j + 1] === '*') { j = skipComment(j); continue; }
+      if (c === '"' || c === "'") { j = skipStr(j); continue; }
+      if (c === '{') d++;
+      else if (c === '}') { d--; if (d === 0) return j + 1; }
+      j++;
+    }
+    return n;
+  };
+  const list = i => {
+    while (i < n) {
+      while (i < n) { if (/\s/.test(css[i])) i++; else if (css[i] === '/' && css[i + 1] === '*') i = skipComment(i); else break; }
+      if (i >= n) return n;
+      if (css[i] === '}') return i + 1;
+      const start = i;
+      let j = i, d = 0;
+      while (j < n) {
+        const c = css[j];
+        if (c === '/' && css[j + 1] === '*') { j = skipComment(j); continue; }
+        if (c === '"' || c === "'") { j = skipStr(j); continue; }
+        if (c === '(' || c === '[') d++;
+        else if (c === ')' || c === ']') d--;
+        else if (d <= 0 && (c === '{' || c === ';' || c === '}')) break;
+        j++;
+      }
+      if (j >= n) return n;
+      if (css[j] === ';') { i = j + 1; continue; }
+      if (css[j] === '}') return j + 1;
+      const pre = css.slice(start, j).replace(/\s+$/, '');
+      if (pre.startsWith('@')) {
+        const name = ((/^@([\w-]+)/.exec(pre) || [])[1] || '').toLowerCase();
+        if (/^(media|supports|layer|container|scope|document|-moz-document|starting-style)$/.test(name)) { i = list(j + 1); continue; }
+        i = skipBlock(j); continue;
+      }
+      out.push({ start, sel: pre });
+      i = skipBlock(j);
+    }
+    return i;
+  };
+  list(0);
+  return out;
+}
+const normSel = s => String(s).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:]):(before|after|first-line|first-letter)\b/g, '$1::$2')
+  .replace(/\[\s*([^\]=~|^$*\s]+)\s*([~|^$*]?=)\s*["']?([^\]"']*)["']?\s*\]/g, '[$1$2$3]').replace(/\s*([>+~,])\s*/g, '$1').replace(/\s+/g, ' ').trim().toLowerCase();
+const lineOf = (text, pos) => { let n = 1; for (let i = text.indexOf('\n'); i >= 0 && i < pos; i = text.indexOf('\n', i + 1)) n++; return n; };
+// プレビューの <style>・読み込んだ CSS の元の文を探す
+async function cssSourceOf(origin, cache) {
+  const key = JSON.stringify(origin);
+  if (cache.has(key)) return cache.get(key);
+  let r = null;
+  try {
+    if (origin.file) { const text = await readText(origin.file); r = { path: origin.file, text, base: 0, css: text }; }
+    else if (origin.html != null && pvSrc.path) {
+      const path = pvSrc.path, text = await readText(path);
+      let pos = origin.html;
+      if (text !== pvSrc.text) pos = mapPosText(pvSrc.text, text, pos);
+      const t = scanStartTags(text.slice(pos, pos + 4000))[0];
+      if (t && t.pos === 0 && t.name === 'style') {
+        const base = pos + t.end;
+        let e = text.toLowerCase().indexOf('</style', base); if (e < 0) e = text.length;
+        r = { path, text, base, css: text.slice(base, e) };
+      }
+    }
+  } catch (_) {}
+  if (r) r.rules = scanCssRules(r.css);
+  cache.set(key, r);
+  return r;
+}
+function locateRule(src, index, selector) {
+  const want = normSel(selector);
+  let r = src.rules[index];
+  if (!r || normSel(r.sel) !== want) {
+    let best = null, bd = Infinity;
+    src.rules.forEach((x, i) => { if (normSel(x.sel) === want && Math.abs(i - index) < bd) { best = x; bd = Math.abs(i - index); } });
+    if (best) r = best;
+  }
+  if (!r) return null;
+  const from = src.base + r.start;
+  return { path: src.path, from, to: from + r.sel.length, line: lineOf(src.text, from) };
+}
+async function locateInline(pos) {
+  if (!pvSrc.path || pos < 0) return null;
+  const path = pvSrc.path, text = await readText(path);
+  if (text !== pvSrc.text) pos = mapPosText(pvSrc.text, text, pos);
+  const t = scanStartTags(text.slice(pos, pos + 20000))[0];
+  if (!t || t.pos !== 0) return null;
+  const tag = text.slice(pos, pos + t.end), m = /\sstyle\s*=\s*/i.exec(tag);
+  if (!m) return { path, from: pos, to: pos + t.end, line: lineOf(text, pos) };
+  const vs = m.index + m[0].length, q = tag[vs];
+  const ve = q === '"' || q === "'" ? tag.indexOf(q, vs + 1) + 1 : vs + (/^[^\s>]*/.exec(tag.slice(vs))[0].length);
+  return { path, from: pos + m.index + 1, to: pos + Math.max(ve, vs), line: lineOf(text, pos) };
+}
+async function gotoLoc(loc) {
+  const path = loc.path;
+  const g = Groups.list.find(x => groupActive(x) === path) || Groups.list.find(x => groupTabs(x).includes(path));
+  if (g && g !== G()) focusGroup(g);
+  navJump(() => {});
+  if (active !== path) { if (!(await openFile(path))) return; }
+  if (!view || active !== path) return;
+  const L = view.state.doc.length;
+  view.dispatch({ selection: EditorSelection.single(Math.min(loc.from, L), Math.min(loc.to, L)), effects: EditorView.scrollIntoView(Math.min(loc.from, L), { y: 'center' }) });
+  view.focus();
+  Nav.cur = { path, pos: loc.from };
+}
+// 効いている CSS の一覧（プレビューの上に出す）
+async function showCssPick(d) {
+  const box = $('cssPick');
+  const cache = new Map();
+  const rules = d.rules || [];
+  for (const r of rules) {
+    if (r.kind === 'inline') r.loc = await locateInline(r.pos);
+    else if (r.origin && (r.origin.file || r.origin.html != null)) { const src = await cssSourceOf(r.origin, cache); r.loc = src ? locateRule(src, r.index, r.selector) : null; }
+  }
+  const where = r => r.loc ? `${basename(r.loc.path)}:${r.loc.line}` : r.kind === 'rule' && r.origin && r.origin.ext ? 'ワークスペースの外：' + r.origin.ext : r.kind === 'rule' && r.origin && r.origin.ext === '' ? 'スクリプトで追加した CSS など' : '場所がわかりません';
+  const stateText = r => r.pseudo ? r.states.join('') + '（疑似要素）' : r.states.length ? r.states.join('') + ' のとき' : '';
+  const items = rules.map(r => el('div', { class: 'cpItem' + (r.loc ? '' : ' noloc') + (r.states.length ? ' state' : ''), title: r.loc ? 'クリックでこの規則に移動' : 'ワークスペースの中に元の文がないため、移動できません',
+    onclick: () => { if (r.loc) gotoLoc(r.loc); } },
+    el('div', { class: 'cpHead' }, el('span', { class: 'cpSel', text: r.selector }), stateText(r) ? el('span', { class: 'cpState', text: stateText(r) }) : null, el('span', { class: 'cpLoc', text: where(r) })),
+    r.cond ? el('div', { class: 'cpCond', text: r.cond }) : null,
+    ...(r.decls || []).map(x => el('div', { class: 'cpDecl' + (x.over ? ' over' : ''), title: x.over ? 'ほかの規則に上書きされています' : '', text: x.t + ';' }))));
+  box.replaceChildren(
+    el('div', { class: 'cpTop' }, el('b', { text: 'CSS：' + d.label }), el('span', { class: 'cpNote', text: '上ほど優先・打ち消し線は上書きされた指定' }),
+      el('button', { class: 'ghost icon', title: '閉じる（Esc）', onclick: () => { box.hidden = true; } }, svgIcon(ICONS.close))),
+    el('div', { class: 'cpList' }, ...(items.length ? items : [el('div', { class: 'cpEmpty', text: 'この要素に当てはまる CSS の規則はありません（ブラウザの初めのスタイルだけです）' })])));
+  box.hidden = false;
+  if (rules.length === 1 && rules[0].loc) gotoLoc(rules[0].loc);   // 1つだけならそのまま移動
 }
 // エディターのカーソルのある要素を、プレビューで枠で示す
 let pvLinkT = 0;
@@ -6264,7 +6532,7 @@ async function buildHtmlPreview(path, text) {
   }
   for (const l of dp.querySelectorAll('link[rel~=stylesheet][href]')) {
     const p = resolvePath(dir, l.getAttribute('href'));
-    if (has(p)) { previewUses.add(p); const st = dp.createElement('style'); st.textContent = await inlineCssUrls(await readText(p), dirname(p)); l.replaceWith(st); }
+    if (has(p)) { previewUses.add(p); const st = dp.createElement('style'); st.setAttribute('data-ce-css', p); st.textContent = await inlineCssUrls(await readText(p), dirname(p)); l.replaceWith(st); }
   }
   for (const st of dp.querySelectorAll('style')) st.textContent = await inlineCssUrls(st.textContent, dir);
   for (const [sel, attr] of [['img[src]', 'src'], ['source[src]', 'src'], ['video[src]', 'src'], ['audio[src]', 'src'], ['video[poster]', 'poster'], ['link[rel~=icon][href]', 'href'], ['input[src]', 'src'], ['image[href]', 'href'], ['use[href]', 'href']]) {
@@ -6302,6 +6570,7 @@ async function renderPreview() {
   }
   $('previewEmpty').hidden = true;
   const path = previewPath, kind = previewKind(path);
+  if (path !== pvSrc.path) $('cssPick').hidden = true;
   $('previewTitle').replaceChildren('プレビュー：', el('b', { text: basename(path) }));
   previewUses = new Set([path]);
   await PvStore.load();
@@ -6337,6 +6606,7 @@ window.addEventListener('message', e => {
   if (d.type === 'storage') { if (PvStore.wsKey === ws.fs.key) PvStore.apply(d); return; }
   if (d.type === 'pick') { if (e.source === $('previewFrame').contentWindow) { if (d.mode) setPvInspect(false, true); gotoPreviewSource(d.pos); } return; }
   if (d.type === 'inspectOff') { setPvInspect(false, true); return; }
+  if (d.type === 'pickCss') { if (e.source === $('previewFrame').contentWindow) { setPvInspect(false, true); showCssPick(d); } return; }
   if (d.type === 'nav') {
     const p = resolvePath(dirname(previewPath || ''), d.href);
     if (p && ws.entries.has(p) && previewKind(p)) { previewPath = p; lastPreviewHtml = ''; schedulePreview(0); }
@@ -7754,6 +8024,7 @@ $('taMore').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); 
 $('wNewFile').onclick = () => startNew(false); $('wOpenFolder').onclick = pickFolder; $('wOpenFile').onclick = openFileDialog; $('wPalette').onclick = () => openPalette('>');
 $('pvReload').onclick = () => { lastPreviewHtml = ''; renderPreview(); };
 $('pvInspect').onclick = () => setPvInspect(!pvInspectOn);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cssPick').hidden && $('askDlg').hidden && $('palette').hidden && !document.querySelector('.scrim:not([hidden])')) $('cssPick').hidden = true; });
 $('previewFrame').addEventListener('load', () => { if (pvInspectOn) postToPreview({ __ce: 'inspect', on: true }); });
 $('pvExternal').onclick = previewExternal;
 $('pvClose').onclick = () => setPreview(false);
