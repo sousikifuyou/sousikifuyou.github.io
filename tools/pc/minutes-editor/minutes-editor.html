@@ -9,10 +9,13 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.7</title>
+<title>議事録エディタ_R0.3.8</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.8", "date": "2026-12-13", "changes": [
+    "右クリックのメニューを追加：その場所に合う操作だけを出す（画像の幅・削除、選んだ文字の切り取り・コピー、リンクの編集・解除、表の行・列、段落の種類、議題・ToDo の行・決定事項・保留事項・大項目・画像・区切り線の追加、議題・大項目の削除）。Shift+右クリックでブラウザのメニュー"
+  ]},
   { "version": "R0.3.7", "date": "2026-12-13", "changes": [
     "画像を押すと枠とつまみが出て、エクセルのように角・左右のつまみをドラッグして大きさを変えられる（縦横の比は保つ。ドラッグ中は幅×高さを表示）",
     "挿入（＋）の一覧を「議事録の項目を追加」「カーソルの位置に」「削除」に分けて2列にし、説明はマウスを乗せたときに出すようにした。削除はカーソルのある大項目・議題の名前を表示（カーソルが無いときは押せない）"
@@ -223,6 +226,18 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:2px 10px
 .pop .menu2 .menu+.menu{border-left:1px solid var(--line);padding-left:6px}
 .pop .mh{font-size:11px;font-weight:700;color:var(--muted);padding:6px 10px 2px}
 .pop .mh:first-child{padding-top:0}
+.pop.ctx{padding:6px;max-height:calc(100vh - 12px);overflow:auto}
+.pop.ctx .menu{min-width:220px}
+.pop.ctx .menu>button{padding:4px 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.pop.ctx .menu>button .tgt{flex-basis:100%}
+.pop.ctx kbd{margin-left:auto;font:11px/1 inherit;color:var(--muted);font-family:inherit}
+.pop .crow{display:flex;align-items:center;gap:3px;padding:2px 10px;flex-wrap:wrap}
+.pop .crow span{color:var(--muted);font-size:12px;min-width:22px}
+.pop .crow button{background:none;border:1px solid var(--line);border-radius:6px;padding:2px 7px;cursor:pointer;color:inherit;font-size:12px}
+.pop .crow button:hover{background:var(--hover)}
+.pop .crow button.on{border-color:var(--accent,#2563eb);color:var(--accent,#2563eb);font-weight:700}
+.pop .crow button.danger{color:#dc2626}
+.pop .cfoot{font-size:10.5px;color:var(--muted);padding:6px 10px 0;border-top:1px solid var(--line);margin-top:4px}
 .pop .menu button .tgt{display:block;font-size:11px;color:inherit;opacity:.8;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #imgBox{position:absolute;border:1px solid #2563eb;pointer-events:none;z-index:5;box-sizing:border-box}
 #imgBox .h{position:absolute;width:10px;height:10px;background:#fff;border:1.5px solid #2563eb;border-radius:2px;pointer-events:auto;box-sizing:border-box}
@@ -470,6 +485,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     </div>
   </div>
 </div>
+<div class="pop ctx" id="ctxPop" hidden><div class="menu" id="ctxMenu"></div></div>
 <div class="pop" id="tblPop" hidden>
   <div class="menu">
     <button class="tbl" data-act="rowAbove">行を上に追加</button>
@@ -523,6 +539,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <tr><td><i data-ic="ul"></i> <i data-ic="ol"></i> <i data-ic="outdent"></i> <i data-ic="indent"></i></td><td>箇条書き・番号付き・字下げを戻す・字下げ（リストの中で Tab／Shift+Tab でも）</td></tr>
     <tr><td><i data-ic="link"></i></td><td>リンクの設定・解除（Ctrl+K）。編集中にリンクを押しても移動しません（Ctrl+クリックで開く）</td></tr>
     <tr><td><i data-ic="plus"></i>▼</td><td>挿入：大項目（見出し2。カーソルのある大項目の後ろ）、議題（直前の議題と同じ形で、報告内容・議論内容・結論つき）、ToDo の行、決定事項・保留事項の項目、区切り線、画像。<br>削除：カーソルのある大項目・議題を中身ごと（確認あり、元に戻すで戻せます）</td></tr>
+    <tr><td>右クリック</td><td>その場所に合う操作だけのメニュー（画像なら幅・削除、表なら行・列、議題の中なら議題の追加・削除など）。ブラウザのメニューは Shift+右クリック</td></tr>
     <tr><td>画像</td><td>Ctrl+V（画面の切り取りなど）・画面へのドラッグ・＋の「画像を挿入」で入れる。HTML の中に埋め込むのでファイル1つのまま（大きい画像は長い辺 1600px に縮めます）。画像を押すと枠が出て、角・左右のつまみのドラッグで大きさを変えられます（縦横の比は保つ）。下のメニューで幅（%）の指定・削除</td></tr>
     <tr><td><i data-ic="table"></i>▼</td><td>表：行・列の追加と削除（表のセルの中にカーソルを置いてから）、表の挿入</td></tr>
     <tr><td><i data-ic="eye"></i></td><td>プレビュー：保存される内容を、目次などのスクリプトを動かして表示</td></tr>
@@ -708,7 +725,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.7';
+const VERSION='R0.3.8';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -841,6 +858,7 @@ function setupDoc(){
   D.addEventListener('beforeinput',e=>{ if(e.inputType==='historyUndo'){ e.preventDefault(); undo(); } else if(e.inputType==='historyRedo'){ e.preventDefault(); redo(); } });
   D.addEventListener('paste',onPaste);
   D.addEventListener('click',onFrameClick);
+  D.addEventListener('contextmenu',onFrameContext);
   D.addEventListener('mousedown',closePops);
   D.addEventListener('scroll',()=>{ if(selImgEl) placeImgBox(); const p=$('imgPop'); if(!p.hidden&&selImgEl){ const fr=frame.getBoundingClientRect(), ir=selImgEl.getBoundingClientRect(); p.style.top=Math.min(fr.bottom-p.offsetHeight-6, Math.max(fr.top+6, fr.top+ir.bottom+6))+'px'; } });
   D.addEventListener('keydown',e=>{ if(selImgEl&&!e.ctrlKey&&!e.metaKey) setTimeout(()=>{ if(selImgEl&&!selImgEl.isConnected) closePops(); else if(selImgEl) placeImgBox(); }); },true);
@@ -1634,14 +1652,93 @@ function endImgDrag(e){
 $('imgBox').addEventListener('pointerup',endImgDrag);
 $('imgBox').addEventListener('pointercancel',endImgDrag);
 addEventListener('resize',()=>{ if(selImgEl) placeImgBox(); });
-document.querySelectorAll('[data-iw]').forEach(b=>b.addEventListener('click',()=>{
-  const img=selImgEl; if(!img||!img.isConnected){ closePops(); return; }
-  const v=b.dataset.iw;
+document.querySelectorAll('[data-iw]').forEach(b=>b.addEventListener('click',()=>imgAction(selImgEl,b.dataset.iw)));
+function imgAction(img,v){
+  if(!img||!img.isConnected){ closePops(); return; }
   if(v==='del'){ closePops(); unselectImg(); const p=img.parentElement; img.remove(); if(p&&p.tagName==='P'&&!p.textContent.trim()&&!p.querySelector('img,br')) p.innerHTML='<br>'; afterCmd(); msg('画像を削除しました（元に戻すで戻せます）'); return; }
   if(v){ img.style.width=v+'%'; } else { img.style.removeProperty('width'); }
   img.style.maxWidth='100%'; img.style.height='auto';
   afterCmd(); placeImgBox(); msg(v?`画像の幅を ${v}% にしました`:'画像を元の大きさ（はみ出すときは幅いっぱい）にしました');
-}));
+}
+
+/* ---------- 右クリックのメニュー（その場所に合う操作だけを出す。Shift+右クリックはブラウザのメニュー） ---------- */
+function onFrameContext(e){
+  if(e.shiftKey) return;
+  const t=e.target; if(t.closest&&t.closest('[data-me-gen]')) return;
+  e.preventDefault();
+  const img=t.tagName==='IMG'?t:null;
+  if(img) selectImg(img); else rememberSel();
+  const n=img||selNode()||t;
+  const items=[]; const H=t=>items.push({h:t}); const I=(t,fn,o={})=>items.push(Object.assign({t,fn},o)); const R=(label,btns)=>items.push({row:label,btns});
+  const sel=D.getSelection(); const hasSel=!img&&sel&&sel.rangeCount&&!sel.getRangeAt(0).collapsed;
+  if(img){
+    H('画像');
+    R('幅',[['25%',()=>imgAction(img,'25')],['50%',()=>imgAction(img,'50')],['75%',()=>imgAction(img,'75')],['100%',()=>imgAction(img,'100')],['元の大きさ',()=>imgAction(img,'')]]);
+    I('画像を削除',()=>imgAction(img,'del'),{danger:1});
+  }
+  if(hasSel){
+    H('選んだ文字');
+    I('切り取り',()=>{ focusFrame(); restoreSel(true); D.execCommand('cut'); afterCmd(); },{k:'Ctrl+X'});
+    I('コピー',()=>{ focusFrame(); restoreSel(true); D.execCommand('copy'); msg('コピーしました'); },{k:'Ctrl+C'});
+  }
+  const a=!img&&n.closest&&n.closest('a[href]');
+  if(a){
+    H('リンク');
+    I('リンクを編集…',()=>{ focusFrame(); restoreSel(true); openLink(); },{k:'Ctrl+K'});
+    const href=a.getAttribute('href')||'';
+    if(/^(https?:|mailto:|file:)/i.test(href)) I('リンク先を開く',()=>window.open(href,'_blank','noopener'),{sub:href});
+    I('リンクを解除',()=>{ a.replaceWith(...a.childNodes); afterCmd(); msg('リンクを解除しました'); });
+  }
+  const cell=!img&&n.closest&&n.closest('td,th');
+  if(cell){
+    H('表');
+    R('行',[['上に追加',()=>ACT.rowAbove()],['下に追加',()=>ACT.rowBelow()],['削除',()=>ACT.rowDel(),1]]);
+    R('列',[['左に追加',()=>ACT.colLeft()],['右に追加',()=>ACT.colRight()],['削除',()=>ACT.colDel(),1]]);
+  }
+  const blk=!img&&n.closest&&n.closest('p,h1,h2,h3,h4,h5,h6');
+  if(blk&&!cell&&!blk.closest('li')){
+    const cur=blk.tagName.toLowerCase();
+    H('段落の種類');
+    R('',[['本文','p'],['見出し2','h2'],['見出し3','h3']].map(([l,v])=>[l,()=>{ focusFrame(); restoreSel(true); D.execCommand('formatBlock',false,'<'+v+'>'); fillToc(); afterCmd(); msg('段落を「'+l+'」にしました'); },0,cur===v]));
+  }
+  const sec=sectionOf(n);
+  const ag=sec&&agendaBlocks(sec).find(bl=>bl.some(x=>x===n||x.contains(n)));
+  H('追加');
+  if(sec&&RE_MINUTES.test(sec.title)) I('議題',()=>INS.agenda(),{sub:ag?'この議題の後ろに':'議事内容の最後に'});
+  if(sec&&RE_TODO.test(sec.title)) I('ToDo の行',()=>INS.todo());
+  if(sec&&RE_DECISION.test(sec.title)) I('決定事項',()=>INS.decision());
+  if(sec&&RE_PENDING.test(sec.title)) I('保留事項',()=>INS.pending());
+  I('大項目',()=>INS.section(),{sub:sec?'「'+sec.title+'」の後ろに':'最後に'});
+  I('画像…',()=>INS.image(),{sub:'この位置に'});
+  I('区切り線',()=>INS.hr(),{sub:'この位置に'});
+  if(sec){
+    H('削除（元に戻すで戻せます）');
+    if(ag) I('議題',()=>INS.delAgenda(),{danger:1,sub:'「'+ag[0].textContent.trim()+'」'});
+    I('大項目',()=>INS.delSection(),{danger:1,sub:'「'+sec.title+'」'});
+  }
+  showCtx(items,e.clientX,e.clientY);
+}
+function showCtx(items,cx,cy){
+  const pop=$('ctxPop'), m=$('ctxMenu'); m.innerHTML='';
+  const run=fn=>()=>{ const keepImg=selImgEl; $('ctxPop').hidden=true; if(!keepImg) closePops(); restoreSel(); fn(); };
+  const btn=(label,fn,cls)=>{ const b=document.createElement('button'); b.className=cls||''; b.innerHTML=label; b.addEventListener('mousedown',e=>e.preventDefault()); b.addEventListener('click',run(fn)); return b; };
+  items.forEach(it=>{
+    if(it.h){ const d=document.createElement('div'); d.className='mh'; d.textContent=it.h; m.appendChild(d); return; }
+    if(it.row!=null){ const d=document.createElement('div'); d.className='crow';
+      if(it.row){ const l=document.createElement('span'); l.textContent=it.row; d.appendChild(l); }
+      it.btns.forEach(([t,fn,danger,on])=>d.appendChild(btn(esc(t),fn,(danger?'danger':'')+(on?' on':''))));
+      m.appendChild(d); return; }
+    m.appendChild(btn(esc(it.t)+(it.k?'<kbd>'+it.k+'</kbd>':'')+(it.sub?'<span class="tgt">'+esc(it.sub)+'</span>':''),it.fn,it.danger?'danger':''));
+  });
+  const foot=document.createElement('div'); foot.className='cfoot'; foot.textContent='Shift+右クリックでブラウザのメニュー'; m.appendChild(foot);
+  $('imgPop').hidden=true;
+  pop.hidden=false;
+  const fr=frame.getBoundingClientRect();
+  let x=fr.left+cx, y=fr.top+cy; const w=pop.offsetWidth, h=pop.offsetHeight;
+  if(x+w>innerWidth-6) x=Math.max(6,x-w); if(y+h>innerHeight-6) y=Math.max(6,innerHeight-h-6);
+  pop.style.left=x+'px'; pop.style.top=y+'px';
+}
+addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('ctxPop').hidden) closePops(); });
 
 /* ---------- タイトル ---------- */
 $('docTitle').addEventListener('input',()=>{ if(!D) return; D.title=$('docTitle').value; changed(); });
