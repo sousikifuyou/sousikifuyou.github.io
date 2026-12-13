@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R0.1.1</title>
+<title>無料ゲーム_R0.2.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.0", "date": "2026-12-13", "changes": [
+    "カードを左にスワイプで「見送る」、右にスワイプで「受け取った」（直後は画面下の「元に戻す」で取り消せる）",
+    "見送ったものは一覧から消え、「見送ったもの」の欄から戻せる（近日無料もスワイプで見送れる）",
+    "設定に「見送りをすべて戻す」を追加"
+  ] },
   { "version": "R0.1.1", "date": "2026-12-13", "changes": [
     "小さいサムネイルで1画面に多く並べる「リスト」表示を追加（絞り込みの右のボタンで「カード」と切り替え、選んだ表示は次回も使う）",
     "データの自動取得を12時間ごとに変更（Epic の入れ替え直後の取得はそのまま）"
@@ -21,7 +26,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.1.1';
+  const VERSION = 'R0.2.0';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -99,7 +104,39 @@
   /* ===== カード ===== */
   .grid{display:grid;grid-template-columns:1fr;gap:12px}
   @media (min-width:600px){ .grid{grid-template-columns:1fr 1fr} }
-  .card{background:var(--surface);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}
+  .card{background:var(--surface);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column;
+    position:relative;z-index:1;touch-action:pan-y;height:100%}
+  .card a,.card img{-webkit-user-drag:none;-webkit-touch-callout:none}
+
+  /* ===== スワイプ（右：受け取った／左：見送る） ===== */
+  .swipe{position:relative;border-radius:14px;-webkit-user-select:none;user-select:none}
+  .swipe-bg{position:absolute;inset:0;border-radius:inherit;display:none;align-items:center;padding:0 22px;
+    font-weight:700;font-size:15px;color:#fff}
+  .swipe.dragging .swipe-bg,.swipe.leaving .swipe-bg{display:flex}
+  .swipe.to-right .swipe-bg{background:var(--ok);justify-content:flex-start}
+  .swipe.to-left .swipe-bg{background:var(--muted);justify-content:flex-end}
+  .swipe.to-right .swipe-bg .l-skip,.swipe.to-left .swipe-bg .l-claim{display:none}
+  .swipe-bg span{opacity:.55;transition:opacity .12s,transform .12s}
+  .swipe.armed .swipe-bg span{opacity:1;transform:scale(1.12)}
+  .swipe.collapse{transition:height .22s ease,margin .22s ease,opacity .22s;overflow:hidden;opacity:0}
+  .list .swipe{border-radius:0}
+  .list .swipe .row{position:relative;z-index:1;background:var(--surface);touch-action:pan-y}
+  .list .swipe + .swipe .row,.list .swipe:not(:first-child) .row{border-top:1px solid var(--line)}
+  .hint{font-size:12px;color:var(--muted);margin:-4px 2px 8px}
+  .skipped-row{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+  .skipped-row:first-child{border-top:0}
+  .skipped-row img,.skipped-row .ph{width:72px;aspect-ratio:2/1;object-fit:cover;border-radius:6px;background:var(--surface-2);flex:none}
+  .skipped-row .t{flex:1;min-width:0;font-size:13px}
+  .skipped-row .t a{color:inherit;text-decoration:none;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .skipped-row .t span{font-size:11.5px;color:var(--muted)}
+  .skipped-row .btn{padding:5px 10px;font-size:12px}
+  .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);z-index:30;
+    background:var(--text);color:var(--bg);border-radius:12px;padding:9px 10px 9px 14px;display:flex;align-items:center;gap:12px;
+    font-size:14px;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:calc(100% - 28px)}
+  .toast span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .toast button{border:0;background:transparent;color:var(--accent);font-weight:700;font-size:14px;cursor:pointer;flex:none;filter:invert(0)}
+  html[data-theme="light"] .toast button{color:#b9b2ff}
+  html[data-theme="dark"] .toast button{color:#5b4fe0}
   .card.claimed{opacity:.55}
   .thumb{position:relative;aspect-ratio:2/1;background:var(--surface-2);display:block}
   .thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -129,6 +166,7 @@
 
   /* ===== リスト表示（小さいサムネイルで多く並べる） ===== */
   body.view-list .grid{gap:6px}
+  body.view-list .swipe{border-radius:10px}
   body.view-list .card{flex-direction:row;align-items:center;border-radius:10px}
   body.view-list .thumb{width:112px;flex:none;margin:7px 0 7px 7px;border-radius:6px;overflow:hidden}
   body.view-list .badges{left:3px;top:3px;gap:3px}
@@ -204,8 +242,13 @@
     <div id="banner"></div>
     <div class="status" id="status">読み込み中…</div>
     <h2>今無料 <span class="n" id="n-current"></span></h2>
+    <div class="hint" id="swipe-hint" style="display:none">右スワイプで「受け取った」、左スワイプで「見送る」</div>
     <div id="current"></div>
     <div id="upcoming-wrap"></div>
+    <details class="more" id="skipped-wrap" style="display:none">
+      <summary>見送ったもの <span class="n" id="n-skipped" style="font-weight:500;color:var(--muted);font-size:12px"></span></summary>
+      <div id="skipped"></div>
+    </details>
     <details class="more" id="history-wrap">
       <summary>過去の配布 <span class="n" id="n-history" style="font-weight:500;color:var(--muted);font-size:12px"></span></summary>
       <div id="history"></div>
@@ -225,7 +268,7 @@
       <h3>表示</h3>
       <label class="sw-row">受け取り済みを隠す<input type="checkbox" id="hide-claimed"></label>
       <label class="sw-row">DLC も表示する<input type="checkbox" id="show-dlc"></label>
-      <div class="btns"><button class="btn sub" id="clear-claimed">受け取り済みの印をすべて消す</button></div>
+      <div class="btns"><button class="btn sub" id="clear-claimed">受け取り済みの印をすべて消す</button><button class="btn sub" id="clear-skipped">見送りをすべて戻す</button></div>
     </div>
     <div class="sec">
       <h3>更新の確認</h3>
@@ -255,7 +298,8 @@ const PUBLIC_HTML = PUBLIC_DIR + encodeURIComponent('iPhone無料ゲーム.html'
 const IS_FILE = location.protocol === 'file:';
 const DATA_URL = IS_FILE ? PUBLIC_DIR + 'free-games.json' : './free-games.json';
 const LS = { data:'freegames.data', claimed:'freegames.claimed', theme:'freegames.theme', filter:'freegames.filter',
-             hideClaimed:'freegames.hideClaimed', showDlc:'freegames.showDlc', view:'freegames.view' };
+             hideClaimed:'freegames.hideClaimed', showDlc:'freegames.showDlc', view:'freegames.view',
+             skipped:'freegames.skipped', hintSeen:'freegames.swipeHintSeen' };
 const VERSION_HISTORY = JSON.parse(document.getElementById('versionHistory').textContent);
 const CUR_VERSION = VERSION_HISTORY[0].version;
 const $ = id => document.getElementById(id);
@@ -270,6 +314,7 @@ let claimed = lsGet(LS.claimed, {});
 let hideClaimed = lsGet(LS.hideClaimed, false);
 let showDlc = lsGet(LS.showDlc, true);
 let view = lsGet(LS.view, 'card');
+let skipped = lsGet(LS.skipped, {});
 
 /* ================= テーマ ================= */
 function themePref(){ try{ return localStorage.getItem(LS.theme) || 'system'; }catch(e){ return 'system'; } }
@@ -349,8 +394,10 @@ function cardHTML(x, now){
   const got = !!claimed[x.id];
   const kind = kindName(x.kind);
   const period = x.start ? `${fmtDate(x.start)} 〜 ${fmtDate(x.end) || '?'}` : (x.end ? `${fmtDate(x.end)} まで` : '');
-  return `<div class="card${got ? ' claimed' : ''}">
-    <a class="thumb" href="${esc(x.url)}" target="_blank" rel="noopener">
+  return `<div class="swipe" data-swipe="${esc(x.id)}" data-acts="both">
+  <div class="swipe-bg"><span class="l-claim">✓ 受け取った</span><span class="l-skip">見送る ✕</span></div>
+  <div class="card${got ? ' claimed' : ''}">
+    <a class="thumb" href="${esc(x.url)}" target="_blank" rel="noopener" draggable="false">
       ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 640))}" onerror="this.remove()">` : ''}<div class="noimg"${x.image ? ' style="z-index:-1"' : ''}>画像なし</div>
       <div class="badges"><span class="badge ${x.store}">${storeName(x.store)}</span>${kind ? `<span class="badge kind">${kind}</span>` : ''}</div>
     </a>
@@ -365,29 +412,50 @@ function cardHTML(x, now){
         <button class="btn sub${got ? ' on' : ''}" data-claim="${esc(x.id)}">${got ? '✓ 受け取った' : '受け取った'}</button>
       </div>
     </div>
+  </div>
   </div>`;
 }
 function rowHTML(x, sub){
-  return `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener">
+  return `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener" draggable="false">
     ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 240))}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>'}
     <div class="t"><b>${esc(x.title)}</b><span>${storeName(x.store)}${kindName(x.kind) ? '・' + kindName(x.kind) : ''} ・ ${sub}</span></div>
-    ${claimed[x.id] ? '<span class="chk">✓</span>' : ''}
+    ${claimed[x.id] ? '<span class="chk">✓</span>' : skipped[x.id] ? '<span class="chk" style="color:var(--muted)">見送り</span>' : ''}
   </a>`;
+}
+function swipeRowHTML(x, sub){
+  return `<div class="swipe" data-swipe="${esc(x.id)}" data-acts="skip">
+    <div class="swipe-bg"><span class="l-claim"></span><span class="l-skip">見送る ✕</span></div>${rowHTML(x, sub)}</div>`;
+}
+function skippedRowHTML(x, now){
+  const s = t(x.start);
+  const when = !isNaN(s) && s > now ? `${fmtDate(x.start)} から` : (x.end ? `あと ${fmtSpan(t(x.end) - now)}` : '');
+  return `<div class="skipped-row">
+    ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 160))}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>'}
+    <div class="t"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><span>${storeName(x.store)}${kindName(x.kind) ? '・' + kindName(x.kind) : ''} ・ ${when}</span></div>
+    <button class="btn sub" data-unskip="${esc(x.id)}">戻す</button>
+  </div>`;
 }
 
 function render(){
   const now = Date.now();
   const { cur, up } = splitItems(now);
-  const curF = cur.filter(passFilter).filter(x => !(hideClaimed && claimed[x.id]));
-  const hiddenN = cur.filter(passFilter).length - curF.length;
+  const curF = cur.filter(passFilter).filter(x => !skipped[x.id] && !(hideClaimed && claimed[x.id]));
+  const hiddenN = cur.filter(passFilter).filter(x => !skipped[x.id]).length - curF.length;
   $('n-current').textContent = data ? `${curF.length} 件${hiddenN ? `（受け取り済み ${hiddenN} 件を非表示）` : ''}` : '';
   $('current').innerHTML = !data ? '<div class="empty">データを読み込めませんでした</div>'
     : curF.length ? `<div class="grid">${curF.map(x => cardHTML(x, now)).join('')}</div>`
     : `<div class="empty">${hiddenN ? 'すべて受け取り済みです' : '今無料のゲームはありません'}</div>`;
 
-  const upF = up.filter(passFilter);
+  const upF = up.filter(passFilter).filter(x => !skipped[x.id]);
   $('upcoming-wrap').innerHTML = upF.length ? `<h2>近日無料 <span class="n">${upF.length} 件</span></h2>
-    <div class="list">${upF.map(x => rowHTML(x, `<span data-start="${esc(x.start)}">${startText(x, now)}</span>`)).join('')}</div>` : '';
+    <div class="list">${upF.map(x => swipeRowHTML(x, `<span data-start="${esc(x.start)}">${startText(x, now)}</span>`)).join('')}</div>` : '';
+
+  // 見送ったもの（今無料・近日のうち）
+  const skF = [...cur, ...up].filter(passFilter).filter(x => skipped[x.id]);
+  $('skipped-wrap').style.display = skF.length ? '' : 'none';
+  $('n-skipped').textContent = `${skF.length} 件`;
+  $('skipped').innerHTML = skF.length ? `<div class="list">${skF.map(x => skippedRowHTML(x, now)).join('')}</div>` : '';
+  $('swipe-hint').style.display = curF.length && !lsGet(LS.hintSeen, false) ? '' : 'none';
 
   // 過去の配布：履歴のうち、今無料でも近日でもないもの
   const activeKeys = new Set([...cur, ...up].map(x => x.id + '|' + (x.start || '')));
@@ -468,13 +536,124 @@ async function loadData(){
 }
 
 /* ================= 操作 ================= */
+function setClaimed(id, on){
+  if (on) { claimed[id] = new Date().toISOString(); delete skipped[id]; } else delete claimed[id];
+  lsSet(LS.claimed, claimed); lsSet(LS.skipped, skipped);
+}
+function setSkipped(id, on){
+  if (on) { skipped[id] = new Date().toISOString(); } else delete skipped[id];
+  lsSet(LS.skipped, skipped);
+}
 $('current').addEventListener('click', e => {
   const b = e.target.closest('[data-claim]'); if (!b) return;
-  const id = b.dataset.claim;
-  if (claimed[id]) delete claimed[id]; else claimed[id] = new Date().toISOString();
-  lsSet(LS.claimed, claimed);
+  setClaimed(b.dataset.claim, !claimed[b.dataset.claim]);
   render();
 });
+$('skipped').addEventListener('click', e => {
+  const b = e.target.closest('[data-unskip]'); if (!b) return;
+  setSkipped(b.dataset.unskip, false); render();
+});
+
+/* ---- 画面下のお知らせ（元に戻す） ---- */
+let toastTimer = null;
+function toast(text, undo){
+  document.querySelector('.toast')?.remove();
+  clearTimeout(toastTimer);
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span>${esc(text)}</span>${undo ? '<button>元に戻す</button>' : ''}`;
+  if (undo) el.querySelector('button').onclick = () => { el.remove(); undo(); };
+  document.body.appendChild(el);
+  toastTimer = setTimeout(() => el.remove(), 5000);
+}
+
+/* ---- スワイプ（右：受け取った／左：見送る） ---- */
+(function(){
+  let g = null;               // 操作中のスワイプ
+  let suppressClick = false;  // スワイプした直後のタップ（リンクを開く）を止める
+  const root = $('list-view');
+  const front = sw => sw.querySelector('.card') || sw.querySelector('.row');
+  root.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || g) return;
+    const sw = e.target.closest('.swipe'); if (!sw || e.target.closest('button')) return;
+    g = { sw, el: front(sw), id: sw.dataset.swipe, acts: sw.dataset.acts, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, dx: 0, lock: null, pid: e.pointerId };
+  });
+  root.addEventListener('pointermove', e => {
+    if (!g || e.pointerId !== g.pid) return;
+    let dx = e.clientX - g.x0; const dy = e.clientY - g.y0;
+    if (!g.lock) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        g.lock = 'h'; g.x0 = e.clientX; dx = 0;
+        try{ g.sw.setPointerCapture(e.pointerId); }catch(err){}
+        g.sw.classList.add('dragging');
+      } else if (Math.abs(dy) > 10) { g = null; return; }
+      else return;
+    }
+    e.preventDefault();
+    if (g.acts === 'skip' && dx > 0) dx = dx / 4;          // 近日無料は右（受け取った）なし
+    g.dx = dx;
+    g.el.style.transition = 'none';
+    g.el.style.transform = `translateX(${dx}px)`;
+    g.sw.classList.toggle('to-right', dx > 0);
+    g.sw.classList.toggle('to-left', dx < 0);
+    const w = g.sw.offsetWidth, th = Math.min(120, w * 0.3);
+    g.sw.classList.toggle('armed', (dx < 0 || g.acts === 'both') && Math.abs(dx) > th);
+  }, { passive: false });
+  function end(e){
+    if (!g || (e && e.pointerId !== g.pid)) return;
+    const cur = g; g = null;
+    if (cur.lock !== 'h') return;
+    suppressClick = true; setTimeout(() => suppressClick = false, 350);
+    const w = cur.sw.offsetWidth, th = Math.min(120, w * 0.3);
+    const v = Math.abs(cur.dx) / Math.max(1, (e ? e.timeStamp : 0) - cur.t0);  // 速くはじいたときも
+    const dir = cur.dx > 0 ? 1 : -1;
+    const ok = (Math.abs(cur.dx) > th || (v > 0.6 && Math.abs(cur.dx) > 40)) && (dir < 0 || cur.acts === 'both');
+    cur.el.style.transition = 'transform .2s ease';
+    if (!ok) {
+      cur.el.style.transform = '';
+      cur.sw.classList.remove('armed');
+      setTimeout(() => cur.sw.classList.remove('dragging', 'to-left', 'to-right'), 200);
+      return;
+    }
+    const id = cur.id;
+    const title = (data && [...(data.current||[]), ...(data.upcoming||[])].find(x => x.id === id) || {}).title || '';
+    lsSet(LS.hintSeen, true);
+    const act = () => {
+      if (dir > 0) {
+        const was = !!claimed[id];
+        setClaimed(id, true);
+        toast(`受け取った：${title}`, () => { if (!was) setClaimed(id, false); render(); });
+      } else {
+        setSkipped(id, true);
+        toast(`見送りました：${title}`, () => { setSkipped(id, false); render(); });
+      }
+      render();
+    };
+    // 受け取った（隠さない設定）：カードは残して印だけ付ける
+    if (dir > 0 && !hideClaimed) {
+      cur.el.style.transform = '';
+      setTimeout(act, 200);
+      return;
+    }
+    cur.sw.classList.add('leaving');
+    cur.el.style.transform = `translateX(${dir * (w + 40)}px)`;
+    setTimeout(() => {
+      cur.sw.style.height = cur.sw.offsetHeight + 'px';
+      cur.sw.offsetHeight;  // 高さを確定させてから縮める
+      cur.sw.classList.add('collapse');
+      cur.sw.style.height = '0px';
+      setTimeout(act, 220);
+    }, 180);
+  }
+  root.addEventListener('pointerup', end);
+  root.addEventListener('pointercancel', e => {
+    if (!g || e.pointerId !== g.pid) return;
+    const cur = g; g = null;
+    if (cur.lock === 'h') { cur.el.style.transition = 'transform .2s ease'; cur.el.style.transform = ''; setTimeout(() => cur.sw.classList.remove('dragging','to-left','to-right','armed'), 200); }
+  });
+  root.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+  root.addEventListener('dragstart', e => { if (e.target.closest('.swipe')) e.preventDefault(); });
+})();
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.v) { view = b.dataset.v; lsSet(LS.view, view); syncTabs(); return; }
@@ -489,6 +668,11 @@ function syncTabs(){
 $('reload').addEventListener('click', loadData);
 $('hide-claimed').addEventListener('change', e => { hideClaimed = e.target.checked; lsSet(LS.hideClaimed, hideClaimed); render(); });
 $('show-dlc').addEventListener('change', e => { showDlc = e.target.checked; lsSet(LS.showDlc, showDlc); render(); });
+$('clear-skipped').addEventListener('click', () => {
+  if (!Object.keys(skipped).length) { alert('見送ったものはありません'); return; }
+  if (!confirm('見送りをすべて戻しますか？')) return;
+  skipped = {}; lsSet(LS.skipped, skipped); render();
+});
 $('clear-claimed').addEventListener('click', () => {
   if (!Object.keys(claimed).length) { alert('受け取り済みの印はありません'); return; }
   if (!confirm('受け取り済みの印をすべて消しますか？')) return;
