@@ -9,10 +9,14 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.4</title>
+<title>議事録エディタ_R0.3.5</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.5", "date": "2026-12-13", "changes": [
+    "挿入（＋）に「大項目を追加」：見出し2の大項目を、カーソルのある大項目の後ろに追加（見出し2ごとにカードが分かれている議事録はカードごと追加し、目次にも出る）",
+    "挿入の一覧を開いて編集画面のカーソルが消えても、覚えておいた位置に挿入する"
+  ]},
   { "version": "R0.3.4", "date": "2026-12-13", "changes": [
     "「段落の種類」で選んでも変わらないことがあった問題を修正（一覧を開いたときに編集画面のカーソルが消えても、覚えておいた位置に戻してから変える）。変えたときは下にメッセージを出す",
     "使い方の画面を追加（設定ボタンの左の「？」）。基本の流れ、各ボタン・サイドバーの説明、キー操作",
@@ -291,7 +295,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <button class="tb ic" data-cmd="indent" title="字下げ（リストの中では入れ子にする。Tab）"><i data-ic="indent"></i></button>
     <div class="sep"></div>
     <button class="tb ic" data-act="link" id="bLink" title="リンクを設定・解除（Ctrl+K）"><i data-ic="link"></i></button>
-    <button class="tb" data-pop="insPop" title="挿入：議題・ToDo の行・決定事項など"><i data-ic="plus"></i><span class="car">▼</span></button>
+    <button class="tb" data-pop="insPop" title="挿入：大項目・議題・ToDo の行・決定事項など"><i data-ic="plus"></i><span class="car">▼</span></button>
     <button class="tb" data-pop="tblPop" title="表：行・列の追加と削除、表の挿入"><i data-ic="table"></i><span class="car">▼</span></button>
     <div class="grow"></div>
     <button class="tb" id="bPreview" title="確認プレビュー：保存される内容を、ページ内のスクリプト（目次など）を動かして確認"><i data-ic="eye"></i><span>プレビュー</span></button>
@@ -407,6 +411,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
 </div>
 <div class="pop" id="insPop" hidden>
   <div class="menu">
+    <button data-ins="section">大項目を追加<small>見出し2（会議概要・決定事項などと同じ段）。カーソルのある大項目の後ろ（なければ最後）</small></button>
     <button data-ins="agenda">議題を追加<small>見出し3＋報告内容・議論内容・結論。カーソルのある議題の後ろ（なければ議事内容の最後）</small></button>
     <button data-ins="todo">ToDo の行を追加<small>ToDo の表の最後（表の中なら、その行の下）</small></button>
     <button data-ins="decision">決定事項を追加<small>決定事項のリストの最後</small></button>
@@ -466,7 +471,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <tr><td><i data-ic="eraser"></i></td><td>太字・色などの装飾を消す</td></tr>
     <tr><td><i data-ic="ul"></i> <i data-ic="ol"></i> <i data-ic="outdent"></i> <i data-ic="indent"></i></td><td>箇条書き・番号付き・字下げを戻す・字下げ（リストの中で Tab／Shift+Tab でも）</td></tr>
     <tr><td><i data-ic="link"></i></td><td>リンクの設定・解除（Ctrl+K）。編集中にリンクを押しても移動しません（Ctrl+クリックで開く）</td></tr>
-    <tr><td><i data-ic="plus"></i>▼</td><td>挿入：議題（直前の議題と同じ形で、報告内容・議論内容・結論つき）、ToDo の行、決定事項・保留事項の項目、区切り線</td></tr>
+    <tr><td><i data-ic="plus"></i>▼</td><td>挿入：大項目（見出し2。カーソルのある大項目の後ろ）、議題（直前の議題と同じ形で、報告内容・議論内容・結論つき）、ToDo の行、決定事項・保留事項の項目、区切り線</td></tr>
     <tr><td><i data-ic="table"></i>▼</td><td>表：行・列の追加と削除（表のセルの中にカーソルを置いてから）、表の挿入</td></tr>
     <tr><td><i data-ic="eye"></i></td><td>プレビュー：保存される内容を、目次などのスクリプトを動かして表示</td></tr>
     <tr><td><i data-ic="side"></i></td><td>サイドバーの表示・非表示（数字はチェックの件数）</td></tr>
@@ -651,7 +656,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.4';
+const VERSION='R0.3.5';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -890,11 +895,17 @@ function flash(el){ if(!el||!el.classList) return; el.classList.remove('me-flash
 // カーソルの場所に合わせて、段落の種類・表のボタン・下の表示を変える
 // 編集画面のカーソル位置を覚えておく（ボタンや一覧を押したときに消えても戻せるように）
 let lastRange=null;
-function rememberSel(){ if(!D) return; const s=D.getSelection(); if(s&&s.rangeCount&&D.body.contains(s.anchorNode)&&!s.anchorNode.parentNode?.closest?.('[data-me-gen]')) lastRange=s.getRangeAt(0).cloneRange(); }
+// 目次のあるサイドバー（aside など）。本文の扱い（節・カーソルの記憶）から外す
+function tocSide(){ const t=D&&D.getElementById('toc'); return t?(t.closest('aside,nav,.sidebar')||t):null; }
+function rememberSel(){ if(!D) return; const s=D.getSelection(); if(!(s&&s.rangeCount&&D.body.contains(s.anchorNode))) return;
+  const side=tocSide(); if(side&&side.contains(s.anchorNode)) return;
+  if(s.anchorNode.parentNode?.closest?.('[data-me-gen]')) return;
+  lastRange=s.getRangeAt(0).cloneRange(); }
 function restoreSel(force){
   if(!D||!lastRange||!D.body.contains(lastRange.startContainer)) return;
   const s=D.getSelection();
-  if(force||!s.rangeCount||!D.body.contains(s.anchorNode)){ s.removeAllRanges(); s.addRange(lastRange); }
+  const side=tocSide();
+  if(force||!s.rangeCount||!D.body.contains(s.anchorNode)||(side&&side.contains(s.anchorNode))){ s.removeAllRanges(); s.addRange(lastRange); }
 }
 function onSel(){
   rememberSel();
@@ -987,7 +998,8 @@ $('linkRemove').onclick=()=>{ if(!linkA) return; closePops(); const a=linkA; a.r
 // 見出し2と、その次の見出し2までの兄弟要素を1つの節とする
 function sections(){
   if(!D) return [];
-  return [...D.body.querySelectorAll('h2')].filter(h=>!h.closest('#toc,nav,[data-me-gen]')).map(h=>{
+  const side=tocSide();
+  return [...D.body.querySelectorAll('h2')].filter(h=>!h.closest('#toc,nav,[data-me-gen]')&&!(side&&side.contains(h))).map(h=>{
     const nodes=[]; let n=h.nextElementSibling; while(n&&n.tagName!=='H2'&&!n.querySelector('h2')){ nodes.push(n); n=n.nextElementSibling; }
     return {h, title:h.textContent.trim(), nodes};
   });
@@ -1059,6 +1071,33 @@ function insertAgenda(){
   if(tn){ const r=D.createRange(), i=tn.data.indexOf('（議題名）'); r.setStart(tn,i); r.setEnd(tn,i+5); selectRange(r); } else putCaret(h,true);
   afterCmd(); fillToc(); msg('議題を追加しました。（議題名）などを書き換えてください');
 }
+// 大項目（見出し2）を追加：見出し2ごとにカードが分かれていればカードごと、1つのカードに並んでいればその中に
+function insertSection(){
+  const all=sections();
+  const n=selNode();
+  const cur=(n&&sectionOf(n))||all[all.length-1]||null;
+  const h=D.createElement('h2');
+  if(cur){
+    const ic=cur.h.querySelector('i[class*="fa-"]');
+    if(ic){ const c=ic.cloneNode(false); c.removeAttribute('id');
+      const cls=[...c.classList].filter(x=>!/^fa-/.test(x)||/^fa-(solid|regular|brands|fw)$/.test(x));
+      c.className=cls.concat('fa-bookmark').join(' '); h.append(c,' '); }
+  }
+  h.append('（大項目名）');
+  const p=D.createElement('p'); p.textContent='（内容）';
+  if(cur){
+    const card=cur.h.parentElement.closest('section,.card');
+    const alone=card&&card!==D.body&&[...card.querySelectorAll('h2')].length===1;
+    if(alone){ const nc=card.cloneNode(false); nc.removeAttribute('id'); nc.append(h,p); card.after(nc); }
+    else { const last=cur.nodes[cur.nodes.length-1]||cur.h; last.after(h,p); }
+  } else {
+    const main=D.querySelector('main,.content,.main')||D.body; main.append(h,p);
+  }
+  focusFrame(); h.scrollIntoView({block:'center'}); flash(h);
+  const tn=[...h.childNodes].find(x=>x.nodeType===3&&x.data.includes('（大項目名）'));
+  const r=D.createRange(), i=tn.data.indexOf('（大項目名）'); r.setStart(tn,i); r.setEnd(tn,i+6); selectRange(r);
+  afterCmd(); fillToc(); msg('大項目を追加しました。（大項目名）・（内容）を書き換えてください');
+}
 function insertTodo(){
   const sec=findSection(RE_TODO); const table=sec&&firstIn(sec,'table');
   if(!table) return msg('ToDo の表が見つかりません',true);
@@ -1082,13 +1121,13 @@ function insertItem(re,name,placeholder){
   afterCmd(); msg(`${name}を追加しました`);
 }
 const INS={
-  agenda:insertAgenda, todo:insertTodo,
+  section:insertSection, agenda:insertAgenda, todo:insertTodo,
   decision:()=>insertItem(RE_DECISION,'決定事項','（決まったこと）'),
   pending:()=>insertItem(RE_PENDING,'保留事項','（持ち越しになったこと）'),
   hr:()=>exec('insertHorizontalRule'),
   table:()=>{ exec('insertHTML','<table><thead><tr><th>見出し1</th><th>見出し2</th><th>見出し3</th></tr></thead><tbody><tr><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>'); },
 };
-document.querySelectorAll('[data-ins]').forEach(b=>b.addEventListener('click',()=>{ closePops(); if(needDoc()) INS[b.dataset.ins](); }));
+document.querySelectorAll('[data-ins]').forEach(b=>b.addEventListener('click',()=>{ closePops(); if(needDoc()){ restoreSel(); INS[b.dataset.ins](); } }));
 
 /* ---------- 表の行・列 ---------- */
 function curCell(){ const n=selNode(); return n&&n.closest('td,th'); }
