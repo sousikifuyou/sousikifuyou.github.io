@@ -9,10 +9,16 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.0</title>
+<title>議事録エディタ_R0.3.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.1", "date": "2026-12-13", "changes": [
+    "上のボタンをアイコンにしてコンパクトにした（新規・開く・上書保存・名前を付けて保存・確認プレビュー）。設定ボタン（歯車）を追加",
+    "書式のボタンは編集画面の上だけに表示し、サイドバーを出しているときは、サイドバーの一番上がタブ（検索・置換／発言者／チェック／ソース）になるようにした",
+    "サイドバーの表示・非表示ボタンを書式のボタンの右端に追加（チェックの件数も表示）。前に開いていたタブで開く",
+    "表の操作（行・列の追加と削除）を「表」ボタンの一覧にまとめ、「表を挿入」を追加。表の外では行・列の操作は押せない"
+  ] },
   { "version": "R0.3.0", "date": "2026-12-13", "changes": [
     "設定の保存を追加（全般の設定 → 設定の保存）。テーマ・貼り付け・色・パネルの位置と幅などを JSON ファイルに書き出す／読み込む",
     "設定の自動保存：選んだフォルダの minutes-editor-settings.json に、設定を変えるたびに約2秒後に保存（ローカルLLM・コードエディタと同じ）。同じフォルダを選ぶと保存済みの設定を読み込むか聞く。フォルダから復元。ブラウザを開き直して書き込みの許可が切れたときは、下の帯の「設定の自動保存を再開」",
@@ -91,7 +97,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-
 
 header{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .row{display:flex;align-items:center;gap:2px;padding:4px 8px;flex-wrap:wrap}
-.row1{border-bottom:1px solid var(--line);gap:6px}
+.row1{gap:3px;padding:3px 8px}
 .sep{width:1px;align-self:stretch;background:var(--line);margin:3px 5px}
 .grow{flex:1}
 .appname{font-weight:700;font-size:14px;cursor:pointer;padding:3px 8px;border-radius:6px;display:flex;align-items:baseline;gap:6px}
@@ -106,13 +112,25 @@ header{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 
 #main{flex:1;display:flex;min-height:0;position:relative}
 .dockLeft #main{flex-direction:row-reverse}
-#editPane{flex:1;min-width:240px;position:relative;background:#fff}
+#editCol{flex:1;min-width:300px;display:flex;flex-direction:column;min-height:0}
+#editPane{flex:1;min-height:0;position:relative;background:#fff}
+#tools{background:var(--panel);border-bottom:1px solid var(--line);min-height:40px;flex:none;gap:1px;padding:3px 6px}
+.tb.ic{padding:3px 5px;min-width:30px}
+.tb svg{display:block;flex:none}
+.tb .badge{font-size:10px;font-weight:700;background:var(--warn);color:#fff;border-radius:8px;padding:0 5px;margin-left:2px;line-height:15px}
+.tb .badge:empty,#dockTabs .badge:empty{display:none}
+#dockTabs .badge{font-size:10px;font-weight:700;background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:0 5px;margin-left:4px}
+.colorA .mk svg{width:15px;height:15px}
+.titlebox i svg{color:var(--muted)}
+.pop .menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.pop .menu button:disabled{opacity:.4;cursor:default;background:none}
+.menunote{margin:4px 10px 2px;font-size:11px;color:var(--muted);max-width:240px}
 #frame{width:100%;height:100%;border:0;display:block;background:#fff}
 #splitter{width:5px;cursor:col-resize;background:var(--line);flex:none}
 #splitter:hover,#splitter.drag{background:var(--accent)}
 #dock{flex:none;width:34%;min-width:260px;display:flex;flex-direction:column;background:var(--panel);min-height:0}
 .noDock #splitter,.noDock #dock{display:none}
-#dockTabs{display:flex;align-items:stretch;border-bottom:1px solid var(--line);background:var(--panel2);flex:none}
+#dockTabs{display:flex;align-items:stretch;border-bottom:1px solid var(--line);background:var(--panel2);flex:none;min-height:40px}
 #dockTabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;padding:7px 4px;cursor:pointer;color:var(--muted);white-space:nowrap}
 #dockTabs button:hover{color:var(--text);background:var(--hover)}
 #dockTabs button.on{color:var(--accent-h);border-bottom-color:var(--accent);font-weight:700;background:var(--panel)}
@@ -204,24 +222,25 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
 <body class="noDock">
 <header>
   <div class="row row1">
-    <span class="appname" id="appname" title="全般の設定・バージョン情報・キー操作">議事録エディタ<small id="vlabel"></small></span>
-    <button class="tb" id="bNew" title="ひな形から新しい議事録を作る">新規</button>
-    <button class="tb" id="bOpen" title="HTML ファイルを開く（Ctrl+O）">開く</button>
-    <button class="tb pri" id="bSave" title="上書き保存（Ctrl+S）">上書保存</button>
-    <button class="tb" id="bSaveAs" title="名前を付けて保存（Ctrl+Shift+S）。初めはタイトルがファイル名になる">名前を付けて保存</button>
+    <span class="appname" id="appname" title="全般の設定・バージョン情報">議事録エディタ<small id="vlabel"></small></span>
     <div class="sep"></div>
-    <label class="titlebox"><span>タイトル</span><input id="docTitle" placeholder="ページのタイトル（保存時のファイル名）" spellcheck="false"></label>
+    <button class="tb ic" id="bNew" title="新規（ひな形から新しい議事録を作る）"><i data-ic="new"></i></button>
+    <button class="tb ic" id="bOpen" title="開く（Ctrl+O）"><i data-ic="open"></i></button>
+    <button class="tb ic pri" id="bSave" title="上書保存（Ctrl+S）"><i data-ic="save"></i></button>
+    <button class="tb ic" id="bSaveAs" title="名前を付けて保存（Ctrl+Shift+S）。初めはタイトルがファイル名になる"><i data-ic="saveas"></i></button>
+    <div class="sep"></div>
+    <label class="titlebox" title="ページのタイトル（保存時のファイル名）"><i data-ic="title"></i><input id="docTitle" placeholder="ページのタイトル（保存時のファイル名）" spellcheck="false"></label>
     <div class="grow"></div>
-    <button class="tb" data-dock="find" title="検索・置換（Ctrl+F／Ctrl+H）">検索・置換</button>
-    <button class="tb" data-dock="spk" title="発言者名の一覧とまとめて置き換え">発言者</button>
-    <button class="tb" data-dock="check" title="ToDo の空欄や要確認の文字を一覧">チェック<span id="checkBadge"></span></button>
-    <button class="tb" data-dock="src" title="HTML のソースを表示して編集">ソース</button>
-    <div class="sep"></div>
-    <button class="tb out" id="bPreview" title="保存される内容を、ページ内のスクリプト（目次など）を動かして確認">確認プレビュー</button>
+    <button class="tb ic" id="bPreview" title="確認プレビュー：保存される内容を、ページ内のスクリプト（目次など）を動かして確認"><i data-ic="eye"></i></button>
+    <button class="tb ic" id="bSettings" title="全般の設定（テーマ・設定の保存・キー操作・更新の確認）"><i data-ic="gear"></i></button>
   </div>
+</header>
+
+<div id="main">
+ <div id="editCol">
   <div class="row" id="tools">
-    <button class="tb" data-act="undo" title="元に戻す（Ctrl+Z）">↶</button>
-    <button class="tb" data-act="redo" title="やり直し（Ctrl+Y）">↷</button>
+    <button class="tb ic" data-act="undo" title="元に戻す（Ctrl+Z）"><i data-ic="undo"></i></button>
+    <button class="tb ic" data-act="redo" title="やり直し（Ctrl+Y）"><i data-ic="redo"></i></button>
     <div class="sep"></div>
     <select id="block" title="段落・見出しの種類">
       <option value="">段落の種類</option>
@@ -231,39 +250,31 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
       <option value="h4">見出し4</option>
     </select>
     <div class="sep"></div>
-    <button class="tb" data-cmd="bold" title="太字（Ctrl+B）"><b>B</b></button>
-    <button class="tb" data-cmd="italic" title="斜体（Ctrl+I）"><i style="font-family:serif">I</i></button>
-    <button class="tb" data-cmd="underline" title="下線（Ctrl+U）"><u>U</u></button>
-    <button class="tb" data-cmd="strikeThrough" title="取り消し線"><s>S</s></button>
-    <span class="split" title="文字色">
-      <button class="tb" data-act="fg" title="文字色を付ける（右の▾で色を選ぶ）"><span class="colorA">A<i id="fgBar"></i></span></button>
+    <button class="tb ic" data-cmd="bold" title="太字（Ctrl+B）"><b>B</b></button>
+    <button class="tb ic" data-cmd="italic" title="斜体（Ctrl+I）"><i style="font-family:serif;font-style:italic">I</i></button>
+    <button class="tb ic" data-cmd="underline" title="下線（Ctrl+U）"><u>U</u></button>
+    <button class="tb ic" data-cmd="strikeThrough" title="取り消し線"><s>S</s></button>
+    <span class="split">
+      <button class="tb ic" data-act="fg" title="文字色を付ける（▼で色を選ぶ）"><span class="colorA">A<i id="fgBar"></i></span></button>
       <button class="tb" data-pop="fgPop" title="文字色を選ぶ"><span class="car">▼</span></button>
     </span>
-    <span class="split" title="マーカー（背景色）">
-      <button class="tb" data-act="bg" title="マーカーを引く（右の▾で色を選ぶ）"><span class="colorA">マーカー<i id="bgBar"></i></span></button>
+    <span class="split">
+      <button class="tb ic" data-act="bg" title="マーカー（背景色）を引く（▼で色を選ぶ）"><span class="colorA"><i data-ic="marker" class="mk"></i><i id="bgBar"></i></span></button>
       <button class="tb" data-pop="bgPop" title="マーカーの色を選ぶ"><span class="car">▼</span></button>
     </span>
-    <button class="tb" data-cmd="removeFormat" title="太字・色などの装飾を消す">装飾を消す</button>
+    <button class="tb ic" data-cmd="removeFormat" title="装飾を消す（太字・色など）"><i data-ic="eraser"></i></button>
     <div class="sep"></div>
-    <button class="tb" data-cmd="insertUnorderedList" title="箇条書き">・箇条書き</button>
-    <button class="tb" data-cmd="insertOrderedList" title="番号付きリスト">1. 番号</button>
-    <button class="tb" data-cmd="outdent" title="字下げを戻す（Shift+Tab）">⇤</button>
-    <button class="tb" data-cmd="indent" title="字下げ（リストの中では入れ子にする。Tab）">⇥</button>
+    <button class="tb ic" data-cmd="insertUnorderedList" title="箇条書き"><i data-ic="ul"></i></button>
+    <button class="tb ic" data-cmd="insertOrderedList" title="番号付きリスト"><i data-ic="ol"></i></button>
+    <button class="tb ic" data-cmd="outdent" title="字下げを戻す（Shift+Tab）"><i data-ic="outdent"></i></button>
+    <button class="tb ic" data-cmd="indent" title="字下げ（リストの中では入れ子にする。Tab）"><i data-ic="indent"></i></button>
     <div class="sep"></div>
-    <button class="tb" data-act="link" id="bLink" title="リンクを設定・解除（Ctrl+K）">リンク</button>
-    <button class="tb" data-pop="insPop" title="議題・ToDo の行・決定事項などを追加">挿入 <span class="car">▼</span></button>
-    <div class="sep"></div>
-    <span class="lbl">表</span>
-    <button class="tb tbl" data-act="rowAbove" title="上に行を追加">行を上に</button>
-    <button class="tb tbl" data-act="rowBelow" title="下に行を追加">行を下に</button>
-    <button class="tb tbl" data-act="rowDel" title="行を削除">行削除</button>
-    <button class="tb tbl" data-act="colLeft" title="左に列を追加">列を左に</button>
-    <button class="tb tbl" data-act="colRight" title="右に列を追加">列を右に</button>
-    <button class="tb tbl" data-act="colDel" title="列を削除">列削除</button>
+    <button class="tb ic" data-act="link" id="bLink" title="リンクを設定・解除（Ctrl+K）"><i data-ic="link"></i></button>
+    <button class="tb" data-pop="insPop" title="挿入：議題・ToDo の行・決定事項など"><i data-ic="plus"></i><span class="car">▼</span></button>
+    <button class="tb" data-pop="tblPop" title="表：行・列の追加と削除、表の挿入"><i data-ic="table"></i><span class="car">▼</span></button>
+    <div class="grow"></div>
+    <button class="tb ic" id="bSide" title="サイドバー（検索・置換／発言者／チェック／ソース）を表示・非表示"><i data-ic="side"></i><span class="badge checkBadge"></span></button>
   </div>
-</header>
-
-<div id="main">
   <div id="editPane">
     <iframe id="frame" sandbox="allow-same-origin" title="議事録の編集画面"></iframe>
     <div id="welcome">
@@ -285,12 +296,13 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
       </div>
     </div>
   </div>
+ </div>
   <div id="splitter" title="ドラッグで幅を変更（ダブルクリックで元の幅）"></div>
   <aside id="dock">
     <div id="dockTabs">
       <button data-tab="find">検索・置換</button>
       <button data-tab="spk">発言者</button>
-      <button data-tab="check">チェック</button>
+      <button data-tab="check">チェック<span class="badge checkBadge"></span></button>
       <button data-tab="src">ソース</button>
       <button class="x" id="dockSide" title="パネルを左右入れ替える">⇆</button>
       <button class="x" id="dockClose" title="パネルを閉じる">✕</button>
@@ -377,6 +389,20 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <button data-ins="decision">決定事項を追加<small>決定事項のリストの最後</small></button>
     <button data-ins="pending">保留事項を追加<small>保留事項のリストの最後</small></button>
     <button data-ins="hr">区切り線<small>カーソルの位置</small></button>
+  </div>
+</div>
+<div class="pop" id="tblPop" hidden>
+  <div class="menu">
+    <button class="tbl" data-act="rowAbove">行を上に追加</button>
+    <button class="tbl" data-act="rowBelow">行を下に追加</button>
+    <button class="tbl" data-act="rowDel">行を削除</button>
+    <hr>
+    <button class="tbl" data-act="colLeft">列を左に追加</button>
+    <button class="tbl" data-act="colRight">列を右に追加</button>
+    <button class="tbl" data-act="colDel">列を削除</button>
+    <hr>
+    <button data-ins="table">表を挿入<small>3列×2行（見出しの行つき）をカーソルの位置に</small></button>
+    <p class="menunote" id="tblNote">行・列の操作は、表のセルの中にカーソルを置いてから選んでください</p>
   </div>
 </div>
 <div class="pop" id="linkPop" hidden>
@@ -560,7 +586,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.0';
+const VERSION='R0.3.1';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -573,6 +599,29 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
 const frame=$('frame'), src=$('src');
+// アイコン（外部ライブラリを使わない線画の SVG）
+const ICONS={
+  new:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/>',
+  open:'<path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+  save:'<path d="M5 3h11l3 3v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3"/><rect x="7" y="13" width="10" height="6" rx="1"/>',
+  saveas:'<path d="M11 21H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11l3 3v4"/><path d="M8 3v5h7V3"/><path d="M14 21v-2.5l5.2-5.2a1.5 1.5 0 0 1 2.1 2.1L16.5 20.5H14z"/>',
+  title:'<path d="M4 7V5h16v2"/><path d="M12 5v14M9 19h6"/>',
+  eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>',
+  marker:'<path d="M9 18l-4 1 1-4 9.5-9.5a2.1 2.1 0 0 1 3 3z"/><path d="M14 7l3 3"/>',
+  eraser:'<path d="M7 21h10"/><path d="M5.5 13.5l7-7a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 18H8l-2.5-2.5a1.4 1.4 0 0 1 0-2z"/>',
+  ul:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor" stroke="none"/>',
+  ol:'<path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.5h1.2V9M3.8 9h2.6"/><path d="M3.8 14.2a1.3 1.3 0 0 1 2.4.6c0 .9-2.4 2-2.4 3.2h2.6"/>',
+  outdent:'<path d="M21 6H11M21 12H11M21 18H11"/><path d="M7 9l-3 3 3 3"/>',
+  indent:'<path d="M21 6H11M21 12H11M21 18H11"/><path d="M3 9l3 3-3 3"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  table:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
+  side:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16"/>',
+};
+document.querySelectorAll('i[data-ic]').forEach(i=>{ i.outerHTML=`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[i.dataset.ic]}</svg>`; });
 const st={
   loaded:false,     // 文書を開いているか
   handle:null,      // File System Access のファイル（上書保存先）
@@ -778,7 +827,7 @@ function onSel(){
   const b=n&&n.closest('p,h1,h2,h3,h4,h5,h6,li,td,th,div');
   const t=b?b.tagName.toLowerCase():''; $('block').value=['p','h2','h3','h4'].includes(t)?t:'';
   const cell=n&&n.closest('td,th');
-  document.querySelectorAll('.tbl').forEach(x=>x.disabled=!cell);
+  document.querySelectorAll('.tbl').forEach(x=>x.disabled=!cell); $('tblNote').hidden=!!cell;
   $('bLink').classList.toggle('on',!!(n&&n.closest('a[href]')));
   const sec=n&&sectionOf(n);
   $('where').textContent=n?[sec&&sec.title,cell&&'表の中'].filter(Boolean).join(' ・ '):'';
@@ -818,7 +867,7 @@ function openPop(id,anchor){
   p.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left))+'px'; p.style.top=(r.bottom+4)+'px';
 }
 function closePops(){ document.querySelectorAll('.pop').forEach(p=>p.hidden=true); }
-document.querySelectorAll('[data-pop]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); if(b.dataset.pop==='insPop'&&!needDoc()) return; openPop(b.dataset.pop,b); }));
+document.querySelectorAll('[data-pop]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); if((b.dataset.pop==='insPop'||b.dataset.pop==='tblPop')&&!needDoc()) return; onSel(); openPop(b.dataset.pop,b); }));
 document.addEventListener('mousedown',e=>{ if(!e.target.closest('.pop,[data-pop],[data-act=link]')) closePops(); });
 
 /* ---------- リンク ---------- */
@@ -956,6 +1005,7 @@ const INS={
   decision:()=>insertItem(RE_DECISION,'決定事項','（決まったこと）'),
   pending:()=>insertItem(RE_PENDING,'保留事項','（持ち越しになったこと）'),
   hr:()=>exec('insertHorizontalRule'),
+  table:()=>{ exec('insertHTML','<table><thead><tr><th>見出し1</th><th>見出し2</th><th>見出し3</th></tr></thead><tbody><tr><td><br></td><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td><td><br></td></tr></tbody></table><p><br></p>'); },
 };
 document.querySelectorAll('[data-ins]').forEach(b=>b.addEventListener('click',()=>{ closePops(); if(needDoc()) INS[b.dataset.ins](); }));
 
@@ -1000,7 +1050,7 @@ const ACT={
   fg(){ applyFg(fgColor); }, bg(){ applyBg(bgColor); },
 };
 Object.keys(TABLE).forEach(k=>ACT[k]=()=>{ if(!needDoc()) return; focusFrame(); if(TABLE[k]()!==false) afterCmd(); });
-document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>ACT[b.dataset.act]()));
+document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{ if(b.closest('.pop')) closePops(); ACT[b.dataset.act](); }));
 
 /* ---------- 文字の検索（検索・置換・発言者・チェックで共通） ---------- */
 const BLOCK='p,li,td,th,h1,h2,h3,h4,h5,h6,div,section,article,ul,ol,table,tr,blockquote,pre,dd,dt,main,nav,header,footer,aside,body';
@@ -1163,7 +1213,7 @@ function runCheck(){
   renderList('lNote','cNote',note?[{el:note,title:'下書きの注記が残っています',sub:note.textContent.trim().slice(0,60),btn:'削除'}]:[],'ありません');
   $('lRep').innerHTML=st.report.length?'<ul style="margin:0;padding-left:1.3em">'+st.report.map(r=>`<li>${esc(r)}</li>`).join('')+'</ul>':'ありませんでした';
   const n=todo.length+words.length+(note?1:0);
-  $('checkBadge').textContent=n?` ${n}`:'';
+  document.querySelectorAll('.checkBadge').forEach(b=>b.textContent=n?String(n):'');
 }
 function renderList(listId,cntId,items,emptyText){
   const box=$(listId); box.innerHTML='';
@@ -1189,7 +1239,7 @@ let dockTab=null;
 function setDock(tab){
   if(dockTab==='src'&&tab!=='src') flushSrc();
   dockTab=tab||null; document.body.classList.toggle('noDock',!dockTab); lsSet('dock',dockTab||'');
-  document.querySelectorAll('[data-dock]').forEach(b=>b.classList.toggle('on',b.dataset.dock===dockTab));
+  $('bSide').classList.toggle('on',!!dockTab); if(dockTab) lsSet('lastDock',dockTab);
   document.querySelectorAll('#dockTabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===dockTab));
   document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==dockTab);
   if(dockTab==='src'&&D) src.value=serialize();
@@ -1205,7 +1255,7 @@ function refreshPanel(fromEdit){
   else if(dockTab==='spk'&&!fromEdit) renderSpeakers();
   if(fromEdit&&dockTab!=='check') runCheckBadge();
 }
-document.querySelectorAll('[data-dock]').forEach(b=>b.addEventListener('click',()=>{ const t=b.dataset.dock; if(dockTab===t) setDock(null); else if(t==='find') openFind(); else setDock(t); }));
+$('bSide').onclick=()=>setDock(dockTab?null:(lsGet('lastDock')||'find'));
 document.querySelectorAll('#dockTabs [data-tab]').forEach(b=>b.addEventListener('click',()=>setDock(b.dataset.tab)));
 $('dockClose').onclick=()=>setDock(null);
 function setDockSide(left){ document.body.classList.toggle('dockLeft',left); lsSet('dockSide',left?'left':'right'); $('dockSideSel').value=left?'left':'right'; }
@@ -1414,7 +1464,7 @@ function openSettings(){
   $('vhist').innerHTML=VERSION_HISTORY.map(h=>`<div><b>${esc(h.version)}</b><span class="note">${esc(h.date||'')}</span>${h.version===VERSION?'<span class="note">（使用中）</span>':''}<ul>${(h.changes||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>`).join('');
   $('setDlg').hidden=false;
 }
-$('appname').onclick=openSettings;
+$('appname').onclick=$('bSettings').onclick=openSettings;
 $('vcheck').onclick=()=>checkUpdate(true);
 $('vapply').onclick=async()=>{
   if(WEB){ saveDraft(); st.dirty=false; $('vmsg').textContent=`新しい版 ${latest} を読み込みます…`; setTimeout(()=>location.reload(),300); return; }
