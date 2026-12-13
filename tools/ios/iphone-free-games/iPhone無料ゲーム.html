@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R0.1.0</title>
+<title>無料ゲーム_R0.1.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.1.1", "date": "2026-12-13", "changes": [
+    "小さいサムネイルで1画面に多く並べる「リスト」表示を追加（絞り込みの右のボタンで「カード」と切り替え、選んだ表示は次回も使う）",
+    "データの自動取得を12時間ごとに変更（Epic の入れ替え直後の取得はそのまま）"
+  ] },
   { "version": "R0.1.0", "date": "2026-12-13", "changes": [
     "最初の版：Epic Games Store・Steam で今無料のゲームを一覧で表示",
     "無料期間の残り時間（あと〇日〇時間）と終了日時、Epic の来週の無料ゲーム、過去の配布の履歴",
@@ -17,7 +21,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.1.0';
+  const VERSION = 'R0.1.1';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -78,6 +82,9 @@
   .tabs{display:flex;gap:6px;max-width:760px;margin:8px auto 0;overflow-x:auto;scrollbar-width:none}
   .tabs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 13px;font-size:13px;cursor:pointer;white-space:nowrap}
   .tabs button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+  .tabs .view{margin-left:auto;display:flex;gap:4px;flex:none}
+  .tabs .view button{padding:4px 9px;display:grid;place-items:center}
+  .tabs .view svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
   main{max-width:760px;margin:0 auto;padding:10px 14px}
   .status{font-size:12px;color:var(--muted);margin:2px 2px 10px;display:flex;flex-wrap:wrap;gap:4px 12px}
@@ -117,6 +124,25 @@
   .btn.primary{background:var(--accent);color:var(--accent-ink);flex:1}
   .btn.sub{background:var(--surface-2);color:var(--text)}
   .btn.sub.on{color:var(--ok)}
+  .rline{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .endshort{display:none;font-size:11px;color:var(--muted)}
+
+  /* ===== リスト表示（小さいサムネイルで多く並べる） ===== */
+  body.view-list .grid{gap:6px}
+  body.view-list .card{flex-direction:row;align-items:center;border-radius:10px}
+  body.view-list .thumb{width:112px;flex:none;margin:7px 0 7px 7px;border-radius:6px;overflow:hidden}
+  body.view-list .badges{left:3px;top:3px;gap:3px}
+  body.view-list .badge{font-size:9px;padding:1px 4px;border-radius:4px}
+  body.view-list .noimg{font-size:10px}
+  body.view-list .body{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1px 6px;padding:6px 8px 6px 10px;min-width:0}
+  body.view-list .title{grid-column:1/3;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  body.view-list .price{grid-column:1/3;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.view-list .rline{grid-column:1;gap:6px}
+  body.view-list .remain{font-size:13px}
+  body.view-list .endshort{display:inline}
+  body.view-list .bar,body.view-list .period,body.view-list .actions .primary{display:none}
+  body.view-list .actions{grid-column:2;padding:0;margin:0}
+  body.view-list .actions .btn.sub{padding:4px 8px;font-size:12px;border-radius:8px}
 
   /* ===== 近日・履歴（リスト） ===== */
   .list{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
@@ -166,6 +192,10 @@
     <button data-f="all" class="on">すべて</button>
     <button data-f="epic">Epic</button>
     <button data-f="steam">Steam</button>
+    <span class="view" id="view-btns">
+      <button data-v="card" aria-label="カード表示"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/></svg></button>
+      <button data-v="list" aria-label="リスト表示"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="6" height="4" rx="1"/><path d="M12 7h9"/><rect x="3" y="15" width="6" height="4" rx="1"/><path d="M12 17h9"/></svg></button>
+    </span>
   </div>
 </header>
 
@@ -206,7 +236,7 @@
     </div>
     <div class="sec">
       <h3>データについて</h3>
-      <p class="note" style="margin-top:0">Epic Games Store と Steam で「期間限定で無料（受け取ればずっと遊べる）」になっているものを、GitHub Actions が約6時間ごとに取得しています（free-games.json）。
+      <p class="note" style="margin-top:0">Epic Games Store と Steam で「期間限定で無料（受け取ればずっと遊べる）」になっているものを、GitHub Actions が約12時間ごと（と Epic の入れ替え直後）に取得しています（free-games.json）。
         Epic は木曜の深夜（日本時間 金曜 1:00）に入れ替わります。開始・終了の判定はこの端末の時計で行うので、取得が少し遅れても終わったものは表示しません。
         受け取りは各ストアのページで行ってください（ログインが必要です）。受け取り済みの印はこの端末だけに保存されます。</p>
       <p class="note" id="data-detail"></p>
@@ -225,7 +255,7 @@ const PUBLIC_HTML = PUBLIC_DIR + encodeURIComponent('iPhone無料ゲーム.html'
 const IS_FILE = location.protocol === 'file:';
 const DATA_URL = IS_FILE ? PUBLIC_DIR + 'free-games.json' : './free-games.json';
 const LS = { data:'freegames.data', claimed:'freegames.claimed', theme:'freegames.theme', filter:'freegames.filter',
-             hideClaimed:'freegames.hideClaimed', showDlc:'freegames.showDlc' };
+             hideClaimed:'freegames.hideClaimed', showDlc:'freegames.showDlc', view:'freegames.view' };
 const VERSION_HISTORY = JSON.parse(document.getElementById('versionHistory').textContent);
 const CUR_VERSION = VERSION_HISTORY[0].version;
 const $ = id => document.getElementById(id);
@@ -239,6 +269,7 @@ let filter = lsGet(LS.filter, 'all');
 let claimed = lsGet(LS.claimed, {});
 let hideClaimed = lsGet(LS.hideClaimed, false);
 let showDlc = lsGet(LS.showDlc, true);
+let view = lsGet(LS.view, 'card');
 
 /* ================= テーマ ================= */
 function themePref(){ try{ return localStorage.getItem(LS.theme) || 'system'; }catch(e){ return 'system'; } }
@@ -324,9 +355,9 @@ function cardHTML(x, now){
       <div class="badges"><span class="badge ${x.store}">${storeName(x.store)}</span>${kind ? `<span class="badge kind">${kind}</span>` : ''}</div>
     </a>
     <div class="body">
-      <div class="title">${esc(x.title)}</div>
+      <a class="title" href="${esc(x.url)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">${esc(x.title)}</a>
       <div class="price">${x.originalPrice ? `<s>${esc(x.originalPrice)}</s>` : ''}<b>無料</b>${x.seller ? ` ・ ${esc(x.seller)}` : ''}</div>
-      ${remainHTML(x, now)}
+      <div class="rline">${remainHTML(x, now)}${x.end ? `<span class="endshort">${fmtDate(x.end)} まで</span>` : ''}</div>
       ${barHTML(x, now)}
       ${period ? `<div class="period">${period}</div>` : ''}
       <div class="actions">
@@ -446,10 +477,15 @@ $('current').addEventListener('click', e => {
 });
 $('tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.v) { view = b.dataset.v; lsSet(LS.view, view); syncTabs(); return; }
   filter = b.dataset.f; lsSet(LS.filter, filter);
   syncTabs(); render();
 });
-function syncTabs(){ document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.f === filter)); }
+function syncTabs(){
+  document.querySelectorAll('#tabs button[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
+  document.querySelectorAll('#view-btns button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
+  document.body.classList.toggle('view-list', view === 'list');
+}
 $('reload').addEventListener('click', loadData);
 $('hide-claimed').addEventListener('change', e => { hideClaimed = e.target.checked; lsSet(LS.hideClaimed, hideClaimed); render(); });
 $('show-dlc').addEventListener('change', e => { showDlc = e.target.checked; lsSet(LS.showDlc, showDlc); render(); });
