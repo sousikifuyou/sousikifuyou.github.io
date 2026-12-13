@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R0.3.0</title>
+<title>無料ゲーム_R0.3.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.1", "date": "2026-12-13", "changes": [
+    "設定画面の一番上に「更新の確認」を移動し、「引き継ぎ」は折りたたみに（タップで開く）",
+    "リスト表示・近日無料・過去の配布の項目をタップすると、下からカードが開く（概要は全文、ストアのページ・受け取った・見送るのボタン。下にスワイプで閉じる）"
+  ] },
   { "version": "R0.3.0", "date": "2026-12-13", "changes": [
     "前に開いたあとに増えたゲームに「NEW」の印",
     "Steam の評価（非常に好評・賛否両論など）とゲームの概要を表示。Epic のゲームも Steam に同じゲームがあれば Steam での評価と日本語の概要を表示（設定で表示のオン・オフ）",
@@ -32,7 +36,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.3.0';
+  const VERSION = 'R0.3.1';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -141,6 +145,37 @@
   .search{width:100%;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:10px;padding:8px 12px;font-size:16px;margin:0 0 8px;font-family:inherit}
   .search:focus{outline:none;border-color:var(--accent)}
   .sec h4{font-size:13px;margin:12px 0 4px}
+  details.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:8px}
+  details.fold>summary::-webkit-details-marker{display:none}
+  details.fold>summary h3{margin:0}
+  details.fold>summary::after{content:"▸";margin-left:auto;color:var(--muted)}
+  details.fold[open]>summary::after{content:"▾"}
+  details.fold[open]>summary{margin-bottom:8px}
+  .fold-sub{font-size:12px;color:var(--muted)}
+
+  /* ===== 下から開くカード（リスト表示などの項目をタップ）。開いている間だけ置く ===== */
+  .sheet-back{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;
+    background:rgba(0,0,0,0);transition:background .28s ease}
+  .sheet-back.open{background:rgba(0,0,0,calc(.5 * var(--dim,1)))}
+  .sheet{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--surface);border-radius:20px 20px 0 0;
+    padding:6px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.35);
+    transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);overscroll-behavior:contain;touch-action:pan-y}
+  .sheet.dragging{transition:none}
+  .sheet-back.open .sheet{transform:none}
+  @media (min-width:700px){ .sheet-back{align-items:center;padding:24px} .sheet{border-radius:20px;transform:translateY(40px);opacity:0;transition:transform .25s,opacity .25s} .sheet-back.open .sheet{opacity:1} }
+  .grabber{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 10px;background:color-mix(in srgb,var(--muted) 45%,transparent)}
+  .sheet .s-img{position:relative;aspect-ratio:2/1;border-radius:12px;overflow:hidden;background:var(--surface-2);display:block}
+  .sheet .s-img img{width:100%;height:100%;object-fit:cover;display:block}
+  .sheet .s-head{display:flex;align-items:flex-start;gap:8px;margin:12px 0 4px}
+  .sheet .s-head h3{flex:1;margin:0;font-size:18px;line-height:1.35;word-break:break-word}
+  .sheet .s-x{border:0;background:var(--surface-2);width:32px;height:32px;border-radius:50%;font-size:18px;cursor:pointer;flex:none;line-height:1}
+  .sheet .s-body{display:flex;flex-direction:column;gap:6px}
+  .sheet .s-desc{font-size:14px;line-height:1.65;color:var(--text);white-space:pre-wrap;margin:4px 0}
+  .sheet .s-meta{font-size:12.5px;color:var(--muted)}
+  .sheet .s-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .sheet .s-actions .btn{flex:1 1 40%}
+  .sheet .s-actions .btn.primary{flex-basis:100%}
+  body.view-list .card{cursor:pointer}
   .sec textarea{width:100%;border:1px solid var(--line);background:var(--surface-2);color:var(--text);border-radius:10px;padding:8px;font-size:14px;font-family:ui-monospace,Menlo,monospace;resize:vertical}
   #qrbox{text-align:center;margin:8px 0}
   #qrbox canvas{max-width:100%;image-rendering:pixelated;border-radius:8px}
@@ -290,6 +325,13 @@
 
   <div id="settings">
     <div class="sec">
+      <h3>更新の確認</h3>
+      <div>使用中の版：<b id="cur-ver"></b></div>
+      <div class="btns" id="upd-btns"><button class="btn primary" id="check-update" style="flex:none">更新を確認</button></div>
+      <div class="upd-msg" id="upd-msg"></div>
+      <div class="upd-changes" id="upd-changes"></div>
+    </div>
+    <div class="sec">
       <h3>テーマ</h3>
       <div class="seg" id="theme-seg">
         <button data-v="system">OS に合わせる</button>
@@ -305,8 +347,8 @@
       <label class="sw-row">ゲームの概要を表示する（カード表示）<input type="checkbox" id="show-desc"></label>
       <div class="btns"><button class="btn sub" id="clear-claimed">受け取り済みの印をすべて消す</button><button class="btn sub" id="clear-skipped">見送りをすべて戻す</button></div>
     </div>
-    <div class="sec">
-      <h3>引き継ぎ（ほかの端末へ）</h3>
+    <details class="sec fold" id="transfer-wrap">
+      <summary><h3>引き継ぎ</h3><span class="fold-sub">ほかの端末へ（QR・コード・ファイル）</span></summary>
       <p class="note" style="margin-top:0">受け取り済み・見送りの印と設定を書き出し、別の端末（iPhone・iPad・PC）で読み込めます。読み込むと、両方の端末の印を合わせた状態になります（今の印は消えません）。</p>
       <h4>方法1：QR コード（おすすめ）</h4>
       <p class="note" style="margin-top:0">元の端末で QR コードを表示し、もう一方の端末の「カメラで読み取る」で映します。</p>
@@ -322,14 +364,7 @@
       <div class="btns"><button class="btn sub" id="file-export">ファイルに書き出す</button><button class="btn sub" id="file-import">ファイルを読み込む</button></div>
       <input type="file" id="file-in" accept=".json,application/json,text/plain" hidden>
       <p class="x-status" id="x-status"></p>
-    </div>
-    <div class="sec">
-      <h3>更新の確認</h3>
-      <div>使用中の版：<b id="cur-ver"></b></div>
-      <div class="btns" id="upd-btns"><button class="btn primary" id="check-update" style="flex:none">更新を確認</button></div>
-      <div class="upd-msg" id="upd-msg"></div>
-      <div class="upd-changes" id="upd-changes"></div>
-    </div>
+    </details>
     <div class="sec">
       <h3>データについて</h3>
       <p class="note" style="margin-top:0">Epic Games Store と Steam で「期間限定で無料（受け取ればずっと遊べる）」になっているものを、GitHub Actions が約12時間ごと（と Epic の入れ替え直後）に取得しています（free-games.json）。
@@ -463,7 +498,7 @@ function cardHTML(x, now){
   const period = x.start ? `${fmtDate(x.start)} 〜 ${fmtDate(x.end) || '?'}` : (x.end ? `${fmtDate(x.end)} まで` : '');
   return `<div class="swipe" data-swipe="${esc(x.id)}" data-acts="both">
   <div class="swipe-bg"><span class="l-claim">✓ 受け取った</span><span class="l-skip">見送る ✕</span></div>
-  <div class="card${got ? ' claimed' : ''}">
+  <div class="card${got ? ' claimed' : ''}" data-open="${esc(x.id)}|${esc(x.start || '')}">
     <a class="thumb" href="${esc(x.url)}" target="_blank" rel="noopener" draggable="false">
       ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 640))}" onerror="this.remove()">` : ''}<div class="noimg"${x.image ? ' style="z-index:-1"' : ''}>画像なし</div>
       <div class="badges">${newIds.has(x.id) ? '<span class="badge new">NEW</span>' : ''}<span class="badge ${x.store}">${storeName(x.store)}</span>${kind ? `<span class="badge kind">${kind}</span>` : ''}</div>
@@ -485,7 +520,7 @@ function cardHTML(x, now){
   </div>`;
 }
 function rowHTML(x, sub){
-  return `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener" draggable="false">
+  return `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener" draggable="false" data-open="${esc(x.id)}|${esc(x.start || x.firstSeen || '')}">
     ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 240))}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>'}
     <div class="t"><b>${newIds.has(x.id) && sub.includes('data-start') ? '<span class="new-tag">NEW</span>' : ''}${esc(x.title)}</b><span>${storeName(x.store)}${kindName(x.kind) ? '・' + kindName(x.kind) : ''} ・ ${sub}</span>${sub.includes('data-start') ? reviewHTML(x) : ''}</div>
     ${claimed[x.id] ? '<span class="chk">✓</span>' : skipped[x.id] ? '<span class="chk" style="color:var(--muted)">見送り</span>' : ''}
@@ -873,6 +908,103 @@ function renderVersionHistory(){
     `<div class="v">${esc(h.version)}${h.date ? `（${esc(h.date)}）` : ''}${i === 0 ? '<span class="cur">使用中</span>' : ''}</div>
      <ul>${(h.changes || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('');
 }
+
+/* ================= 下から開くカード ================= */
+function findItem(key){
+  const [id, start] = key.split('|');
+  const all = data ? [...(data.current || []), ...(data.upcoming || []), ...(data.history || [])] : [];
+  return all.find(x => x.id === id && (x.start || x.firstSeen || '') === start) || all.find(x => x.id === id) || null;
+}
+function sheetHTML(x){
+  const now = Date.now(), s = t(x.start), e = t(x.end);
+  const state = !isNaN(e) && e <= now || x.ended ? 'past' : !isNaN(s) && s > now ? 'up' : 'cur';
+  const kind = kindName(x.kind), got = !!claimed[x.id], sk = !!skipped[x.id];
+  const period = x.start || x.firstSeen ? `${fmtDate(x.start || x.firstSeen)} 〜 ${x.end ? fmtDate(x.end) : '?'}${x.endApprox ? 'ごろ' : ''}` : (x.end ? `${fmtDate(x.end)} まで` : '');
+  const when = state === 'cur' ? remainHTML(x, now) + barHTML(x, now)
+    : state === 'up' ? `<div class="remain">${esc(startText(x, now))}</div>` : '<div class="remain" style="color:var(--muted)">無料期間は終わりました</div>';
+  return `<div class="grabber"></div>
+    <a class="s-img" href="${esc(x.url)}" target="_blank" rel="noopener">
+      ${x.image ? `<img alt="" src="${esc(imgSrc(x, 900))}" onerror="this.remove()">` : ''}
+      <div class="badges">${newIds.has(x.id) ? '<span class="badge new">NEW</span>' : ''}<span class="badge ${x.store}">${storeName(x.store)}</span>${kind ? `<span class="badge kind">${kind}</span>` : ''}</div>
+    </a>
+    <div class="s-head"><h3>${esc(x.title)}</h3><button class="s-x" data-act="close" aria-label="閉じる">×</button></div>
+    <div class="s-body">
+      <div class="price">${x.originalPrice ? `<s>${esc(x.originalPrice)}</s>` : ''}${state === 'past' ? '' : '<b>無料</b>'}${x.seller ? ` ・ ${esc(x.seller)}` : ''}</div>
+      ${showReview ? reviewHTML(x) : ''}
+      ${when}
+      ${period ? `<div class="s-meta">${state === 'past' ? '無料だった期間：' : ''}${period}</div>` : ''}
+      ${x.description ? `<div class="s-desc">${esc(x.description)}</div>` : ''}
+      ${got ? '<div class="s-meta" style="color:var(--ok)">✓ 受け取り済み</div>' : sk ? '<div class="s-meta">見送り中</div>' : ''}
+    </div>
+    <div class="s-actions">
+      <a class="btn primary" href="${esc(x.url)}" target="_blank" rel="noopener">${state === 'cur' ? 'ストアで受け取る' : 'ストアのページを開く'}</a>
+      ${state !== 'past' ? `<button class="btn sub${got ? ' on' : ''}" data-act="claim">${got ? '✓ 受け取った' : '受け取った'}</button>
+        <button class="btn sub" data-act="skip">${sk ? '見送りをやめる' : '見送る'}</button>` : `<button class="btn sub${got ? ' on' : ''}" data-act="claim">${got ? '✓ 受け取った' : '受け取った'}</button>`}
+      ${x.steamUrl && x.store !== 'steam' ? `<a class="btn sub" href="${esc(x.steamUrl)}" target="_blank" rel="noopener">Steam のページ（評価）</a>` : ''}
+    </div>`;
+}
+let sheetKey = null;
+function openSheet(key){
+  const x = findItem(key); if (!x) return;
+  closeSheet(true);
+  sheetKey = key;
+  const back = document.createElement('div');
+  back.className = 'sheet-back';
+  back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${sheetHTML(x)}</div>`;
+  document.body.appendChild(back);
+  const sheet = back.querySelector('.sheet');
+  back.addEventListener('click', e => {
+    if (e.target === back) { closeSheet(); return; }
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const id = x.id;
+    if (b.dataset.act === 'close') { closeSheet(); return; }
+    if (b.dataset.act === 'claim') setClaimed(id, !claimed[id]);
+    if (b.dataset.act === 'skip') { if (skipped[id]) setSkipped(id, false); else { setSkipped(id, true); delete claimed[id]; lsSet(LS.claimed, claimed); } }
+    render();
+    if (b.dataset.act === 'skip' && skipped[id]) { toast(`見送りました：${x.title}`, () => { setSkipped(id, false); render(); }); closeSheet(); return; }
+    const top = sheet.scrollTop; sheet.innerHTML = sheetHTML(x); sheet.scrollTop = top;
+  });
+  // 下にスワイプで閉じる（中身が一番上までスクロールしているとき）
+  let y0 = null, dy = 0, dragging = false, t0 = 0;
+  sheet.addEventListener('touchstart', e => { if (e.touches.length !== 1) return; y0 = e.touches[0].clientY; dy = 0; dragging = false; t0 = e.timeStamp; }, { passive: true });
+  sheet.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    const d = e.touches[0].clientY - y0;
+    if (!dragging) { if (d <= 0 || sheet.scrollTop > 0) { if (Math.abs(d) > 8) y0 = null; return; } if (d < 8) return; dragging = true; sheet.classList.add('dragging'); }
+    e.preventDefault();
+    dy = d - 8;
+    sheet.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    back.style.setProperty('--dim', String(Math.max(0, 1 - dy / (sheet.offsetHeight || 1))));
+  }, { passive: false });
+  const end = e => {
+    if (y0 == null) return; y0 = null;
+    if (!dragging) return;
+    const v = dy / Math.max(1, e.timeStamp - t0);
+    if (dy > Math.min(120, sheet.offsetHeight * 0.3) || v > 0.6) closeSheet();
+    else { sheet.classList.remove('dragging'); sheet.style.transform = ''; back.style.removeProperty('--dim'); }
+  };
+  sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end);
+  requestAnimationFrame(() => requestAnimationFrame(() => back.classList.add('open')));
+}
+function closeSheet(now){
+  const back = document.querySelector('.sheet-back'); if (!back) return;
+  sheetKey = null;
+  if (now) { back.remove(); return; }
+  const sheet = back.querySelector('.sheet');
+  sheet.classList.remove('dragging'); sheet.style.transform = '';
+  back.style.removeProperty('--dim');
+  back.classList.remove('open');
+  setTimeout(() => back.remove(), 300);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+// リスト表示のカード・近日無料・過去の配布の項目：タップで下からカードを開く（カード表示のカードは今までどおりストアを開く）
+$('list-view').addEventListener('click', e => {
+  if (e.defaultPrevented || e.target.closest('button')) return;
+  const el = e.target.closest('[data-open]'); if (!el) return;
+  if (el.classList.contains('card') && view !== 'list') return;
+  e.preventDefault();
+  openSheet(el.dataset.open);
+});
 
 /* ================= 引き継ぎ（書き出し・読み込み） ================= */
 const APP_ID = 'freegames';
