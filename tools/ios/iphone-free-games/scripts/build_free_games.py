@@ -128,7 +128,7 @@ def fetch_epic(now):
             "url": epic_url(el),
             "image": epic_image(el),
             "originalPrice": fmt.get("originalPrice") if price.get("originalPrice") else None,
-            "seller": (el.get("seller") or {}).get("name"),
+            "seller": None if re.search(r"(?i)test account", (el.get("seller") or {}).get("name") or "") else (el.get("seller") or {}).get("name"),
             "description": (el.get("description") or "").strip()[:200] or None,
         }
         key = f"epic:{el.get('namespace')}:{el.get('id')}"

@@ -80,6 +80,7 @@
 | 原神素材 | `tools/ios/iphone-genshin-materials/` | 今日の天賦本・武器素材とキャラ・武器（データは毎日自動更新） |
 | 関数電卓 | `tools/ios/iphone-calculator/` | カシオ風の関数電卓 |
 | HTMLオープン | `tools/ios/iphone-htmlopen/` | iPhone 内の HTML / ZIP を開いて表示 |
+| 無料ゲーム | `tools/ios/iphone-free-games/` | Epic・Steam で今無料のゲームと残り時間（データは6時間ごとに自動更新） |
 | こけにわ | `games/ios/iphone-kokeniwa/` | 一筆書きパズル（全30面） |
 | 漢字etcゲーム | `games/ios/iphone-kanjietcgames/` | 文字遊び（もじMRI） |
 | 生成AI 学習ノート | `games/ios/iphone-ai-gakusyuu/` | 生成AIのしくみを模擬体験で学ぶ教材 |
@@ -107,6 +108,9 @@
 │       ├── iphone-angle/       方位・水準器
 │       ├── iphone-calculator/  関数電卓（カシオ風操作、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
 │       ├── iphone-htmlopen/    HTMLオープン（HTML / ZIP を読み込んで sandbox 内で表示、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
+│       ├── iphone-free-games/  無料ゲーム（Epic・Steam の無料配布の一覧、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
+│       │   ├── free-games.json         自動生成データ（6時間ごとに更新、過去の配布の履歴も入る）
+│       │   └── scripts/                データ取得スクリプト（.github/workflows/update-free-games.yml から実行）
 │       └── iphone-genshin-materials/  原神素材
 │           ├── genshin-data.json       自動生成データ（毎日更新）
 │           ├── sw.js                   アイコン画像のキャッシュ（サービスワーカー）

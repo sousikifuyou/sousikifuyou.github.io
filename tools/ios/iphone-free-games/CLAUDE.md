@@ -1,0 +1,22 @@
+# 無料ゲーム
+
+このフォルダ（`tools/ios/iphone-free-games/`）のソフトの説明です。Claude Code はこのフォルダのファイルを開くと、この内容を自動で読み込みます。
+**このソフトを更新したら、下の「今の状態」も書き直してください**（版数・日付・残っている課題・次にやること）。
+
+- **何をするか**：Epic Games Store と Steam で「期間限定で無料（受け取ればずっと遊べる）」になっているゲーム・DLC を一覧で表示する iPhone 向けアプリ。無料期間の残り時間（あと〇日〇時間、1日未満は赤）と終了日時、Epic の近日無料（来週分・ミステリーゲーム）、過去の配布の履歴、受け取り済みの印（この端末の localStorage）。ストア別の絞り込み、DLC の表示切り替え
+  - 受け取り（Claim）はできない。各ストアのページを開いて自分で受け取る（ログインが必要、自動操作は利用規約で禁止されていることが多い）
+- **仕組み**
+  - データ：`.github/workflows/update-free-games.yml` が6時間ごと（10:23 / 16:23 / 22:23 / 04:23 JST）と、Epic の入れ替え直後（金曜 01:11 JST）、Steam のセール開始後（毎日 02:11 JST）に `scripts/build_free_games.py` を実行し、`free-games.json` を作って変更があれば main にコミット（Actions タブの「無料ゲームデータ自動更新」から手動実行も可）。ブラウザから各ストアへは CORS で直接取れないため、この形にしている
+    - Epic：`store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=ja&country=JP`。`promotionalOffers` の `discountPercentage == 0` が今無料、`upcomingPromotionalOffers` が近日無料。開始・終了日時あり。無料期間中は定価が 0 になっているため、定価は出ない
+    - Steam：ストア検索（`search/results/?maxprice=free&specials=1&category1=998`（ゲーム）と `21`（DLC））で 100% オフの候補を拾い、`api.steampowered.com/IStoreBrowseService/GetItems`（キー不要）で `is_free_to_keep`・終了日時 `free_to_keep_ends`・定価・画像を取る。終了日時が無いときはストアのページの `InitDailyDealTimer` から読む
+    - あるストアの取得に失敗したら、そのストアは前回のデータ（まだ終わっていないもの）を残し、`sources.<store>.ok=false` と `error` を記録する（アプリに「取得に失敗（〇時点のデータ）」と出る）
+    - 中身（`updatedAt`・`lastSuccess` を除く）が変わらなければファイルを書き換えない（無駄なコミットを避けるため）
+  - `free-games.json` の形：`{ schema, updatedAt, sources:{epic,steam}, current:[…], upcoming:[…], history:[…] }`。1件は `{ id, store, kind(game|dlc|bundle), title, url, image, originalPrice, seller, description, start, end }`（日時は UTC の ISO 形式、Steam は `start` が null）
+    - `history`：これまでに無料になったもの（今無料のものも含む）を新しい順に最大400件。`firstSeen`（初めて見つけた日時）、`ended`（終わった）、`endApprox`（終了日時が分からず、一覧から消えた時刻を終了とした）
+  - アプリ：HTML 1ファイル＋ホーム画面用アイコン＋`sw.js`（ネットワーク優先、HTML・アイコン・JSON をキャッシュ。ゲームの画像はキャッシュしない）。`free-games.json` を読み、localStorage にも保存（読めないときは前回のデータを表示）。開始・終了の判定は端末の時計で行うので、取得が遅れても終わったものは出さず、近日無料は開始時刻になると「今無料」に移る。残り時間は30秒ごとに書き換え。アプリに戻ったとき、10分以上たっていればデータを読み直す
+  - ファイルとして開いたとき（`file://`）は公開ページの `free-games.json` を読む（GitHub Pages は CORS を許可している）
+  - 共通ルールどおり：`versionHistory`・更新の確認（知らせるだけ）・ライト／ダークのテーマ（設定画面）・上端は不透明な sticky ヘッダー（全画面表示のとき上の余白 4px）
+- **今の状態**（2026-12-13 時点）：R0.1.0、最初の版
+  - 作業用ブランチで Actions を動かし、Epic・Steam とも取得できることを確認済み（Epic：今無料 1・近日 1、Steam：DLC 4、終了日時もすべて取得）
+  - 残っている課題：iPhone 実機での表示（上端のぼやけを含む）は未確認。Steam の検索結果のページの作りが変わると取得できなくなる（そのときは Actions のログと `sources.steam.error` を見る）
+  - 次にやるかもしれないこと：新しい無料ゲームが出たときの通知、Epic の定価を別の API から取る
