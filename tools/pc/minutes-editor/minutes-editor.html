@@ -9,10 +9,15 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.5</title>
+<title>議事録エディタ_R0.3.6</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.6", "date": "2026-12-13", "changes": [
+    "挿入（＋）に「カーソルのある大項目を削除」「カーソルのある議題を削除」（確認してから中身ごと削除。元に戻すで戻せる）",
+    "画像の貼り付け（Ctrl+V。画面の切り取りなど）・ドラッグ・「画像を挿入」に対応。画像は HTML の中に埋め込むのでファイル1つのまま。大きい画像は長い辺 1600px に縮める。画像を押すと幅（25〜100%・元の大きさ）の変更と削除ができる",
+    "大項目・議題を追加・削除したあとの「元に戻す」が1回分ずれることがあったのを修正（目次の作り直しを先にそろえる）"
+  ]},
   { "version": "R0.3.5", "date": "2026-12-13", "changes": [
     "挿入（＋）に「大項目を追加」：見出し2の大項目を、カーソルのある大項目の後ろに追加（見出し2ごとにカードが分かれている議事録はカードごと追加し、目次にも出る）",
     "挿入の一覧を開いて編集画面のカーソルが消えても、覚えておいた位置に挿入する"
@@ -208,6 +213,12 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:2px 10px
 .pop .menu button{text-align:left;background:none;border:0;border-radius:6px;padding:6px 10px;cursor:pointer}
 .pop .menu button:hover{background:var(--hover)}
 .pop .menu button small{display:block;color:var(--muted);font-size:11px}
+.pop .menu button.danger{color:#dc2626}
+.imgrow{display:flex;align-items:center;gap:4px}
+.imgrow span{color:var(--muted);font-size:12px;margin-right:2px}
+.imgrow button{background:none;border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer;color:inherit;font-size:12px}
+.imgrow button:hover{background:var(--hover)}
+.imgrow button.danger{color:#dc2626;margin-left:6px}
 .pal{display:grid;grid-template-columns:repeat(6,24px);gap:5px}
 .pal button{width:24px;height:24px;border-radius:5px;border:1px solid var(--field-line);cursor:pointer;padding:0}
 .pal button:hover{outline:2px solid var(--accent)}
@@ -295,7 +306,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <button class="tb ic" data-cmd="indent" title="字下げ（リストの中では入れ子にする。Tab）"><i data-ic="indent"></i></button>
     <div class="sep"></div>
     <button class="tb ic" data-act="link" id="bLink" title="リンクを設定・解除（Ctrl+K）"><i data-ic="link"></i></button>
-    <button class="tb" data-pop="insPop" title="挿入：大項目・議題・ToDo の行・決定事項など"><i data-ic="plus"></i><span class="car">▼</span></button>
+    <button class="tb" data-pop="insPop" title="挿入・削除：大項目・議題・ToDo の行・決定事項・画像など"><i data-ic="plus"></i><span class="car">▼</span></button>
     <button class="tb" data-pop="tblPop" title="表：行・列の追加と削除、表の挿入"><i data-ic="table"></i><span class="car">▼</span></button>
     <div class="grow"></div>
     <button class="tb" id="bPreview" title="確認プレビュー：保存される内容を、ページ内のスクリプト（目次など）を動かして確認"><i data-ic="eye"></i><span>プレビュー</span></button>
@@ -399,6 +410,14 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
 </footer>
 
 <input type="file" id="fileInput" accept=".html,.htm,text/html" hidden>
+<input type="file" id="imgInput" accept="image/*" multiple hidden>
+<div class="pop" id="imgPop" hidden>
+  <div class="imgrow">
+    <span>幅</span>
+    <button data-iw="25">25%</button><button data-iw="50">50%</button><button data-iw="75">75%</button><button data-iw="100">100%</button><button data-iw="">元の大きさ</button>
+    <button data-iw="del" class="danger" title="画像を削除">削除</button>
+  </div>
+</div>
 
 <!-- 吹き出し -->
 <div class="pop" id="fgPop" hidden>
@@ -417,6 +436,10 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <button data-ins="decision">決定事項を追加<small>決定事項のリストの最後</small></button>
     <button data-ins="pending">保留事項を追加<small>保留事項のリストの最後</small></button>
     <button data-ins="hr">区切り線<small>カーソルの位置</small></button>
+    <button data-ins="image">画像を挿入<small>カーソルの位置に（Ctrl+V の貼り付け・ドラッグでも入れられます）</small></button>
+    <hr>
+    <button data-ins="delSection" class="danger">カーソルのある大項目を削除<small>見出し2とその中身（カードが分かれていればカードごと）</small></button>
+    <button data-ins="delAgenda" class="danger">カーソルのある議題を削除<small>見出し3とその中身（報告内容・議論内容・結論）</small></button>
   </div>
 </div>
 <div class="pop" id="tblPop" hidden>
@@ -471,7 +494,8 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <tr><td><i data-ic="eraser"></i></td><td>太字・色などの装飾を消す</td></tr>
     <tr><td><i data-ic="ul"></i> <i data-ic="ol"></i> <i data-ic="outdent"></i> <i data-ic="indent"></i></td><td>箇条書き・番号付き・字下げを戻す・字下げ（リストの中で Tab／Shift+Tab でも）</td></tr>
     <tr><td><i data-ic="link"></i></td><td>リンクの設定・解除（Ctrl+K）。編集中にリンクを押しても移動しません（Ctrl+クリックで開く）</td></tr>
-    <tr><td><i data-ic="plus"></i>▼</td><td>挿入：大項目（見出し2。カーソルのある大項目の後ろ）、議題（直前の議題と同じ形で、報告内容・議論内容・結論つき）、ToDo の行、決定事項・保留事項の項目、区切り線</td></tr>
+    <tr><td><i data-ic="plus"></i>▼</td><td>挿入：大項目（見出し2。カーソルのある大項目の後ろ）、議題（直前の議題と同じ形で、報告内容・議論内容・結論つき）、ToDo の行、決定事項・保留事項の項目、区切り線、画像。<br>削除：カーソルのある大項目・議題を中身ごと（確認あり、元に戻すで戻せます）</td></tr>
+    <tr><td>画像</td><td>Ctrl+V（画面の切り取りなど）・画面へのドラッグ・＋の「画像を挿入」で入れる。HTML の中に埋め込むのでファイル1つのまま（大きい画像は長い辺 1600px に縮めます）。画像を押すと幅の変更・削除</td></tr>
     <tr><td><i data-ic="table"></i>▼</td><td>表：行・列の追加と削除（表のセルの中にカーソルを置いてから）、表の挿入</td></tr>
     <tr><td><i data-ic="eye"></i></td><td>プレビュー：保存される内容を、目次などのスクリプトを動かして表示</td></tr>
     <tr><td><i data-ic="side"></i></td><td>サイドバーの表示・非表示（数字はチェックの件数）</td></tr>
@@ -656,7 +680,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.5';
+const VERSION='R0.3.6';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -763,6 +787,8 @@ td:focus-within,th:focus-within{outline:2px solid rgba(37,99,235,.55);outline-of
 ::highlight(me-cur){background:#ff9632;color:#000}
 @keyframes meFlash{0%{box-shadow:0 0 0 3px #f59e0b}100%{box-shadow:0 0 0 3px transparent}}
 .me-flash{animation:meFlash 1.6s ease-out}
+img{cursor:pointer}
+img[data-me-sel]{outline:3px solid #2563eb;outline-offset:2px}
 `;
 let D=null; // 編集中の document
 function loadIntoFrame(html,{keepScroll=false,report=true}={}){
@@ -789,7 +815,10 @@ function setupDoc(){
   D.addEventListener('click',onFrameClick);
   D.addEventListener('mousedown',closePops);
   D.addEventListener('selectionchange',onSel);
-  ['dragover','drop'].forEach(t=>D.addEventListener(t,e=>{ if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){ e.preventDefault(); if(t==='drop') onDropFiles(e); } }));
+  ['dragover','drop'].forEach(t=>D.addEventListener(t,e=>{ if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){ e.preventDefault(); if(t==='drop'){
+    const imgs=[...e.dataTransfer.files].filter(f=>/^image\//.test(f.type));
+    if(imgs.length){ $('dropHint').style.display='none'; dragN=0; const r=D.caretRangeFromPoint&&D.caretRangeFromPoint(e.clientX,e.clientY); if(r){ focusFrame(); selectRange(r); } insertImages(imgs); }
+    else onDropFiles(e); } } }));
   st.loaded=true; $('welcome').hidden=true;
   snap(); onSel(); refreshPanel();
 }
@@ -824,6 +853,7 @@ function revealInSrc(target){
   src.scrollTop=Math.max(0,line*lh-src.clientHeight/3);
 }
 function onFrameClick(e){
+  if(e.target.tagName==='IMG'){ selectImg(e.target); return; }
   revealInSrc(e.target);
   const a=e.target.closest&&e.target.closest('a'); if(!a) return;
   e.preventDefault(); // 編集中はリンク先へ移動しない
@@ -864,8 +894,12 @@ function serialize(){
 let hist=[], hi=-1, snapT=0, syncT=0, draftT=0, tocT=0, panelT=0;
 function snap(){
   if(!D) return;
-  const h=D.body.innerHTML; if(hist[hi]===h) return;
-  hist=hist.slice(0,hi+1); hist.push(h); if(hist.length>300) hist.shift(); hi=hist.length-1;
+  fillToc(); // 目次を先にそろえる（後で目次だけが変わって、元に戻すが1回分ずれないように）
+  const h=D.body.innerHTML.replace(/ data-me-sel=""/g,''); if(hist[hi]===h) return;
+  hist=hist.slice(0,hi+1); hist.push(h); if(hist.length>300) hist.shift();
+  // 画像が多いと1回分が大きくなるので、合計がおよそ 150MB を超えたら古いものから捨てる
+  let sum=hist.reduce((a,x)=>a+x.length,0); while(hist.length>2&&sum>150e6){ sum-=hist.shift().length; }
+  hi=hist.length-1;
 }
 function restore(h){ const sy=D.scrollingElement.scrollTop; D.body.innerHTML=h; const toc=D.getElementById('toc'); if(toc) delete toc.dataset.meKey; fillToc(); D.scrollingElement.scrollTop=sy; changed(); }
 function undo(){ if(!D) return; clearTimeout(snapT); snap(); if(hi>0){ hi--; restore(hist[hi]); } else msg('これより前には戻せません'); }
@@ -958,7 +992,7 @@ function openPop(id,anchor){
   const r=anchor.getBoundingClientRect(), w=p.offsetWidth;
   p.style.left=Math.max(6,Math.min(innerWidth-w-6,r.left))+'px'; p.style.top=(r.bottom+4)+'px';
 }
-function closePops(){ document.querySelectorAll('.pop').forEach(p=>p.hidden=true); }
+function closePops(){ document.querySelectorAll('.pop').forEach(p=>p.hidden=true); if(typeof unselectImg==='function'&&selImgEl) unselectImg(); }
 document.querySelectorAll('[data-pop]').forEach(b=>b.addEventListener('click',e=>{ e.stopPropagation(); if((b.dataset.pop==='insPop'||b.dataset.pop==='tblPop')&&!needDoc()) return; onSel(); openPop(b.dataset.pop,b); }));
 document.addEventListener('mousedown',e=>{ if(!e.target.closest('.pop,[data-pop],[data-act=link]')) closePops(); });
 
@@ -1069,7 +1103,7 @@ function insertAgenda(){
   // 「（議題名）」を選んでおく（そのまま打てば置き換わる）
   const tn=[...h.childNodes].reverse().find(x=>x.nodeType===3&&x.data.includes('（議題名）'));
   if(tn){ const r=D.createRange(), i=tn.data.indexOf('（議題名）'); r.setStart(tn,i); r.setEnd(tn,i+5); selectRange(r); } else putCaret(h,true);
-  afterCmd(); fillToc(); msg('議題を追加しました。（議題名）などを書き換えてください');
+  fillToc(); afterCmd(); msg('議題を追加しました。（議題名）などを書き換えてください');
 }
 // 大項目（見出し2）を追加：見出し2ごとにカードが分かれていればカードごと、1つのカードに並んでいればその中に
 function insertSection(){
@@ -1096,7 +1130,31 @@ function insertSection(){
   focusFrame(); h.scrollIntoView({block:'center'}); flash(h);
   const tn=[...h.childNodes].find(x=>x.nodeType===3&&x.data.includes('（大項目名）'));
   const r=D.createRange(), i=tn.data.indexOf('（大項目名）'); r.setStart(tn,i); r.setEnd(tn,i+6); selectRange(r);
-  afterCmd(); fillToc(); msg('大項目を追加しました。（大項目名）・（内容）を書き換えてください');
+  fillToc(); afterCmd(); msg('大項目を追加しました。（大項目名）・（内容）を書き換えてください');
+}
+// 大項目（見出し2）を削除
+function deleteSection(){
+  const n=selNode(); const sec=n&&sectionOf(n);
+  if(!sec) return msg('削除したい大項目（見出し2）の中をクリックしてから選んでください',true);
+  if(!confirm(`大項目「${sec.title}」を中身ごと削除しますか？\n（元に戻すで戻せます）`)) return;
+  const card=sec.h.parentElement.closest('section,.card');
+  const alone=card&&card!==D.body&&!(tocSide()&&card.contains(tocSide()))&&card.querySelectorAll('h2').length===1;
+  let next;
+  if(alone){ next=card.nextElementSibling; card.remove(); }
+  else { next=(sec.nodes[sec.nodes.length-1]||sec.h).nextElementSibling; sec.nodes.forEach(x=>x.remove()); sec.h.remove(); }
+  focusFrame(); if(next){ putCaret(next.querySelector('h2,h3,p,li')||next); }
+  fillToc(); afterCmd(); msg(`大項目「${sec.title}」を削除しました（元に戻すで戻せます）`);
+}
+// 議題（見出し3）を削除
+function deleteAgenda(){
+  const n=selNode(); const sec=n&&sectionOf(n);
+  const b=sec&&agendaBlocks(sec).find(bl=>bl.some(x=>x===n||x.contains(n)));
+  if(!b) return msg('削除したい議題（見出し3）の中をクリックしてから選んでください',true);
+  const title=b[0].textContent.trim();
+  if(!confirm(`議題「${title}」を中身ごと削除しますか？\n（元に戻すで戻せます）`)) return;
+  const next=b[b.length-1].nextElementSibling; b.forEach(x=>x.remove());
+  focusFrame(); if(next) putCaret(next.querySelector('h3,p,li')||next);
+  fillToc(); afterCmd(); msg(`議題「${title}」を削除しました（元に戻すで戻せます）`);
 }
 function insertTodo(){
   const sec=findSection(RE_TODO); const table=sec&&firstIn(sec,'table');
@@ -1122,6 +1180,8 @@ function insertItem(re,name,placeholder){
 }
 const INS={
   section:insertSection, agenda:insertAgenda, todo:insertTodo,
+  delSection:deleteSection, delAgenda:deleteAgenda,
+  image:()=>{ $('imgInput').value=''; $('imgInput').click(); },
   decision:()=>insertItem(RE_DECISION,'決定事項','（決まったこと）'),
   pending:()=>insertItem(RE_PENDING,'保留事項','（持ち越しになったこと）'),
   hr:()=>exec('insertHorizontalRule'),
@@ -1431,10 +1491,77 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- 貼り付け ---------- */
 function onPaste(e){
+  const cd=e.clipboardData;
+  if(cd){ const imgs=[...cd.files||[]].filter(f=>/^image\//.test(f.type));
+    // 画像だけのとき（画面の切り取り・画像のコピーなど）は画像として入れる。Excel のセルなど文字もあるときは文字
+    if(imgs.length&&!(cd.getData('text/plain')||'').trim()){ e.preventDefault(); insertImages(imgs); return; } }
   if(lsGet('plainPaste')==='0') return;
   const t=e.clipboardData&&e.clipboardData.getData('text/plain'); if(t==null) return;
   e.preventDefault(); D.execCommand('insertText',false,t);
 }
+
+/* ---------- 画像 ---------- */
+// 画像は HTML の中に埋め込む（data: URL）。ファイル1つで持ち運べるように。大きい画像は長い辺 1600px までに縮める
+const IMG_MAX=1600;
+function readAsDataURL(b){ return new Promise((ok,ng)=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=()=>ng(r.error); r.readAsDataURL(b); }); }
+function loadImg(src){ return new Promise((ok,ng)=>{ const im=new Image(); im.onload=()=>ok(im); im.onerror=()=>ng(new Error('画像を読み込めません')); im.src=src; }); }
+async function imageToData(file){
+  const url=await readAsDataURL(file);
+  if(/svg|gif/.test(file.type)) return {url};               // 縮めない（アニメーション・図形を保つ）
+  const im=await loadImg(url); const w=im.naturalWidth, h=im.naturalHeight;
+  const k=Math.min(1,IMG_MAX/Math.max(w,h));
+  if(k===1&&file.size<400*1024) return {url,w,h};
+  const c=document.createElement('canvas'); c.width=Math.round(w*k); c.height=Math.round(h*k);
+  const g=c.getContext('2d'); g.drawImage(im,0,0,c.width,c.height);
+  const png=c.toDataURL('image/png');
+  g.globalCompositeOperation='destination-over'; g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+  const jpg=c.toDataURL('image/jpeg',0.85);
+  const best=[png,jpg].sort((a,b)=>a.length-b.length)[0];
+  return {url:best.length<url.length?best:url, w:c.width, h:c.height};
+}
+async function insertImages(files){
+  if(!needDoc()) return;
+  restoreSel();
+  msg('画像を読み込んでいます…');
+  let html='';
+  for(const f of files){
+    try{ const d=await imageToData(f); html+=`<img src="${d.url}" alt="${esc((f.name||'画像').replace(/\.[^.]+$/,''))}" data-me-new="">`; }
+    catch(e){ msg((f.name||'画像')+'：'+e.message,true); }
+  }
+  if(!html) return;
+  focusFrame(); restoreSel();
+  const n=selNode(), hd=n&&n.closest('h1,h2,h3,h4,h5,h6');
+  if(hd){ // 見出しの中には入れず、見出しの下に段落として入れる
+    const p=D.createElement('p'); p.innerHTML=html; hd.after(p);
+    const r=D.createRange(); r.setStartAfter(p.lastChild); r.collapse(true); selectRange(r);
+  } else D.execCommand('insertHTML',false,html);
+  // 書式の持ち込み（color など）を消して、はみ出さない指定だけにする
+  D.querySelectorAll('img[data-me-new]').forEach(im=>{ im.removeAttribute('data-me-new'); im.setAttribute('style','max-width:100%;height:auto');
+    const sp=im.parentElement; if(sp&&sp.tagName==='SPAN'&&sp.childNodes.length===1) sp.replaceWith(im); });
+  afterCmd();
+  const kb=Math.round(html.length/1024);
+  msg(`画像を入れました（HTML の中に埋め込み、約 ${kb>=1024?(kb/1024).toFixed(1)+' MB':kb+' KB'}）。画像を押すと幅を変えたり削除したりできます`);
+}
+$('imgInput').addEventListener('change',()=>{ const fs=[...$('imgInput').files]; if(fs.length) insertImages(fs); });
+let selImgEl=null;
+function selectImg(img){
+  closePops();
+  selImgEl=img; img.setAttribute('data-me-sel','');
+  const r=D.createRange(); r.selectNode(img); selectRange(r); lastRange=r.cloneRange();
+  const p=$('imgPop'); p.hidden=false;
+  const fr=frame.getBoundingClientRect(), ir=img.getBoundingClientRect();
+  const top=Math.min(fr.bottom-p.offsetHeight-6, Math.max(fr.top+6, fr.top+ir.bottom+6));
+  p.style.left=Math.max(6,Math.min(innerWidth-p.offsetWidth-6, fr.left+ir.left))+'px'; p.style.top=top+'px';
+}
+function unselectImg(){ if(D) D.querySelectorAll('img[data-me-sel]').forEach(x=>x.removeAttribute('data-me-sel')); selImgEl=null; }
+document.querySelectorAll('[data-iw]').forEach(b=>b.addEventListener('click',()=>{
+  const img=selImgEl; if(!img||!img.isConnected){ closePops(); return; }
+  const v=b.dataset.iw;
+  if(v==='del'){ closePops(); unselectImg(); const p=img.parentElement; img.remove(); if(p&&p.tagName==='P'&&!p.textContent.trim()&&!p.querySelector('img,br')) p.innerHTML='<br>'; afterCmd(); msg('画像を削除しました（元に戻すで戻せます）'); return; }
+  if(v){ img.style.width=v+'%'; } else { img.style.removeProperty('width'); }
+  img.style.maxWidth='100%'; img.style.height='auto';
+  afterCmd(); msg(v?`画像の幅を ${v}% にしました`:'画像を元の大きさ（はみ出すときは幅いっぱい）にしました');
+}));
 
 /* ---------- タイトル ---------- */
 $('docTitle').addEventListener('input',()=>{ if(!D) return; D.title=$('docTitle').value; changed(); });
