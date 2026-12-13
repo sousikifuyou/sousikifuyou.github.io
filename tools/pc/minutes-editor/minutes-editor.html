@@ -9,10 +9,13 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.9</title>
+<title>議事録エディタ_R0.3.10</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.10", "date": "2026-12-13", "changes": [
+    "段落の種類を変えると、アイコン付きの見出しが2つに割れてしまう（アイコンだけの見出しが残り、文字が別の場所へ移る）問題を修正。見出しの中身はそのままに、種類だけを入れ替えるようにした"
+  ]},
   { "version": "R0.3.9", "date": "2026-12-13", "changes": [
     "バージョン情報：「更新を確認する」などのボタンを結果の上に固定し、確認してもボタンの位置が動かないようにした",
     "更新履歴はふだん閉じておき、押すと開くようにした"
@@ -732,7 +735,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.9';
+const VERSION='R0.3.10';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -1015,11 +1018,41 @@ function exec(cmd,val,force){ if(!needDoc()) return; focusFrame(); restoreSel(fo
 document.querySelectorAll('[data-cmd]').forEach(b=>b.addEventListener('click',()=>exec(b.dataset.cmd)));
 // ツールバーを押しても編集画面の選択が外れないように
 document.querySelectorAll('#tools .tb,.pop button').forEach(b=>b.addEventListener('mousedown',e=>e.preventDefault()));
+// 段落の種類を変える。ブラウザの formatBlock は、見出しの中にアイコン（<i>）などがあると
+// 見出しを2つに割ってしまう（アイコンだけの見出しが残り、文字は別の場所へ）ので、タグだけを入れ替える
+const BLOCK_SEL='p,h1,h2,h3,h4,h5,h6';
+function setBlockType(tag){
+  if(!needDoc()) return;
+  focusFrame(); restoreSel(true);
+  const s=D.getSelection(); if(!s.rangeCount) return;
+  const r=s.getRangeAt(0);
+  const side=tocSide();
+  const ok=b=>b&&D.body.contains(b)&&!b.closest('li,td,th,[data-me-gen]')&&!(side&&side.contains(b));
+  const startB=(r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentNode).closest(BLOCK_SEL);
+  let blocks=[...D.body.querySelectorAll(BLOCK_SEL)].filter(b=>ok(b)&&r.intersectsNode(b)&&!b.querySelector(BLOCK_SEL));
+  if(!blocks.length&&ok(startB)) blocks=[startB];
+  if(!blocks.length){ // リストや表の中、段落に入っていない文字など：ブラウザの機能で
+    D.execCommand('formatBlock',false,'<'+tag+'>'); fillToc(); afterCmd(); return;
+  }
+  // カーソル・選択範囲を、置き換えた後も同じ文字の位置に戻す
+  const sc=r.startContainer, so=r.startOffset, ec=r.endContainer, eo=r.endOffset;
+  const swaps=new Map();
+  blocks.forEach(b=>{
+    if(b.tagName.toLowerCase()===tag) return;
+    const n=D.createElement(tag);
+    for(const a of b.attributes){ if(!(a.name==='id'&&AUTO_ID.test(a.value))) n.setAttribute(a.name,a.value); }
+    b.replaceWith(n); while(b.firstChild) n.appendChild(b.firstChild);
+    swaps.set(b,n);
+  });
+  const fix=c=>swaps.get(c)||c;
+  try{ const nr=D.createRange(); nr.setStart(fix(sc),so); nr.setEnd(fix(ec),eo); selectRange(nr); lastRange=nr.cloneRange(); }catch(e){}
+  fillToc(); afterCmd(); onSel();
+}
 // 段落の種類：一覧を開くと編集画面のカーソルが消えることがあるので、覚えておいた位置に戻してから変える
 $('block').addEventListener('change',()=>{
   const v=$('block').value; if(!v||!needDoc()) return;
   if(!lastRange){ msg('先に、変えたい段落の中をクリックしてください',true); onSel(); return; }
-  exec('formatBlock','<'+v+'>',true); fillToc();
+  setBlockType(v);
   msg('カーソルのある段落を「'+$('block').selectedOptions[0].textContent+'」にしました（元に戻すで戻せます）');
 });
 
@@ -1706,7 +1739,7 @@ function onFrameContext(e){
   if(blk&&!cell&&!blk.closest('li')){
     const cur=blk.tagName.toLowerCase();
     H('段落の種類');
-    R('',[['本文','p'],['見出し2','h2'],['見出し3','h3']].map(([l,v])=>[l,()=>{ focusFrame(); restoreSel(true); D.execCommand('formatBlock',false,'<'+v+'>'); fillToc(); afterCmd(); msg('段落を「'+l+'」にしました'); },0,cur===v]));
+    R('',[['本文','p'],['見出し2','h2'],['見出し3','h3']].map(([l,v])=>[l,()=>{ focusFrame(); restoreSel(true); setBlockType(v); msg('段落を「'+l+'」にしました'); },0,cur===v]));
   }
   const sec=sectionOf(n);
   const ag=sec&&agendaBlocks(sec).find(bl=>bl.some(x=>x===n||x.contains(n)));
