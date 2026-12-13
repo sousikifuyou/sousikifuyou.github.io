@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.9.0</title>
+<title>コードエディタ_R0.10.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -632,6 +632,7 @@
                   <tr><td>Emmet・スニペットの展開（例：<code>ul&gt;li*3</code>）</td><td><kbd>Tab</kbd></td></tr>
                   <tr><td>整形（コードを整える）</td><td data-cmds="edit.format"><kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd></td></tr>
                   <tr><td>関数・見出しへ移動 ／ 前にいた場所へ戻る</td><td data-cmds="view.symbol,nav.back"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> ／ <kbd>Alt</kbd>+<kbd>←</kbd></td></tr>
+                  <tr><td>プレビューの要素からコードへ移動</td><td><kbd>Alt</kbd>+クリック（プレビューの中）</td></tr>
                   <tr><td>ソース管理（Git）・表として表示（CSV・JSON）</td><td>左のバー ／ ファイルの「…」</td></tr>
                   <tr><td>サイドバー／パネルの表示</td><td data-cmds="view.sidebar,view.panel"><kbd>Ctrl</kbd>+<kbd>B</kbd> ／ <kbd>Ctrl</kbd>+<kbd>J</kbd></td></tr>
                 </table>
@@ -651,6 +652,7 @@
         <div id="preview">
           <div class="paneHead"><span class="title" id="previewTitle">プレビュー</span>
             <span id="pvSize"></span>
+            <button class="ghost icon" id="pvInspect" title="要素を選んでコードに移動（プレビューの要素をクリック。Alt+クリックならいつでも）" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 4l6.5 16 2.3-6.7L19.5 11z"/><path d="M13 13l6 6"/></svg></button>
             <button class="ghost icon" id="pvDevice" title="画面の大きさ（スマホ・タブレットの幅で表示）"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></button>
             <button class="ghost icon" id="pvStorage" title="プレビューの保存データ（localStorage）"><svg class="i" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></button>
             <button class="ghost icon" id="pvReload" title="再読み込み"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
@@ -763,6 +765,7 @@
           <div class="setRow"><div class="lbl">Git：コミットに記録する名前<small>ソース管理（Git）でコミットするときに、誰が変えたかとして記録します</small></div><input type="text" id="setGitName" spellcheck="false"></div>
           <div class="setRow"><div class="lbl">Git：コミットに記録するメールアドレス<small>空欄でもかまいません（GitHub などに送るときは、そのアカウントのものにします）</small></div><input type="text" id="setGitEmail" spellcheck="false"></div>
           <div class="setRow"><div class="lbl">プレビューを入力に合わせて自動で更新</div><label class="switch"><input type="checkbox" id="setPreviewAuto"><span></span></label></div>
+          <div class="setRow"><div class="lbl">カーソルのある要素をプレビューで示す<small>HTML のタグの中にカーソルを動かすと、プレビューのその要素を少しの間、枠で囲みます</small></div><label class="switch"><input type="checkbox" id="setPvLink"><span></span></label></div>
           <p class="note">保存していない変更は、このブラウザの中に自動で控えを取っています。ページを閉じたり再読み込みしても、次に開いたときに元に戻ります（保存はされていないので、必要なら Ctrl+S で保存してください）。</p>
         </div>
         <div data-pane="python" hidden>
@@ -848,6 +851,7 @@
         <tr><td>デバッガ（ブレークポイント・ステップ実行）</td><td>ありません。console.log・print で確かめてください</td></tr>
         <tr><td>タスク（tasks.json）・起動の設定（launch.json）</td><td>ありません</td></tr>
         <tr><td>Live Server（ローカルのサーバー）</td><td>サーバーの代わりに、プレビューでワークスペースの CSS・JS・画像を埋め込んで表示します。localStorage・sessionStorage と、<code>&lt;script type="module"&gt;</code> の import は使えます（代わりの仕組み）。IndexedDB・Cookie・サービスワーカー（sw.js）・fetch でのワークスペースのファイルの読み込みは使えません。スマホの幅で表示できますが、タッチ操作や iPhone の全画面表示（ホーム画面アプリ）までは再現しません</td></tr>
+        <tr><td>要素の検証（開発者ツールの要素の選択）</td><td>プレビューの要素をクリックして HTML の開始タグに移動できます（プレビューの上の矢印のボタン・Alt+クリック）。効いている CSS の規則への移動、プレビューでのその場の書き換えはありません（ブラウザの開発者ツールで、プレビューの枠の中を調べることはできます）</td></tr>
       </table>
       <h3>そのほか</h3>
       <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
@@ -889,6 +893,15 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.10.0",
+    "date": "2026-12-13",
+    "changes": [
+      "HTML のプレビューから、その部分のコードに移動：プレビューの上の矢印のボタン（選択モード）を押してから要素をクリックすると、エディターのその要素の開始タグに移動して選びます。マウスを乗せた要素は枠とタグ名・大きさで示します（Esc で終わる）。Alt+クリックなら、選択モードにしなくてもいつでも移動できます",
+      "逆向きも：HTML のタグの中にカーソルを動かすと、プレビューのその要素を少しの間、枠で囲みます（設定 → ファイル・プレビューでオフにできます）",
+      "JavaScript で後から作った要素は、HTML に書かれている一番近い親の要素に移動します。プレビューを更新する前に編集していても、位置を合わせて移動します"
+    ]
+  },
   {
     "version": "R0.9.0",
     "date": "2026-12-12",
@@ -3465,7 +3478,7 @@ function folderIcon(open) { return el('span', { class: 'ficon folder' }, svgIcon
 const DEFAULTS = {
   theme: 'system', fontSize: 14, fontFamily: '', tabSize: 2, insertSpaces: true, wordWrap: false, minimap: true, lineNumbers: true,
   indentGuides: true, whitespace: false, autoClose: true, autoComplete: true, lint: true, autoSave: 'off', trimWhitespace: false,
-  finalNewline: false, previewAuto: true, autoUpdate: true, pyNet: false,
+  finalNewline: false, previewAuto: true, pvLink: true, autoUpdate: true, pyNet: false,
   formatOnSave: false, fmtSingleQuote: false, fmtSemi: true, fmtPrintWidth: 80,
   emmet: true, snippets: {}, pyReq: true, gitName: '', gitEmail: '', keybindings: {},
 };
@@ -5082,6 +5095,7 @@ function onEditorUpdate(u) {
     if (S.ui.preview && S.settings.previewAuto && previewPath && (d.path === previewPath || previewUses.has(d.path))) schedulePreview(400);
   }
   if (u.docChanged || u.selectionSet) renderPos();
+  if (u.selectionSet && !u.docChanged && pvSrc.path === d.path) pvLinkSoon();
   if (u.transactions.some(tr => tr.effects.some(e => e.is(Ln.setDiagnosticsEffect)))) updateProblems();
 }
 const autoSaveSoon = debounce(() => { for (const d of docs.values()) if (d.dirty && !d.untitled) saveDoc(d.path, { quiet: true, auto: true }); }, 1000);
@@ -6075,9 +6089,158 @@ async function buildModuleMap(starts) {
   }
   return map;
 }
+/* ---------- プレビューの要素からコードへ移動（選択モード・Alt+クリック） ---------- */
+// HTML の開始タグを順に拾う（< の位置・タグ名・タグ名の終わり・> の次）。コメント・<script> などの中は飛ばす
+function scanStartTags(text) {
+  const out = [], n = text.length;
+  let i = 0;
+  while (i < n) {
+    const lt = text.indexOf('<', i);
+    if (lt < 0) break;
+    if (text.startsWith('<!--', lt)) { const e = text.indexOf('-->', lt + 4); i = e < 0 ? n : e + 3; continue; }
+    const c1 = text[lt + 1];
+    if (c1 === '!' || c1 === '?') { const e = text.indexOf('>', lt); i = e < 0 ? n : e + 1; continue; }
+    const m = /^<([a-zA-Z][^\s/>]*)/.exec(text.slice(lt, lt + 80));
+    if (!m) { i = lt + 1; continue; }
+    let j = lt + m[0].length, q = null, afterEq = false;
+    for (; j < n; j++) {
+      const c = text[j];
+      if (q) { if (c === q) q = null; continue; }
+      if (c === '>') break;
+      if ((c === '"' || c === "'") && afterEq) { q = c; afterEq = false; continue; }
+      if (c === '=') afterEq = true; else if (!/\s/.test(c)) afterEq = false;
+    }
+    const end = Math.min(n, j + 1), name = m[1].toLowerCase();
+    out.push({ pos: lt, name, nameEnd: lt + m[0].length, end });
+    i = end;
+    if (/^(script|style|textarea|title|xmp)$/.test(name) && text[j - 1] !== '/') {
+      const re = new RegExp('</' + name + '[\\s/>]', 'ig'); re.lastIndex = i;
+      const mm = re.exec(text); i = mm ? mm.index : n;
+    }
+  }
+  return out;
+}
+// プレビューに渡す HTML にだけ、タグの位置の印（data-ce-src）を付ける。保存するファイルには付けない
+function annotateHtml(text) {
+  const tags = scanStartTags(text);
+  if (tags.length > 50000) return text;
+  let out = '', last = 0;
+  for (const t of tags) { out += text.slice(last, t.nameEnd) + ` data-ce-src="${t.pos}"`; last = t.nameEnd; }
+  return out + text.slice(last);
+}
+// プレビューの中で動くスクリプト（文字列にして入れる）。印は読み取ったらすぐ外すので、ページのスクリプトからは見えない
+function pvInspectMain() {
+  var A = 'data-ce-src', map = new WeakMap(), byPos = new Map();
+  function take(el) { var v = el.getAttribute(A); if (v == null) return; el.removeAttribute(A); var p = +v; map.set(el, p); byPos.set(p, el); }
+  function sweep(r) { if (!r || r.nodeType !== 1) return; if (r.hasAttribute(A)) take(r); var l = r.querySelectorAll('[' + A + ']'); for (var i = 0; i < l.length; i++) take(l[i]); }
+  sweep(document.documentElement);
+  var mo = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var a = ms[i].addedNodes; for (var k = 0; k < a.length; k++) sweep(a[k]); } });
+  mo.observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('DOMContentLoaded', function () { sweep(document.documentElement); setTimeout(function () { mo.disconnect(); }, 0); });
+  var on = false, box = null, tip = null, cur = null, hideT = 0;
+  function srcOf(el) {
+    while (el && el.nodeType === 1) {
+      if (map.has(el)) return { el: el, pos: map.get(el) };
+      var v = el.getAttribute(A); if (v != null) return { el: el, pos: +v };
+      el = el.parentElement;
+    }
+    return null;
+  }
+  function ensure() {
+    if (box && box.isConnected) return;
+    box = document.createElement('div'); tip = document.createElement('div');
+    box.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;border:2px solid #7c5cff;background:rgba(124,92,255,.14);border-radius:2px;box-sizing:border-box;display:none;margin:0;padding:0';
+    tip.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;background:#7c5cff;color:#fff;font:11px/18px Consolas,monospace;padding:0 6px;border-radius:3px;white-space:nowrap;display:none;margin:0';
+    (document.body || document.documentElement).appendChild(box); (document.body || document.documentElement).appendChild(tip);
+  }
+  function show(el) {
+    ensure(); cur = el;
+    var r = el.getBoundingClientRect();
+    box.style.display = 'block'; box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; box.style.width = Math.max(r.width, 2) + 'px'; box.style.height = Math.max(r.height, 2) + 'px';
+    var lab = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+    tip.textContent = lab + '  ' + Math.round(r.width) + '×' + Math.round(r.height);
+    tip.style.display = 'block'; tip.style.left = Math.max(0, r.left) + 'px'; tip.style.top = (r.top >= 20 ? r.top - 20 : Math.min(innerHeight - 18, r.bottom + 2)) + 'px';
+  }
+  function hide() { cur = null; if (box) { box.style.display = 'none'; tip.style.display = 'none'; } }
+  function setOn(v) { on = v; document.documentElement.style.cursor = v ? 'crosshair' : ''; if (!v) hide(); }
+  addEventListener('mousemove', function (e) { if (!on) return; var s = srcOf(e.target); if (s) show(s.el); else hide(); }, true);
+  addEventListener('scroll', function () { if (cur && on) show(cur); else if (!on) hide(); }, true);
+  ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'dblclick', 'contextmenu'].forEach(function (t) {
+    addEventListener(t, function (e) { if (on || (e.altKey && t !== 'contextmenu')) { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); } }, true);
+  });
+  addEventListener('click', function (e) {
+    if (!on && !e.altKey) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    var s = srcOf(e.target);
+    try { parent.postMessage({ __ce: 1, type: 'pick', pos: s ? s.pos : -1, tag: e.target.tagName ? e.target.tagName.toLowerCase() : '', mode: on }, '*'); } catch (_) {}
+    if (on) setOn(false);
+  }, true);
+  addEventListener('keydown', function (e) { if (on && e.key === 'Escape') { setOn(false); try { parent.postMessage({ __ce: 1, type: 'inspectOff' }, '*'); } catch (_) {} } }, true);
+  addEventListener('message', function (e) {
+    var d = e.data; if (!d || typeof d !== 'object') return;
+    if (d.__ce === 'inspect') setOn(!!d.on);
+    else if (d.__ce === 'highlight') {
+      var el = byPos.get(d.pos);
+      clearTimeout(hideT);
+      if (!el || !el.isConnected || el === document.documentElement || el === document.body || el === document.head) { if (!on) hide(); return; }
+      var r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) el.scrollIntoView({ block: 'center' });
+      show(el);
+      if (!on) hideT = setTimeout(hide, 1800);
+    }
+  });
+}
+const PV_INSPECT_SCRIPT = '<script>(' + pvInspectMain.toString() + ')();<\/script>';
+let pvSrc = { path: null, text: '' };   // プレビューに出している HTML の元の内容（位置を合わせるため）
+let pvInspectOn = false;
+function postToPreview(msg) { try { $('previewFrame').contentWindow.postMessage(msg, '*'); } catch (_) {} }
+function setPvInspect(on, fromFrame) {
+  pvInspectOn = !!on;
+  $('pvInspect').classList.toggle('on', pvInspectOn);
+  if (!fromFrame) postToPreview({ __ce: 'inspect', on: pvInspectOn });
+  if (pvInspectOn) flashStatus('プレビューの要素をクリックすると、そのコードに移動します（Esc で終わる。Alt+クリックならいつでも移動）', 5000);
+}
+// 前に作った内容での位置を、今の内容での位置に直す
+function mapPosText(a, b, pos) {
+  let delta = 0;
+  for (const c of CM.textDiff(a, b)) { if (c.toA <= pos) delta = c.toB - c.toA; else if (c.fromA <= pos) return c.fromB; else break; }
+  return pos + delta;
+}
+async function gotoPreviewSource(pos) {
+  const path = pvSrc.path;
+  if (!path || pos < 0) { toast('この要素は HTML に書かれていません（JavaScript で作られた要素など）', 3500, 'warn'); return; }
+  let text;
+  try { text = await readText(path); } catch (_) { return; }
+  if (text !== pvSrc.text) pos = mapPosText(pvSrc.text, text, pos);
+  pos = Math.max(0, Math.min(text.length, pos));
+  const g = Groups.list.find(x => groupActive(x) === path) || Groups.list.find(x => groupTabs(x).includes(path));
+  if (g && g !== G()) focusGroup(g);
+  navJump(() => {});
+  if (active !== path) { if (!(await openFile(path))) return; }
+  if (!view || active !== path) return;
+  const t = scanStartTags(text.slice(pos, pos + 20000))[0];
+  const end = t && t.pos === 0 ? pos + t.end : pos;
+  view.dispatch({ selection: EditorSelection.single(pos, Math.min(end, view.state.doc.length)), effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
+  view.focus();
+  Nav.cur = { path, pos };
+}
+// エディターのカーソルのある要素を、プレビューで枠で示す
+let pvLinkT = 0;
+function pvLinkSoon(state) {
+  clearTimeout(pvLinkT);
+  pvLinkT = setTimeout(() => {
+    if (!S.settings.pvLink || !S.ui.preview || !pvSrc.path || active !== pvSrc.path || !view) return;
+    const st = view.state;
+    if (st.doc.length !== pvSrc.text.length || st.doc.toString() !== pvSrc.text) return;   // プレビューが古いときは出さない
+    let n = Lg.syntaxTree(st).resolveInner(st.selection.main.head, 1);
+    while (n && n.name !== 'Element') n = n.parent;
+    if (n) postToPreview({ __ce: 'highlight', pos: n.from });
+  }, 200);
+}
 async function buildHtmlPreview(path, text) {
   const dir = dirname(path);
-  const dp = new DOMParser().parseFromString(text, 'text/html');
+  pvSrc = { path, text };
+  const dp = new DOMParser().parseFromString(annotateHtml(text), 'text/html');
   const has = p => p && ws.entries.has(p) && !isDirPath(p);
   const modStarts = [];
   for (const s of dp.querySelectorAll('script[src]')) {
@@ -6111,7 +6274,7 @@ async function buildHtmlPreview(path, text) {
     }
   }
   for (const n of dp.querySelectorAll('[style*="url("]')) n.setAttribute('style', await inlineCssUrls(n.getAttribute('style'), dir));
-  dp.head.insertAdjacentHTML('afterbegin', HOOK_SCRIPT + PV_SHIM_MARK);
+  dp.head.insertAdjacentHTML('afterbegin', HOOK_SCRIPT + PV_SHIM_MARK + PV_INSPECT_SCRIPT);
   return '<!DOCTYPE html>\n' + dp.documentElement.outerHTML;
 }
 function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
@@ -6145,6 +6308,8 @@ async function renderPreview() {
   let html;
   try {
     const text = await readText(path);
+    if (kind !== 'html') pvSrc = { path: null, text: '' };
+    $('pvInspect').hidden = kind !== 'html'; if (kind !== 'html' && pvInspectOn) setPvInspect(false, true);
     if (kind === 'html') html = await buildHtmlPreview(path, text);
     else if (kind === 'md') html = await buildMdPreview(path, text);
     else html = `<!DOCTYPE html><html><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#8883 0 25%,transparent 0 50%) 50%/16px 16px"><img style="max-width:95vw;max-height:95vh" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}"></body></html>`;
@@ -6170,6 +6335,8 @@ window.addEventListener('message', e => {
   if (!d || d.__ce !== 1) return;
   if (e.source !== $('previewFrame').contentWindow && e.source !== (runFrame && runFrame.contentWindow) && !(pvExtWin && e.source === pvExtWin)) return;
   if (d.type === 'storage') { if (PvStore.wsKey === ws.fs.key) PvStore.apply(d); return; }
+  if (d.type === 'pick') { if (e.source === $('previewFrame').contentWindow) { if (d.mode) setPvInspect(false, true); gotoPreviewSource(d.pos); } return; }
+  if (d.type === 'inspectOff') { setPvInspect(false, true); return; }
   if (d.type === 'nav') {
     const p = resolvePath(dirname(previewPath || ''), d.href);
     if (p && ws.entries.has(p) && previewKind(p)) { previewPath = p; lastPreviewHtml = ''; schedulePreview(0); }
@@ -6503,6 +6670,7 @@ const COMMANDS = [
   { id: 'file.closeAll', title: 'すべてのエディターを閉じる', key: 'Alt+Shift+W', run: () => closeAllEditors() },
   { id: 'file.compareSaved', title: '保存した内容と比較', run: () => compareWithSaved(active), when: () => { const d = active && docs.get(active); return !!(d && d.kind === 'text' && !d.untitled && !d.settingsDoc); } },
   { id: 'file.compareWith', title: 'ファイルを比較…（今のファイルと選んだファイル）', run: () => compareWithPicked(), when: () => !!active && !/^(diff|table):/.test(active) },
+  { id: 'view.inspect', title: 'プレビューの要素を選んでコードに移動', run: () => setPvInspect(!pvInspectOn), when: () => !!(S.ui.preview && pvSrc.path) },
   { id: 'view.table', title: '表として表示（CSV・TSV・JSON）', run: () => openTable(active), when: () => !!active && isTablePath(active) && !/^(diff|table|settings):/.test(active) },
   { id: 'view.split', title: 'エディターを右に分割', key: 'Ctrl+\\', run: () => isSplit() ? openInOther() : splitRight() , when: () => !!active },
   { id: 'view.splitClose', title: '分割を閉じる', run: () => closeSplit(), when: isSplit },
@@ -7346,7 +7514,7 @@ for (const d of document.querySelectorAll('.scrim')) {
   d.addEventListener('mousedown', e => { if (e.target === d && d.id !== 'askDlg') d.hidden = true; });
   for (const c of d.querySelectorAll('[data-close]')) c.onclick = () => { d.hidden = true; };
 }
-const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setAutoUpdate: 'autoUpdate', setFormatOnSave: 'formatOnSave', setFmtSingleQuote: 'fmtSingleQuote', setFmtSemi: 'fmtSemi', setEmmet: 'emmet', setPyReq: 'pyReq' };
+const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setPvLink: 'pvLink', setAutoUpdate: 'autoUpdate', setFormatOnSave: 'formatOnSave', setFmtSingleQuote: 'fmtSingleQuote', setFmtSemi: 'fmtSemi', setEmmet: 'emmet', setPyReq: 'pyReq' };
 function syncSettingsForm() {
   for (const b of $('setTheme').children) b.classList.toggle('on', b.dataset.v === S.settings.theme);
   $('setFontSize').value = S.settings.fontSize; $('setFontFamily').value = S.settings.fontFamily;
@@ -7585,6 +7753,8 @@ $('taPreview').onclick = run('view.preview'); $('taRun').onclick = run('run.run'
 $('taMore').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); showMenu(r.right - 240, r.bottom + 2, ['file.save', 'file.saveAs', 'file.revert', 'file.download', 'file.compareSaved', 'view.table', '-', 'view.split', 'view.splitClose', '-', 'view.wrap', 'view.minimap', 'view.language', 'edit.format', '-', 'file.close', 'file.closeAll'].map(id => id === '-' ? '-' : cmdItem(id))); };
 $('wNewFile').onclick = () => startNew(false); $('wOpenFolder').onclick = pickFolder; $('wOpenFile').onclick = openFileDialog; $('wPalette').onclick = () => openPalette('>');
 $('pvReload').onclick = () => { lastPreviewHtml = ''; renderPreview(); };
+$('pvInspect').onclick = () => setPvInspect(!pvInspectOn);
+$('previewFrame').addEventListener('load', () => { if (pvInspectOn) postToPreview({ __ce: 'inspect', on: true }); });
 $('pvExternal').onclick = previewExternal;
 $('pvClose').onclick = () => setPreview(false);
 for (const b of document.querySelectorAll('.ptab')) b.onclick = () => setPanel(true, b.dataset.ptab);
