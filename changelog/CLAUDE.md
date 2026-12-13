@@ -7,6 +7,7 @@
   - `scripts/build_changelog.py`：`TOOLS` に並べた各ソフトの HTML を読み、更新履歴を `{ version, date, changes[] }` にそろえて `changelog.json` に書き出す。中身が変わらなければファイルを書き換えない（`generatedAt` だけのコミットを避ける）
     - 読み取る書き方：`<script type="application/json" id="versionHistory">`（共通ルールの形）を最優先。無ければ JavaScript の `const VERSION_HISTORY / CHANGELOG / HISTORY = [...]` を自前の簡単な読み取り（eval しない）で読む。`[版, 日付, 内容]`・`[版, 内容, 日付]`・`{v,d,t}`・`{v,d,n:[]}`・`{v,d,items:[]}` に対応。日付の `2026/12/10` は `2026-12-10` に直す
     - 更新履歴の無いソフト（HTML Code Editor・FFT解析・方位・水準器・HTMLオープン・こけにわ）は、`<title>` などの版数と、git でそのファイルが最後に変わった日（日本時間）を1件だけ載せる（`noHistory: true`）
+    - **更新履歴の無いソフトを Claude Code で書き換えるときは、そのソフトに `versionHistory`（共通ルールの「ソフトの更新の確認」の形）を足す**（ルートの `CLAUDE.md` にも同じルール）。最初の1件はその回の版と変更点でよい。足したらスクリプトが自動でそちらを読むので、`TOOLS` の書き換えは要らない。上の一覧からこのソフトを外す
     - ソフトを追加・移動したら `TOOLS`（id・表示名・区分 PC/iPhone/ゲーム・HTML のパス）を書き直す
   - `.github/workflows/update-changelog.yml`：main への push（`*.html`・スクリプト・ワークフローが変わったとき）、毎日 03:37 JST、手動実行で動き、`changelog.json` が変わればコミット（`fetch-depth: 0` で git の履歴をすべて取る）
   - `changelog.json` の形：`{ schema:1, generatedAt, tools:[{ id, name, group, url, version, lastModified, historySource(versionHistory|script|none), entries:[{ version, date, changes[], noHistory? }] }] }`
