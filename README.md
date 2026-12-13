@@ -50,7 +50,7 @@
 │       ├── iphone-angle/       方位・水準器
 │       ├── iphone-calculator/  関数電卓（カシオ風操作、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
 │       ├── iphone-htmlopen/    HTMLオープン（HTML / ZIP を読み込んで sandbox 内で表示、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
-│       ├── iphone-free-games/  無料ゲーム（Epic・Steam の無料配布の一覧、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
+│       ├── iphone-free-games/  無料ゲーム（Epic・Steam の無料配布の一覧、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js + QRコード用ライブラリ lib/）
 │       │   ├── free-games.json         自動生成データ（12時間ごとに更新、過去の配布の履歴も入る）
 │       │   └── scripts/                データ取得スクリプト（.github/workflows/update-free-games.yml から実行）
 │       └── iphone-genshin-materials/  原神素材
