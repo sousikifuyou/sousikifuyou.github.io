@@ -130,7 +130,7 @@ def fetch_epic(now):
             "image": epic_image(el),
             "originalPrice": fmt.get("originalPrice") if price.get("originalPrice") else None,
             "seller": None if re.search(r"(?i)test account", (el.get("seller") or {}).get("name") or "") else (el.get("seller") or {}).get("name"),
-            "description": (el.get("description") or "").strip()[:200] or None,
+            "description": (el.get("description") or "").strip()[:1000] or None,
         }
         if base["description"] and norm_title(base["description"]) == norm_title(base["title"]):
             base["description"] = None  # 名前と同じだけの説明は出さない
@@ -264,7 +264,7 @@ def enrich_epic(items):
     for title, appid in found.items():
         it = info.get(appid) or {}
         rv = steam_review(it, appid)
-        desc = ((it.get("basic_info") or {}).get("short_description") or "").strip()[:200]
+        desc = ((it.get("basic_info") or {}).get("short_description") or "").strip()[:1000]
         for x in titles[title]:
             if rv:
                 x["review"] = rv
@@ -343,7 +343,7 @@ def fetch_steam(now):
             "image": steam_image(it, appid),
             "originalPrice": (opt or {}).get("formatted_original_price"),
             "seller": ((basic.get("publishers") or [{}])[0] or {}).get("name") or None,
-            "description": (basic.get("short_description") or "").strip()[:200] or None,
+            "description": (basic.get("short_description") or "").strip()[:1000] or None,
             "review": steam_review(it, appid),
             "start": None,
             "end": iso(end),
