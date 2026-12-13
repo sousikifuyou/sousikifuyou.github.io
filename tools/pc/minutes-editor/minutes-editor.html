@@ -9,10 +9,13 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.1</title>
+<title>議事録エディタ_R0.3.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.2", "date": "2026-12-13", "changes": [
+    "サイドバーを左に置いたときは、サイドバーの表示ボタンも書式のボタンの左端に置くようにした（アイコンの向きも合わせる）"
+  ] },
   { "version": "R0.3.1", "date": "2026-12-13", "changes": [
     "上のボタンをアイコンにしてコンパクトにした（新規・開く・上書保存・名前を付けて保存・確認プレビュー）。設定ボタン（歯車）を追加",
     "書式のボタンは編集画面の上だけに表示し、サイドバーを出しているときは、サイドバーの一番上がタブ（検索・置換／発言者／チェック／ソース）になるようにした",
@@ -117,6 +120,7 @@ header{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 #tools{background:var(--panel);border-bottom:1px solid var(--line);min-height:40px;flex:none;gap:1px;padding:3px 6px}
 .tb.ic{padding:3px 5px;min-width:30px}
 .tb svg{display:block;flex:none}
+.dockLeft #bSide svg{transform:scaleX(-1)}
 .tb .badge{font-size:10px;font-weight:700;background:var(--warn);color:#fff;border-radius:8px;padding:0 5px;margin-left:2px;line-height:15px}
 .tb .badge:empty,#dockTabs .badge:empty{display:none}
 #dockTabs .badge{font-size:10px;font-weight:700;background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:0 5px;margin-left:4px}
@@ -273,6 +277,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <button class="tb" data-pop="insPop" title="挿入：議題・ToDo の行・決定事項など"><i data-ic="plus"></i><span class="car">▼</span></button>
     <button class="tb" data-pop="tblPop" title="表：行・列の追加と削除、表の挿入"><i data-ic="table"></i><span class="car">▼</span></button>
     <div class="grow"></div>
+    <div class="sep" id="sideSep" hidden></div>
     <button class="tb ic" id="bSide" title="サイドバー（検索・置換／発言者／チェック／ソース）を表示・非表示"><i data-ic="side"></i><span class="badge checkBadge"></span></button>
   </div>
   <div id="editPane">
@@ -586,7 +591,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.1';
+const VERSION='R0.3.2';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -1258,7 +1263,11 @@ function refreshPanel(fromEdit){
 $('bSide').onclick=()=>setDock(dockTab?null:(lsGet('lastDock')||'find'));
 document.querySelectorAll('#dockTabs [data-tab]').forEach(b=>b.addEventListener('click',()=>setDock(b.dataset.tab)));
 $('dockClose').onclick=()=>setDock(null);
-function setDockSide(left){ document.body.classList.toggle('dockLeft',left); lsSet('dockSide',left?'left':'right'); $('dockSideSel').value=left?'left':'right'; }
+function setDockSide(left){ document.body.classList.toggle('dockLeft',left); lsSet('dockSide',left?'left':'right'); $('dockSideSel').value=left?'left':'right';
+  // サイドバーの表示ボタンも、サイドバーのある側の端に置く
+  const t=$('tools'), b=$('bSide'), g=$('sideSep');
+  if(left){ t.insertBefore(g,t.firstChild); t.insertBefore(b,g); } else t.appendChild(b);
+  g.hidden=!left; }
 $('dockSide').onclick=()=>setDockSide(!document.body.classList.contains('dockLeft'));
 $('dockSideSel').addEventListener('change',()=>setDockSide($('dockSideSel').value==='left'));
 setDockSide(lsGet('dockSide')==='left');
