@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R0.3.1</title>
+<title>無料ゲーム_R0.3.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.2", "date": "2026-12-13", "changes": [
+    "リスト表示の「受け取った」ボタンをなくした（受け取り済みは ✓ の印。受け取りの印はスワイプか、タップで開くカードから付けられる）"
+  ] },
   { "version": "R0.3.1", "date": "2026-12-13", "changes": [
     "設定画面の一番上に「更新の確認」を移動し、「引き継ぎ」は折りたたみに（タップで開く）",
     "リスト表示・近日無料・過去の配布の項目をタップすると、下からカードが開く（概要は全文、ストアのページ・受け取った・見送るのボタン。下にスワイプで閉じる）"
@@ -36,7 +39,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.3.1';
+  const VERSION = 'R0.3.2';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -239,15 +242,15 @@
   body.view-list .badges{left:3px;top:3px;gap:3px}
   body.view-list .badge{font-size:9px;padding:1px 4px;border-radius:4px}
   body.view-list .noimg{font-size:10px}
-  body.view-list .body{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1px 6px;padding:6px 8px 6px 10px;min-width:0}
+  body.view-list .body{display:grid;grid-template-columns:1fr;align-items:center;gap:1px 6px;padding:6px 8px 6px 10px;min-width:0}
   body.view-list .title{grid-column:1/3;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   body.view-list .price{grid-column:1/3;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body.view-list .rline{grid-column:1;gap:6px}
   body.view-list .remain{font-size:13px}
   body.view-list .endshort{display:inline}
-  body.view-list .bar,body.view-list .period,body.view-list .actions .primary{display:none}
-  body.view-list .actions{grid-column:2;padding:0;margin:0}
-  body.view-list .actions .btn.sub{padding:4px 8px;font-size:12px;border-radius:8px}
+  body.view-list .bar,body.view-list .period,body.view-list .actions{display:none}
+  .got-mark{display:none;font-size:12px;font-weight:700;color:var(--ok)}
+  body.view-list .card.claimed .got-mark{display:inline}
 
   /* ===== 近日・履歴（リスト） ===== */
   .list{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
@@ -508,7 +511,7 @@ function cardHTML(x, now){
       <div class="price">${x.originalPrice ? `<s>${esc(x.originalPrice)}</s>` : ''}<b>無料</b>${x.seller ? ` ・ ${esc(x.seller)}` : ''}</div>
       ${reviewHTML(x)}
       ${x.description ? `<div class="desc">${esc(x.description)}</div>` : ''}
-      <div class="rline">${remainHTML(x, now)}${x.end ? `<span class="endshort">${fmtDate(x.end)} まで</span>` : ''}</div>
+      <div class="rline">${remainHTML(x, now)}${x.end ? `<span class="endshort">${fmtDate(x.end)} まで</span>` : ''}<span class="got-mark">✓ 受け取り済み</span></div>
       ${barHTML(x, now)}
       ${period ? `<div class="period">${period}</div>` : ''}
       <div class="actions">
