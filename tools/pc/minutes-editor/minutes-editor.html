@@ -9,10 +9,15 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.10</title>
+<title>議事録エディタ_R0.3.11</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.11", "date": "2026-12-14", "changes": [
+    "チェックに「ページ内スクリプトと二重になっているもの」を追加：開いたときに、スクリプトを動かした表示と保存されている内容の見出しを比べ、スクリプトが足すアイコンなどが保存側にも入っていて二重に表示されるものを見つける。「直す」で保存側を取り除ける",
+    "ToDo の担当者などが「(人名)」のようにかっこ書きでも空欄扱いしないようにした（空欄扱いは「（氏名）」「（担当者）」「（未定）」など、仮の書き込みとわかるものだけ）",
+    "ソースに「折り返し」（ウインドウの端で折り返す）と「行番号」のボタンを追加。折り返した続きには行番号が付かないので、本当の改行の位置がわかる（設定として保存）"
+  ]},
   { "version": "R0.3.10", "date": "2026-12-13", "changes": [
     "段落の種類を変えると、アイコン付きの見出しが2つに割れてしまう（アイコンだけの見出しが残り、文字が別の場所へ移る）問題を修正。見出しの中身はそのままに、種類だけを入れ替えるようにした"
   ]},
@@ -173,7 +178,7 @@ header{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .pane{flex:1;min-height:0;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .pane[hidden]{display:none!important}
 .pane>*{flex:none}
-#srcPane>#src{flex:1}
+#srcBox>#src{flex:1;min-width:0}
 .pane h5{margin:6px 0 0;font-size:12px;color:var(--muted);font-weight:700;display:flex;align-items:center;gap:6px}
 .pane h5 .cnt{background:var(--warn-soft);color:var(--warn);border-radius:9px;padding:0 7px;font-size:11px}
 .pane h5 .cnt.zero{background:var(--panel2);color:var(--ok)}
@@ -200,7 +205,17 @@ header{background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 .spk.chg input{border-color:var(--accent);background:var(--accent-soft)}
 .ok{color:var(--ok);font-size:12px}
 #srcPane{padding:0;gap:0}
-#srcPane .help{padding:5px 10px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.srcbar{display:flex;align-items:center;gap:4px;padding:4px 8px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.srcbar .help{font-size:11px}
+.srcbar .grow{flex:1}
+.srcbar .tb.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+#srcBox{flex:1;display:flex;min-height:0;background:var(--src-bg)}
+#srcGut{flex:none;overflow:hidden;padding:8px 6px 8px 4px;text-align:right;color:var(--muted);opacity:.7;user-select:none;border-right:1px solid var(--line);
+  font:12px/1.5 Consolas,"BIZ UDGothic","MS Gothic",monospace;white-space:pre}
+#srcGut>div{min-height:18px}
+#srcBox.nonum #srcGut{display:none}
+#srcBox.wrap #src{white-space:pre-wrap;overflow-wrap:anywhere;overflow-x:hidden}
+#srcMirror{position:absolute;left:-30000px;top:0;visibility:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Consolas,"BIZ UDGothic","MS Gothic",monospace;tab-size:2}
 #src{flex:1;width:100%;resize:none;border:0;outline:0;padding:8px;background:var(--src-bg);color:var(--src-text);
   font:12px/1.5 Consolas,"BIZ UDGothic","MS Gothic",monospace;white-space:pre;overflow:auto;tab-size:2}
 
@@ -425,6 +440,8 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
       <div class="list" id="lTodo"></div>
       <h5>確認が要る文字 <span class="cnt" id="cWord"></span></h5>
       <div class="list" id="lWord"></div>
+      <h5>ページ内スクリプトと二重になっているもの <span class="cnt" id="cDup"></span> <button class="tb out sm" id="dupAll" hidden>すべて直す</button></h5>
+      <div class="list" id="lDup"></div>
       <h5>下書きの注記 <span class="cnt" id="cNote"></span></h5>
       <div class="list" id="lNote"></div>
       <h5>読み込んだときに取り除いたもの</h5>
@@ -440,8 +457,10 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     </div>
 
     <div class="pane" id="srcPane" data-pane="src" hidden>
-      <p class="help">HTML ソース（ここを直すと 0.4 秒後に編集画面に反映。編集画面で直した内容もこちらに反映され、編集画面で押した所までスクロールします）</p>
-      <textarea id="src" spellcheck="false" wrap="off"></textarea>
+      <div class="srcbar"><span class="help">HTML ソース（直すと 0.4 秒後に編集画面へ反映。編集画面で押した所までスクロール）</span><span class="grow"></span>
+        <button class="tb out sm" id="srcWrapBtn" title="ウインドウの端で折り返す／折り返さない（行番号があると、折り返した続きの行には番号が付かないので見分けられます）">折り返し</button>
+        <button class="tb out sm" id="srcNumBtn" title="行番号を表示する／しない">行番号</button></div>
+      <div id="srcBox"><div id="srcGut" aria-hidden="true"></div><textarea id="src" spellcheck="false" wrap="off"></textarea></div>
     </div>
   </aside>
   <div id="dragCover"></div>
@@ -549,6 +568,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <tr><td><i data-ic="ul"></i> <i data-ic="ol"></i> <i data-ic="outdent"></i> <i data-ic="indent"></i></td><td>箇条書き・番号付き・字下げを戻す・字下げ（リストの中で Tab／Shift+Tab でも）</td></tr>
     <tr><td><i data-ic="link"></i></td><td>リンクの設定・解除（Ctrl+K）。編集中にリンクを押しても移動しません（Ctrl+クリックで開く）</td></tr>
     <tr><td><i data-ic="plus"></i>▼</td><td>挿入：大項目（見出し2。カーソルのある大項目の後ろ）、議題（直前の議題と同じ形で、報告内容・議論内容・結論つき）、ToDo の行、決定事項・保留事項の項目、区切り線、画像。<br>削除：カーソルのある大項目・議題を中身ごと（確認あり、元に戻すで戻せます）</td></tr>
+    <tr><td>ソースの表示</td><td>サイドバーの「ソース」で、「折り返し」でウインドウの端で折り返す、「行番号」で行番号を出す。折り返した続きの行には番号が付かないので、本当の改行の位置がわかります</td></tr>
     <tr><td>右クリック</td><td>その場所に合う操作だけのメニュー（画像なら幅・削除、表なら行・列、議題の中なら議題の追加・削除など）。ブラウザのメニューは Shift+右クリック</td></tr>
     <tr><td>画像</td><td>Ctrl+V（画面の切り取りなど）・画面へのドラッグ・＋の「画像を挿入」で入れる。HTML の中に埋め込むのでファイル1つのまま（大きい画像は長い辺 1600px に縮めます）。画像を押すと枠が出て、角・左右のつまみのドラッグで大きさを変えられます（縦横の比は保つ）。下のメニューで幅（%）の指定・削除</td></tr>
     <tr><td><i data-ic="table"></i>▼</td><td>表：行・列の追加と削除（表のセルの中にカーソルを置いてから）、表の挿入</td></tr>
@@ -735,13 +755,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.10';
+const VERSION='R0.3.11';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
 const lsGet=k=>{ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } };
 // 設定として書き出し・自動保存するもの（編集中の内容 draft は含めない）
-const SETTING_KEYS=['theme','plainPaste','fg','bg','dock','dockW','dockSide'];
+const SETTING_KEYS=['theme','plainPaste','fg','bg','dock','dockW','dockSide','srcWrap','srcNum'];
 const lsSet=(k,v)=>{ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); };
 const lsDel=k=>{ try{ localStorage.removeItem(LS+k); }catch(e){} };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -908,7 +928,8 @@ function revealInSrc(target){
   const key=own.split(/[<>&]/)[0].slice(0,16); if(key.length<2) return;
   const i=src.value.indexOf(key); if(i<0) return;
   const line=src.value.slice(0,i).split('\n').length-1, lh=parseFloat(getComputedStyle(src).lineHeight)||18;
-  src.scrollTop=Math.max(0,line*lh-src.clientHeight/3);
+  const top=lineTops&&lineTops[line]!=null?lineTops[line]:line*lh;
+  src.scrollTop=Math.max(0,top-src.clientHeight/3);
 }
 function onFrameClick(e){
   if(e.target.tagName==='IMG'){ selectImg(e.target); return; }
@@ -973,7 +994,45 @@ function changed(){
 }
 // コマンドの後：すぐに履歴に積む
 function afterCmd(){ clearTimeout(snapT); snap(); changed(); }
-function syncSrc(){ if(dockTab==='src'&&document.activeElement!==src&&D){ const t=src.scrollTop,l=src.scrollLeft; src.value=serialize(); src.scrollTop=t; src.scrollLeft=l; } }
+function syncSrc(){ if(dockTab==='src'&&document.activeElement!==src&&D){ const t=src.scrollTop,l=src.scrollLeft; src.value=serialize(); src.scrollTop=t; src.scrollLeft=l; schedGut(); } }
+/* ---------- ソースの折り返し・行番号 ----------
+   折り返すときは、見えない写し（#srcMirror）に1行ずつ入れて高さを測り、行番号の高さをそろえる。
+   折り返した続きには番号が付かないので、本当の改行の位置がわかる */
+let gutT=0, lineTops=null;
+function srcWrapOn(){ return lsGet('srcWrap')==='1'; }
+function srcNumOn(){ return lsGet('srcNum')!=='0'; }
+function applySrcView(){
+  $('srcBox').classList.toggle('wrap',srcWrapOn()); $('srcBox').classList.toggle('nonum',!srcNumOn());
+  src.setAttribute('wrap',srcWrapOn()?'soft':'off');
+  $('srcWrapBtn').classList.toggle('on',srcWrapOn()); $('srcNumBtn').classList.toggle('on',srcNumOn());
+  schedGut();
+}
+function schedGut(){ clearTimeout(gutT); gutT=setTimeout(buildGut,120); }
+function buildGut(){
+  const gut=$('srcGut'); if(dockTab!=='src') return;
+  const lines=src.value.split('\n'); const n=lines.length;
+  gut.style.minWidth=(String(n).length+1)+'ch';
+  lineTops=null;
+  if(!srcWrapOn()){ if(srcNumOn()) gut.textContent=Array.from({length:n},(_,i)=>i+1).join('\n')+'\n\n'; gut.scrollTop=src.scrollTop; return; }
+  // 折り返すとき：行ごとの高さを測る
+  let m=$('srcMirror'); if(!m){ m=document.createElement('div'); m.id='srcMirror'; document.body.appendChild(m); }
+  const cs=getComputedStyle(src);
+  // clientWidth は整数に丸められるので、実際の幅（小数）から縦のスクロールバーの分を引く
+  m.style.width=(src.getBoundingClientRect().width-(src.offsetWidth-src.clientWidth)-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight))+'px';
+  m.innerHTML=''; const frag=document.createDocumentFragment();
+  lines.forEach(l=>{ const d=document.createElement('div'); d.textContent=l||' '; frag.appendChild(d); });
+  m.appendChild(frag);
+  const hs=[...m.children].map(d=>d.offsetHeight); m.innerHTML='';
+  lineTops=[]; let y=0; hs.forEach(h=>{ lineTops.push(y); y+=h; });
+  if(srcNumOn()){ gut.innerHTML=''; const f2=document.createDocumentFragment();
+    hs.forEach((h,i)=>{ const d=document.createElement('div'); d.style.height=h+'px'; d.textContent=i+1; f2.appendChild(d); });
+    const pad=document.createElement('div'); pad.style.height='40px'; f2.appendChild(pad); gut.appendChild(f2); }
+  gut.scrollTop=src.scrollTop;
+}
+src.addEventListener('scroll',()=>{ $('srcGut').scrollTop=src.scrollTop; });
+$('srcWrapBtn').onclick=()=>{ const t=src.scrollTop; lsSet('srcWrap',srcWrapOn()?'0':'1'); applySrcView(); src.scrollTop=t; msg(srcWrapOn()?'ソースをウインドウの端で折り返します':'ソースを折り返さずに表示します'); };
+$('srcNumBtn').onclick=()=>{ lsSet('srcNum',srcNumOn()?'0':'1'); applySrcView(); };
+new ResizeObserver(()=>{ if(srcWrapOn()) schedGut(); }).observe(src);
 
 /* ---------- 一時保存（保存していない編集内容をブラウザに残す） ---------- */
 function saveDraft(){ if(!D||!st.dirty) return; try{ localStorage.setItem(LS+'draft',JSON.stringify({html:serialize(),name:st.name,time:Date.now()})); }catch(e){} }
@@ -1463,7 +1522,7 @@ $('spkApply').onclick=()=>{
 };
 
 /* ---------- チェック ---------- */
-const BLANK=/^[\s ]*$|^[\s ]*(-|－|ー|―|—|未定|未設定|TBD|tbd|要確認|不明|[?？]+|（[^）]*）|\([^)]*\)|MM\/DD|YYYY.*)[\s ]*$/;
+const BLANK=/^[\s ]*$|^[\s ]*(-|－|ー|―|—|未定|未設定|TBD|tbd|要確認|不明|[?？]+|[（(](?:氏名|担当者?|名前|未定|未記入|やること|内容|期日|日付|発言者)[）)]|MM\/DD|YYYY.*)[\s ]*$/;
 const WORDS=/要確認|要調整|不明|聞き取れ(?:ない|ず|なかった)?|未確認|\?\?+|？？+|[［\[]\s*[?？]\s*[］\]]|（(?:氏名|議題名|内容|発言者|議題|やること|決まったこと|補足|持ち越しになったこと)）|YYYY|MM\/DD|HH:MM|〇〇|○○|××|ＸＸ|TBD/g;
 let checkItems=[];
 function clearMarks(){ if(D) D.querySelectorAll('[data-me-warn]').forEach(e=>e.removeAttribute('data-me-warn')); }
@@ -1487,9 +1546,12 @@ function runCheck(){
   const note=findDraftNote();
   renderList('lTodo','cTodo',todo,'空欄・未定はありません');
   renderList('lWord','cWord',words.map(w=>({...w,tag:w.sec})),'見つかりません');
+  const dups=(st.dups||[]).filter(d=>d.h.isConnected&&d.els.some(x=>x.isConnected));
+  renderList('lDup','cDup',dups.map(d=>({el:d.h,title:'「'+d.h.textContent.trim().slice(0,30)+'」の'+d.what,sub:'ページ内のスクリプトが開くたびに足すため、プレビュー・保存したファイルでは二重になります',btn:'直す',fix:d})),st.probing?'調べています…':'ありません');
+  $('dupAll').hidden=dups.length<2;
   renderList('lNote','cNote',note?[{el:note,title:'下書きの注記が残っています',sub:note.textContent.trim().slice(0,60),btn:'削除'}]:[],'ありません');
   $('lRep').innerHTML=st.report.length?'<ul style="margin:0;padding-left:1.3em">'+st.report.map(r=>`<li>${esc(r)}</li>`).join('')+'</ul>':'ありませんでした';
-  const n=todo.length+words.length+(note?1:0);
+  const n=todo.length+words.length+(note?1:0)+dups.length;
   document.querySelectorAll('.checkBadge').forEach(b=>b.textContent=n?String(n):'');
 }
 function renderList(listId,cntId,items,emptyText){
@@ -1499,6 +1561,7 @@ function renderList(listId,cntId,items,emptyText){
     const d=document.createElement('div'); d.className='item';
     d.innerHTML=`<div class="t"><b>${esc(it.title)}</b><small>${esc(it.sub||'')}</small></div>${it.tag?`<span class="tag">${esc(it.tag)}</span>`:''}${it.btn?`<button class="tb out sm">${esc(it.btn)}</button>`:''}`;
     d.onclick=e=>{
+      if(it.fix&&e.target.closest('button')){ it.fix.els.forEach(x=>x.remove()); trimHeadStart(it.fix.h); st.dups=st.dups.filter(x=>x!==it.fix); afterCmd(); runCheck(); msg('二重になっていたものを取り除きました。編集画面では見えなくなりますが、プレビュー・保存したファイルではスクリプトが足すので1つ表示されます（元に戻すで戻せます）'); return; }
       if(it.btn&&e.target.closest('button')){ it.el.remove(); afterCmd(); runCheck(); msg('下書きの注記を削除しました（元に戻すで戻せます）'); return; }
       focusFrame();
       if(it.range){ scrollToRange(it.range); selectRange(it.range); hl('me-cur',[it.range]); flash(it.range.startContainer.parentNode.closest(BLOCK)); }
@@ -1508,8 +1571,45 @@ function renderList(listId,cntId,items,emptyText){
   });
 }
 const DRAFT_NOTE=/ドラフト|下書き/;
+function trimHeadStart(h){ const t=h.firstChild; if(t&&t.nodeType===3) t.data=t.data.replace(/^\s+/,''); }
+
+/* ---------- ページ内スクリプトが足すものとの二重の確認 ----------
+   保存されている HTML を、スクリプトを動かした状態で見えない iframe に出し、見出しの中身を送り返してもらって
+   保存されている見出しと比べる。スクリプトが足した要素と同じもの（同じアイコンなど）が保存側にもあれば二重 */
+function elSig(e){ const fa=[...e.classList].find(c=>/^fa-/.test(c)&&!/^fa-(solid|regular|light|thin|duotone|brands|fw|lg|xs|sm|xl|\dx|spin|pulse|border|inverse|layers|stack)$/.test(c));
+  return fa?'icon:'+fa:e.tagName.toLowerCase()+'.'+[...e.classList].sort().join('.'); }
+function headsOf(doc){ const t=doc.getElementById('toc'); const side=t?(t.closest('aside,nav,.sidebar')||t):null;
+  return [...doc.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(h=>!(side&&side.contains(h))&&!h.closest('[data-me-gen]')); }
+let probeT=0, probeKey='';
+function probeScripts(){
+  st.dups=[]; const old=$('probeFrame'); if(old) old.remove();
+  if(!D||!st.scripts.length) return;
+  st.probing=true; probeKey=Math.random().toString(36).slice(2);
+  const fr=document.createElement('iframe'); fr.id='probeFrame'; fr.setAttribute('sandbox','allow-scripts'); fr.setAttribute('aria-hidden','true');
+  fr.style.cssText='position:fixed;left:-20000px;top:0;width:1200px;height:800px;border:0;visibility:hidden';
+  const tail=`<script>(function(){function send(){var t=document.getElementById('toc');var s=t?(t.closest('aside,nav,.sidebar')||t):null;var hs=[].slice.call(document.querySelectorAll('h1,h2,h3,h4,h5,h6')).filter(function(h){return !(s&&s.contains(h));});parent.postMessage({meProbe:'${probeKey}',heads:hs.map(function(h){return h.innerHTML;})},'*');}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(send,600);});else setTimeout(send,600);})();<\/script>`;
+  let html=serialize(); const i=html.lastIndexOf('</body>'); html=i>=0?html.slice(0,i)+tail+html.slice(i):html+tail;
+  document.body.appendChild(fr); fr.srcdoc=html;
+  clearTimeout(probeT); probeT=setTimeout(()=>{ st.probing=false; fr.remove(); if(dockTab==='check') runCheck(); },8000);
+}
+addEventListener('message',e=>{
+  const d=e.data; if(!d||d.meProbe!==probeKey||!D) return;
+  clearTimeout(probeT); st.probing=false; const fr=$('probeFrame'); if(fr) fr.remove();
+  const heads=headsOf(D); const tmp=document.createElement('div'); const out=[];
+  (d.heads||[]).forEach((hh,i)=>{ const h=heads[i]; if(!h) return;
+    tmp.innerHTML=hh; const ren=[...tmp.children].map(elSig); const srcEls=[...h.children]; const srcSig=srcEls.map(elSig);
+    const cnt=a=>a.reduce((m,x)=>(m[x]=(m[x]||0)+1,m),{});
+    const rc=cnt(ren), sc=cnt(srcSig); const els=[]; const names=[];
+    Object.keys(rc).forEach(k=>{ if(sc[k]&&rc[k]>sc[k]){ const extra=Math.min(sc[k],rc[k]-sc[k]); srcEls.filter(x=>elSig(x)===k).slice(0,extra).forEach(x=>els.push(x)); names.push(k.startsWith('icon:')?'アイコン':'<'+k.split('.')[0]+'>'); } });
+    if(els.length) out.push({h,els,what:[...new Set(names)].join('・')+'が二重'});
+  });
+  st.dups=out; if(dockTab==='check') runCheck(); else runCheckBadge();
+  if(out.length) msg(`見出し ${out.length} か所で、ページ内のスクリプトが足すアイコンなどと二重になっています（「チェック」で直せます）`,true);
+});
 function findDraftNote(){ if(!D) return null; return [...D.body.querySelectorAll('p,div')].reverse().find(p=>!p.querySelector('p,div,ul,table,h2,h3')&&DRAFT_NOTE.test(p.textContent)&&/最終|確認|チェック/.test(p.textContent))||null; }
-$('checkReload').onclick=runCheck;
+$('dupAll').onclick=()=>{ (st.dups||[]).forEach(d=>{ d.els.forEach(x=>x.remove()); trimHeadStart(d.h); }); const n=st.dups.length; st.dups=[]; afterCmd(); runCheck(); msg(`${n} か所の二重を取り除きました（元に戻すで戻せます）`); };
+$('checkReload').onclick=()=>{ runCheck(); probeScripts(); runCheck(); };
 
 /* ---------- 右のパネル ---------- */
 let dockTab=null;
@@ -1519,7 +1619,7 @@ function setDock(tab){
   $('bSide').classList.toggle('on',!!dockTab); if(dockTab) lsSet('lastDock',dockTab);
   document.querySelectorAll('#dockTabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===dockTab));
   document.querySelectorAll('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==dockTab);
-  if(dockTab==='src'&&D) src.value=serialize();
+  if(dockTab==='src'&&D){ src.value=serialize(); schedGut(); }
   refreshPanel();
 }
 // 開いているパネルの中身を今の文書に合わせる
@@ -1542,7 +1642,7 @@ function setDockSide(left){ document.body.classList.toggle('dockLeft',left); lsS
   g.hidden=!left; }
 $('dockSide').onclick=()=>setDockSide(!document.body.classList.contains('dockLeft'));
 $('dockSideSel').addEventListener('change',()=>setDockSide($('dockSideSel').value==='left'));
-setDockSide(lsGet('dockSide')==='left');
+setDockSide(lsGet('dockSide')==='left'); applySrcView();
 // 境界線のドラッグ
 (()=>{
   const sp=$('splitter'), pane=$('dock'), main=$('main'), cover=$('dragCover');
@@ -1802,6 +1902,7 @@ async function openText(text,name,handle){
   await loadIntoFrame(text);
   setDirty(false); showName(); clearDraft(); syncSrc(); runCheckBadge();
   msg(st.report.length?`開きました（読込時の整理：${st.report.length} 種類。「チェック」で確認できます）`:'開きました');
+  probeScripts();
 }
 // パネルを開いていなくても、チェックの件数だけボタンに出す
 function runCheckBadge(){ if(dockTab!=='check'&&D){ runCheck(); clearMarks(); } }
@@ -1877,7 +1978,7 @@ document.addEventListener('drop',e=>{ e.preventDefault(); onDropFiles(e); });
 /* ---------- ソース ---------- */
 let srcT=0, srcPending=false;
 function applySrc(){ srcPending=false; if(!st.loaded) return Promise.resolve(); return loadIntoFrame(src.value,{keepScroll:true,report:false}).then(()=>{ snap(); }); }
-src.addEventListener('input',()=>{ if(!st.loaded) return; srcPending=true; setDirty(true); clearTimeout(srcT); srcT=setTimeout(applySrc,400); clearTimeout(draftT); draftT=setTimeout(saveDraft,2500); });
+src.addEventListener('input',()=>{ schedGut(); if(!st.loaded) return; srcPending=true; setDirty(true); clearTimeout(srcT); srcT=setTimeout(applySrc,400); clearTimeout(draftT); draftT=setTimeout(saveDraft,2500); });
 src.addEventListener('keydown',e=>{ if(e.key==='Tab'){ e.preventDefault(); document.execCommand('insertText',false,'  '); } });
 
 /* ---------- 確認プレビュー ---------- */
@@ -1985,7 +2086,7 @@ function importSettings(text){
     SETTING_KEYS.forEach(k=>{ if(typeof o[k]==='string') lsSet(k,o[k]); });
     applyTheme(); $('plainPaste').checked=lsGet('plainPaste')!=='0';
     fgColor=lsGet('fg')||fgColor; bgColor=lsGet('bg')||bgColor; showColors();
-    setDockSide(lsGet('dockSide')==='left');
+    setDockSide(lsGet('dockSide')==='left'); applySrcView();
     const w=parseFloat(lsGet('dockW')); if(w>5&&w<95) $('dock').style.width=w+'%';
     setDock(lsGet('dock')||null);
   } finally { loadingSettings=false; }
