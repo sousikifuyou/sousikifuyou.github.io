@@ -16,10 +16,16 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.5.0</title>
+<title>Multi Tool_R0.6.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.6.0", "date": "2026-12-14", "changes": [
+    "3D 建機（油圧ショベル）：排土板を追加。T で上げ、G で下げ。下げると地面を押して機体が持ち上がる（ジャッキアップを有効にしたとき）。ブーム・バケットとの干渉も判定",
+    "ブームスイングを追加。X で左、V で右に、旋回体の前の支点まわりにフロントを振る（運転席側との干渉も判定）",
+    "寸法の「排土板・ブームスイング」で有無と寸法（刃先位置・高さ・幅・上昇量・下降量、スイング角）を設定。「カタログ値から作成」でも指定でき、ブームスイング付きはフートピンを旋回体の前に出して作る",
+    "7t クラスのプリセットを排土板付きにした。画面の操作パッドに排土板・スイングのボタン（スマホは 3D の左下に重ねて表示）"
+  ] },
   { "version": "R0.5.0", "date": "2026-12-14", "changes": [
     "3D 建機（油圧ショベル）：設定に「カタログ値から作成」を追加。外形寸法と作業範囲（最大掘削半径・深さ・高さ、ダンプ高さ、フロント最小旋回半径）を入れると、本体は外形寸法どおりに、フロントは作業範囲に合うよう寸法を自動で探して作る",
     "形式（標準機／後方小旋回）の選択と、機種プリセット（20t 標準・22t／13t／7t 後方小旋回・33t 標準の内蔵分と、名前を付けて保存した機種）を追加",
@@ -284,6 +290,8 @@ button{touch-action:manipulation}
   /* アタッチ操作（R/F）はブレーカ・破砕機の装着時だけ、3D の右下に重ねて表示 */
   #ex-pads .attpad{display:none;position:absolute;right:8px;bottom:calc(100% + 8px);background:var(--pad-bg)}
   body.hasatt #ex-pads .attpad{display:grid}
+  /* 排土板・ブームスイング（T/G・X/V）は 3D の左下に重ねて表示 */
+  #ex-pads .optpad{position:absolute;left:8px;bottom:calc(100% + 8px);background:var(--pad-bg)}
 }
 /* 横向き：全画面の 3D に操作パッドを重ねる（タブは ≡ で表示） */
 @media (max-height: 500px) and (orientation: landscape) and (pointer: coarse){
@@ -295,6 +303,7 @@ button{touch-action:manipulation}
   #ex-pads button{background:var(--key-bg)}
   #ex-pads .attpad{display:none}
   body.hasatt #ex-pads .attpad{display:grid}
+  #ex-pads .optpad{position:static}
 }
 /* ホーム画面アプリの上端のぼやけ対策（共通ルール）：上端の要素が sticky／fixed の不透明なヘッダーでないと、iOS がステータスバー下をぼかす。そのため header を sticky にしている */
 /* ホーム画面から起動（standalone）：ステータスバーは default（theme-color＝ヘッダーの色で塗られ、画面はそのすぐ下から始まる）。
@@ -303,7 +312,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.5.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.6.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -602,7 +611,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.5.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.6.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -1636,6 +1645,10 @@ const EX_DIMS=[
   ['armLen','アーム長（ピン間）',2910],['armW','アーム幅',400],
   ['#','バケット・アタッチメント'],
   ['bktLen','バケット長（ピン〜刃先）',1425],['bktW','バケット幅',1030],['hitchH','クイックヒッチ高さ（上下ピン間）',320],
+  ['#','排土板・ブームスイング'],
+  ['bladeOn','排土板',0,'有無'],['bladeX','排土板 刃先位置（旋回中心から、0＝自動）',0],['bladeH','排土板 高さ（0＝自動）',0],['bladeW','排土板 幅（0＝クローラ全幅）',0],
+  ['bladeUp','排土板 最大上昇量（0＝自動）',0],['bladeDown','排土板 最大下降量（0＝自動）',0],
+  ['bswOn','ブームスイング',0,'有無'],['bswL','ブームスイング角 左',70,'°'],['bswR','ブームスイング角 右',50,'°'],['bswX','スイング支点 前方位置（旋回中心から、0＝自動）',0],
   ['#','可動範囲'],
   ['boomMin','ブーム角 最小',-49.5,'°'],['boomMax','ブーム角 最大',61.5,'°'],['armMin','アーム角 最小（引き側）',-147.5,'°'],['armMax','アーム角 最大（出し側）',-18,'°'],
   ['bktMin','バケット角 最小（掘削側）',-160,'°'],['bktMax','バケット角 最大（ダンプ側）',20,'°'],
@@ -1661,6 +1674,19 @@ function exArmPolys(p){ const La=p.armLen, n=[La-800,30,115];
 function exBktOuter(p){ const f=exBktMap(p.bktLen); return spline(EXB.wrap.map(f),6).concat([f(EXB.F)]); }
 function inPoly(P,q){ let c=false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const a=P[i],b=P[j]; if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0]) c=!c; } return c; }
 function polyDepth(P,q){ let d=1e9; for(let i=0,j=P.length-1;i<P.length;j=i++){ const a=P[j],b=P[i],ab=P2.sub(b,a),t=clamp(((q[0]-a[0])*ab[0]+(q[1]-a[1])*ab[1])/(ab[0]*ab[0]+ab[1]*ab[1]||1),0,1); d=Math.min(d,P2.len(P2.sub(q,P2.add(a,P2.mul(ab,t))))); } return d; }
+// 排土板・ブームスイングの寸法（0＝自動の項目を決める）
+function exOpt(p){
+  const R=p.trackH/2, a=Math.max(10,p.trackLen/2-R);
+  const ex=p.bladeX>0?p.bladeX:p.trackLen*0.652, H=p.bladeH>0?p.bladeH:p.trackH*0.77, W=p.bladeW>0?p.bladeW:p.gauge+p.shoeW;
+  const up=p.bladeUp>0?p.bladeUp:p.trackH*0.6, dn=p.bladeDown>0?p.bladeDown:p.trackH*0.48;
+  const xp=a*0.55, yp=R*1.05, rr=Math.hypot(ex-xp,yp), a0=Math.atan2(-yp,ex-xp);
+  const sx=p.bswX>0?p.bswX:p.bfX-0.09*p.boomLen;
+  return {ex,H,W,up,dn,xp,yp,rr,a0,sx};
+}
+// 排土板：刃先の高さ h（mm、地面＝0）→ ベース座標での排土板の変換
+function exBladeM(o,h){ const th=Math.asin(clamp((h-o.yp)/o.rr,-1,1))-o.a0; return M4.chain(M4.T(o.xp,o.yp,0),M4.RZ(th),M4.T(-o.xp,-o.yp,0)); }
+// ブームスイング：旋回体座標でフロントを支点まわりに回す変換（＋＝左）
+function exSwingM(p,o,deg){ return p.bswOn?M4.chain(M4.T(o.sx,0,p.bfZ),M4.RY(deg*Math.PI/180),M4.T(-o.sx,0,-p.bfZ)):M4.id(); }
 function exKin(p,s){
   const D=Math.PI/180, b=s.boom*D, a=s.arm*D, k=s.bkt*D;
   const F=[p.bfX,p.bfY], T=P2.add(F,P2.rot([p.boomLen,0],b)), B=P2.add(T,P2.rot([p.armLen,0],b+a));
@@ -1713,6 +1739,8 @@ function exWork(p,st=1,bk){
 const EX_WORK=[['A','最大掘削半径',1],['A2','最大掘削半径（地上）',1],['B','最大掘削深さ',1],['C','最大掘削高さ',1],['D','最大ダンプ高さ',0.4],['D2','最小ダンプ高さ',0.4],['E','フロント最小旋回半径',0.5]];
 const EX_CATBODY=[['mass','運転質量','t'],['trackLen','クローラ全長'],['trackH','シュー高さ（クローラ高さ）'],['gauge','トラックゲージ幅'],['shoeW','シュー幅'],
   ['swingH','旋回体後部下端高さ'],['tailR','後端旋回半径'],['upperW','旋回体全幅'],['cabTop','キャブ高さ'],['hoodH','エンジンカバー高さ'],['railH','旋回体高さ（手すり上端）']];
+const EX_CATOPT=[['blade','排土板','有無'],['bladeX','排土板 刃先位置（旋回中心から）'],['bladeH','排土板 高さ'],['bladeW','排土板 幅'],['bladeUp','排土板 最大上昇量'],['bladeDown','排土板 最大下降量'],
+  ['bsw','ブームスイング','有無'],['bswL','ブームスイング角 左','°'],['bswR','ブームスイング角 右','°']];
 const EX_CATFRONT=[['boomLen','ブーム長さ（ピン間）'],['armLen','アーム長さ（ピン間）'],['bktCap','バケット容量','m³']];
 // 形式ごとの既定（外形寸法が空欄のときに使う比率）
 const EX_FORMS={ std:{name:'標準機',tail:1.078,hood:0.77,front:0.611}, us:{name:'後方小旋回',tail:0.58,hood:0.70,front:0.58} };
@@ -1733,11 +1761,14 @@ function exFromCat(c,x){
   const g=x.g, rb=x.boomLen/b.boomLen, sb=x.bktLen/b.bktLen;
   p.bfX=x.bfX; p.bfY=x.bfY; p.boomLen=x.boomLen; p.armLen=x.armLen; p.bktLen=x.bktLen;
   p.kneeH=b.kneeH*g; p.boomW=b.boomW*g; p.boomD=b.boomD*g; p.armW=b.armW*g; p.bktW=b.bktW*sb; p.hitchH=b.hitchH*sb;
-  p.cbX=b.cbX*g; p.cbY=x.bfY-(b.bfY-b.cbY)*g;
+  p.cbX=x.bfX+(b.cbX-b.bfX)*g; p.cbY=x.bfY-(b.bfY-b.cbY)*g;
   p.pbX=b.pbX*rb; p.pbY=b.pbY*g; p.paX=b.paX*rb; p.paY=b.paY*g;
   p.atX=b.atX*g; p.atY=b.atY*g; p.ckX=b.ckX*g; p.ckY=b.ckY*g;
   p.p1X=x.armLen-(b.armLen-b.p1X)*sb; p.p1Y=b.p1Y*sb; p.kX=b.kX*sb; p.kY=b.kY*sb; p.l1=b.l1*sb; p.l2=b.l2*sb;
   p.boomMin=x.boomMin; p.boomMax=x.boomMax; p.armMin=x.armMin; p.armMax=x.armMax;
+  // 排土板・ブームスイング（空欄は 0＝自動）
+  p.bladeOn=c.blade?1:0; for(const k of ['bladeX','bladeH','bladeW','bladeUp','bladeDown']) p[k]=n(c[k])?c[k]:0;
+  p.bswOn=c.bsw?1:0; p.bswL=n(c.bswL)?c.bswL:70; p.bswR=n(c.bswR)?c.bswR:50; p.bswX=0;
   return p;
 }
 // Nelder-Mead（最小化）
@@ -1763,12 +1794,13 @@ function exFitCat(c){
   const tg=EX_WORK.filter(([k])=>n(c[k]));
   let s0=n(c.mass)?Math.cbrt(c.mass/20.1):n(c.A)?c.A/9920:n(c.armLen)?c.armLen/b.armLen:1;
   const bkt=n(c.bktCap)?b.bktLen*Math.cbrt(c.bktCap/0.8):b.bktLen*s0;
-  const x0={s0,g:s0,boomLen:n(c.boomLen)?c.boomLen:b.boomLen*s0,armLen:n(c.armLen)?c.armLen:b.armLen*s0,bktLen:bkt,
-    bfX:b.bfX*s0,bfY:(n(c.swingH)?c.swingH:b.swingH*s0)+(b.bfY-b.swingH)*s0,boomMin:b.boomMin,boomMax:b.boomMax,armMin:b.armMin,armMax:b.armMax};
+  const boom0=n(c.boomLen)?c.boomLen:b.boomLen*s0, fm=EX_FORMS[c.form]||EX_FORMS.std, uf=(n(c.upperW)?c.upperW:b.upperW*s0)*fm.front;
+  const x0={s0,g:s0,boomLen:boom0,armLen:n(c.armLen)?c.armLen:b.armLen*s0,bktLen:bkt,
+    bfX:c.bsw?uf+0.12*boom0:b.bfX*s0,   /* ブームスイング付きはフートピンを旋回体の前に出す */bfY:(n(c.swingH)?c.swingH:b.swingH*s0)+(b.bfY-b.swingH)*s0,boomMin:b.boomMin,boomMax:b.boomMax,armMin:b.armMin,armMax:b.armMax};
   const bk=exRanges(b).bkt;   // バケットのリンクは相似に縮めるので角度範囲は基準形と同じ
   // 動かす量と刻み
   // [名前, 刻み, 基準形から離れることへの重み]
-  const V=[['g',0.08*s0,0.3],['bfX',150*s0,0.15],['bfY',150*s0,0.15],['boomMin',4,0.03],['boomMax',4,0.03],['armMin',5,0.03],['armMax',5,0.03]];
+  const V=[['g',0.08*s0,0.3],['bfX',150*s0,c.bsw?1.5:0.15],['bfY',150*s0,0.15],['boomMin',4,0.03],['boomMax',4,0.03],['armMin',5,0.03],['armMax',5,0.03]];
   if(!n(c.boomLen)) V.push(['boomLen',400*s0,0.01]);
   if(!n(c.armLen)) V.push(['armLen',300*s0,0.01]);
   const mk=v=>{ const x={...x0}; V.forEach(([k,sc],i)=>x[k]=x0[k]+v[i]*sc); return x; };
@@ -1777,6 +1809,7 @@ function exFitCat(c){
     const pen=(q)=>{ if(q>0) e+=q*q*50; };
     pen(0.3-x.g/s0); pen(x.g/s0-2.5); pen(x.boomMax-x.boomMin-125); pen(85-(x.boomMax-x.boomMin)); pen(x.armMax-x.armMin-140); pen(95-(x.armMax-x.armMin)); pen(x.armMax+8); pen(x.boomMax-75);
     pen((x.bfY-x0.bfY)/x0.bfY-0.3); pen(-0.3-(x.bfY-x0.bfY)/x0.bfY);
+    if(c.bsw) pen((uf+0.08*x.boomLen-x.bfX)/100);   // ブームスイング付き：フートピン（とスイング支点）は旋回体の前
     if(e>1e5) return e;
     const w=exWork(exFromCat(c,x),2,bk);
     tg.forEach(([k,,wt])=>{ const d=(w[k]-c[k])/c[k]*100; e+=wt*d*d; });
@@ -1792,7 +1825,7 @@ const EX_PRESETS=[
  {"id":"s20","name":"20t クラス 標準機（初期値）","cat":{"form":"std","mass":20.1,"trackLen":4160,"trackH":900,"gauge":2190,"shoeW":600,"swingH":990,"tailR":2910,"upperW":2700,"cabTop":2950,"railH":3030,"armLen":2910,"bktCap":0.8,"A":9920,"A2":9750,"B":6670,"C":10040,"D":7180,"D2":2650,"E":3180},"dims":null},
  {"id":"us22","name":"22t クラス 後方小旋回","cat":{"form":"us","mass":24.2,"trackLen":4170,"trackH":900,"gauge":2200,"shoeW":600,"swingH":990,"tailR":1680,"upperW":2900,"cabTop":2960,"railH":3050,"armLen":2910,"bktCap":0.8,"A":10110,"A2":9900,"B":6610,"C":11230,"D":8290,"D2":3330,"E":2380},"dims":{"trackLen":4170,"gauge":2200,"shoeW":600,"trackH":900,"swingH":990,"tailR":1680,"upperW":2900,"upperFront":1682,"hoodH":2369,"railH":3050,"cabTop":2960,"cabW":1074,"bfX":110,"bfY":2003,"bfZ":129,"boomLen":5750,"kneeR":0.6,"kneeH":798,"boomW":554,"boomD":703,"armLen":2910,"armW":426,"bktLen":1425,"bktW":1030,"hitchH":320,"boomMin":-48.1,"boomMax":71.4,"armMin":-152.7,"armMax":-17.5,"bktMin":-160,"bktMax":20,"cbX":426,"cbY":1061,"pbX":3037,"pbY":239,"paX":2834,"paY":1437,"atX":-852,"atY":383,"ckX":522,"ckY":564,"p1X":2425,"p1Y":100,"kX":-195,"kY":250,"l1":565,"l2":725}},
  {"id":"us13","name":"13t クラス 後方小旋回","cat":{"form":"us","mass":14.1,"trackLen":3580,"trackH":790,"gauge":1990,"shoeW":500,"swingH":830,"tailR":1490,"upperW":2480,"cabTop":2790,"railH":2810,"armLen":2520,"bktCap":0.52,"A":8380,"A2":8240,"B":5490,"C":9290,"D":6830,"D2":2510,"E":2190},"dims":{"trackLen":3580,"gauge":1990,"shoeW":500,"trackH":790,"swingH":830,"tailR":1490,"upperW":2480,"upperFront":1438,"hoodH":2202,"railH":2810,"cabTop":2790,"cabW":919,"bfX":58,"bfY":1662,"bfZ":110,"boomLen":4636,"kneeR":0.6,"kneeH":666,"boomW":462,"boomD":586,"armLen":2520,"armW":355,"bktLen":1234,"bktW":892,"hitchH":277,"boomMin":-47.1,"boomMax":69.9,"armMin":-147.6,"armMax":-14.7,"bktMin":-160,"bktMax":20,"cbX":355,"cbY":876,"pbX":2449,"pbY":200,"paX":2285,"paY":1199,"atX":-711,"atY":320,"ckX":435,"ckY":471,"p1X":2100,"p1Y":87,"kX":-169,"kY":217,"l1":489,"l2":628}},
- {"id":"us7","name":"7t クラス 後方小旋回","cat":{"form":"us","mass":8.32,"trackLen":2900,"trackH":610,"gauge":1870,"shoeW":450,"swingH":720,"tailR":1390,"upperW":2260,"cabTop":2530,"hoodH":1880,"boomLen":3720,"armLen":2120,"bktCap":0.28,"A":6870,"A2":6720,"B":4650,"C":7580,"D":5480,"D2":1950,"E":2120},"dims":{"trackLen":2900,"gauge":1870,"shoeW":450,"trackH":610,"swingH":720,"tailR":1390,"upperW":2260,"upperFront":1311,"hoodH":1880,"railH":2610,"cabTop":2530,"cabW":850,"bfX":47,"bfY":1405,"bfZ":100,"boomLen":3720,"kneeR":0.6,"kneeH":559,"boomW":388,"boomD":492,"armLen":2120,"armW":298,"bktLen":1004,"bktW":726,"hitchH":226,"boomMin":-52,"boomMax":66.2,"armMin":-140.6,"armMax":-10.5,"bktMin":-160,"bktMax":20,"cbX":298,"cbY":745,"pbX":1965,"pbY":168,"paX":1834,"paY":1006,"atX":-596,"atY":268,"ckX":365,"ckY":395,"p1X":1778,"p1Y":70,"kX":-137,"kY":176,"l1":398,"l2":511}},
+ {"id":"us7","name":"7t クラス 後方小旋回（排土板付き）","cat":{"form":"us","mass":8.32,"trackLen":2900,"trackH":610,"gauge":1870,"shoeW":450,"swingH":720,"tailR":1390,"upperW":2260,"cabTop":2530,"hoodH":1880,"boomLen":3720,"armLen":2120,"bktCap":0.28,"A":6870,"A2":6720,"B":4650,"C":7580,"D":5480,"D2":1950,"E":2120,"blade":1,"bladeX":1890,"bladeH":472,"bladeW":2320,"bladeUp":370,"bladeDown":290},"dims":{"trackLen":2900,"gauge":1870,"shoeW":450,"trackH":610,"swingH":720,"tailR":1390,"upperW":2260,"upperFront":1311,"hoodH":1880,"railH":2610,"cabTop":2530,"cabW":850,"bfX":47,"bfY":1405,"bfZ":100,"boomLen":3720,"kneeR":0.6,"kneeH":559,"boomW":388,"boomD":492,"armLen":2120,"armW":298,"bktLen":1004,"bktW":726,"hitchH":226,"boomMin":-52,"boomMax":66.2,"armMin":-140.6,"armMax":-10.5,"bktMin":-160,"bktMax":20,"cbX":298,"cbY":745,"pbX":1965,"pbY":168,"paX":1834,"paY":1006,"atX":-596,"atY":268,"ckX":365,"ckY":395,"p1X":1778,"p1Y":70,"kX":-137,"kY":176,"l1":398,"l2":511,"bladeOn":1,"bladeX":1890,"bladeH":472,"bladeW":2320,"bladeUp":370,"bladeDown":290}},
  {"id":"s33","name":"33t クラス 標準機（大型）","cat":{"form":"std","mass":32.8,"trackLen":4630,"trackH":1060,"gauge":2590,"shoeW":600,"swingH":1160,"tailR":3600,"upperW":2990,"cabTop":3150,"railH":3230,"armLen":3200,"bktCap":1.4,"A":11100,"A2":10890,"B":7380,"C":10350,"D":7240,"D2":2680,"E":4460},"dims":{"trackLen":4630,"gauge":2590,"shoeW":600,"trackH":1060,"swingH":1160,"tailR":3600,"upperW":2990,"upperFront":1827,"hoodH":2692,"railH":3230,"cabTop":3150,"cabW":1107,"bfX":107,"bfY":2028,"bfZ":133,"boomLen":6242,"kneeR":0.6,"kneeH":883,"boomW":612,"boomD":777,"armLen":3200,"armW":471,"bktLen":1717,"bktW":1241,"hitchH":386,"boomMin":-45.9,"boomMax":55.7,"armMin":-130.7,"armMax":-22,"bktMin":-160,"bktMax":20,"cbX":471,"cbY":987,"pbX":3297,"pbY":265,"paX":3077,"paY":1589,"atX":-941,"atY":424,"ckX":577,"ckY":624,"p1X":2616,"p1Y":121,"kX":-235,"kY":301,"l1":681,"l2":874}}
 ];
 const ATT_NAME={bucket:'バケット',breaker:'ブレーカ',crusher:'破砕機'};
@@ -1810,11 +1843,11 @@ const EX_PATTERNS={
 };
 
 const EXC={
-  id:'ex', label:'油圧ショベル', dims:EX_DIMS, pose0:{swing:0,boom:20,arm:-100,bkt:-60}, st0:{x:0,z:0,h:0,trL:0,trR:0},
-  poseFields:[['swing','旋回'],['boom','ブーム角'],['arm','アーム角'],['bkt','バケット角']],
+  id:'ex', label:'油圧ショベル', dims:EX_DIMS, pose0:{swing:0,boom:20,arm:-100,bkt:-60,bsw:0,blade:0}, st0:{x:0,z:0,h:0,trL:0,trR:0},
+  poseFields:[['swing','旋回'],['boom','ブーム角'],['arm','アーム角'],['bkt','バケット角'],['bsw','ブームスイング（＋＝左）','°','bswOn'],['blade','排土板 刃先の高さ','mm','bladeOn']],
   poseNote:'ブーム角：フートピン→トップピンを結ぶ線の水平からの角度。アーム角・バケット角：一つ前のリンクの延長線からの相対角（＋がアーム出し／ダンプ側）。バケット角はピン〜刃先の線（ヒッチ・他アタッチメントでもリンク位置は共通）。',
   dimNote:'寸法は入力後「寸法を反映」で 3D モデルを再生成します（ブラウザに自動保存）。初期値は 20t クラス相当で、主要寸法と作業範囲（最大掘削半径・深さ・高さ、最小ダンプ高さ、フロント最小旋回半径）がカタログ値程度になるよう合わせています。',
-  keys:['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyZ','KeyE','KeyC','KeyR','KeyF'],
+  keys:['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyZ','KeyE','KeyC','KeyR','KeyF','KeyT','KeyG','KeyX','KeyV'],
   lever:{pattern:'iso',map:null},
   help(){
     const m=this.lever.map, L=k=>`<span class="kbd">${EX_KEYLBL[k]}</span>${EX_ACTS[m[k]]?EX_ACTS[m[k]][2]:'－'}`;
@@ -1822,6 +1855,7 @@ const EXC={
     左レバー ${['KeyW','KeyS','KeyA','KeyD'].map(L).join(' ')}<br>
     右レバー ${['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].map(L).join(' ')}<br>
     走行 <span class="kbd">Q</span>/<span class="kbd">Z</span>左 前進/後進 <span class="kbd">E</span>/<span class="kbd">C</span>右 前進/後進<br>
+    ${this.p.bladeOn?'排土板 <span class="kbd">T</span>上げ <span class="kbd">G</span>下げ<br>':''}${this.p.bswOn?'ブームスイング <span class="kbd">X</span>左 <span class="kbd">V</span>右<br>':''}
     アタッチ <span class="kbd">R</span>/<span class="kbd">F</span>（破砕機 開/閉、ブレーカ 打撃＝R）`;
   },
   pads(){
@@ -1833,6 +1867,9 @@ const EXC={
     <button data-key="KeyZ">Z<br>左 後進</button><button data-key="KeyC">C<br>右 後進</button></div>
    <div class="crawl attpad" style="grid-template-columns:64px"><div class="ttl">アタッチ</div>
     <button data-key="KeyR">R<br>開・打撃</button><button data-key="KeyF">F<br>閉じる</button></div>`+
+    (this.p.bladeOn||this.p.bswOn?`<div class="crawl optpad"><div class="ttl">${[this.p.bladeOn&&'排土板',this.p.bswOn&&'スイング'].filter(Boolean).join('・')}</div>`+
+      (this.p.bladeOn?'<button data-key="KeyT">T<br>排土板 上げ</button><button data-key="KeyG">G<br>排土板 下げ</button>':'')+
+      (this.p.bswOn?'<button data-key="KeyX">X<br>スイング 左</button><button data-key="KeyV">V<br>スイング 右</button>':'')+'</div>':'')+
     pad('r','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','右<br>レバー');
   },
   camOff:[1.8,1.6,0],
@@ -1866,6 +1903,24 @@ const EXC={
     M.carbody=new Geo().add(chamBox(-a*0.42,a*0.42,R*0.80,p.trackH-20,-gz+150,gz-150,90))
       .add(box(-a*0.62,-a*0.30,R*0.85,R*1.45,-gz,gz)).add(box(a*0.30,a*0.62,R*0.85,R*1.45,-gz,gz));
     M.ring=extrudeY(circ(0,0,Math.min(900,p.upperW*0.36),40),p.trackH-25,Math.max(p.trackH,p.swingH));
+    const o=exOpt(p), sL=clamp(p.trackH/900,0.4,2);
+    let bladeC=null;
+    if(p.bladeOn){ // 排土板：刃先の高さ 0 の姿勢で、ベース座標に作る（アーム支点まわりに回して上下）
+      const H=o.H, ex=o.ex, Wb=o.W/2, t=Math.max(18,H*0.055), fr=[];
+      for(let i=0;i<=10;i++){ const u=i/10; fr.push([ex-0.20*H*Math.sin(Math.PI*u)+0.07*H*u,u*H]); }
+      M.blade=new Geo().add(extrude(fr.concat(fr.slice().reverse().map(q=>[q[0]-t,q[1]])),-Wb,Wb))
+        .add(box(ex-0.46*H,ex-0.17*H,0.12*H,0.86*H,-Wb+60*sL,Wb-60*sL))
+        .add(pair([[ex-0.02*H,0],[ex+0.07*H,H],[ex-0.46*H,0.86*H],[ex-0.46*H,0.12*H]],Wb-25*sL,Wb));
+      M.bladeEdge=box(ex-t-12,ex+6,-4,0.07*H,-Wb,Wb);
+      const zA=Math.max(120*sL,Math.min(p.gauge/2-p.shoeW/2-60*sL,Wb-120*sL));
+      M.bladeArm=pair(hullC([[o.xp,o.yp,0.17*p.trackH],[ex-0.44*H,0.22*H,0.09*H],[ex-0.44*H,0.70*H,0.09*H]]),zA-50*sL,zA);
+      M.bladePin=cylZ(o.xp,o.yp,0.07*p.trackH,-zA-15*sL,zA+15*sL,20);
+      const Bc=[o.xp-0.55*p.trackH,p.trackH*0.92], Pc0=[ex-0.44*H,0.80*H];
+      const Ls=[-o.dn,o.up].map(h=>{ const q=M4.xp(exBladeM(o,h),Pc0[0],Pc0[1],0); return P2.len(P2.sub([q[0],q[1]],Bc)); });
+      const cL=cylGeo([Math.min(...Ls),Math.max(...Ls)],62*sL,40*sL); M.cLt=cL.tube; M.cLr=cL.rod;
+      M.bladeBr=new Geo().add(box(Bc[0]-110*sL,Bc[0]+110*sL,Bc[1]-120*sL,Bc[1]+40*sL,-95*sL,95*sL));
+      bladeC={Bc,Pc0};
+    }
     /* --- 上部旋回体 --- */
     const W2=p.upperW/2, y0=p.swingH, yd=y0+220, tR=Math.max(p.tailR,W2+50);
     const cwD=Math.min(900,tR*0.35), xcw=-tR+cwD, hH=p.hoodH;
@@ -1903,6 +1958,19 @@ const EXC={
     M.fbr=pair(hullC([[F[0],F[1],170],[cb[0],cb[1],80],[F[0]-420,yd-20,0],[cb[0]+120,y0,0],[F[0]-420,y0,0]]),zb+12,zb+50);
     M.cbr=pair(hullC([[cb[0],cb[1],115],[cb[0]-260,y0,0],[cb[0]+160,y0,0],[cb[0]-260,yd,0],[cb[0]+160,yd,0]]),zc-(95+45)*sF,zc-(95+8)*sF);
     M.upins=new Geo().add(cylZ(F[0],F[1],75*sF,-zb-70*sF,zb+70*sF,24)).add(cylZ(cb[0],cb[1],60*sF,-zc-40*sF,zc+40*sF,20));
+    let swC=null;
+    if(p.bswOn){ // ブームスイング：旋回フレーム前の支点（縦ピン）まわりにフロントを左右に振る
+      const sx=o.sx, zz=p.bfZ, rr=Math.max(90,150*sF), xb=Math.min(sx,p.upperFront)-420*sF, ym=(y0+yd)/2, th=Math.max(30,70*sF);
+      const plate=[]; for(let i=0;i<=12;i++){ const a=-Math.PI/2+i/12*Math.PI; plate.push([sx+rr*1.5*Math.cos(a),zz+rr*1.5*Math.sin(a)]); } plate.push([xb,zz+rr*1.7],[xb,zz-rr*1.7]);
+      M.swbase=new Geo().add(extrudeY(plate,y0,y0+th)).add(extrudeY(plate,yd-th,yd)).add(box(xb,sx-rr*1.2,y0,yd,zz-rr*0.9,zz+rr*0.9));
+      M.swpost=new Geo().add(extrudeY(circ(sx,zz,rr*0.62,20),y0-40*sF,yd+40*sF))
+        .add(new Geo().add(pair(hullC([[sx,y0+th+30*sF,rr*0.9],[sx,yd-th-30*sF,rr*0.9],[F[0],F[1],170*sF],[cb[0],cb[1],110*sF]]),zb+12,zb+50),M4.T(0,0,zz)))
+        .add(new Geo().add(box(sx,sx+rr*0.5,ym-rr*0.5,ym+rr*0.5,zz+rr*0.4,zz+rr*1.6),M4.id()));
+      const Q0=[sx,ym,zz+rr*1.4], A=[sx-rr*5,ym,zz+rr*1.4];
+      const Ls=[-p.bswR,p.bswL].concat([0]).map(d=>{ const q=M4.xp(exSwingM(p,o,d),...Q0); return Math.hypot(q[0]-A[0],q[2]-A[2]); });
+      const cS=cylGeo([Math.min(...Ls),Math.max(...Ls)],60*sF,38*sF); M.cSt=cS.tube; M.cSr=cS.rod;
+      swC={Q0,A};
+    }
     /* --- ブーム --- */
     const bb=bentBar(p.boomLen,p.kneeR,p.kneeH,p.boomD*0.36,p.boomD/2,p.boomD*0.33);
     M.boom=extrude(bb.poly,-zb,zb);
@@ -1976,12 +2044,13 @@ const EXC={
     if(zt<W2-120) colU.push([cr,cf-80,yd,hH-60,zt,W2,'タンク・工具箱']);
     const colL=[[-p.trackLen/2,p.trackLen/2,0,p.trackH,-p.gauge/2-W/2,-p.gauge/2+W/2,'左クローラ'],[-p.trackLen/2,p.trackLen/2,0,p.trackH,p.gauge/2-W/2,p.gauge/2+W/2,'右クローラ'],
       [-a*0.5,a*0.5,R*0.8,p.trackH,-gz,gz,'センターフレーム']];
-    this.model={mesh,rg,a,R,rc,per,Ns,pitch,zc,MA,HO,C,hitchC,K,colU,colL,armPolys:exArmPolys(p),Kn:[p.boomLen*p.kneeR,p.kneeH],bHd:p.boomD*0.42};
+    this.model={mesh,rg,a,R,rc,per,Ns,pitch,zc,MA,HO,C,hitchC,K,colU,colL,o,bladeC,swC,armPolys:exArmPolys(p),Kn:[p.boomLen*p.kneeR,p.kneeH],bHd:p.boomD*0.42};
     this.clamp();
   },
   clamp(){
     const p=this.p, s=this.st, rg=this.model.rg;
     s.boom=clamp(s.boom,p.boomMin,p.boomMax); s.arm=clamp(s.arm,p.armMin,p.armMax); s.bkt=clamp(s.bkt,rg.bkt[0],rg.bkt[1]);
+    const o=this.model.o; s.bsw=p.bswOn?clamp(+s.bsw||0,-p.bswR,p.bswL):0; s.blade=p.bladeOn?clamp(+s.blade||0,-o.dn,o.up):0;
   },
   trackAt(sv){
     const {a,R,rc,per}=this.model; let s=((sv%per)+per)%per;
@@ -2006,8 +2075,8 @@ const EXC={
   },
   frames(){
     const p=this.p, s=this.st, md=this.model, D=Math.PI/180, k=exKin(p,s), at=this.att;
-    const up=M4.RY(s.swing*D);
-    const bm=M4.chain(up,M4.T(k.F[0],k.F[1],p.bfZ),M4.RZ(s.boom*D));
+    const up=M4.RY(s.swing*D), fm=M4.mul(up,exSwingM(p,md.o,s.bsw||0));
+    const bm=M4.chain(fm,M4.T(k.F[0],k.F[1],p.bfZ),M4.RZ(s.boom*D));
     const am=M4.chain(bm,M4.T(p.boomLen,0,0),M4.RZ(s.arm*D));
     const km=M4.chain(am,M4.T(p.armLen,0,0),M4.RZ(s.bkt*D));
     const hm=at.hitch?M4.mul(km,md.MA):null;
@@ -2015,6 +2084,8 @@ const EXC={
     const pts=[M4.xp(km,0,0,0)];
     if(atm) this.attPts(at.type,at.jaw).forEach(q=>pts.push(M4.xp(atm,...q)));
     if(hm) md.hitchC.forEach(q=>pts.push(M4.xp(hm,...q)));
+    const bl=p.bladeOn?exBladeM(md.o,s.blade||0):null;
+    if(bl) for(const z of [-md.o.W/2,0,md.o.W/2]) pts.push(M4.xp(bl,md.o.ex,0,z));
     const fp={x0:-p.trackLen/2,x1:p.trackLen/2,z0:-(p.gauge+p.shoeW)/2,z1:(p.gauge+p.shoeW)/2,lat:true};
     const tilt=$('ex-jack').checked?tiltFor(pts,fp):{M:M4.id(),ang:0};
     const root=M4.chain(M4.T(s.x,0,s.z),M4.RY(s.h*D),M4.S(0.001),tilt.M);
@@ -2022,7 +2093,7 @@ const EXC={
     if(atm) tip=M4.xp(atm,...md.C[at.type].tip.map((v,i)=>i===0&&at.type==='breaker'?v+this.hamOff():v));
     else if(hm) tip=M4.xp(hm,p.hitchH+100,0,0); else tip=M4.xp(km,0,0,0);
     const t2=M4.xp(M4.RY(-s.swing*D),...tip), pB=M4.xp(km,0,0,0);
-    return {k,up,bm,am,km,hm,atm,root,tilt,pts,tip:[t2[0],M4.xp(tilt.M,...tip)[1]],pinY:M4.xp(tilt.M,...pB)[1]};
+    return {k,up,fm,bl,bm,am,km,hm,atm,root,tilt,pts,tip:[t2[0],M4.xp(tilt.M,...tip)[1]],pinY:M4.xp(tilt.M,...pB)[1]};
   },
   hamOff(){ return this.att.ham?22+22*Math.sin(this.att.hamPh):0; },
   frame(){
@@ -2039,13 +2110,18 @@ const EXC={
     const up=fr.up;
     put('uframe',up,COL.frame); put('cw',up,COL.body2); put('hood',up,COL.body); put('grille',up,COL.frame); put('tank',up,COL.body);
     put('cab',up,COL.body); put('win',up,COL.glass); put('roof',up,COL.body2); put('exhaust',up,COL.frame); put('rail',up,COL.frame);
-    put('fbr',up,COL.body); put('cbr',up,COL.body); put('upins',up,COL.pin);
+    put('fbr',fr.fm,COL.body); put('cbr',fr.fm,COL.body); put('upins',fr.fm,COL.pin);
+    if(fr.bl){ put('blade',fr.bl,COL.body); put('bladeEdge',fr.bl,COL.frame); put('bladeArm',fr.bl,COL.body2); put('bladePin',M4.id(),COL.pin); put('bladeBr',M4.id(),COL.frame); }
     put('boom',fr.bm,COL.body); put('bbr',fr.bm,COL.body); put('bpins',fr.bm,COL.pin); put('bhose',fr.bm,COL.hose);
     put('arm',fr.am,COL.body); put('apins',fr.am,COL.pin);
     const cylPut=(f,A,B,z,t,r)=>{ const an=Math.atan2(B[1]-A[1],B[0]-A[0]);
       put(t,M4.chain(f,M4.T(A[0],A[1],z),M4.RZ(an),RY90),COL.body);
       put(r,M4.chain(f,M4.T(B[0],B[1],z),M4.RZ(an+Math.PI),RY90),COL.rod); };
-    for(const sd of [-1,1]) cylPut(up,k.cb,k.pb,p.bfZ+sd*md.zc,'cBt','cBr');
+    for(const sd of [-1,1]) cylPut(fr.fm,k.cb,k.pb,p.bfZ+sd*md.zc,'cBt','cBr');
+    if(fr.bl&&md.bladeC){ const q=M4.xp(fr.bl,md.bladeC.Pc0[0],md.bladeC.Pc0[1],0); cylPut(M4.id(),md.bladeC.Bc,[q[0],q[1]],0,'cLt','cLr'); }
+    if(p.bswOn&&md.swC){ const {A,Q0}=md.swC, q=M4.xp(exSwingM(p,md.o,s.bsw||0),...Q0), ps=Math.atan2(-(q[2]-A[2]),q[0]-A[0]);
+      put('swbase',up,COL.frame); put('swpost',fr.fm,COL.body);
+      put('cSt',M4.chain(up,M4.T(...A),M4.RY(ps),RY90),COL.body); put('cSr',M4.chain(up,M4.T(...q),M4.RY(ps+Math.PI),RY90),COL.rod); }
     cylPut(fr.bm,k.pa,k.at,0,'cAt','cAr');
     if(k.J){
       cylPut(fr.am,k.ck,k.J,0,'cKt','cKr');
@@ -2062,7 +2138,8 @@ const EXC={
   // 干渉判定：アーム・アタッチメントの代表点（半径付き）と車体の箱・ブームとのめり込み量（mm）を返す
   collide(s){
     const p=this.p, md=this.model, D=Math.PI/180, at=this.att, k=exKin(p,s);
-    const bm=M4.chain(M4.T(k.F[0],k.F[1],p.bfZ),M4.RZ(s.boom*D));
+    const fmL=exSwingM(p,md.o,s.bsw||0), fmI=exSwingM(p,md.o,-(s.bsw||0));   // ブームスイング（とその逆）
+    const bm=M4.chain(fmL,M4.T(k.F[0],k.F[1],p.bfZ),M4.RZ(s.boom*D));
     const am=M4.chain(bm,M4.T(p.boomLen,0,0),M4.RZ(s.arm*D));
     const km=M4.chain(am,M4.T(p.armLen,0,0),M4.RZ(s.bkt*D));
     const S=[];
@@ -2078,42 +2155,47 @@ const EXC={
       const out=Math.hypot(dx,dy,dz); if(out>0) return Math.max(0,r-out);
       return r+Math.min(q[0]-bx[0],bx[1]-q[0],q[1]-bx[2],bx[3]-q[1],q[2]-bx[4],bx[5]-q[2]); };
     const segD=(q,a,b)=>{ const ab=P2.sub(b,a), t=clamp(((q[0]-a[0])*ab[0]+(q[1]-a[1])*ab[1])/(ab[0]*ab[0]+ab[1]*ab[1]),0,1); return P2.len(P2.sub(q,P2.add(a,P2.mul(ab,t)))); };
-    for(const q of B){ const qb=M4.xp(sw,...q); md.colL.forEach(bx=>hit(boxPen(qb,md.bHd,bx),'ブーム',bx[6])); }
+    const colL=md.colL.slice();
+    if(p.bladeOn){ const o=md.o, ex=M4.xp(exBladeM(o,s.blade||0),o.ex,0,0)[0], h=s.blade||0; colL.push([ex-0.46*o.H,ex+0.05*o.H,h,h+o.H,-o.W/2,o.W/2,'排土板']); }
+    for(const q of B){ const qb=M4.xp(sw,...q); colL.forEach(bx=>hit(boxPen(qb,md.bHd,bx),'ブーム',bx[6])); }
     for(const [q,r,name,isAtt] of S){
       md.colU.forEach(bx=>hit(boxPen(q,r,bx),name,bx[6]));
-      const qb=M4.xp(sw,...q); md.colL.forEach(bx=>hit(boxPen(qb,r,bx),name,bx[6]));
-      if(isAtt&&Math.abs(q[2]-p.bfZ)<p.armW/2+r){ // アーム（アーム座標の 2D 形状）
-        const qa=P2.rot([q[0]-k.T[0],q[1]-k.T[1]],-(s.boom+s.arm)*D);
+      const qb=M4.xp(sw,...q); colL.forEach(bx=>hit(boxPen(qb,r,bx),name,bx[6]));
+      const qf=M4.xp(fmI,...q);   // フロントの面（ブームスイング前）の座標
+      if(isAtt&&Math.abs(qf[2]-p.bfZ)<p.armW/2+r){ // アーム（アーム座標の 2D 形状）
+        const qa=P2.rot([qf[0]-k.T[0],qf[1]-k.T[1]],-(s.boom+s.arm)*D);
         for(const P of md.armPolys) if(inPoly(P,qa)) hit(r+polyDepth(P,qa),name,'アーム');
       }
-      if(isAtt&&Math.abs(q[2]-p.bfZ)<p.boomW/2+r){
-        const q2=P2.rot([q[0]-k.F[0],q[1]-k.F[1]],-s.boom*D);
+      if(isAtt&&Math.abs(qf[2]-p.bfZ)<p.boomW/2+r){
+        const q2=P2.rot([qf[0]-k.F[0],qf[1]-k.F[1]],-s.boom*D);
         hit(md.bHd+r-Math.min(segD(q2,[0,0],md.Kn),segD(q2,md.Kn,[p.boomLen,0])),name,'ブーム');
       }
     }
     return {depth,what};
   },
   update(dt,K,sp){
-    const s=this.st, v=this.v||(this.v={swing:0,boom:0,arm:0,bkt:0,L:0,R:0}), p=this.p, at=this.att;
+    const s=this.st, v=this.v||(this.v={swing:0,boom:0,arm:0,bkt:0,L:0,R:0,bsw:0,blade:0}), p=this.p, at=this.att;
     const ax={swing:0,arm:0,boom:0,bkt:0};
     for(const [k] of EX_LKEYS){ const act=EX_ACTS[this.lever.map[k]]; if(act&&act[0]&&K(k)) ax[act[0]]+=act[1]; }
     const tg={swing:clamp(ax.swing,-1,1)*36, arm:clamp(ax.arm,-1,1)*26, boom:clamp(ax.boom,-1,1)*22,
-      bkt:clamp(ax.bkt,-1,1)*42, L:(K('KeyQ')-K('KeyZ'))*1200, R:(K('KeyE')-K('KeyC'))*1200};
+      bkt:clamp(ax.bkt,-1,1)*42, L:(K('KeyQ')-K('KeyZ'))*1200, R:(K('KeyE')-K('KeyC'))*1200,
+      bsw:p.bswOn?(K('KeyX')-K('KeyV'))*15:0, blade:p.bladeOn?(K('KeyT')-K('KeyG'))*p.trackH*0.45:0};
     const a=Math.min(1,dt*7); let moved=false;
     for(const j in tg){ v[j]+=(tg[j]*sp-v[j])*a; if(Math.abs(v[j])<1e-3&&!tg[j]) v[j]=0; if(v[j]) moved=true; }
     if(at.attached&&at.type==='crusher'){ const dj=(K('KeyR')-K('KeyF'))*0.9*sp*dt; if(dj){ at.jaw=clamp(at.jaw+dj,0,1); moved=true; } }
     const ham=at.attached&&at.type==='breaker'&&!!K('KeyR');
     if(ham||at.ham){ at.ham=ham; at.hamPh+=dt*2*Math.PI*11; moved=true; }
     if(!moved) return false;
-    const chk=$('ex-coll').checked, prev={swing:s.swing,boom:s.boom,arm:s.arm,bkt:s.bkt,jaw:at.jaw}, c0=chk?this.collide(s).depth:0;
+    const chk=$('ex-coll').checked, prev={swing:s.swing,boom:s.boom,arm:s.arm,bkt:s.bkt,jaw:at.jaw,bsw:s.bsw,blade:s.blade}, c0=chk?this.collide(s).depth:0;
     s.swing=((s.swing+v.swing*dt+540)%360)-180;
     s.boom=clamp(s.boom+v.boom*dt,p.boomMin,p.boomMax);
     s.arm=clamp(s.arm+v.arm*dt,p.armMin,p.armMax);
     const rb=this.model.rg.bkt; s.bkt=clamp(s.bkt+v.bkt*dt,rb[0],rb[1]);
+    const o=this.model.o; if(p.bswOn) s.bsw=clamp((s.bsw||0)+v.bsw*dt,-p.bswR,p.bswL); if(p.bladeOn) s.blade=clamp((s.blade||0)+v.blade*dt,-o.dn,o.up);
     this.blocked='';
     if(chk){ const c1=this.collide(s);
-      if(c1.depth>c0+0.5){ s.swing=prev.swing; s.boom=prev.boom; s.arm=prev.arm; s.bkt=prev.bkt; at.jaw=prev.jaw;
-        v.swing=v.boom=v.arm=v.bkt=0; this.blocked=c1.what; } }
+      if(c1.depth>c0+0.5){ s.swing=prev.swing; s.boom=prev.boom; s.arm=prev.arm; s.bkt=prev.bkt; at.jaw=prev.jaw; s.bsw=prev.bsw; s.blade=prev.blade;
+        v.swing=v.boom=v.arm=v.bkt=v.bsw=v.blade=0; this.blocked=c1.what; } }
     s.trL+=v.L*dt; s.trR+=v.R*dt;
     const fwd=(v.L+v.R)/2, w=(v.R-v.L)/p.gauge, h=s.h*Math.PI/180;
     s.x+=Math.cos(h)*fwd*dt/1000; s.z+=-Math.sin(h)*fwd*dt/1000; s.h+=w*dt*180/Math.PI;
@@ -2126,7 +2208,7 @@ const EXC={
     return `${at.attached?an+' 先端':'ヒッチ下端'}  高さ ${m(fr.tip[1])} m  旋回中心から ${m(fr.tip[0])} m
 アーム先端ピン 高さ ${m(fr.pinY)} m  旋回中心から ${m(k.B[0])} m
 旋回 ${f(s.swing)}°  ブーム ${f(s.boom)}°  アーム ${f(s.arm)}°  バケット ${f(s.bkt)}°
-シリンダ長（ピン間）
+${p.bswOn?`ブームスイング ${f(s.bsw||0)}°（${s.bsw>0.05?'左':s.bsw<-0.05?'右':'中立'}）  `:''}${p.bladeOn?`排土板 刃先 ${fmt(s.blade||0,0)} mm`:''}${p.bswOn||p.bladeOn?'\n':''}シリンダ長（ピン間）
 ${cy(' ブーム  ',k.Lb,rg.Lb)}
 ${cy(' アーム  ',k.La,rg.La)}
 ${k.J?cy(' バケット',k.Lk,rg.Lk):' バケット  リンク不成立'}
@@ -2141,6 +2223,7 @@ ${(()=>{ const c=this.collide(s); return this.blocked?`⚠ 干渉のため停止
     for(const x of [-p.tailR,p.upperFront]) for(const z of [-W2,W2]) for(const y of [p.swingH,Math.max(p.cabTop,p.hoodH+450)]) pts.push(M4.xp(up,x,y,z));
     const bm=M4.mul(W,fr.bm); pts.push(M4.xp(bm,0,0,0),M4.xp(bm,p.boomLen*p.kneeR,p.kneeH+p.boomD/2,0),M4.xp(bm,p.boomLen,p.boomD/2,0));
     fr.pts.forEach(q=>pts.push(M4.xp(W,...q)));
+    if(fr.bl){ const o=this.model.o; for(const z of [-o.W/2,o.W/2]) pts.push(M4.xp(M4.mul(W,fr.bl),o.ex,o.H,z)); }
     return pts;
   },
   // アタッチメントの脱着
@@ -2626,11 +2709,12 @@ function exBuildForms(){
   MC.dims.forEach(d=>{
     if(d[0]==='#'){ h+=`<div class="full"><h4>${d[1]}</h4></div>`; return; }
     if(d[0]==='+'){ h+=`<details class="full"><summary>${d[1]}</summary><p class="note">ブーム・アーム・バケット座標：根元のピンが原点、x＝先端ピン（刃先）方向、y＝それに直角上向き。</p><div class="form" style="grid-template-columns:minmax(0,1fr) 100px auto">`; open=true; return; }
+    if(d[3]==='有無'){ h+=`<label for="exd-${d[0]}">${d[1]}</label><select id="exd-${d[0]}" style="grid-column:2/4"><option value="0"${MC.p[d[0]]?'':' selected'}>なし</option><option value="1"${MC.p[d[0]]?' selected':''}>あり</option></select>`; return; }
     h+=`<label for="exd-${d[0]}">${d[1]}</label><input type="number" step="any" id="exd-${d[0]}" value="${MC.p[d[0]]}"><span class="u">${d[3]||'mm'}</span>`;
   });
   if(open) h+='</div></details>';
   $('ex-dims').innerHTML=h;
-  $('ex-pose').innerHTML=MC.poseFields.map(([k,n])=>`<label>${n}</label><input type="number" step="1" data-k="${k}" value="${(+MC.st[k]).toFixed(1)}"><span class="u">°</span>`).join('');
+  $('ex-pose').innerHTML=MC.poseFields.filter(f=>!f[3]||MC.p[f[3]]).map(([k,n,u])=>`<label>${n}</label><input type="number" step="1" data-k="${k}" value="${(+MC.st[k]||0).toFixed(1)}"><span class="u">${u||'°'}</span>`).join('');
   $('ex-posenote').textContent=MC.poseNote; $('ex-dimnote').textContent=MC.dimNote;
 }
 function exBuildPads(){
@@ -2699,7 +2783,7 @@ function exLeverUI(){
   if(MC.id==='ex') exBuildPads();
 }
 /* ---------- カタログ値から作成（UI） ---------- */
-const EX_CATKEYS=['form',...EX_CATBODY.map(d=>d[0]),...EX_CATFRONT.map(d=>d[0]),...EX_WORK.map(d=>d[0])];
+const EX_CATKEYS=['form',...EX_CATBODY.map(d=>d[0]),...EX_CATFRONT.map(d=>d[0]),...EX_WORK.map(d=>d[0]),...EX_CATOPT.map(d=>d[0])];
 function exUserPresets(){ try{ return JSON.parse(lsGet('ex.presets')||'[]'); }catch(e){ return []; } }
 function exPresetList(){
   const u=exUserPresets(), sel=$('ex-preset').value;
@@ -2710,7 +2794,8 @@ function exPresetList(){
 }
 function exCatGet(){ const c={form:$('exc-form').value};
   EX_CATKEYS.slice(1).forEach(k=>{ const v=parseFloat($('exc-'+k).value); if(isFinite(v)&&v>0) c[k]=v; }); return c; }
-function exCatSet(c){ $('exc-form').value=(c&&c.form)||'std'; EX_CATKEYS.slice(1).forEach(k=>$('exc-'+k).value=c&&c[k]!=null?c[k]:''); lsSet('ex.cat',JSON.stringify(exCatGet())); }
+function exCatSet(c){ $('exc-form').value=(c&&c.form)||'std';
+  EX_CATKEYS.slice(1).forEach(k=>{ const el=$('exc-'+k); el.value=el.tagName==='SELECT'?(c&&c[k]?'1':'0'):c&&c[k]!=null?c[k]:''; }); lsSet('ex.cat',JSON.stringify(exCatGet())); }
 function exCatTable(c,w,msg){
   const rows=EX_WORK.map(([k,n])=>{ const t=c[k], m=w[k], d=t?(m-t)/t*100:null;
     return `<tr><td>${n}</td><td>${t?fmt(t,0):'－'}</td><td>${fmt(m,0)}</td><td${d!=null&&Math.abs(d)>3?' class="hl"':''}>${d==null?'－':Math.abs(d)<0.05?'0.0%':(d>0?'+':'')+d.toFixed(1)+'%'}</td></tr>`; }).join('');
@@ -2719,11 +2804,13 @@ function exCatTable(c,w,msg){
     <p class="note" style="margin-top:4px">ブーム長 ${fmt(p.boomLen,0)}、アーム長 ${fmt(p.armLen,0)}、バケット長 ${fmt(p.bktLen,0)} mm／ブーム角 ${p.boomMin}〜${p.boomMax}°、アーム角 ${p.armMin}〜${p.armMax}°</p>`;
 }
 function exCatInit(){
-  const f=([k,n,u])=>`<label for="exc-${k}">${n}</label><input type="number" step="any" min="0" id="exc-${k}" placeholder="空欄可"><span class="u">${u||'mm'}</span>`;
+  const f=([k,n,u])=>u==='有無'?`<label for="exc-${k}">${n}</label><select id="exc-${k}" style="grid-column:2/4"><option value="0">なし</option><option value="1">あり</option></select>`
+    :`<label for="exc-${k}">${n}</label><input type="number" step="any" min="0" id="exc-${k}" placeholder="空欄可"><span class="u">${u||'mm'}</span>`;
   $('ex-catform').innerHTML=`<label for="exc-form">形式</label><select id="exc-form" style="grid-column:2/4">${Object.entries(EX_FORMS).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}</select>`+
     `<div class="full"><h4>外形寸法</h4></div>`+EX_CATBODY.map(f).join('')+
     `<div class="full"><h4>フロント</h4></div>`+EX_CATFRONT.map(f).join('')+
-    `<div class="full"><h4>作業範囲</h4></div>`+EX_WORK.map(([k,n])=>f([k,n])).join('');
+    `<div class="full"><h4>作業範囲</h4></div>`+EX_WORK.map(([k,n])=>f([k,n])).join('')+
+    `<div class="full"><h4>排土板・ブームスイング</h4></div>`+EX_CATOPT.map(f).join('');
   let c=null; try{ c=JSON.parse(lsGet('ex.cat')||'null'); }catch(e){}
   exCatSet(c||EX_PRESETS[0].cat);
   exPresetList();
@@ -2767,7 +2854,7 @@ function exSelectMachine(id){
 function exApply(np){
   const err=MC.validate(np); if(err){ alert(err); return; }
   MC.p=np; lsSet(MC.id+'.dims',JSON.stringify(np));
-  MC.build(); exBuildForms(); redraw();
+  MC.build(); exBuildForms(); exBuildPads(); exAttFlag(); redraw();
 }
 function exInit(){
   EX.follow=$('ex-follow').checked;
