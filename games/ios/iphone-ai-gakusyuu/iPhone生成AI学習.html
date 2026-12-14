@@ -267,8 +267,11 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='R0.5.9';
+const APP_VERSION='R0.5.10';
 const CHANGELOG=[
+  {v:'R0.5.10',d:'2026-12-14',items:[
+    '実践1：応答の速さの模擬体験で、大型モデルが例や注意点を補った詳しい回答を書くように（回答の文字数も表示）'
+  ]},
   {v:'R0.5.9',d:'2026-12-09',items:[
     'ホーム画面から開いたとき、上部のヘッダーを不透明にした（ステータスバーとつながって見えるように）'
   ]},
@@ -1649,23 +1652,24 @@ D.cost=el=>{
 
 /* --- 実践1: 応答の速さ --- */
 D.speed=el=>{
-  const M=[{lab:'小型モデル',ttft:.3,tps:120},{lab:'大型モデル',ttft:1.2,tps:40}];
-  const ANS='ベクトル検索は、文章を意味を表す数値の並び（ベクトル）に変換し、質問のベクトルと近いものを探す方法です。言葉が一致しなくても、意味が近い文書を見つけられるのが特徴です。社内文書の検索やRAGで使われています。';
-  const chars=Array.from(ANS);let m=0,stream=0,anim=null,gen=0;
+  /* 大型モデルは例や注意点を補った詳しい回答。書く速さの差に、回答の長さの差が加わる */
+  const M=[{lab:'小型モデル',ttft:.3,tps:120,ans:'ベクトル検索は、文章を意味を表す数値の並び（ベクトル）に変換し、質問のベクトルと近いものを探す方法です。言葉が一致しなくても、意味が近い文書を見つけられるのが特徴です。社内文書の検索やRAGで使われています。'},
+    {lab:'大型モデル',ttft:1.2,tps:40,ans:'ベクトル検索は、文章を意味を表す数値の並び（ベクトル）に変換し、質問のベクトルと近いものを探す方法です。たとえば「パスワードを忘れた」という質問から、「ログインできない時の対処」という文書も見つけられます。言葉が一致しなくても、意味が近い文書を見つけられるのが特徴です。一方で、製品の型番のように文字の完全な一致が必要な検索は苦手なため、キーワード検索と組み合わせることもあります。社内文書の検索やRAGで使われています。'}];
+  M.forEach(x=>x.chars=Array.from(x.ans));let m=0,stream=0,anim=null,gen=0;
   el.innerHTML=`${segUI(M.map(x=>x.lab),'sm')}<div style="margin-top:8px">${segUI(['ストリーミング表示','まとめて表示'],'ss')}</div>
     <div class="sent" style="font-size:15px;margin:10px 0 8px">ベクトル検索って何？</div>
     <div class="panel" style="min-height:120px"><div class="small muted" id="wt"></div><div id="ot" style="font-size:15px;line-height:1.7"></div></div>
     <div class="stat" id="st"></div><button class="btn pri" id="go" style="width:100%">質問する</button>
-    <p class="small muted" style="margin:8px 0 0">速さだけを比べるため、どちらのモデルも同じ回答を書く場合にしています。実際には、大型モデルの方が詳しく正確な回答になりやすく、回答が長くなる分、待ち時間はさらに延びます。</p>`;
+    <p class="small muted" style="margin:8px 0 0">大型モデルは、例や注意点を補った詳しい回答を書きます。1秒あたりに書ける量が少ないうえに回答も長くなるため、待ち時間の差がさらに広がります。</p>`;
   const run=()=>{
-    cancelAnimationFrame(anim);const my=++gen,X=M[m],t0=performance.now(),total=X.ttft+chars.length/X.tps;
+    cancelAnimationFrame(anim);const my=++gen,X=M[m],chars=X.chars,t0=performance.now(),total=X.ttft+chars.length/X.tps;
     $('#ot',el).textContent='';$('#st',el).innerHTML='';
     const f=now=>{if(my!==gen)return;const t=(now-t0)/1000;
       const n=t<X.ttft?0:Math.min(chars.length,Math.floor((t-X.ttft)*X.tps));
       const show=stream===0?n:(t>=total?chars.length:0);
       $('#ot',el).textContent=chars.slice(0,show).join('');
       $('#wt',el).textContent=show?'':`待っています… ${t.toFixed(1)} 秒`;
-      $('#st',el).innerHTML=`最初の文字まで：<b>${(stream===0?X.ttft:total).toFixed(1)} 秒</b>　すべて表示まで：<b>${total.toFixed(1)} 秒</b>`;
+      $('#st',el).innerHTML=`最初の文字まで：<b>${(stream===0?X.ttft:total).toFixed(1)} 秒</b>　すべて表示まで：<b>${total.toFixed(1)} 秒</b>　回答：<b>${chars.length} 文字</b>`;
       if(t<total)anim=requestAnimationFrame(f);else $('#wt',el).textContent='';};
     anim=requestAnimationFrame(f);
   };
