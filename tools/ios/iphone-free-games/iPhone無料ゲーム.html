@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R0.3.4</title>
+<title>無料ゲーム_R0.3.5</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.5", "date": "2026-12-14", "changes": [
+    "「見送ったもの」の項目もタップで下からカードが開くように（カードの「見送りをやめる」でも戻せる）"
+  ] },
   { "version": "R0.3.4", "date": "2026-12-14", "changes": [
     "データの自動取得（GitHub Actions）の最終実行の日時と結果（成功・失敗・実行中）と、次の予定を表示（一覧の上と、設定の「データについて」）"
   ] },
@@ -45,7 +48,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.3.4';
+  const VERSION = 'R0.3.5';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -199,7 +202,7 @@
   .scan-in video{width:100%;height:100%;object-fit:cover;display:block}
   .scan-frame{position:absolute;inset:14%;border:3px solid rgba(255,255,255,.9);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
   .scan-msg{color:#fff;font-size:15px;text-align:center;margin:0;max-width:420px}
-  .skipped-row{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+  .skipped-row{display:flex;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
   .skipped-row:first-child{border-top:0}
   .skipped-row img,.skipped-row .ph{width:72px;aspect-ratio:2/1;object-fit:cover;border-radius:6px;background:var(--surface-2);flex:none}
   .skipped-row .t{flex:1;min-width:0;font-size:13px}
@@ -543,7 +546,7 @@ function swipeRowHTML(x, sub){
 function skippedRowHTML(x, now){
   const s = t(x.start);
   const when = !isNaN(s) && s > now ? `${fmtDate(x.start)} から` : (x.end ? `あと ${fmtSpan(t(x.end) - now)}` : '');
-  return `<div class="skipped-row">
+  return `<div class="skipped-row" data-open="${esc(x.id)}|${esc(x.start || '')}">
     ${x.image ? `<img loading="lazy" alt="" src="${esc(imgSrc(x, 160))}" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>'}
     <div class="t"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a><span>${storeName(x.store)}${kindName(x.kind) ? '・' + kindName(x.kind) : ''} ・ ${when}</span></div>
     <button class="btn sub" data-unskip="${esc(x.id)}">戻す</button>
