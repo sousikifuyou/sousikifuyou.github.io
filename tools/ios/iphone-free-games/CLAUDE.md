@@ -16,11 +16,13 @@
   - `free-games.json` の形：`{ schema, updatedAt, sources:{epic,steam}, current:[…], upcoming:[…], history:[…] }`。1件は `{ id, store, kind(game|dlc|bundle), title, url, image, originalPrice, seller, description, start, end }`（日時は UTC の ISO 形式、Steam は `start` が null）
     - `history`：これまでに無料になったもの（今無料のものも含む）を新しい順に最大400件。`firstSeen`（初めて見つけた日時）、`ended`（終わった）、`endApprox`（終了日時が分からず、一覧から消えた時刻を終了とした）
   - アプリ：HTML 1ファイル＋ホーム画面用アイコン（`apple-touch-icon.png`。元の絵は `icon.svg`：紫の背景にゲームパッドの入ったギフト箱。Playwright で 180×180 の PNG にした）＋`sw.js`（ネットワーク優先、HTML・アイコン・JSON をキャッシュ。ゲームの画像はキャッシュしない）。`free-games.json` を読み、localStorage にも保存（読めないときは前回のデータを表示）。開始・終了の判定は端末の時計で行うので、取得が遅れても終わったものは出さず、近日無料は開始時刻になると「今無料」に移る。残り時間は30秒ごとに書き換え。アプリに戻ったとき、10分以上たっていればデータを読み直す
+  - 自動取得の最終実行：原神素材と同じく GitHub の公開 API（`api.github.com/.../actions/workflows/update-free-games.yml/runs?per_page=1`、ログイン不要・1時間60回まで）から最新の実行の日時と結果を読み、一覧の上の状態の行と設定の「データについて」に出す（sessionStorage に10分キャッシュ。↻ ボタンでは取り直す）。次の予定はワークフローの cron と同じ時刻をアプリ側で計算して出す（cron を変えたら `nextRun()` も直す）
   - NEW の印：localStorage `freegames.seen`（id → 初めて見た時刻）に無いものが新しく出たら NEW。アプリを開いたとき・10分以上離れて戻ったときに印を付け直す（初めて開いたときは全部を見たことにして NEW を付けない）
   - 引き継ぎ：コードは `FREEGAMES1.` ＋ id の一覧と設定の JSON を deflate-raw（CompressionStream）して base64url（無いブラウザは `FREEGAMES0.` で圧縮なし）。QR コードは `ページの URL#/i/コード`（レベル L。印が多すぎて入らないときはコードかファイルを使うよう表示）。JSON ファイルは `{ app:"freegames", format:1, version, exportedAt, settings, data:{ claimed, skipped } }`。取り込むと印は合わせ（受け取り済みが優先）、設定は「設定も読み込む」にチェックしたときだけ上書き。`lib/` は生成AI 学習ノートと同じ qrcode.js と jsQR
   - ファイルとして開いたとき（`file://`）は公開ページの `free-games.json` を読む（GitHub Pages は CORS を許可している）
   - 共通ルールどおり：`versionHistory`・更新の確認（知らせるだけ）・ライト／ダークのテーマ（設定画面）・上端は不透明な sticky ヘッダー（全画面表示のとき上の余白 4px）
-- **今の状態**（2026-12-13 時点）：R0.3.3
+- **今の状態**（2026-12-14 時点）：R0.3.4
+  - R0.3.4：自動取得の最終実行（日時・成功／失敗／実行中）と次の予定を表示。GitHub の予定実行は数時間遅れることがある（2026-12-14 は 10:23 JST の予定が 13:28 JST に実行された）
   - R0.3.3：ホーム画面のアイコンを変更（4案からユーザーが選んだ「ギフト箱＋ゲームパッド」を、今までの紫の色で）
   - R0.3.2：リスト表示の「受け取った」ボタンをなくした（ユーザーの希望）。受け取り済みはカードを薄くし「✓ 受け取り済み」（`.got-mark`）を出す。印はスワイプか、タップで開くカードから付ける
   - R0.3.1：設定画面の一番上に「更新の確認」、「引き継ぎ」は `<details class="sec fold">` で折りたたみ（初めは閉じている）。下から開くカード（`.sheet-back`／`.sheet`）は開くときに作り、閉じたら消す（閉じている fixed の重ねを残さない）。下にスワイプ・背景のタップ・×・Esc で閉じる。カード表示のカードは今までどおりタップでストアを開く。概要を全文出せるよう、スクリプトの概要の文字数の上限を 200→1000 にした

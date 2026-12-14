@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R0.3.3</title>
+<title>無料ゲーム_R0.3.4</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.4", "date": "2026-12-14", "changes": [
+    "データの自動取得（GitHub Actions）の最終実行の日時と結果（成功・失敗・実行中）と、次の予定を表示（一覧の上と、設定の「データについて」）"
+  ] },
   { "version": "R0.3.3", "date": "2026-12-13", "changes": [
     "ホーム画面のアイコンを、ゲームパッドの絵が入ったギフト箱に変更（ホーム画面に追加し直すと反映）"
   ] },
@@ -42,7 +45,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.3.3';
+  const VERSION = 'R0.3.4';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -378,6 +381,7 @@
         受け取りは各ストアのページで行ってください（ログインが必要です）。受け取り済みの印はこの端末だけに保存されます（「引き継ぎ」で別の端末へ移せます）。
         評価は Steam のレビューです。Epic のゲームは、Steam に同じ名前のゲームがあるときだけ Steam での評価を表示します。</p>
       <p class="note" id="data-detail"></p>
+      <p class="note" id="run-detail"></p>
     </div>
     <div class="sec">
       <h3>更新履歴</h3>
@@ -622,13 +626,58 @@ function renderStatus(){
   const st = $('status');
   if (!data) { st.innerHTML = esc(dataInfo || '読み込み中…'); return; }
   const parts = [`データ更新：${fmtDate(data.updatedAt)}`];
+  if (lastRun && lastRun.time) parts.push(`自動取得：${fmtDate(lastRun.time)}${runLabelHTML(lastRun)}`);
   if (dataInfo) parts.push(`<span class="bad">${esc(dataInfo)}</span>`);
   for (const [k, s] of Object.entries(data.sources || {}))
     if (!s.ok) parts.push(`<span class="bad">${storeName(k)} の取得に失敗（${s.lastSuccess ? fmtDate(s.lastSuccess) + ' 時点' : '前回'}のデータ）</span>`);
-  st.innerHTML = parts.join('');
+  st.innerHTML = parts.map(x => x.startsWith('<span') ? x : `<span>${x}</span>`).join('');
   $('data-detail').innerHTML = Object.entries(data.sources || {}).map(([k, s]) =>
     `${storeName(k)}：${s.ok ? '取得成功' : '取得失敗' + (s.error ? '（' + esc(s.error) + '）' : '')}${s.lastSuccess ? `・最後に成功 ${fmtDate(s.lastSuccess)}` : ''}`).join('<br>')
     + `<br>データの更新：${fmtDate(data.updatedAt)}（内容が変わったときだけ更新）`;
+  renderRunDetail();
+}
+
+/* ---- 自動取得（GitHub Actions）の最終実行：原神素材と同じく GitHub の公開 API から読む ---- */
+const RUNS_API = 'https://api.github.com/repos/sousikifuyou/sousikifuyou.github.io/actions/workflows/update-free-games.yml/runs?per_page=1';
+const RUNS_PAGE = 'https://github.com/sousikifuyou/sousikifuyou.github.io/actions/workflows/update-free-games.yml';
+let lastRun = null, lastRunErr = '';
+function runLabel(r){ return r.status !== 'completed' ? '実行中' : r.conclusion === 'success' ? '成功' : r.conclusion === 'cancelled' ? '中止' : '失敗'; }
+function runLabelHTML(r){
+  const l = runLabel(r), c = l === '成功' ? 'var(--ok)' : l === '失敗' ? 'var(--danger)' : 'var(--muted)';
+  return `<b style="color:${c};font-weight:600">（${l}）</b>`;
+}
+// 次の予定（.github/workflows/update-free-games.yml の cron：毎日 1:23・13:23 UTC と、木曜 16:11 UTC）
+function nextRun(now){
+  const cands = [];
+  for (let d = 0; d < 8; d++) {
+    const base = new Date(now); base.setUTCHours(0, 0, 0, 0); base.setUTCDate(base.getUTCDate() + d);
+    for (const [h, m] of [[1, 23], [13, 23]]) cands.push(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), h, m));
+    if (base.getUTCDay() === 4) cands.push(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate(), 16, 11));
+  }
+  return Math.min(...cands.filter(x => x > now));
+}
+function renderRunDetail(){
+  const el = $('run-detail'); if (!el) return;
+  const nx = nextRun(Date.now());
+  el.innerHTML = `自動取得の最終実行：${lastRun && lastRun.time ? `<a href="${esc(lastRun.url || RUNS_PAGE)}" target="_blank" rel="noopener" style="color:inherit">${fmtDate(lastRun.time)}</a>${runLabelHTML(lastRun)}`
+      : lastRunErr ? esc(lastRunErr) : '確認中…'}
+    <br>次の予定：${fmtDate(new Date(nx).toISOString())}ごろ（GitHub の混雑で数十分遅れることがあります）`;
+}
+async function loadLastRun(force){
+  try{
+    const c = JSON.parse(sessionStorage.getItem('freegames.lastRun') || 'null');
+    if (!force && c && Date.now() - c.at < 10 * 60e3) { lastRun = c.run; }
+    else {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+      const res = await fetch(RUNS_API, { cache: 'no-store', signal: ctl.signal }); clearTimeout(tm);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const r = ((await res.json()).workflow_runs || [])[0];
+      lastRun = r ? { time: r.run_started_at || r.created_at, status: r.status, conclusion: r.conclusion, url: r.html_url } : {};
+      sessionStorage.setItem('freegames.lastRun', JSON.stringify({ at: Date.now(), run: lastRun }));
+    }
+    lastRunErr = lastRun && lastRun.time ? '' : '記録なし';
+  }catch(e){ lastRunErr = '取得できませんでした'; }
+  renderStatus();
 }
 
 // 残り時間だけを書き換える（画像を読み直さないように）
@@ -809,7 +858,7 @@ function syncTabs(){
   document.querySelectorAll('#view-btns button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
   document.body.classList.toggle('view-list', view === 'list');
 }
-$('reload').addEventListener('click', loadData);
+$('reload').addEventListener('click', () => { loadData(); loadLastRun(true); });
 $('hide-claimed').addEventListener('change', e => { hideClaimed = e.target.checked; lsSet(LS.hideClaimed, hideClaimed); render(); });
 $('show-dlc').addEventListener('change', e => { showDlc = e.target.checked; lsSet(LS.showDlc, showDlc); render(); });
 $('show-review').addEventListener('change', e => { showReview = e.target.checked; lsSet(LS.showReview, showReview); syncDisplay(); });
@@ -840,7 +889,7 @@ function showSettings(on){
   $('htitle').firstChild.textContent = on ? '設定' : '無料ゲーム';
   window.scrollTo(0, 0);
 }
-$('open-settings').addEventListener('click', () => showSettings(true));
+$('open-settings').addEventListener('click', () => { showSettings(true); loadLastRun(false); });
 $('back').addEventListener('click', () => showSettings(false));
 
 /* ================= 更新の確認 ================= */
@@ -1229,6 +1278,7 @@ syncTabs();
 syncDisplay();
 { const c = lsGet(LS.data, null); if (c) { data = c; updateSeen(true); render(); } }
 loadData();
+loadLastRun(false);
 handleImportHash();
 window.addEventListener('hashchange', handleImportHash);
 checkUpdate(false);
@@ -1239,7 +1289,7 @@ document.addEventListener('visibilitychange', () => {
   tick();
   // 10分以上離れていたら「開き直した」とみなす（NEW の印は、その間に増えたものに付け直す）
   if (hiddenAt && Date.now() - hiddenAt > 10 * 60e3) newSessionPending = true;
-  if (Date.now() - lastLoad > 10 * 60e3 || newSessionPending) loadData();
+  if (Date.now() - lastLoad > 10 * 60e3 || newSessionPending) { loadData(); loadLastRun(false); }
   if (Date.now() - lastCheck > 30 * 60e3) { lastCheck = Date.now(); checkUpdate(false); }
 });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))
