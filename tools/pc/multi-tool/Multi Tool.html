@@ -16,10 +16,15 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.4.6</title>
+<title>Multi Tool_R0.5.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.5.0", "date": "2026-12-14", "changes": [
+    "3D 建機（油圧ショベル）：設定に「カタログ値から作成」を追加。外形寸法と作業範囲（最大掘削半径・深さ・高さ、ダンプ高さ、フロント最小旋回半径）を入れると、本体は外形寸法どおりに、フロントは作業範囲に合うよう寸法を自動で探して作る",
+    "形式（標準機／後方小旋回）の選択と、機種プリセット（20t 標準・22t／13t／7t 後方小旋回・33t 標準の内蔵分と、名前を付けて保存した機種）を追加",
+    "小型・大型の機種でシリンダやピンの太さを機体の大きさに合わせるようにした"
+  ] },
   { "version": "R0.4.6", "date": "2026-12-10", "changes": [
     "ホーム画面から開いたとき、上部がぼやけて見える問題の対策（ヘッダーを上端に固定表示）"
   ]},
@@ -148,6 +153,7 @@ table.res th,table.res td{border-bottom:1px solid var(--row-line);padding:4px 6p
 table.res th{background:var(--th-bg);font-weight:600;color:var(--sub);text-align:center}
 table.res td:first-child{text-align:left;color:var(--sub)}
 table.res tr.hl td{background:var(--hl)}
+table.res td.hl{background:var(--hl)}
 .big{font-size:20px;font-weight:700;color:var(--big)}
 .note{color:var(--muted);font-size:12px;line-height:1.6}
 .err{color:var(--ng);font-weight:600}
@@ -297,7 +303,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.4.6</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.5.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -537,6 +543,23 @@ button{touch-action:manipulation}
    <div class="row" style="margin-top:6px"><button class="btn pri" id="ex-png">PNG 画像を保存</button></div>
    <p class="note">真横・真上の図は右上の「左側面」「上面」などで平行投影に切替えて保存してください。</p>
   </div>
+  <div class="card" id="ex-catcard">
+   <h3>カタログ値から作成</h3>
+   <div class="form"><label>機種プリセット</label><select id="ex-preset" style="grid-column:2/4"></select></div>
+   <div class="row" style="margin-top:6px">
+    <button class="btn" id="ex-preload">読込</button>
+    <button class="btn" id="ex-presave">名前を付けて保存</button>
+    <button class="btn" id="ex-predel">削除</button>
+   </div>
+   <p class="note">カタログの外形寸法と作業範囲を入れて「この値で寸法を作る」を押すと、本体は外形寸法をそのまま使い、フロント（ブーム・アーム長、ピン位置、可動範囲）は作業範囲に合うよう自動で探します。空欄の項目は使いません（ブーム長・アーム長は入れると固定）。形式は、外形寸法が空欄のときの形の目安に使います。</p>
+   <div class="form" id="ex-catform"></div>
+   <div class="row" style="margin-top:8px">
+    <button class="btn pri" id="ex-catfit">この値で寸法を作る</button>
+    <button class="btn" id="ex-catclear">入力を消す</button>
+   </div>
+   <div id="ex-catres"></div>
+   <p class="note">最大ダンプ高さは刃先を真下に向けたときの刃先の高さ、最小ダンプ高さはブーム最大上げ・アーム引き込み・ダンプ時のバケット最下点で計算しています。最大垂直掘削深さは対象外です。</p>
+  </div>
   <div class="card">
    <h3>寸法（mm）</h3>
    <div class="form" id="ex-dims"></div>
@@ -579,7 +602,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.4.6';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.5.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -1659,6 +1682,119 @@ function exRanges(p){
     if(O.some(q=>{ const w=P2.add([p.armLen,0],P2.rot(q,v*D)); return A.some(P=>inPoly(P,w)); })){ r.bkt[0]=Math.min(r.bkt[1],v+0.5); r.bktArm=true; break; } }
   return r;
 }
+/* ---------- カタログ値（外形寸法・作業範囲）からの寸法づくり ---------- */
+// 作業範囲（mm）：A 最大掘削半径、A2 同（地上）、B 最大掘削深さ、C 最大掘削高さ、D 最大ダンプ高さ、D2 最小ダンプ高さ、E フロント最小旋回半径
+// 角度の刻み st（°）。バケットの可動範囲 bk（°）は省略時 exRanges から
+function exWork(p,st=1,bk){
+  if(!bk) bk=exRanges(p).bkt;
+  const D=Math.PI/180, f=exBktMap(p.bktLen), tipL=f(EXB.T), Lt=P2.len(tipL), th=Math.atan2(tipL[1],tipL[0]);
+  const out=exBktOuter(p).filter((_,i)=>i%3===0).concat([tipL]);
+  const k0=bk[0]*D, k1=bk[1]*D, F=[p.bfX,p.bfY];
+  const wrap=x=>{ while(x>Math.PI) x-=2*Math.PI; while(x<-Math.PI) x+=2*Math.PI; return x; };
+  const inK=k=>k>=k0-1e-9&&k<=k1+1e-9;
+  const kFor=(s,phi)=>{ const k=wrap(phi-(s+th)); if(inK(k)) return k; return Math.abs(wrap(k-k0))<Math.abs(wrap(k-k1))?k0:k1; };
+  const r={A:0,A2:0,B:0,C:-1e9,D:0,D2:0,E:1e9};
+  const steps=(a,b)=>{ const n=Math.max(1,Math.round((b-a)/st)), o=[]; for(let i=0;i<=n;i++) o.push((a+(b-a)*i/n)*D); return o; };
+  const BA=steps(p.boomMin,p.boomMax), AA=steps(p.armMin,p.armMax);
+  for(const b of BA){ const T=[F[0]+p.boomLen*Math.cos(b),F[1]+p.boomLen*Math.sin(b)];
+    for(const a of AA){ const s=b+a, B=[T[0]+p.armLen*Math.cos(s),T[1]+p.armLen*Math.sin(s)];
+      let k=kFor(s,0); r.A=Math.max(r.A,B[0]+Lt*Math.cos(s+k+th));
+      k=kFor(s,-Math.PI/2); r.B=Math.max(r.B,-(B[1]+Lt*Math.sin(s+k+th)));
+      k=kFor(s,Math.PI/2); r.C=Math.max(r.C,B[1]+Lt*Math.sin(s+k+th));
+      if(Math.abs(B[1])<Lt){ const q=Math.asin(-B[1]/Lt); for(const ph of [q,Math.PI-q]) if(inK(wrap(ph-(s+th)))) r.A2=Math.max(r.A2,B[0]+Lt*Math.cos(ph)); }
+      if(inK(wrap(-Math.PI/2-(s+th)))) r.D=Math.max(r.D,B[1]-Lt);   // 最大ダンプ高さ：刃先を真下に向けたときの刃先の高さ
+    } }
+  { const b=p.boomMax*D, s=b+p.armMin*D, B=[F[0]+p.boomLen*Math.cos(b)+p.armLen*Math.cos(s),F[1]+p.boomLen*Math.sin(b)+p.armLen*Math.sin(s)];
+    let lo=1e9; for(const o of out) lo=Math.min(lo,B[1]+P2.rot(o,s+k1)[1]); r.D2=lo; }   // 最小ダンプ高さ：ブーム最大上げ・アーム引き込み・ダンプ時の最下点
+  for(const b of BA){ const s=b+p.armMin*D, T=[F[0]+p.boomLen*Math.cos(b),F[1]+p.boomLen*Math.sin(b)], B=[T[0]+p.armLen*Math.cos(s),T[1]+p.armLen*Math.sin(s)];
+    let mx=Math.max(T[0],B[0]); for(const o of out) mx=Math.max(mx,B[0]+P2.rot(o,s+k0)[0]); r.E=Math.min(r.E,mx); }   // フロント最小旋回半径
+  return r;
+}
+const EX_WORK=[['A','最大掘削半径',1],['A2','最大掘削半径（地上）',1],['B','最大掘削深さ',1],['C','最大掘削高さ',1],['D','最大ダンプ高さ',0.4],['D2','最小ダンプ高さ',0.4],['E','フロント最小旋回半径',0.5]];
+const EX_CATBODY=[['mass','運転質量','t'],['trackLen','クローラ全長'],['trackH','シュー高さ（クローラ高さ）'],['gauge','トラックゲージ幅'],['shoeW','シュー幅'],
+  ['swingH','旋回体後部下端高さ'],['tailR','後端旋回半径'],['upperW','旋回体全幅'],['cabTop','キャブ高さ'],['hoodH','エンジンカバー高さ'],['railH','旋回体高さ（手すり上端）']];
+const EX_CATFRONT=[['boomLen','ブーム長さ（ピン間）'],['armLen','アーム長さ（ピン間）'],['bktCap','バケット容量','m³']];
+// 形式ごとの既定（外形寸法が空欄のときに使う比率）
+const EX_FORMS={ std:{name:'標準機',tail:1.078,hood:0.77,front:0.611}, us:{name:'後方小旋回',tail:0.58,hood:0.70,front:0.58} };
+// カタログ値 → 寸法（フロントは基準形を g 倍し、ブーム・アーム長と角度を変える）
+function exFromCat(c,x){
+  const b=EXC.def, n=v=>isFinite(v)&&v>0;
+  const s0=x.s0, u=(n(c.upperW)?c.upperW:b.upperW*s0)/b.upperW, fm=EX_FORMS[c.form]||EX_FORMS.std;
+  const p={...b};
+  // 下部走行体・上部旋回体
+  p.trackLen=n(c.trackLen)?c.trackLen:b.trackLen*s0; p.trackH=n(c.trackH)?c.trackH:b.trackH*s0;
+  p.gauge=n(c.gauge)?c.gauge:b.gauge*s0; p.shoeW=n(c.shoeW)?c.shoeW:b.shoeW*s0;
+  p.swingH=n(c.swingH)?c.swingH:b.swingH*s0; p.upperW=b.upperW*u;
+  p.tailR=n(c.tailR)?c.tailR:p.upperW*fm.tail; p.cabTop=n(c.cabTop)?c.cabTop:b.cabTop*s0;
+  p.hoodH=n(c.hoodH)?c.hoodH:p.swingH+(p.cabTop-p.swingH)*fm.hood;
+  p.railH=n(c.railH)?c.railH:Math.max(p.hoodH+300,p.cabTop+80);
+  p.upperFront=p.upperW*fm.front; p.cabW=Math.max(850,b.cabW*u); p.bfZ=b.bfZ*u;
+  // フロント
+  const g=x.g, rb=x.boomLen/b.boomLen, sb=x.bktLen/b.bktLen;
+  p.bfX=x.bfX; p.bfY=x.bfY; p.boomLen=x.boomLen; p.armLen=x.armLen; p.bktLen=x.bktLen;
+  p.kneeH=b.kneeH*g; p.boomW=b.boomW*g; p.boomD=b.boomD*g; p.armW=b.armW*g; p.bktW=b.bktW*sb; p.hitchH=b.hitchH*sb;
+  p.cbX=b.cbX*g; p.cbY=x.bfY-(b.bfY-b.cbY)*g;
+  p.pbX=b.pbX*rb; p.pbY=b.pbY*g; p.paX=b.paX*rb; p.paY=b.paY*g;
+  p.atX=b.atX*g; p.atY=b.atY*g; p.ckX=b.ckX*g; p.ckY=b.ckY*g;
+  p.p1X=x.armLen-(b.armLen-b.p1X)*sb; p.p1Y=b.p1Y*sb; p.kX=b.kX*sb; p.kY=b.kY*sb; p.l1=b.l1*sb; p.l2=b.l2*sb;
+  p.boomMin=x.boomMin; p.boomMax=x.boomMax; p.armMin=x.armMin; p.armMax=x.armMax;
+  return p;
+}
+// Nelder-Mead（最小化）
+function nelderMead(fn,x0,step,iters){
+  const n=x0.length; let P=[x0.slice()]; for(let i=0;i<n;i++){ const x=x0.slice(); x[i]+=step[i]; P.push(x); }
+  let V=P.map(fn);
+  for(let it=0;it<iters;it++){
+    const ix=V.map((v,i)=>i).sort((a,b)=>V[a]-V[b]); P=ix.map(i=>P[i]); V=ix.map(i=>V[i]);
+    const c=new Array(n).fill(0); for(let i=0;i<n;i++) for(let j=0;j<n;j++) c[j]+=P[i][j]/n;
+    const lin=(t)=>c.map((cj,j)=>cj+t*(P[n][j]-cj));
+    const xr=lin(-1), vr=fn(xr);
+    if(vr<V[0]){ const xe=lin(-2), ve=fn(xe); if(ve<vr){ P[n]=xe; V[n]=ve; } else { P[n]=xr; V[n]=vr; } }
+    else if(vr<V[n-1]){ P[n]=xr; V[n]=vr; }
+    else { const xc=lin(vr<V[n]?-0.5:0.5), vc=fn(xc);
+      if(vc<Math.min(vr,V[n])){ P[n]=xc; V[n]=vc; }
+      else { for(let i=1;i<=n;i++){ P[i]=P[i].map((v,j)=>P[0][j]+0.5*(v-P[0][j])); V[i]=fn(P[i]); } } }
+  }
+  const i0=V.indexOf(Math.min(...V)); return {x:P[i0],v:V[i0]};
+}
+// カタログ値に合うフロントを探す。戻り値 {p, work, cost}
+function exFitCat(c){
+  const b=EXC.def, n=v=>isFinite(v)&&v>0;
+  const tg=EX_WORK.filter(([k])=>n(c[k]));
+  let s0=n(c.mass)?Math.cbrt(c.mass/20.1):n(c.A)?c.A/9920:n(c.armLen)?c.armLen/b.armLen:1;
+  const bkt=n(c.bktCap)?b.bktLen*Math.cbrt(c.bktCap/0.8):b.bktLen*s0;
+  const x0={s0,g:s0,boomLen:n(c.boomLen)?c.boomLen:b.boomLen*s0,armLen:n(c.armLen)?c.armLen:b.armLen*s0,bktLen:bkt,
+    bfX:b.bfX*s0,bfY:(n(c.swingH)?c.swingH:b.swingH*s0)+(b.bfY-b.swingH)*s0,boomMin:b.boomMin,boomMax:b.boomMax,armMin:b.armMin,armMax:b.armMax};
+  const bk=exRanges(b).bkt;   // バケットのリンクは相似に縮めるので角度範囲は基準形と同じ
+  // 動かす量と刻み
+  // [名前, 刻み, 基準形から離れることへの重み]
+  const V=[['g',0.08*s0,0.3],['bfX',150*s0,0.15],['bfY',150*s0,0.15],['boomMin',4,0.03],['boomMax',4,0.03],['armMin',5,0.03],['armMax',5,0.03]];
+  if(!n(c.boomLen)) V.push(['boomLen',400*s0,0.01]);
+  if(!n(c.armLen)) V.push(['armLen',300*s0,0.01]);
+  const mk=v=>{ const x={...x0}; V.forEach(([k,sc],i)=>x[k]=x0[k]+v[i]*sc); return x; };
+  const cost=v=>{ const x=mk(v);
+    let e=0; v.forEach((t,i)=>e+=V[i][2]*t*t);   // 基準形から離れすぎないように
+    const pen=(q)=>{ if(q>0) e+=q*q*50; };
+    pen(0.3-x.g/s0); pen(x.g/s0-2.5); pen(x.boomMax-x.boomMin-125); pen(85-(x.boomMax-x.boomMin)); pen(x.armMax-x.armMin-140); pen(95-(x.armMax-x.armMin)); pen(x.armMax+8); pen(x.boomMax-75);
+    pen((x.bfY-x0.bfY)/x0.bfY-0.3); pen(-0.3-(x.bfY-x0.bfY)/x0.bfY);
+    if(e>1e5) return e;
+    const w=exWork(exFromCat(c,x),2,bk);
+    tg.forEach(([k,,wt])=>{ const d=(w[k]-c[k])/c[k]*100; e+=wt*d*d; });
+    return e; };
+  let r=nelderMead(cost,V.map(()=>0),V.map(()=>1),260);
+  r=nelderMead(cost,r.x,V.map(()=>0.4),200);
+  const x=mk(r.x), p=exFromCat(c,x);
+  for(const k in p) if(typeof p[k]==='number') p[k]=Math.round(p[k]*(/Min|Max|kneeR/.test(k)?10:1))/(/Min|Max|kneeR/.test(k)?10:1);
+  return {p,work:exWork(p),cost:r.v,targets:tg.map(t=>t[0])};
+}
+// 内蔵の機種プリセット（カタログの外形寸法・作業範囲と、それに合わせた寸法。dims が null は初期値）
+const EX_PRESETS=[
+ {"id":"s20","name":"20t クラス 標準機（初期値）","cat":{"form":"std","mass":20.1,"trackLen":4160,"trackH":900,"gauge":2190,"shoeW":600,"swingH":990,"tailR":2910,"upperW":2700,"cabTop":2950,"railH":3030,"armLen":2910,"bktCap":0.8,"A":9920,"A2":9750,"B":6670,"C":10040,"D":7180,"D2":2650,"E":3180},"dims":null},
+ {"id":"us22","name":"22t クラス 後方小旋回","cat":{"form":"us","mass":24.2,"trackLen":4170,"trackH":900,"gauge":2200,"shoeW":600,"swingH":990,"tailR":1680,"upperW":2900,"cabTop":2960,"railH":3050,"armLen":2910,"bktCap":0.8,"A":10110,"A2":9900,"B":6610,"C":11230,"D":8290,"D2":3330,"E":2380},"dims":{"trackLen":4170,"gauge":2200,"shoeW":600,"trackH":900,"swingH":990,"tailR":1680,"upperW":2900,"upperFront":1682,"hoodH":2369,"railH":3050,"cabTop":2960,"cabW":1074,"bfX":110,"bfY":2003,"bfZ":129,"boomLen":5750,"kneeR":0.6,"kneeH":798,"boomW":554,"boomD":703,"armLen":2910,"armW":426,"bktLen":1425,"bktW":1030,"hitchH":320,"boomMin":-48.1,"boomMax":71.4,"armMin":-152.7,"armMax":-17.5,"bktMin":-160,"bktMax":20,"cbX":426,"cbY":1061,"pbX":3037,"pbY":239,"paX":2834,"paY":1437,"atX":-852,"atY":383,"ckX":522,"ckY":564,"p1X":2425,"p1Y":100,"kX":-195,"kY":250,"l1":565,"l2":725}},
+ {"id":"us13","name":"13t クラス 後方小旋回","cat":{"form":"us","mass":14.1,"trackLen":3580,"trackH":790,"gauge":1990,"shoeW":500,"swingH":830,"tailR":1490,"upperW":2480,"cabTop":2790,"railH":2810,"armLen":2520,"bktCap":0.52,"A":8380,"A2":8240,"B":5490,"C":9290,"D":6830,"D2":2510,"E":2190},"dims":{"trackLen":3580,"gauge":1990,"shoeW":500,"trackH":790,"swingH":830,"tailR":1490,"upperW":2480,"upperFront":1438,"hoodH":2202,"railH":2810,"cabTop":2790,"cabW":919,"bfX":58,"bfY":1662,"bfZ":110,"boomLen":4636,"kneeR":0.6,"kneeH":666,"boomW":462,"boomD":586,"armLen":2520,"armW":355,"bktLen":1234,"bktW":892,"hitchH":277,"boomMin":-47.1,"boomMax":69.9,"armMin":-147.6,"armMax":-14.7,"bktMin":-160,"bktMax":20,"cbX":355,"cbY":876,"pbX":2449,"pbY":200,"paX":2285,"paY":1199,"atX":-711,"atY":320,"ckX":435,"ckY":471,"p1X":2100,"p1Y":87,"kX":-169,"kY":217,"l1":489,"l2":628}},
+ {"id":"us7","name":"7t クラス 後方小旋回","cat":{"form":"us","mass":8.32,"trackLen":2900,"trackH":610,"gauge":1870,"shoeW":450,"swingH":720,"tailR":1390,"upperW":2260,"cabTop":2530,"hoodH":1880,"boomLen":3720,"armLen":2120,"bktCap":0.28,"A":6870,"A2":6720,"B":4650,"C":7580,"D":5480,"D2":1950,"E":2120},"dims":{"trackLen":2900,"gauge":1870,"shoeW":450,"trackH":610,"swingH":720,"tailR":1390,"upperW":2260,"upperFront":1311,"hoodH":1880,"railH":2610,"cabTop":2530,"cabW":850,"bfX":47,"bfY":1405,"bfZ":100,"boomLen":3720,"kneeR":0.6,"kneeH":559,"boomW":388,"boomD":492,"armLen":2120,"armW":298,"bktLen":1004,"bktW":726,"hitchH":226,"boomMin":-52,"boomMax":66.2,"armMin":-140.6,"armMax":-10.5,"bktMin":-160,"bktMax":20,"cbX":298,"cbY":745,"pbX":1965,"pbY":168,"paX":1834,"paY":1006,"atX":-596,"atY":268,"ckX":365,"ckY":395,"p1X":1778,"p1Y":70,"kX":-137,"kY":176,"l1":398,"l2":511}},
+ {"id":"s33","name":"33t クラス 標準機（大型）","cat":{"form":"std","mass":32.8,"trackLen":4630,"trackH":1060,"gauge":2590,"shoeW":600,"swingH":1160,"tailR":3600,"upperW":2990,"cabTop":3150,"railH":3230,"armLen":3200,"bktCap":1.4,"A":11100,"A2":10890,"B":7380,"C":10350,"D":7240,"D2":2680,"E":4460},"dims":{"trackLen":4630,"gauge":2590,"shoeW":600,"trackH":1060,"swingH":1160,"tailR":3600,"upperW":2990,"upperFront":1827,"hoodH":2692,"railH":3230,"cabTop":3150,"cabW":1107,"bfX":107,"bfY":2028,"bfZ":133,"boomLen":6242,"kneeR":0.6,"kneeH":883,"boomW":612,"boomD":777,"armLen":3200,"armW":471,"bktLen":1717,"bktW":1241,"hitchH":386,"boomMin":-45.9,"boomMax":55.7,"armMin":-130.7,"armMax":-22,"bktMin":-160,"bktMax":20,"cbX":471,"cbY":987,"pbX":3297,"pbY":265,"paX":3077,"paY":1589,"atX":-941,"atY":424,"ckX":577,"ckY":624,"p1X":2616,"p1Y":121,"kX":-235,"kY":301,"l1":681,"l2":874}}
+];
 const ATT_NAME={bucket:'バケット',breaker:'ブレーカ',crusher:'破砕機'};
 // 操作レバーの割当（arm +＝アーム出し、boom +＝ブーム上げ、bkt +＝ダンプ、swing +＝左旋回）
 const EX_ACTS={armOut:['arm',1,'アーム伸ばし'],armIn:['arm',-1,'アームかき込み'],boomUp:['boom',1,'ブーム上げ'],boomDown:['boom',-1,'ブーム下げ'],
@@ -1737,7 +1873,7 @@ const EXC={
     const cwP=(r,w2)=>{ const o=[]; for(let i=0;i<=24;i++){ const z=-w2+i/24*2*w2; o.push([-Math.sqrt(Math.max(0,r*r-z*z)),z]); } o.push([xcw,w2],[xcw,-w2]); return o; };
     M.cw=new Geo().add(extrudeY(cwP(tR,W2),y0+40,hH-170)).add(loftY(cwP(tR,W2),hH-170,cwP(tR-120,W2-120),hH-30,false,true))
       .add(loftY(cwP(tR-60,W2-60),y0,cwP(tR,W2),y0+40,true,false));
-    const cr=-260, cf=p.upperFront, ch=p.cabTop-yd, cz0=-W2, cz1=-W2+p.cabW;
+    const cr=-260*clamp(p.upperW/2700,0.5,1.5), cf=p.upperFront, ch=p.cabTop-yd, cz0=-W2, cz1=-W2+p.cabW;
     M.hood=chamBox(xcw-10,cr,yd,hH-10,-W2+25,W2-15,110);
     M.grille=new Geo().add(box(-tR*0.62,-tR*0.38,hH-12,hH+6,0,W2-200)).add(box(-tR*0.62,-tR*0.38,yd+250,hH-250,W2-16,W2-4));
     const zt=p.bfZ+p.boomW/2+300;
@@ -1763,10 +1899,10 @@ const EXC={
       .add(tube([[cf-60,yd+ch*0.25,cz0+20],[cf+30,yd+ch*0.32,cz0-220],[cf+30,yd+ch*0.55,cz0-220]],18))
       .add(box(cf+5,cf+55,yd+ch*0.55,yd+ch*0.55+260,cz0-310,cz0-130))
       .add(tube([[xt-60,rh,rz],[xt+40,rh+120,rz-20]],16)).add(box(xt+20,xt+70,rh+120,rh+330,rz-120,rz+40));
-    const F=[p.bfX,p.bfY], cb=[p.cbX,p.cbY], zb=p.boomW/2, zc=zb+70+95;
+    const F=[p.bfX,p.bfY], cb=[p.cbX,p.cbY], zb=p.boomW/2, sF=clamp(p.boomW/520,0.3,2.5), zc=zb+(70+95)*sF; // sF：フロント部品の太さの倍率（20t クラス＝1）
     M.fbr=pair(hullC([[F[0],F[1],170],[cb[0],cb[1],80],[F[0]-420,yd-20,0],[cb[0]+120,y0,0],[F[0]-420,y0,0]]),zb+12,zb+50);
-    M.cbr=pair(hullC([[cb[0],cb[1],115],[cb[0]-260,y0,0],[cb[0]+160,y0,0],[cb[0]-260,yd,0],[cb[0]+160,yd,0]]),zc-95-45,zc-95-8);
-    M.upins=new Geo().add(cylZ(F[0],F[1],75,-zb-70,zb+70,24)).add(cylZ(cb[0],cb[1],60,-zc-40,zc+40,20));
+    M.cbr=pair(hullC([[cb[0],cb[1],115],[cb[0]-260,y0,0],[cb[0]+160,y0,0],[cb[0]-260,yd,0],[cb[0]+160,yd,0]]),zc-(95+45)*sF,zc-(95+8)*sF);
+    M.upins=new Geo().add(cylZ(F[0],F[1],75*sF,-zb-70*sF,zb+70*sF,24)).add(cylZ(cb[0],cb[1],60*sF,-zc-40*sF,zc+40*sF,20));
     /* --- ブーム --- */
     const bb=bentBar(p.boomLen,p.kneeR,p.kneeH,p.boomD*0.36,p.boomD/2,p.boomD*0.33);
     M.boom=extrude(bb.poly,-zb,zb);
@@ -1774,7 +1910,7 @@ const EXC={
     M.bbr=new Geo()
       .add(pair(hullC([[pb[0],pb[1],105],[pb[0]-320,pb[1]+260,20],[pb[0]+320,pb[1]+260,20]]),zb-2,zb+35))
       .add(pair(hullC([[pa[0],pa[1],110],[pa[0]-380,pa[1]-330,20],[pa[0]+300,pa[1]-330,20]]),125,160));
-    M.bpins=new Geo().add(cylZ(T[0],T[1],70,-zb-45,zb+45,24)).add(cylZ(pb[0],pb[1],58,-zc-40,zc+40,20)).add(cylZ(pa[0],pa[1],58,-170,170,20));
+    M.bpins=new Geo().add(cylZ(T[0],T[1],70*sF,-zb-45*sF,zb+45*sF,24)).add(cylZ(pb[0],pb[1],58*sF,-zc-40*sF,zc+40*sF,20)).add(cylZ(pa[0],pa[1],58*sF,-170*sF,170*sF,20));
     const ht=bb.top.map(q=>[q[0],q[1]+40]);
     M.bhose=new Geo();
     for(const z of [-zb+70,-zb+130,zb-70,zb-130]) M.bhose.add(tube([[ht[0][0]+250,ht[0][1]-20,z],ht[1].concat(z),[ht[2][0]-450,ht[2][1],z]].map(q=>q.length===2?[q[0],q[1],z]:q),24,8));
@@ -1832,7 +1968,7 @@ const EXC={
       .add(cylZ(hh,-dk/2,60,-(za+126),za+126)).add(cylZ(hh,dk/2,60,-(za+126),za+126));
     const hitchC=[[hh+100,-dk/2-100,-(za+122)],[hh+100,dk/2+100,za+122],[hh+100,-dk/2-100,za+122],[hh+100,dk/2+100,-(za+122)]];
     /* --- 油圧シリンダ --- */
-    const rg=exRanges(p), cB=cylGeo(rg.Lb,95,58), cA=cylGeo(rg.La,105,66), cK=cylGeo(rg.Lk,88,55);
+    const rg=exRanges(p), cB=cylGeo(rg.Lb,95*sF,58*sF), cA=cylGeo(rg.La,105*sF,66*sF), cK=cylGeo(rg.Lk,88*sF,55*sF);
     M.cBt=cB.tube; M.cBr=cB.rod; M.cAt=cA.tube; M.cAr=cA.rod; M.cKt=cK.tube; M.cKr=cK.rod;
     if(this.model) Object.values(this.model.mesh).forEach(freeMesh);
     const mesh={}; Object.entries(M).forEach(([k,g])=>{ if(g.p.length) mesh[k]=mkMesh(g); });
@@ -2562,11 +2698,69 @@ function exLeverUI(){
   $('ex-levermap').querySelectorAll('select').forEach(s=>s.value=lv.map[s.dataset.k]||'none');
   if(MC.id==='ex') exBuildPads();
 }
+/* ---------- カタログ値から作成（UI） ---------- */
+const EX_CATKEYS=['form',...EX_CATBODY.map(d=>d[0]),...EX_CATFRONT.map(d=>d[0]),...EX_WORK.map(d=>d[0])];
+function exUserPresets(){ try{ return JSON.parse(lsGet('ex.presets')||'[]'); }catch(e){ return []; } }
+function exPresetList(){
+  const u=exUserPresets(), sel=$('ex-preset').value;
+  $('ex-preset').innerHTML=`<optgroup label="内蔵">${EX_PRESETS.map(q=>`<option value="b:${q.id}">${q.name}</option>`).join('')}</optgroup>`+
+    (u.length?`<optgroup label="保存した機種">${u.map((q,i)=>`<option value="u:${i}">${esc(q.name)}</option>`).join('')}</optgroup>`:'');
+  if([...$('ex-preset').options].some(o=>o.value===sel)) $('ex-preset').value=sel;
+  $('ex-predel').disabled=!$('ex-preset').value.startsWith('u:');
+}
+function exCatGet(){ const c={form:$('exc-form').value};
+  EX_CATKEYS.slice(1).forEach(k=>{ const v=parseFloat($('exc-'+k).value); if(isFinite(v)&&v>0) c[k]=v; }); return c; }
+function exCatSet(c){ $('exc-form').value=(c&&c.form)||'std'; EX_CATKEYS.slice(1).forEach(k=>$('exc-'+k).value=c&&c[k]!=null?c[k]:''); lsSet('ex.cat',JSON.stringify(exCatGet())); }
+function exCatTable(c,w,msg){
+  const rows=EX_WORK.map(([k,n])=>{ const t=c[k], m=w[k], d=t?(m-t)/t*100:null;
+    return `<tr><td>${n}</td><td>${t?fmt(t,0):'－'}</td><td>${fmt(m,0)}</td><td${d!=null&&Math.abs(d)>3?' class="hl"':''}>${d==null?'－':Math.abs(d)<0.05?'0.0%':(d>0?'+':'')+d.toFixed(1)+'%'}</td></tr>`; }).join('');
+  const p=EXC.p;
+  $('ex-catres').innerHTML=`<p class="note" style="margin:8px 0 4px">${msg}</p><table class="res"><tr><th>項目（mm）</th><th>カタログ</th><th>モデル</th><th>ずれ</th></tr>${rows}</table>
+    <p class="note" style="margin-top:4px">ブーム長 ${fmt(p.boomLen,0)}、アーム長 ${fmt(p.armLen,0)}、バケット長 ${fmt(p.bktLen,0)} mm／ブーム角 ${p.boomMin}〜${p.boomMax}°、アーム角 ${p.armMin}〜${p.armMax}°</p>`;
+}
+function exCatInit(){
+  const f=([k,n,u])=>`<label for="exc-${k}">${n}</label><input type="number" step="any" min="0" id="exc-${k}" placeholder="空欄可"><span class="u">${u||'mm'}</span>`;
+  $('ex-catform').innerHTML=`<label for="exc-form">形式</label><select id="exc-form" style="grid-column:2/4">${Object.entries(EX_FORMS).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}</select>`+
+    `<div class="full"><h4>外形寸法</h4></div>`+EX_CATBODY.map(f).join('')+
+    `<div class="full"><h4>フロント</h4></div>`+EX_CATFRONT.map(f).join('')+
+    `<div class="full"><h4>作業範囲</h4></div>`+EX_WORK.map(([k,n])=>f([k,n])).join('');
+  let c=null; try{ c=JSON.parse(lsGet('ex.cat')||'null'); }catch(e){}
+  exCatSet(c||EX_PRESETS[0].cat);
+  exPresetList();
+  $('ex-catform').addEventListener('change',()=>lsSet('ex.cat',JSON.stringify(exCatGet())));
+  $('ex-preset').addEventListener('change',()=>{ $('ex-predel').disabled=!$('ex-preset').value.startsWith('u:'); });
+  $('ex-preload').addEventListener('click',()=>{
+    const v=$('ex-preset').value, q=v.startsWith('b:')?EX_PRESETS.find(o=>'b:'+o.id===v):exUserPresets()[+v.slice(2)];
+    if(!q) return; if(MC.id!=='ex') exSelectMachine('ex');
+    exCatSet(q.cat); exApply({...EXC.def,...(q.dims||{})});
+    exCatTable(q.cat,exWork(EXC.p),`「${esc(q.name)}」を読み込みました。`);
+  });
+  $('ex-presave').addEventListener('click',()=>{
+    const name=(prompt('機種の名前（例：14t クラス 後方小旋回）')||'').trim(); if(!name) return;
+    const u=exUserPresets(), i=u.findIndex(q=>q.name===name), o={name,cat:exCatGet(),dims:{...EXC.p}};
+    if(i>=0){ if(!confirm(`「${name}」を上書きしますか？`)) return; u[i]=o; } else u.push(o);
+    lsSet('ex.presets',JSON.stringify(u)); exPresetList(); $('ex-preset').value='u:'+(i>=0?i:u.length-1); $('ex-predel').disabled=false;
+  });
+  $('ex-predel').addEventListener('click',()=>{
+    const v=$('ex-preset').value; if(!v.startsWith('u:')) return; const u=exUserPresets(), i=+v.slice(2);
+    if(!u[i]||!confirm(`「${u[i].name}」を削除しますか？`)) return; u.splice(i,1); lsSet('ex.presets',JSON.stringify(u)); exPresetList();
+  });
+  $('ex-catclear').addEventListener('click',()=>{ exCatSet({form:$('exc-form').value}); $('ex-catres').innerHTML=''; });
+  $('ex-catfit').addEventListener('click',()=>{
+    const c=exCatGet(), nt=EX_WORK.filter(([k])=>c[k]).length;
+    if(nt<3){ $('ex-catres').innerHTML='<p class="note">作業範囲を 3 項目以上入れてください（最大掘削半径・深さ・高さなど）。</p>'; return; }
+    if(MC.id!=='ex') exSelectMachine('ex');
+    $('ex-catfit').disabled=true; $('ex-catres').innerHTML='<p class="note">計算中…</p>';
+    setTimeout(()=>{ try{ const r=exFitCat(c); exApply(r.p); exCatTable(c,exWork(EXC.p),'寸法を作りました（「寸法」に反映済み。元に戻すには「初期値に戻す」かプリセットを読込）。'); }
+      catch(err){ console.error(err); $('ex-catres').innerHTML='<p class="note">計算できませんでした：'+esc(err.message||String(err))+'</p>'; }
+      $('ex-catfit').disabled=false; },30);
+  });
+}
 function exSelectMachine(id){
   MC=MACHINES[id]||EXC; $('ex-mach').value=MC.id;
   for(const k in vkeys) vkeys[k]=false; EX.keys={};
   if(!MC.model) MC.build();
-  exBuildForms(); exBuildPads(); exAttFlag();
+  exBuildForms(); exBuildPads(); exAttFlag(); $('ex-catcard').hidden=MC.id!=='ex';
   if(currentTab==='ex') exFit();
   redraw();
 }
@@ -2664,6 +2858,7 @@ function exInit(){
       exApply({...MC.def,...j.dims}); exPoseSync(); savePose(); }
     catch(err){ alert('読込に失敗しました：'+err.message); }
   });
+  exCatInit(); $('ex-catcard').hidden=MC.id!=='ex';
   // 設定の各項目を折りたたみ（見出しを押して開閉。初期は畳む。開閉の状態は保存）
   document.querySelectorAll('#ex-side .card').forEach(card=>{
     const h=card.querySelector(':scope>h3'); if(!h) return;
