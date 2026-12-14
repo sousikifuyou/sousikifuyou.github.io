@@ -267,8 +267,12 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='R0.5.10';
+const APP_VERSION='R0.6.0';
 const CHANGELOG=[
+  {v:'R0.6.0',d:'2026-12-14',items:[
+    '実践編に3章を追加：実践4「AIと権利・ルール」、実践5「APIでAIを使う」、実践6「AIの情報を追いかける」',
+    '用語集に、著作権・APIキー・レート制限・ベンチマークなど15語を追加'
+  ]},
   {v:'R0.5.10',d:'2026-12-14',items:[
     '実践1：応答の速さの模擬体験で、大型モデルが例や注意点を補った詳しい回答を書くように（回答の文字数も表示）'
   ]},
@@ -1790,6 +1794,148 @@ D.quant=el=>{
   segBind(el,'sg',i=>{b=i;if(cn)draw()});redraws.push(draw);$$('#sg button',el)[2].click();
 };
 
+/* --- 実践4: この使い方は大丈夫？ --- */
+D.copyck=el=>{
+  const U=[
+    {t:'社内会議の資料をAIで要約して、チームで共有する',r:2,h:'問題になりにくい使い方',d:'自分たちの資料を要約して社内で使うだけなので、著作権の問題は起きにくい使い方です。ただし、会議資料に含まれる機密情報を入力してよいサービスかは、社内ルールで確認します。'},
+    {t:'有名な漫画家の名前を指定して「そっくりに」描かせた絵を、商品のパッケージに使う',r:0,h:'権利侵害のおそれ',d:'特定の作品に似せることを狙っていて、似ている（類似性）うえに、元の作品をもとにしている（依拠性）と判断されやすい使い方です。商品にすると損害も大きくなります。'},
+    {t:'他社のWebサイトの文章を貼り付けて「言い換えて」と頼み、自社サイトに載せる',r:0,h:'権利侵害のおそれ',d:'元の文章をもとにしていることが明らかで、表現も残りやすい使い方です。言い換えても、元の文章の著作権の問題は解消されません。'},
+    {t:'AIが書いた紹介記事を、中身を確かめずにそのまま公開する',r:1,h:'確認してから使う',d:'内容の誤り（ハルシネーション）や、既存の文章とよく似た表現が含まれていないかを、人が確認してから公開します。'},
+    {t:'AIで作ったロゴを、自社の商品のロゴとして使い始める',r:1,h:'確認してから使う',d:'偶然、既存のロゴや商標に似ていることがあります。使い始める前に、似たものがないかを調べておきます。'},
+  ];
+  const mk=[['×','--bad'],['△','--warn'],['〇','--ok']];
+  el.innerHTML=`<p class="small muted" style="margin:0 0 6px">使い方を選ぶと、判断の目安を表示します。</p><div id="ls">${U.map((u,i)=>`<button class="opt" data-i="${i}">${u.t}</button>`).join('')}</div><div id="rs"></div>`;
+  $$('#ls .opt',el).forEach(b=>b.onclick=()=>{const u=U[+b.dataset.i];
+    $$('#ls .opt',el).forEach(x=>{x.style.borderColor=x===b?'var(--accent)':'';x.style.fontWeight=x===b?'600':''});
+    $('#rs',el).innerHTML=`<div class="${u.r===2?'pt':'nt'} anim-in"><b><span style="color:var(${mk[u.r][1]});font-size:18px;margin-right:6px">${mk[u.r][0]}</span>${u.h}</b>${u.d}</div>`;});
+};
+
+/* --- 実践4: 入力する前に情報を伏せる --- */
+D.mask=el=>{
+  const P=[['依頼：次の問い合わせを3行で要約してください。\n\n',0],['山田花子',1,'【氏名】'],['様（顧客番号 ',0],['C-204817',1,'【顧客番号】'],['）から、電話（',0],['090-1234-5678',1,'【電話番号】'],['）で問い合わせがありました。先月購入した加湿器から水が漏れるとのことです。交換を希望しており、連絡はメール（',0],['hanako.y@example.com',1,'【メール】'],['）がよいそうです。',0]];
+  el.innerHTML=`${segUI(['そのまま','個人情報を伏せる'])}<div id="tx" style="margin-top:10px"></div><div id="rs"></div>`;
+  segBind(el,'sg',m=>{
+    $('#tx',el).innerHTML=`<div class="mono" style="white-space:pre-wrap;background:var(--surface2);border-radius:10px;padding:10px 12px;color:var(--ink);margin:0 0 10px">${P.map(([t,s,r])=>!s?esc(t):m?`<b class="anim-in" style="color:var(--accent-text)">${r}</b>`:`<b style="color:var(--warn);text-decoration:underline">${esc(t)}</b>`).join('')}</div>`;
+    $('#rs',el).innerHTML=m?`<div class="pt anim-in"><b>伏せても要約できます</b>要約に必要なのは「加湿器の水漏れで、交換を希望」という内容です。名前や連絡先がなくても、同じ要約ができます。</div>`
+      :`<div class="nt anim-in"><b>個人情報が 4 か所</b>氏名・顧客番号・電話番号・メールアドレスが含まれています。このまま入力すると、提供会社のサーバーに送られます。</div>`;
+  });
+};
+
+/* --- 実践4: 利用ガイドラインを作る --- */
+D.policy=el=>{
+  const R=[['入力してよい情報・いけない情報','個人情報や機密情報が、認められていないサービスに入力される'],
+    ['使ってよいサービス','学習への利用の扱いが確認できない無料サービスが使われる'],
+    ['出力を人が確認する','誤った内容がそのまま顧客に送られる'],
+    ['使ってはいけない用途','人の評価や採用の判断など、重要な判断をAIに任せてしまう'],
+    ['権利の確認','既存の作品に似た生成物を、確認せずに公開・販売してしまう'],
+    ['困った時の窓口','問題が起きても報告されず、対応が遅れる']];
+  const on=R.map(()=>false);
+  el.innerHTML=`<p class="small muted" style="margin:0 0 6px">ガイドラインに入れる項目を選んでください。</p><div id="ls">${R.map(([t],i)=>`<button class="opt" data-i="${i}"><span class="ck" style="display:inline-block;width:1.4em;font-weight:700"></span>${t}</button>`).join('')}</div><div id="rs" style="margin-top:6px"></div>`;
+  const render=()=>{
+    $$('#ls .opt',el).forEach((b,i)=>{b.style.borderColor=on[i]?'var(--accent)':'';b.style.fontWeight=on[i]?'600':'';$('.ck',b).textContent=on[i]?'✓':'□';$('.ck',b).style.color=on[i]?'var(--accent-text)':'var(--sub)'});
+    const n=on.filter(x=>x).length,miss=R.filter((_,i)=>!on[i]);
+    $('#rs',el).innerHTML=`${bars([['ガイドラインの網羅度',n/R.length]],{max:1})}
+      ${miss.length?`<div class="nt"><b>このままだと起きやすいこと</b><ul class="dot small" style="margin:0">${miss.map(([,r])=>`<li>${r}</li>`).join('')}</ul></div>`:'<div class="pt anim-in"><b>基本の項目がそろいました</b>あとは、全員に周知し、使い方の変化に合わせて定期的に見直します。</div>'}`;
+  };
+  $$('#ls .opt',el).forEach(b=>b.onclick=()=>{const i=+b.dataset.i;on[i]=!on[i];render()});render();
+};
+
+/* --- 実践5: APIでのやり取り --- */
+D.apiflow=el=>stepper(el,[
+  ['リクエストを作る',()=>`<p class="small" style="margin:0 0 6px">プログラムが、AIに送る内容を決まった形式（JSON）で組み立てます。</p>${pre('{\n  "model": "小型モデル",\n  "messages": [\n    {"role": "user", "content": "次の問い合わせを分類して：…"}\n  ]\n}')}`],
+  ['APIキーを付けて送る',()=>`<p class="small" style="margin:0 0 6px">利用者を確かめる <b>APIキー</b> を付けて、インターネット経由で提供会社のサーバーに送ります。</p>${pre('送り先：https://api.example.com/v1/messages\n認証　：APIキー sk-••••••••••••')}`],
+  ['AIが回答を作る',()=>`<p class="small" style="margin:0 0 6px">サーバーでモデルが動き、チャット画面と同じように回答を作ります。</p><div class="toks">${['問い合わせ','の','分類','は','「','配送','」','です'].map((x,i)=>`<span class="tok anim-in" style="animation-delay:${i*120}ms">${x}</span>`).join('')}</div>`],
+  ['レスポンスを受け取る',()=>`<p class="small" style="margin:0 0 6px">回答と、使ったトークン数などが返ってきます。</p>${pre('{\n  "content": "配送",\n  "usage": {"input_tokens": 182, "output_tokens": 3}\n}')}`],
+  ['結果を使う',()=>`<p class="small" style="margin:0">プログラムが回答を読み取り、表に書き込む・担当者に振り分けるなど、次の処理につなげます。人が画面を操作しなくても、大量の作業を自動で進められます。</p>`],
+]);
+
+/* --- 実践5: リクエストを組み立てる --- */
+D.apireq=el=>{
+  const HIST=[['あしたの会議は何時から？','10時からです。'],['場所はどこ？','第2会議室です。'],['資料は必要？','前回の議事録を持ってきてください。'],['参加者は何人？','6人です。']];
+  let m=0;
+  el.innerHTML=`${segUI(['小型モデル','大型モデル'])}
+    <div class="rl" style="margin-top:10px"><span>Temperature</span><b id="tv"></b></div><input type="range" id="tr" min="0" max="10" step="1" value="3">
+    <div class="rl"><span>出力の上限（max_tokens）</span><b id="mv"></b></div><input type="range" id="mr" min="100" max="2000" step="100" value="500">
+    <div class="rl"><span>これまでの会話（往復）</span><b id="hv"></b></div><input type="range" id="hr" min="0" max="${HIST.length}" step="1" value="0">
+    <div id="js" style="margin-top:8px"></div><div id="rs"></div>`;
+  const render=()=>{if(!$('#rs',el))return;
+    const t=+$('#tr',el).value/10,mx=+$('#mr',el).value,h=+$('#hr',el).value;
+    $('#tv',el).textContent=t.toFixed(1);$('#mv',el).textContent=mx+' トークン';$('#hv',el).textContent=h+' 往復';
+    const msgs=[['system','あなたは社内の総務担当のアシスタントです。']];
+    HIST.slice(0,h).forEach(([q,a])=>msgs.push(['user',q],['assistant',a]));msgs.push(['user','会議室の予約は誰がする？']);
+    const tok=msgs.reduce((a,[,c])=>a+Math.round(Array.from(c).length*1.1)+4,0);
+    $('#js',el).innerHTML=pre(`{\n  "model": "${m?'大型':'小型'}モデル",\n  "temperature": ${t.toFixed(1)},\n  "max_tokens": ${mx},\n  "messages": [\n${msgs.map(([r,c])=>`    {"role": "${r}", "content": "${c}"}`).join(',\n')}\n  ]\n}`);
+    $('#rs',el).innerHTML=`<div class="stat">送る入力トークン：<b>約 ${tok}</b>　メッセージ：<b>${msgs.length} 件</b></div>
+      <p class="small" style="margin:0">${h?`APIは前の会話を覚えていないため、<b>これまでの ${h} 往復もすべて毎回送ります</b>。会話が長くなるほど入力トークンが増え、料金も上がります（実践1）。`:'最初の質問なので、指示（system）と質問（user）だけを送ります。会話を続けると、どうなるでしょうか。'}</p>`;
+  };
+  segBind(el,'sg',i=>{m=i;render()});$$('input[type=range]',el).forEach(r=>r.oninput=render);render();
+};
+
+/* --- 実践5: 混雑時の再試行 --- */
+D.retry=el=>{
+  /* 1秒あたり4件まで受け付けるAPIに、10件を同時に送る。0秒目に送り、失敗したものを方式ごとに再試行する */
+  const N=10,CAP=4;
+  const sim=mode=>{
+    const res=Array(N).fill(null),tries=Array(N).fill(0);let pend=[...Array(N).keys()],t=0,calls=0,wait=1;
+    while(pend.length&&t<20){
+      const ok=pend.slice(0,CAP),ng=pend.slice(CAP);
+      pend.forEach(i=>{tries[i]++;calls++});ok.forEach(i=>res[i]=t);
+      if(mode===0){ng.forEach(i=>res[i]=-1);break}
+      if(mode===1){ // すぐ再試行：同じ1秒のうちに3回まで送り直すが、枠は埋まっているので失敗
+        ng.forEach(i=>{tries[i]+=3;calls+=3;res[i]=-1});break}
+      pend=ng;t+=wait;wait*=2;
+    }
+    return {res,tries,calls,time:Math.max(0,...res)};
+  };
+  el.innerHTML=`<p class="small muted" style="margin:0 0 6px">1秒に4件まで受け付けるAPIに、10件をまとめて送ります。</p>${segUI(['再試行なし','すぐ再試行','待って再試行'])}<div id="rs" style="margin-top:10px"></div>`;
+  segBind(el,'sg',m=>{const r=sim(m),okN=r.res.filter(x=>x>=0).length;
+    $('#rs',el).innerHTML=`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px">${r.res.map((x,i)=>`<div class="anim-in" style="animation-delay:${i*60}ms;text-align:center;font-size:12px;line-height:1.4;padding:4px 0;border-radius:8px;border:1px solid var(${x<0?'--bad':'--ok'});color:var(${x<0?'--bad':'--ok'});background:var(--surface2)"><b>${i+1}件目</b><br>${x<0?'失敗':x+'秒後'}</div>`).join('')}</div>
+      <div class="stat" style="margin-top:8px">成功：<b>${okN} / ${N} 件</b>　送った回数：<b>${r.calls} 回</b>${m===2?`<br>すべて終わるまで：<b>${r.time} 秒</b>`:''}</div>
+      <p class="small" style="margin:0">${['上限を超えた6件は「混み合っています」（レート制限）のエラーで失敗し、そのままになります。','すぐに送り直しても、同じ1秒の枠はすでに埋まっています。失敗が減らないうえ、送る回数だけが増えて、相手のサーバーをさらに混ませてしまいます。','失敗したら1秒、次は2秒と、待つ時間を倍にしながら送り直します（指数バックオフ）。少し時間はかかりますが、すべて成功します。'][m]}</p>`;});
+};
+
+/* --- 実践6: 情報の確かさを見分ける --- */
+D.source=el=>{
+  const U=[
+    {t:'提供会社の公式ブログ：「新モデルを公開しました」',k:'一次情報',r:2,d:'発表した本人による情報なので、まず確認したい情報源です。ただし、自社に有利な比べ方をしていることもあるので、数字の測り方の条件も確認します。'},
+    {t:'ニュース記事：「新モデル、性能が大幅向上」',k:'二次情報',r:1,d:'要点をつかむのに便利ですが、記者の解釈が入ります。記事の中で引用している元の発表を探して確認しましょう。'},
+    {t:'SNSの投稿：「〇〇のAIがついに人間を超えた」',k:'根拠が不明',r:0,d:'何を、どう比べたのかが書かれていません。話題になっていても、元の発表や論文を探すまでは事実として扱わないようにします。'},
+    {t:'研究者が公開した、査読前の論文',k:'一次情報（査読前）',r:1,d:'研究の元になる情報ですが、ほかの専門家による確認（査読）を受ける前の段階です。結果が後で見直されることもあります。'},
+    {t:'動画：「この設定で精度が10倍になる」',k:'二次情報・要検証',r:0,d:'ある条件でうまくいった例かもしれません。自分の業務のデータで、本当に良くなるかを確かめてから使います。'},
+  ];
+  const col=['--bad','--warn','--ok'],lab=['うのみにしない','元の情報を確認','まず確認したい'];
+  el.innerHTML=`<p class="small muted" style="margin:0 0 6px">情報を選ぶと、確かさの目安と確かめ方を表示します。</p><div id="ls">${U.map((u,i)=>`<button class="opt" data-i="${i}">${u.t}</button>`).join('')}</div><div id="rs"></div>`;
+  $$('#ls .opt',el).forEach(b=>b.onclick=()=>{const u=U[+b.dataset.i];
+    $$('#ls .opt',el).forEach(x=>{x.style.borderColor=x===b?'var(--accent)':'';x.style.fontWeight=x===b?'600':''});
+    $('#rs',el).innerHTML=`<table class="t anim-in" style="margin-top:6px"><tr><td>種類</td><td>${u.k}</td></tr><tr><td>扱い方</td><td style="font-weight:700;color:var(${col[u.r]})">${lab[u.r]}</td></tr></table><div class="${u.r===2?'pt':'nt'} anim-in"><b>確かめ方</b>${u.d}</div>`;});
+};
+
+/* --- 実践6: ベンチマークの読み方 --- */
+D.bench=el=>{
+  const K=['一般知識','数学','プログラミング','日本語の文章'];
+  const M=[{n:'モデルA',s:[92,95,93,80],p:'高い'},{n:'モデルB',s:[85,70,72,93],p:'中くらい'},{n:'モデルC',s:[78,62,85,72],p:'安い'}];
+  const USE=[['総合（平均）',[1,1,1,1]],['文書の要約',[0,0,0,1]],['プログラム',[0,0,1,0]]];
+  el.innerHTML=`<table class="t"><tr><th></th>${M.map(x=>`<th>${x.n}</th>`).join('')}</tr>${K.map((k,j)=>`<tr><td>${k}</td>${M.map(x=>`<td style="text-align:center">${x.s[j]}</td>`).join('')}</tr>`).join('')}<tr><td>料金</td>${M.map(x=>`<td style="text-align:center">${x.p}</td>`).join('')}</tr></table>
+    <p class="small" style="margin:10px 0 4px;color:var(--sub)">使いたい用途</p>${segUI(USE.map(u=>u[0]))}<div id="rs" style="margin-top:10px"></div>`;
+  segBind(el,'sg',u=>{const w=USE[u][1],sw=w.reduce((a,b)=>a+b,0);
+    const sc=M.map(x=>x.s.reduce((a,v,j)=>a+v*w[j],0)/sw),best=sc.indexOf(Math.max(...sc));
+    $('#rs',el).innerHTML=`${bars(M.map((x,i)=>[x.n+(i===best?'（最も高い）':''),sc[i]/100]),{max:1})}
+      <p class="small" style="margin:6px 0 0">${['平均ではモデルAが最も高く、話題になりやすいのもこの数字です。','社内文書の要約に関わる日本語の文章では、モデルBが最も高くなります。総合で1位のモデルが、自分の用途でも1位とは限りません。','プログラミングではモデルAが最も高いですが、料金の安いモデルCとの差は小さめです。費用とのバランスも考えます。'][u]}</p>`;});
+};
+
+/* --- 実践6: 新しいモデルに切り替える前に --- */
+D.upgrade=el=>{
+  const Q=['規程の質問1','規程の質問2','規程の質問3','計算を含む質問','長い文書の要約','あいまいな質問','英語の質問','JSON形式で出力','専門用語の説明','答えのない質問'];
+  const OLD=[1,1,1,0,1,1,1,1,1,0],NEW=[1,1,1,1,1,1,1,0,1,1];
+  el.innerHTML=`<p class="small muted" style="margin:0 0 6px">いま使っているモデルと、新しく出たモデルを、自社の評価セット（10問）で比べます。</p><button class="btn pri" id="go" style="width:100%">評価セットで比べる</button><div id="rs" style="margin-top:10px"></div>`;
+  $('#go',el).onclick=()=>{
+    const mk=v=>`<b style="color:var(${v?'--ok':'--bad'})">${v?'〇':'×'}</b>`;
+    $('#rs',el).innerHTML=`<table class="t"><tr><th>質問</th><th>いまのモデル</th><th>新しいモデル</th></tr>${Q.map((q,i)=>`<tr class="anim-in" style="animation-delay:${i*80}ms${OLD[i]&&!NEW[i]?';background:var(--surface2)':''}"><td>${q}</td><td style="text-align:center">${mk(OLD[i])}</td><td style="text-align:center">${mk(NEW[i])}</td></tr>`).join('')}
+      <tr><td><b>正解数</b></td><td style="text-align:center"><b>${OLD.reduce((a,b)=>a+b)} / 10</b></td><td style="text-align:center"><b>${NEW.reduce((a,b)=>a+b)} / 10</b></td></tr></table>
+      <div class="nt anim-in"><b>全体は良くなったが、1問できなくなった</b>新しいモデルは計算や答えのない質問に強くなった一方、「JSON形式で出力」ができなくなりました（回帰）。このまま切り替えると、結果を読み取るプログラムが止まるおそれがあります。プロンプトを直して、もう一度比べてから切り替えます。</div>`;
+  };
+};
+
 /* =========================================================
    章の内容
    ========================================================= */
@@ -2252,7 +2398,7 @@ const CHAPTERS=[
    after:`<p>評価用データでの誤差が上がり始めたところで学習を止めることを<b>早期終了</b>と呼びます。</p>
    <p class="small muted">モデル全体ではなく一部の小さな追加部分だけを学習する <b>LoRA</b> などの手法を使うと、少ない計算資源・費用でファインチューニングできます。</p>
    <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>まずプロンプトの工夫やRAGで足りないかを確かめる</li><li>学習データは件数より品質。形式・誤り・個人情報・偏りを点検する</li><li>評価用データで誤差を見て、過学習の前に止める</li></ul></div>
-   <div class="pt"><b>発展編おつかれさまでした</b>次の実践編では、AIのコストと速度、業務への導入の進め方、ローカルLLMを学びます。</div>`},
+   <div class="pt"><b>発展編おつかれさまでした</b>次の実践編では、AIのコストと速度、業務への導入の進め方、ローカルLLM、権利とルール、APIでの使い方、情報の追いかけ方を学びます。</div>`},
  ],
  quiz:[
   {q:'社内の最新の規程に基づいて答えさせたいとき、最初に検討すべき方法は？',o:['RAG','ファインチューニング','Temperature を上げる'],a:0,e:'知識を足す目的なら、更新しやすく出典も示せるRAGが向いています。'},
@@ -2351,12 +2497,114 @@ const CHAPTERS=[
    <li><b>性能を評価する</b>：クラウドの大型モデルと同じ品質は期待せず、評価セット（発展2）で確かめる</li>
    <li><b>安全対策も自分で行う</b>：不適切な出力の対策や、モデルの更新を自分たちで管理する</li></ul>
    <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>ローカルLLMは、データを外に出さず、オフラインでも動かせる</li><li>必要なメモリは「パラメータ数 × 1個あたりの大きさ」で見積もる</li><li>量子化でモデルを小さくできるが、ビット数を減らしすぎると品質が落ちる</li></ul></div>
-   <div class="pt"><b>実践編おつかれさまでした</b>今後のアップデートでも、内容を追加していきます。</div>`},
+`},
  ],
  quiz:[
   {q:'ローカルLLMの特徴として正しいものは？',o:['データを端末の外に出さずに使え、オフラインでも動く','クラウドの最新モデルより必ず高性能','端末の準備や管理はまったく必要ない'],a:0,e:'データを外に出さずに使えるのが大きな利点です。一方で、性能は端末に収まる大きさのモデルに限られ、準備や管理も必要です。'},
   {q:'80億（8B）パラメータのモデルを16ビット（2バイト）で動かすとき、モデル本体に必要なメモリはおよそ？',o:['16GB','8GB','2GB'],a:0,e:'80億 × 2バイト ＝ 約16GB です。実際には作業用の領域も必要なので、さらに少し多くなります。'},
   {q:'量子化について正しいものは？',o:['少ないビット数で表してモデルを小さくするが、減らしすぎると品質が落ちる','モデルの性能を必ず上げる方法','モデルのパラメータ数を増やす方法'],a:0,e:'4ビット程度までなら品質をあまり落とさずに小さくできることが多いですが、2ビットなど極端に減らすと品質の低下が目立ちます。'},
+ ]},
+{id:'rules',part:'prac',no:4,title:'AIと権利・ルール',short:'権利・ルール',sub:'著作権・個人情報・社内ルールの基本',
+ pages:[
+  {h:'著作権：学習と利用を分けて考える',body:`
+   <p>AIと<b class="em">著作権</b>の関係は、「<b>AIを作る（学習する）段階</b>」と「<b>AIで作ったものを使う段階</b>」に分けて考えるのが基本です。</p>
+   <p>日本では、AIの学習のために他人の作品を使うことは、原則として認められています。一方、AIで作ったものを使う段階では、人が作った場合と同じように考えます。既存の作品に<b>似ていて</b>（<b class="em">類似性</b>）、その作品を<b>もとにして作った</b>（<b class="em">依拠性</b>）場合は、著作権の侵害になりえます。</p>`,
+   demo:'copyck',demoTitle:'やってみよう：この使い方は大丈夫？',
+   after:`<table class="t"><tr><th>段階</th><th>考え方</th></tr>
+   <tr><td>学習する</td><td>原則として認められる。ただし、作品をそのまま楽しませる目的などは例外</td></tr>
+   <tr><td>作ったものを使う</td><td>人が作った場合と同じ。似ていて、もとにしていれば侵害になりえる</td></tr>
+   <tr><td>作ったものの権利</td><td>AIが自動で作っただけのものは、著作物として守られにくい。人の工夫が加わると守られることもある</td></tr></table>
+   <p class="small muted">ここでの説明は、日本の考え方の大まかな目安です。法律の解釈は国によって違い、今後見直されることもあります。迷ったときは、社内の法務担当や専門家に確認しましょう。</p>`},
+  {h:'個人情報と機密情報を入力する前に',body:`
+   <p>AIサービスに入力した文章は、提供会社のサーバーに送られます。サービスによっては、入力した内容が<b>モデルの改善（学習）に使われたり</b>、一定期間保存されたりします。</p>
+   <p>名前・連絡先など、特定の人が分かる<b class="em">個人情報</b>や、社外に出してはいけない機密情報は、扱いを確かめてから入力します。入力した内容を学習に使わないようにする設定を<b class="em">オプトアウト</b>と呼びます。</p>`,
+   demo:'mask',demoTitle:'模擬体験：入力する前に情報を伏せる',
+   after:`<h3 class="sec" style="margin:0 0 6px">入力する前に確認すること</h3>
+   <ul class="dot"><li><b>社内で認められたサービスか</b>：法人向けの契約では、入力を学習に使わないことが多い</li>
+   <li><b>学習に使われるか</b>：無料版などでは、設定でオプトアウトが必要なことがある</li>
+   <li><b>保存される期間</b>：入力や履歴が、どれくらい保存されるか</li>
+   <li><b>伏せられる情報は伏せる</b>：作業に必要ない名前や番号は、入力しない</li></ul>`},
+  {h:'社内ルールを決めて守る',body:`
+   <p>安心してAIを使うには、使ってよいサービスや入力してよい情報などを、組織としてまとめておくことが大切です。こうした決まりを<b class="em">AI利用ガイドライン</b>と呼びます。</p>
+   <p>ガイドラインは、禁止するためのものではありません。<b>どこまでなら安心して使えるか</b>をはっきりさせ、使う人が迷わないようにするためのものです。</p>`,
+   demo:'policy',demoTitle:'やってみよう：利用ガイドラインを作る',
+   after:`<p>AIで作った文章や画像を社外に出すときは、<b>AIを使って作ったことを示す</b>かどうかも決めておきます。取引先との契約や、業界のルールで決まっていることもあります。</p>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>著作権は「学習」と「作ったものを使う」に分けて考える。使う段階では、似ていて、もとにしていれば侵害になりえる</li><li>個人情報や機密情報は、サービスの扱いを確かめ、必要なければ伏せてから入力する</li><li>ガイドラインで、安心して使える範囲をはっきりさせる</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'AIで作った画像を使うとき、著作権の侵害になりえるのはどのような場合？',o:['既存の作品に似ていて、その作品をもとにして作った場合','AIで作った画像を使った場合はすべて','AIが作ったものなので、どんな場合も問題にならない'],a:0,e:'使う段階では、人が作った場合と同じく、似ているか（類似性）と、もとにしているか（依拠性）で判断します。'},
+  {q:'顧客からの問い合わせをAIで要約するとき、適切な対応は？',o:['要約に必要ない名前や連絡先を伏せてから、社内で認められたサービスに入力する','そのまま、どのAIサービスに入力してもよい','個人情報が含まれるので、AIでの要約は一切できない'],a:0,e:'要約に必要なのは内容です。個人情報は伏せ、入力の扱いが確認できたサービスを使います。'},
+  {q:'AI利用ガイドラインの目的として最も適切なものは？',o:['安心して使える範囲をはっきりさせ、使う人が迷わないようにする','AIの利用をすべて禁止する','AIの回答の正しさを保証する'],a:0,e:'ガイドラインは禁止のためではなく、入力してよい情報や確認の仕方などを決めて、安心して使えるようにするためのものです。'},
+ ]},
+{id:'api',part:'prac',no:5,title:'APIでAIを使う',short:'APIで使う',sub:'プログラムからAIを呼び出す仕組みと基本',
+ pages:[
+  {h:'APIとは',body:`
+   <p>チャット画面では、人が質問を入力して回答を読みます。これに対して、<b>プログラムからAIを呼び出す</b>窓口を<b class="em">API</b>と呼びます。APIを使うと、メールの分類や大量の文書の要約などを、人が画面を操作せずに自動で進められます。</p>
+   <p>プログラムが送る依頼を<b class="em">リクエスト</b>、AIから返ってくる結果を<b class="em">レスポンス</b>と呼びます。</p>`,
+   demo:'apiflow',demoTitle:'アニメーション：APIでのやり取り',
+   after:`<table class="t"><tr><th></th><th>チャット画面</th><th>API</th></tr>
+   <tr><td>使う人</td><td>人が直接使う</td><td>プログラムが使う</td></tr>
+   <tr><td>料金</td><td>月額の定額が多い</td><td>使ったトークン数に応じた従量課金（実践1）</td></tr>
+   <tr><td>向いている作業</td><td>相談・下書き・調べもの</td><td>決まった作業の自動化・大量の処理・自社のアプリへの組み込み</td></tr></table>
+   <p>利用者を確かめるための鍵を<b class="em">APIキー</b>と呼びます。パスワードと同じく、<b>プログラムの中に直接書かない・人に共有しない</b>ようにし、漏れたときはすぐに無効にします。</p>`},
+  {h:'リクエストの中身',body:`
+   <p>リクエストには、使うモデル、Temperature（第4章）、出力の上限などの設定と、<b>メッセージの一覧</b>を入れます。メッセージには、AIへの全体の指示（system）・利用者の発言（user）・AIの発言（assistant）という<b>役割</b>が付いています。</p>
+   <p>大事なのは、<b>APIは前の会話を覚えていない</b>ことです。会話を続けるには、これまでのやり取りを毎回すべて送り直します。</p>`,
+   demo:'apireq',demoTitle:'模擬体験：リクエストを組み立てる',
+   after:`<p class="small muted">チャット画面でも、裏側では同じように会話の履歴を毎回送っています。長い会話で回答が遅くなったり、最初の方の内容を忘れたりするのは、このためです（コンテキストウィンドウ、第2章）。</p>`},
+  {h:'エラーに備える',body:`
+   <p>APIは、いつも成功するとは限りません。短い時間に送れる回数には上限があり、これを<b class="em">レート制限</b>と呼びます。上限を超えると「混み合っています」というエラーが返ります。</p>
+   <p>エラーのときは、少し待ってから送り直します。待つ時間を1秒、2秒、4秒…と倍にしていく方法を<b class="em">指数バックオフ</b>と呼びます。</p>`,
+   demo:'retry',demoTitle:'模擬体験：混み合った時に送り直す',
+   after:`<h3 class="sec" style="margin:0 0 6px">APIを上手に使う工夫</h3>
+   <ul class="dot"><li><b class="em">構造化出力</b>：JSONなど決まった形式で出力させ、プログラムで読み取りやすくする。受け取ったら形式が正しいか確かめる</li>
+   <li><b>エラー時は待って送り直す</b>：送り直す回数にも上限を決めておく</li>
+   <li><b>上限を決める</b>：出力の上限や、1か月の利用額の上限を設定して、使いすぎを防ぐ</li>
+   <li><b>記録を残す</b>：入力・出力・エラーを記録して、問題の原因を調べられるようにする（個人情報の扱いに注意）</li></ul>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>APIは、プログラムからAIを呼び出す窓口。APIキーは秘密に管理する</li><li>APIは会話を覚えていないため、続けるには履歴を毎回送る</li><li>レート制限などのエラーには、待ってから送り直す</li></ul></div>`},
+ ],
+ quiz:[
+  {q:'APIキーの扱いとして正しいものは？',o:['パスワードと同じく秘密にし、漏れたらすぐ無効にする','便利なので、プログラムの中に直接書いて共有する','公開しても問題ない'],a:0,e:'APIキーが漏れると、他人に勝手に使われて料金が発生するおそれがあります。'},
+  {q:'APIで会話を続けるときに必要なことは？',o:['これまでのやり取りを、毎回すべて送り直す','何もしなくても、APIが前の会話を覚えている','前の会話はAPIキーに保存される'],a:0,e:'APIは前の会話を覚えていません。会話が長くなるほど入力トークンが増え、料金も上がります。'},
+  {q:'「混み合っています」というエラー（レート制限）が返ったときの対応として適切なものは？',o:['少し待ってから送り直し、失敗が続いたら待つ時間を延ばす','すぐに何度も送り直す','そのデータの処理をあきらめる'],a:0,e:'すぐに送り直しても失敗が続き、相手をさらに混ませます。待つ時間を倍にしていく指数バックオフがよく使われます。'},
+ ]},
+{id:'news',part:'prac',no:6,title:'AIの情報を追いかける',short:'情報の追いかけ方',sub:'新しいモデルや機能の情報との付き合い方',
+ pages:[
+  {h:'情報の確かさを見分ける',body:`
+   <p>AIの分野では、新しいモデルや機能が次々に発表され、たくさんの情報が出回ります。中には、大げさなものや誤ったものも混じります。</p>
+   <p>提供会社の公式発表や論文のように、<b>発表した本人による情報</b>を<b class="em">一次情報</b>と呼びます。ニュース記事やSNSの投稿は、一次情報をもとに誰かが伝えた二次情報です。気になる情報は、一次情報までさかのぼって確かめます。</p>`,
+   demo:'source',demoTitle:'やってみよう：情報の確かさを見分ける',
+   after:`<h3 class="sec" style="margin:0 0 6px">情報を読むときのチェック</h3>
+   <ul class="dot"><li><b>誰が言っているか</b>：発表した本人か、それを伝えた人か</li>
+   <li><b>何と比べているか</b>：比べた相手や条件が書かれているか</li>
+   <li><b>いつの情報か</b>：AIの情報は古くなるのが早い</li>
+   <li><b>自分の業務でも同じか</b>：ほかの人の成功例が、自分の業務でも当てはまるとは限らない</li></ul>`},
+  {h:'ベンチマークの数字を読む',body:`
+   <p>モデルの性能は、共通の問題集で点数を測って比べるのが一般的です。この問題集や点数を<b class="em">ベンチマーク</b>と呼びます。新しいモデルの発表では、よく「◯◯のベンチマークで最高点」と紹介されます。</p>
+   <p>ただし、ベンチマークは分野ごとに違い、<b>総合で1位のモデルが、自分の用途でも1位とは限りません</b>。</p>`,
+   demo:'bench',demoTitle:'模擬体験：用途によって選ぶモデルが変わる',
+   after:`<h3 class="sec" style="margin:0 0 6px">ベンチマークの注意点</h3>
+   <ul class="dot"><li><b>分野が違う</b>：知識・数学・プログラミング・言語など、何を測ったものかを確かめる</li>
+   <li><b>条件が違う</b>：考える時間や、例の数などの条件で点数が変わる</li>
+   <li><b class="em">データ汚染</b>：問題集の問題が学習データに含まれていると、点数が実力より高く出る</li>
+   <li><b>料金と速さ</b>：点数が少し高くても、料金や待ち時間が大きく増えることがある（実践1）</li></ul>
+   <p>最後は、<b>自社の評価セット</b>（発展2）で確かめるのが確実です。</p>`},
+  {h:'モデルの更新と付き合う',body:`
+   <p>AIのモデルは、数か月ごとに新しいものが出ます。古いモデルは、いずれ<b class="em">提供終了</b>となり、使えなくなります。</p>
+   <p>新しいモデルが全体として良くなっていても、<b>前のモデルでできていたことが、できなくなる</b>こと（回帰、発展2）があります。切り替える前に、いつも同じ評価セットで比べるのが安全です。</p>`,
+   demo:'upgrade',demoTitle:'模擬体験：新しいモデルに切り替える前に',
+   after:`<h3 class="sec" style="margin:0 0 6px">更新に振り回されないための工夫</h3>
+   <ul class="dot"><li><b>評価セットを用意しておく</b>：新しいモデルが出たら、同じ問題ですぐに比べられる</li>
+   <li><b>モデルを指定して使う</b>：APIでは、バージョンまで指定して、知らないうちに変わらないようにする</li>
+   <li><b>提供終了の予定を確認する</b>：終了日までに、切り替えと確認を済ませる</li>
+   <li><b>情報収集の習慣を決める</b>：使っているサービスの公式の更新情報を、定期的に確認する</li></ul>
+   <div class="pt"><b>この章のまとめ</b><ul class="dot" style="margin:0"><li>気になる情報は、一次情報までさかのぼって確かめる</li><li>ベンチマークは、何を測ったかを確かめ、自分の用途の点数を見る</li><li>モデルを切り替える前に、自社の評価セットで比べる</li></ul></div>
+   <div class="pt"><b>実践編おつかれさまでした</b>今後のアップデートでも、内容を追加していきます。</div>`},
+ ],
+ quiz:[
+  {q:'「新モデルが性能で圧勝」というSNSの投稿を見たとき、まずすべきことは？',o:['提供会社の公式発表など、一次情報を探して確かめる','すぐに社内のモデルを切り替える','話題になっているので、事実として社内に共有する'],a:0,e:'二次情報には、誤りや大げさな表現が混じることがあります。発表した本人の情報までさかのぼって確かめます。'},
+  {q:'ベンチマークの点数について正しいものは？',o:['総合で1位のモデルが、自分の用途でも1位とは限らない','点数が高いモデルは、どの用途でも最も良い','ベンチマークの点数は、条件によって変わることはない'],a:0,e:'ベンチマークは分野ごとに違い、条件でも点数が変わります。自分の用途に近い点数と、自社の評価セットで確かめます。'},
+  {q:'新しいモデルに切り替える前にすべきことは？',o:['いつもの評価セットで比べ、できなくなったことがないか確かめる','新しいモデルは必ず良いので、すぐに切り替える','提供終了になるまで、確認せずに待つ'],a:0,e:'全体が良くなっても、一部ができなくなる（回帰）ことがあります。評価セットで比べてから切り替えます。'},
  ]},
 ];
 const CH_BY_ID={};CHAPTERS.forEach(c=>CH_BY_ID[c.id]=c);
@@ -2364,10 +2612,7 @@ const PARTS={adv:['応用','応'],ext:['発展','発'],prac:['実践','実']};
 const chLabel=c=>PARTS[c.part]?PARTS[c.part][0]+c.no:`第${c.no}章`;
 const numLabel=c=>PARTS[c.part]?PARTS[c.part][1]+c.no:c.no;
 const BASIC=CHAPTERS.filter(c=>!c.part),ADV=CHAPTERS.filter(c=>c.part==='adv'),EXT=CHAPTERS.filter(c=>c.part==='ext'),PRAC=CHAPTERS.filter(c=>c.part==='prac');
-const SOON=[
-  ['AIと権利・ルール','著作権・個人情報・社内ルールの基本'],
-  ['APIでAIを使う','プログラムからAIを呼び出す仕組みと基本'],
-  ['AIの情報を追いかける','新しいモデルや機能の情報との付き合い方'],
+const SOON=[ // 今後のアップデートで追加予定の章（空の時はホームに表示しない）
 ];
 const GLOSSARY=[
   ['AI（人工知能）','人間が頭を使って行う作業をコンピュータで行う技術の総称。','intro'],
@@ -2436,6 +2681,21 @@ const GLOSSARY=[
   ['オープンウェイトモデル','学習済みのパラメータ（重み）が公開され、ダウンロードして使えるモデル。','local'],
   ['VRAM','GPUに付いているメモリ。GPUで速く動かすには、モデルがここに収まる必要がある。','local'],
   ['量子化','パラメータを少ないビット数で表し、モデルを小さく軽くすること。','local'],
+  ['著作権','作品を作った人に認められる権利。AIで作ったものも、既存の作品に似ていて、それをもとにしていれば侵害になりえる。','rules'],
+  ['類似性・依拠性','著作権の侵害かを判断する2つの観点。既存の作品に似ているか（類似性）と、その作品をもとにしたか（依拠性）。','rules'],
+  ['個人情報','名前・連絡先など、特定の人が分かる情報。','rules'],
+  ['オプトアウト','AIサービスに入力した内容を、モデルの学習に使わないようにする設定。','rules'],
+  ['AI利用ガイドライン','使ってよいサービスや入力してよい情報など、組織でのAIの使い方を決めたルール。','rules'],
+  ['API','プログラムから別のサービスの機能を呼び出す窓口。AIを自動処理やアプリに組み込める。','api'],
+  ['APIキー','APIの利用者を確かめるための鍵。パスワードと同じく秘密に管理する。','api'],
+  ['リクエスト・レスポンス','プログラムがAPIに送る依頼（リクエスト）と、返ってくる結果（レスポンス）。','api'],
+  ['レート制限','短い時間にAPIへ送れる回数の上限。超えるとエラーになる。','api'],
+  ['指数バックオフ','エラーの時に、待つ時間を1秒・2秒・4秒…と倍にしながら送り直す方法。','api'],
+  ['構造化出力','JSONなど決まった形式で出力させ、プログラムで読み取りやすくすること。','api'],
+  ['一次情報','提供会社の公式発表や論文など、発表した本人による情報。','news'],
+  ['ベンチマーク','共通の問題集で点数を測り、モデルの性能を比べるもの。','news'],
+  ['データ汚染','ベンチマークの問題が学習データに含まれ、点数が実力より高く出てしまうこと。','news'],
+  ['提供終了','古いモデルの提供が終わり、使えなくなること。','news'],
 ];
 
 /* =========================================================
@@ -2468,8 +2728,8 @@ function viewHome(){
    <div class="list">${EXT.map(li).join('')}</div></div>
    <div><h3 class="sec">実践編</h3>
    <div class="list">${PRAC.map(li).join('')}</div></div>
-   <div><h3 class="sec">今後のアップデートで追加予定</h3>
-   <div class="list">${SOON.map(s=>`<div class="li soon"><span class="tt"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></span><span class="tag">準備中</span></div>`).join('')}</div></div>
+   ${SOON.length?`<div><h3 class="sec">今後のアップデートで追加予定</h3>
+   <div class="list">${SOON.map(s=>`<div class="li soon"><span class="tt"><b>${esc(s[0])}</b><span>${esc(s[1])}</span></span><span class="tag">準備中</span></div>`).join('')}</div></div>`:''}
    <div><h3 class="sec">その他</h3>
    <div class="list">
      <button class="li" data-go="#/glossary"><span class="tt"><b>用語集</b><span>出てきた言葉をまとめて確認</span></span><span class="chev">${ICON.chev}</span></button>
@@ -2683,6 +2943,21 @@ const TERM_REL={
  'オープンウェイトモデル':'おーぷんうぇいともでる|ダウンロード,公開モデル,オープンソース,無料',
  'VRAM':'ぶいらむ|GPU,メモリ,容量,グラフィックボード',
  '量子化':'りょうしか|軽量化,小さくする,圧縮,ビット数,4bit',
+ '著作権':'ちょさくけん|権利,コピー,真似,まね,パクリ,作品,侵害',
+ '類似性・依拠性':'るいじせいいきょせい|似ている,そっくり,もとにする,侵害,判断',
+ '個人情報':'こじんじょうほう|名前,氏名,連絡先,電話番号,メールアドレス,プライバシー,伏せる',
+ 'オプトアウト':'おぷとあうと|学習に使わない,設定,データの扱い,学習させない',
+ 'AI利用ガイドライン':'えーあいりようがいどらいん|社内ルール,規程,決まり,ポリシー,使い方',
+ 'API':'えーぴーあい|プログラム,呼び出す,連携,自動化,組み込み',
+ 'APIキー':'えーぴーあいきー|鍵,認証,パスワード,秘密,漏えい',
+ 'リクエスト・レスポンス':'りくえすとれすぽんす|依頼,結果,送る,返ってくる,JSON',
+ 'レート制限':'れーとせいげん|上限,回数,混雑,エラー,429',
+ '指数バックオフ':'しすうばっくおふ|再試行,リトライ,送り直す,待つ,エラー',
+ '構造化出力':'こうぞうかしゅつりょく|JSON,形式,出力形式,読み取る,フォーマット',
+ '一次情報':'いちじじょうほう|公式,発表,論文,情報源,出典,ニュース,確かめる',
+ 'ベンチマーク':'べんちまーく|性能,点数,比較,スコア,ランキング,問題集',
+ 'データ汚染':'でーたおせん|コンタミネーション,リーク,点数,ベンチマーク,水増し',
+ '提供終了':'ていきょうしゅうりょう|廃止,終了,切り替え,更新,新しいモデル,バージョン',
 };
 /* 表記ゆれをそろえる：全角半角・大文字小文字・カタカナ→ひらがな、空白や記号を除く */
 const normC=c=>c.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,k=>String.fromCharCode(k.charCodeAt(0)-0x60)).replace(/[\s・\-_／/（）()「」、。]/g,'');
@@ -2794,7 +3069,7 @@ function bindTransfer(){
    章ごとに2文字（完了 0/1 ＋ クイズの最高点 36進数、なしは -）。
    ID_TABLE は並び順を固定した章の一覧。章を追加する時は必ず末尾に足す（途中に入れたり消したりしない）。 */
 const CODE2_PREFIX='AIGAKU2.';
-const ID_TABLE=['intro','genai','token','predict','temp','embed','summary','attention','training','prompt','vsearch','rag','diffusion','agent','multimodal','evaluation','finetune','cost','adopt','local'];
+const ID_TABLE=['intro','genai','token','predict','temp','embed','summary','attention','training','prompt','vsearch','rag','diffusion','agent','multimodal','evaluation','finetune','cost','adopt','local','rules','api','news'];
 function makeCode2(){
   let body=ID_TABLE.map(id=>(S.done[id]?'1':'0')+(S.quiz[id]!=null?Math.max(0,Math.min(35,+S.quiz[id]|0)).toString(36):'-')).join('').replace(/(0-)+$/,'');
   const li=S.last?ID_TABLE.indexOf(S.last.id):-1;
