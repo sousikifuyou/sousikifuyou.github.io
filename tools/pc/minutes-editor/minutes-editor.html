@@ -9,10 +9,15 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.3.11</title>
+<title>議事録エディタ_R0.4.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.0", "date": "2026-12-14", "changes": [
+    "全般の設定に「アシスタント（議事録作成エージェント）に登録する指示文」を追加：テキスト形式（Markdown、おすすめ・速い）と HTML 形式（本文だけ）の指示文をボタンでコピーでき、中身も見られる",
+    "「貼り付けて作る」（上の行のクリップボードのボタン、最初の画面にも）：アシスタントの返答の全文を貼り付けると議事録にする。テキスト形式（見出し・箇条書き・表）はひな形の見た目と目次のスクリプトで組み立て、本文だけの HTML はひな形に入れ、HTML ファイルの全文はそのまま開く。前後の説明文やコードブロックの記号は自動で取り除く",
+    "何も開いていないときに Ctrl+V すると、貼り付けの画面を出す"
+  ]},
   { "version": "R0.3.11", "date": "2026-12-14", "changes": [
     "チェックに「ページ内スクリプトと二重になっているもの」を追加：開いたときに、スクリプトを動かした表示と保存されている内容の見出しを比べ、スクリプトが足すアイコンなどが保存側にも入っていて二重に表示されるものを見つける。「直す」で保存側を取り除ける",
     "ToDo の担当者などが「(人名)」のようにかっこ書きでも空欄扱いしないようにした（空欄扱いは「（氏名）」「（担当者）」「（未定）」など、仮の書き込みとわかるものだけ）",
@@ -298,6 +303,10 @@ body.imgDrag{cursor:nwse-resize}
 .vhd>summary{cursor:pointer;font-weight:700;font-size:13px;padding:4px 0;user-select:none}
 .vhd>summary .note{font-weight:400;margin-left:6px}
 .vhd[open]>summary{margin-bottom:4px}
+pre.prompt{white-space:pre-wrap;font:11.5px/1.5 Consolas,"BIZ UDGothic","MS Gothic",monospace;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px;max-height:260px;overflow:auto;margin:0}
+.box.paste{width:min(760px,94vw)}
+#pasteText{width:100%;height:min(52vh,460px);resize:vertical;font:12px/1.5 Consolas,"BIZ UDGothic","MS Gothic",monospace;background:var(--src-bg);color:var(--src-text);border:1px solid var(--line);border-radius:6px;padding:8px}
+.fr .grow{flex:1}
 #vhist>div{border-top:1px solid var(--line);padding:5px 0;font-size:12px;line-height:1.5}
 #vhist b{margin-right:6px}
 #vhist ul{margin:3px 0 0;padding-left:1.3em}
@@ -322,6 +331,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <span class="appname" id="appname" title="全般の設定・バージョン情報">議事録エディタ<small id="vlabel"></small></span>
     <div class="sep"></div>
     <button class="tb ic" id="bNew" title="新規（ひな形から新しい議事録を作る）"><i data-ic="new"></i></button>
+    <button class="tb ic" id="bPaste" title="貼り付けて作る（アシスタントの返答の文字・HTML を貼り付けて議事録にする）"><i data-ic="paste"></i></button>
     <button class="tb ic" id="bOpen" title="開く（Ctrl+O）"><i data-ic="open"></i></button>
     <button class="tb ic pri" id="bSave" title="上書保存（Ctrl+S）"><i data-ic="save"></i></button>
     <button class="tb ic" id="bSaveAs" title="名前を付けて保存（Ctrl+Shift+S）。初めはタイトルがファイル名になる"><i data-ic="saveas"></i></button>
@@ -384,6 +394,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
         <p>「開く」でファイルを選ぶか、ここに HTML ファイルをドラッグしてください。新しく書くときは「ひな形から新規」で始められます。</p>
         <div class="fr">
           <button class="tb pri" id="wOpen">ファイルを開く</button>
+          <button class="tb out" id="wPaste">返答を貼り付けて作る</button>
           <button class="tb out" id="wNew">ひな形から新規</button>
         </div>
         <div id="restoreBox" hidden>
@@ -543,6 +554,12 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <div id="previewHost"></div>
 </div></div>
 
+<div class="dlg" id="pasteDlg" hidden><div class="box paste">
+  <div class="head"><b>アシスタントの返答を貼り付けて作る</b><button class="tb out" data-close>閉じる</button></div>
+  <p class="note" style="margin:0 0 6px">アシスタントの返答の全文をここに貼り付けて「議事録にする」を押してください。テキスト形式（見出し・箇条書き・表）、本文だけの HTML、HTML ファイルの全文のどれでも読み込めます。前後の説明文やコードブロックの記号（```）は自動で取り除きます。</p>
+  <textarea id="pasteText" spellcheck="false" placeholder="ここに貼り付け（Ctrl+V）"></textarea>
+  <div class="fr" style="margin-top:8px"><span class="note" id="pasteKind"></span><span class="grow"></span><button class="tb out" id="pasteClip">クリップボードから貼り付け</button><button class="tb pri" id="pasteGo">議事録にする</button></div>
+</div></div>
 <div class="dlg" id="helpDlg" hidden><div class="box help">
   <div class="head"><b>使い方</b><button class="tb out" data-close>閉じる</button></div>
   <h4>基本の流れ</h4>
@@ -568,6 +585,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
     <tr><td><i data-ic="ul"></i> <i data-ic="ol"></i> <i data-ic="outdent"></i> <i data-ic="indent"></i></td><td>箇条書き・番号付き・字下げを戻す・字下げ（リストの中で Tab／Shift+Tab でも）</td></tr>
     <tr><td><i data-ic="link"></i></td><td>リンクの設定・解除（Ctrl+K）。編集中にリンクを押しても移動しません（Ctrl+クリックで開く）</td></tr>
     <tr><td><i data-ic="plus"></i>▼</td><td>挿入：大項目（見出し2。カーソルのある大項目の後ろ）、議題（直前の議題と同じ形で、報告内容・議論内容・結論つき）、ToDo の行、決定事項・保留事項の項目、区切り線、画像。<br>削除：カーソルのある大項目・議題を中身ごと（確認あり、元に戻すで戻せます）</td></tr>
+    <tr><td>貼り付けて作る</td><td>上の行のクリップボードのボタン。アシスタントの返答の全文を貼り付けると議事録になります（テキスト形式・本文だけの HTML・HTML の全文のどれでも）。アシスタントに登録する指示文は、全般の設定（歯車）からコピーできます</td></tr>
     <tr><td>ソースの表示</td><td>サイドバーの「ソース」で、「折り返し」でウインドウの端で折り返す、「行番号」で行番号を出す。折り返した続きの行には番号が付かないので、本当の改行の位置がわかります</td></tr>
     <tr><td>右クリック</td><td>その場所に合う操作だけのメニュー（画像なら幅・削除、表なら行・列、議題の中なら議題の追加・削除など）。ブラウザのメニューは Shift+右クリック</td></tr>
     <tr><td>画像</td><td>Ctrl+V（画面の切り取りなど）・画面へのドラッグ・＋の「画像を挿入」で入れる。HTML の中に埋め込むのでファイル1つのまま（大きい画像は長い辺 1600px に縮めます）。画像を押すと枠が出て、角・左右のつまみのドラッグで大きさを変えられます（縦横の比は保つ）。下のメニューで幅（%）の指定・削除</td></tr>
@@ -607,6 +625,15 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   </div>
   <h4>編集</h4>
   <label class="chk" style="color:inherit;font-size:13px"><input type="checkbox" id="plainPaste"> 貼り付けは文字だけにする（Word・Teams などの書式を持ち込まない）</label>
+  <h4>アシスタント（議事録作成エージェント）に登録する指示文</h4>
+  <p class="note" style="margin:0 0 6px">アシスタントに登録しておくと、トランスクリプトのファイルや文字を送るだけで、このエディタで扱いやすい形の議事録を返してくれます。返ってきた文章はそのままコピーし、上の <b>貼り付けて作る</b>（クリップボードの形のボタン）で議事録にできます。</p>
+  <div class="fr"><button class="tb pri" id="copyPromptMd"><i data-ic="copy"></i> テキスト形式の指示文をコピー（おすすめ・速い）</button><button class="tb out" id="copyPromptHtml"><i data-ic="copy"></i> HTML 形式の指示文をコピー</button></div>
+  <details class="vhd" style="margin-top:6px"><summary>指示文の中身を見る</summary>
+    <p class="note" style="margin:4px 0">テキスト形式：見出しと箇条書き（Markdown）で返してもらい、エディタが議事録の HTML に組み立てます。HTML を書くより短いので、返答が速くなります。</p>
+    <pre class="prompt" id="promptMdView"></pre>
+    <p class="note" style="margin:8px 0 4px">HTML 形式：議事録の本文の HTML だけを返してもらいます（見た目・目次のスクリプトはエディタのひな形のものを使います）。</p>
+    <pre class="prompt" id="promptHtmlView"></pre>
+  </details>
   <h4>設定の保存</h4>
   <p class="note" style="margin:0 0 6px">テーマ・貼り付け・色・パネルの位置と幅などの設定です（編集中の議事録は含みません）。</p>
   <div class="fr"><button class="tb out" id="setExport">設定を書き出す</button><button class="tb out" id="setImport">設定を読み込む</button></div>
@@ -755,7 +782,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.3.11';
+const VERSION='R0.4.0';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -770,6 +797,8 @@ const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const frame=$('frame'), src=$('src');
 // アイコン（外部ライブラリを使わない線画の SVG）
 const ICONS={
+  paste:'<rect x="6" y="4" width="12" height="17" rx="1.5"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 13h6M9 16h4"/>',
+  copy:'<rect x="8" y="8" width="12" height="13" rx="1.5"/><path d="M16 8V4.5A1.5 1.5 0 0 0 14.5 3h-9A1.5 1.5 0 0 0 4 4.5v11A1.5 1.5 0 0 0 5.5 17H8"/>',
   new:'<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/>',
   open:'<path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
   save:'<path d="M5 3h11l3 3v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M8 3v5h7V3"/><rect x="7" y="13" width="10" height="6" rx="1"/>',
@@ -1957,6 +1986,212 @@ async function newDoc(){
 }
 $('bOpen').onclick=$('wOpen').onclick=openFile;
 $('bNew').onclick=$('wNew').onclick=newDoc;
+
+/* ---------- アシスタントに登録する指示文 ---------- */
+const PROMPT_MD=`あなたは会議の議事録を作るアシスタントです。送られた Teams 会議のトランスクリプト（ファイル、または貼り付けた文字）から、日本語の議事録を作ってください。
+
+【書き方のきまり】
+・返答は下の【形式】の Markdown だけにする。前置き・あとがき・コードブロックの記号（\`\`\`）は付けない
+・見出し（#、##、###）の名前と順番は変えない。書くことがない項目は「なし」と書く
+・発言は「発言者：内容」の形で、要点を短くまとめる（あいづち・雑談・言い直しは省く）
+・名前が分からないときは「（氏名）」、日付が分からないときは「未定」と書き、推測で埋めない
+・確かでない内容は、文の終わりに「（要確認）」を付ける
+・数字・固有名詞・日付はトランスクリプトのとおりに書く
+・「議事内容」は議題ごとに ### の見出しを作り、議題の数だけ同じ形をくり返す
+・箇条書きの入れ子は、半角スペース2つで字下げする
+
+【形式】
+# 議事録：（会議名）
+## 会議概要
+- 日時：YYYY年MM月DD日（曜日）HH:MM〜HH:MM
+- 場所：Teams
+- 出席者：（氏名）、（氏名）
+- 議題：
+  - 1. （議題名）
+  - 2. （議題名）
+## 会議のサマリ
+（会議全体の要点を3〜5行で）
+## 決定事項
+- （決まったこと）
+## ToDo
+| 関連議題 | ToDo | 担当者 | 期日 |
+|---|---|---|---|
+| （議題名） | （やること） | （氏名） | MM/DD |
+## 保留事項
+- （持ち越しになったこと）
+## 議事内容
+### 1. （議題名）
+- 報告内容
+  - （発言者）：（内容）
+- 議論内容
+  - （発言者）：（内容）
+- 結論
+  - （内容）
+## その他の注記
+- （補足）
+## 次回会議
+- 日時：（日時、または未定）
+`;
+const PROMPT_HTML=`あなたは会議の議事録を作るアシスタントです。送られた Teams 会議のトランスクリプト（ファイル、または貼り付けた文字）から、日本語の議事録を作ってください。
+
+【書き方のきまり】
+・返答は下の【形式】の HTML の本文だけにする。<html>・<head>・<style>・<script> は書かない（見た目と目次はエディタ側で付ける）。前置き・あとがきも書かない
+・見出し（h1、h2、h3）の名前と順番、h2 のアイコン（<i class="fa-solid …">）は変えない。書くことがない項目は「なし」と書く
+・発言は「発言者：内容」の形で、要点を短くまとめる（あいづち・雑談・言い直しは省く）
+・名前が分からないときは「（氏名）」、日付が分からないときは「未定」と書き、推測で埋めない
+・確かでない内容は、文の終わりに「（要確認）」を付ける
+・数字・固有名詞・日付はトランスクリプトのとおりに書く
+・「議事内容」は議題ごとに h3 を作り、議題の数だけ同じ形をくり返す
+
+【形式】
+<h1>議事録：（会議名）</h1>
+<h2><i class="fa-solid fa-circle-info"></i>会議概要</h2>
+<ul>
+  <li>日時：YYYY年MM月DD日（曜日）HH:MM〜HH:MM</li>
+  <li>場所：Teams</li>
+  <li>出席者：（氏名）、（氏名）</li>
+</ul>
+<h2><i class="fa-solid fa-file-lines"></i>会議のサマリ</h2>
+<p>（会議全体の要点を3〜5行で）</p>
+<h2><i class="fa-solid fa-circle-check"></i>決定事項</h2>
+<div class="decision-box"><ul><li>（決まったこと）</li></ul></div>
+<h2><i class="fa-solid fa-list-check"></i>ToDo</h2>
+<table>
+  <thead><tr><th>関連議題</th><th>ToDo</th><th>担当者</th><th>期日</th></tr></thead>
+  <tbody><tr><td>（議題名）</td><td>（やること）</td><td>（氏名）</td><td>MM/DD</td></tr></tbody>
+</table>
+<h2><i class="fa-solid fa-hourglass-half"></i>保留事項</h2>
+<ul><li>（持ち越しになったこと）</li></ul>
+<h2><i class="fa-solid fa-comments"></i>議事内容</h2>
+<h3>1. （議題名）</h3>
+<ul>
+  <li>報告内容<ul><li>（発言者）：（内容）</li></ul></li>
+  <li>議論内容<ul><li>（発言者）：（内容）</li></ul></li>
+  <li>結論<ul><li>（内容）</li></ul></li>
+</ul>
+<h2><i class="fa-solid fa-note-sticky"></i>その他の注記</h2>
+<ul><li>（補足）</li></ul>
+<h2><i class="fa-solid fa-calendar-days"></i>次回会議</h2>
+<ul><li>日時：（日時、または未定）</li></ul>
+`;
+$('promptMdView').textContent=PROMPT_MD; $('promptHtmlView').textContent=PROMPT_HTML;
+async function copyText(t,label){
+  try{ await navigator.clipboard.writeText(t); }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;left:-9999px'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); if(!ok){ msg('コピーできませんでした。「指示文の中身を見る」から選んでコピーしてください',true); return; } }
+  msg(label+'をコピーしました。アシスタントの指示（カスタム指示・プロンプト）に貼り付けて登録してください');
+}
+$('copyPromptMd').onclick=()=>copyText(PROMPT_MD,'テキスト形式の指示文');
+$('copyPromptHtml').onclick=()=>copyText(PROMPT_HTML,'HTML 形式の指示文');
+
+/* ---------- 返答を貼り付けて議事録にする ---------- */
+const H2_ICON=[[/概要/,'fa-circle-info'],[/サマリ|要約|まとめ/,'fa-file-lines'],[/決定/,'fa-circle-check'],[/ToDo|TODO|宿題|タスク|アクション/i,'fa-list-check'],[/保留|継続|持ち越し/,'fa-hourglass-half'],[/議事|討議|内容/,'fa-comments'],[/注記|補足|備考|その他/,'fa-note-sticky'],[/次回/,'fa-calendar-days']];
+const DRAFT_TEXT='議事録のドラフトを作成しました。内容に誤りがないか、人間が最終チェックを行ってください。';
+// 返答の文字が、どの形かを見分ける
+function pasteKind(t){
+  t=t||'';
+  if(/<!DOCTYPE html|<html[\s>]/i.test(t)) return 'full';
+  if(/<(h1|h2|h3|section|ul|table|div)[\s>]/i.test(t)) return 'frag';
+  if(/^\s{0,3}#{1,4}\s|^\s*[-*・]\s|^\s*\|/m.test(t)) return 'md';
+  return t.trim()?'text':'';
+}
+const KIND_LABEL={full:'HTML ファイルの全文として読み込みます',frag:'本文の HTML として、ひな形に入れて読み込みます',md:'テキスト形式（見出し・箇条書き）として組み立てます',text:'見出しが見つからないので、段落として入れます','':''};
+// コードブロック（```）の中身を取り出す。前後の説明文は捨てる
+function unfence(t){
+  const m=[...t.matchAll(/```[a-zA-Z]*[^\n]*\n([\s\S]*?)```/g)];
+  if(m.length) return m.map(x=>x[1]).sort((a,b)=>b.length-a.length)[0];
+  return t;
+}
+function mdInline(s){
+  let h=esc(s);
+  h=h.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/__(.+?)__/g,'<strong>$1</strong>');
+  h=h.replace(/`([^`]+)`/g,'<code>$1</code>');
+  h=h.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,(m,a,u)=>`<a href="${u}">${a}</a>`);
+  return h;
+}
+// Markdown（見出し・箇条書き・表・段落）→ 議事録の本文の HTML
+function mdToBody(md){
+  const L=md.replace(/\r\n?/g,'\n').replace(/\t/g,'    ').split('\n');
+  let out='', title='', i=0, curH2='';
+  const listRe=/^(\s*)(?:[-*+・●]|(\d+)[.)])\s+(.*)$/;
+  while(i<L.length){
+    const line=L[i];
+    if(!line.trim()||/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)){ i++; continue; }
+    let m;
+    if((m=line.match(/^\s{0,3}(#{1,4})\s+(.*?)\s*#*\s*$/))){
+      const lv=m[1].length, tx=m[2].replace(/^\*\*(.*)\*\*$/,'$1');
+      if(lv===1){ title=tx; out+=`<h1>${mdInline(tx)}</h1>\n`; }
+      else if(lv===2){ curH2=tx; const ic=(H2_ICON.find(([re])=>re.test(tx))||[0,'fa-bookmark'])[1]; out+=`\n<h2><i class="fa-solid ${ic}"></i>${mdInline(tx)}</h2>\n`; }
+      else out+=`<h${lv}>${mdInline(tx)}</h${lv}>\n`;
+      i++; continue;
+    }
+    if(/^\s*\|/.test(line)){
+      const rows=[]; while(i<L.length&&/^\s*\|/.test(L[i])){ rows.push(L[i]); i++; }
+      const cells=r=>r.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(c=>c.trim());
+      const body=rows.filter(r=>!/^[\s|:\-]+$/.test(r)); // 区切りの行（|---|---|）は捨てる
+      const [head,...rest]=body;
+      out+='<table>\n  <thead><tr>'+cells(head).map(c=>`<th>${mdInline(c)}</th>`).join('')+'</tr></thead>\n  <tbody>\n'+rest.map(r=>'    <tr>'+cells(r).map(c=>`<td>${mdInline(c)}</td>`).join('')+'</tr>').join('\n')+'\n  </tbody>\n</table>\n';
+      continue;
+    }
+    if(listRe.test(line)){
+      // 字下げの深さで入れ子にする
+      const items=[]; while(i<L.length&&(listRe.test(L[i])||(L[i].trim()&&/^\s{2,}/.test(L[i])&&items.length))){
+        const mm=L[i].match(listRe);
+        if(mm) items.push({ind:mm[1].length,ol:!!mm[2],text:mm[3]}); else items[items.length-1].text+=' '+L[i].trim();
+        i++; }
+      const build=(arr,from,ind)=>{ let h='', k=from; const ol=arr[from].ol; const tag=ol?'ol':'ul';
+        h+=`<${tag}>`;
+        while(k<arr.length&&arr[k].ind>=ind){
+          if(arr[k].ind>ind&&h.endsWith('</li>')){ const [sub,nk]=build(arr,k,arr[k].ind); h=h.slice(0,-5)+sub+'</li>'; k=nk; continue; }
+          h+=`<li>${mdInline(arr[k].text)}</li>`; k++;
+        }
+        return [h+`</${tag}>`,k]; };
+      let k=0, html=''; while(k<items.length){ const [h,nk]=build(items,k,items[k].ind); html+=h; if(nk===k) break; k=nk; }
+      out+=(RE_DECISION.test(curH2)?`<div class="decision-box">${html}</div>`:html)+'\n';
+      continue;
+    }
+    // 段落（続く行は1つの段落に）
+    const para=[]; while(i<L.length&&L[i].trim()&&!/^\s{0,3}#{1,4}\s|^\s*\|/.test(L[i])&&!listRe.test(L[i])){ para.push(mdInline(L[i].trim())); i++; }
+    out+=`<p>${para.join('<br>')}</p>\n`;
+  }
+  return {body:out,title};
+}
+// 本文の HTML をひな形に入れて、議事録の HTML ファイルにする
+function bodyToDoc(body,title){
+  const doc=new DOMParser().parseFromString($('tpl').value.trim(),'text/html');
+  const main=doc.querySelector('main')||doc.body;
+  const tmp=doc.createElement('div'); tmp.innerHTML=body;
+  tmp.querySelectorAll('script,style,link,meta').forEach(e=>e.remove());
+  if(!title){ const h1=tmp.querySelector('h1'); title=h1?h1.textContent.trim():''; }
+  if(tmp.querySelector('section.card,.card')){ main.innerHTML=''; main.append(...tmp.childNodes); }
+  else { const card=main.querySelector('section.card')||main; card.innerHTML=''; card.append(...tmp.childNodes);
+    if(!DRAFT_NOTE.test(card.textContent)){ const p=doc.createElement('p'); p.className='note'; p.textContent=DRAFT_TEXT; card.appendChild(p); } }
+  if(title) doc.title=title.replace(/^議事録[：:]\s*/,'議事録_');
+  return '<!DOCTYPE html>\n'+doc.documentElement.outerHTML;
+}
+function pastedToHtml(raw){
+  const t0=raw.replace(/\r\n?/g,'\n');
+  const kind=pasteKind(t0);
+  if(kind==='full'){ const t=t0; const a=t.search(/<!DOCTYPE html|<html[\s>]/i); const e=t.lastIndexOf('</html>'); return t.slice(a,e>a?e+7:undefined); }
+  const t=unfence(t0);
+  if(kind==='frag'){ const a=t.search(/<(h1|h2|h3|section|ul|table|div|p)[\s>]/i); return bodyToDoc(t.slice(a),''); }
+  if(kind==='md'){ const {body,title}=mdToBody(t); return bodyToDoc(body,title); }
+  return bodyToDoc(t.split(/\n{2,}/).map(x=>`<p>${esc(x.trim()).replace(/\n/g,'<br>')}</p>`).join('\n'),'');
+}
+function openPasteDlg(text){ $('pasteDlg').hidden=false; if(text!=null) $('pasteText').value=text; updPasteKind(); setTimeout(()=>$('pasteText').focus(),0); }
+function updPasteKind(){ $('pasteKind').textContent=KIND_LABEL[pasteKind($('pasteText').value)]; }
+$('pasteText').addEventListener('input',updPasteKind);
+$('bPaste').onclick=$('wPaste').onclick=()=>openPasteDlg();
+$('pasteClip').onclick=async()=>{ try{ const t=await navigator.clipboard.readText(); $('pasteText').value=t; updPasteKind(); }catch(e){ msg('クリップボードを読めませんでした。枠の中で Ctrl+V で貼り付けてください',true); $('pasteText').focus(); } };
+$('pasteGo').onclick=async()=>{
+  const t=$('pasteText').value; if(!t.trim()) return msg('貼り付けた文字がありません',true);
+  let html; try{ html=pastedToHtml(t); }catch(e){ return msg('読み込めませんでした：'+e.message,true); }
+  if(st.dirty&&!confirm('保存していない変更があります。破棄して、貼り付けた内容で作りますか？')) return;
+  st.dirty=false; $('pasteDlg').hidden=true;
+  await openText(html,'',null);
+  msg('貼り付けた内容から議事録を作りました。「チェック」で空欄や（氏名）などを確認し、保存してください（タイトルがファイル名になります）');
+};
+// 何も開いていないときに Ctrl+V したら、貼り付けの画面を出す
+document.addEventListener('paste',e=>{ if(D||e.target.closest('input,textarea,select')) return; const t=e.clipboardData&&e.clipboardData.getData('text/plain'); if(t&&t.trim()){ e.preventDefault(); openPasteDlg(t); } });
 $('bSave').onclick=save; $('bSaveAs').onclick=saveAs;
 window.addEventListener('beforeunload',e=>{ if(st.dirty){ saveDraft(); e.preventDefault(); e.returnValue=''; } });
 
