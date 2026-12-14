@@ -16,10 +16,15 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.7.0</title>
+<title>Multi Tool_R0.7.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.7.1", "date": "2026-12-14", "changes": [
+    "オフセットブームの平行リンクのロッドが浮いて見えていたのを直した（オフセット部の横に並べ、両端をブームと先端部の耳にピンで留める）",
+    "オフセットブームのとき、ブーム上の油圧ホースをオフセットの支点の手前で止めるようにした（先が振れても取り残されない）",
+    "iPhone で「機種プリセット」の文字が縦書きになっていたのを直した（選択欄を下の行に）"
+  ] },
   { "version": "R0.7.0", "date": "2026-12-14", "changes": [
     "3D 建機にオフセットブーム（2 ピースの平行リンク式。アームを向きを変えずに左右へずらす）を追加。寸法の「オフセットブーム」をありにすると X／V キーで左右にオフセット",
     "カタログ値から作成：オフセット量と最大オフセット時の最大掘削半径から、オフセット部の長さと角度を求める",
@@ -317,7 +322,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.7.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.7.1</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -559,7 +564,7 @@ button{touch-action:manipulation}
   </div>
   <div class="card" id="ex-catcard">
    <h3>カタログ値から作成</h3>
-   <div class="form"><label>機種プリセット</label><select id="ex-preset" style="grid-column:2/4"></select></div>
+   <div class="form"><label for="ex-preset" style="grid-column:1/4">機種プリセット</label><select id="ex-preset" style="grid-column:1/4;width:100%;min-width:0"></select></div>
    <div class="row" style="margin-top:6px">
     <button class="btn" id="ex-preload">読込</button>
     <button class="btn" id="ex-presave">名前を付けて保存</button>
@@ -616,7 +621,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.7.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.7.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -2013,10 +2018,14 @@ const EXC={
         .add(pair(hullC([[L1,yv,hd*0.9],[L1-hd*1.6,yv,hd*0.6]]),zb*0.35,zb+20*sF));                  // 支点の二又
       M.osMid=new Geo().add(extrude(hullC([[L1,yv,hd*0.75],[p.boomLen-hd*0.9,yc(p.boomLen-hd*0.9)*0.5,hd*0.65]]),-zo,zo))   // 横に振る部分
         .add(cylZ(0,0,hd*0.42,-hd*1.3,hd*1.3,18),M4.chain(M4.T(L1,yv,0),M4.RX(Math.PI/2)));                     // 縦の支点ピン
-      const yr=Math.max(yc(L1),0)+hd*1.35;
+      // 平行リンクのロッド：オフセット部の横（z＝zr）に並べ、両端は下側ブームと先端部の耳に縦ピンで留める（平行四辺形）
+      const rr=34*sF, yr=yv*0.45, zr=zb+rr+40*sF, ear=(x,y2)=>new Geo().add(extrude(hullC([[x,yr,rr*1.9],[x-hd*0.9,y2,rr*1.2]]),zb*0.7,zr+rr*1.6))
+        .add(cylZ(0,0,rr*0.75,-rr*2.2,rr*2.2,14),M4.chain(M4.T(x,yr,zr),M4.RX(Math.PI/2)));
+      M.boom.add(ear(L1,yc(L1-hd*0.9)*0.9));
       M.osHead=new Geo().add(extrude(hullC([[p.boomLen,0,p.boomD*0.36],[p.boomLen-hd*1.4,yc(p.boomLen-hd*1.4)*0.6,p.boomD*0.36],[pa[0],pa[1],110*sF],[pa[0]+300*sF,pa[1]-200*sF,60*sF]]),-zb*0.9,zb*0.9));
-      osC={L1,yv,yr};
-      M.osRod=cylZ(0,0,32*sF,0,q.Lo,14);   // 平行リンクのロッド（長さ＝オフセット部）
+      M.osHead.add(ear(p.boomLen,yc(p.boomLen-hd*0.9)*0.5));
+      osC={L1,yv,yr,zr};
+      M.osRod=cylZ(0,0,rr,0,q.Lo,14);   // 平行リンクのロッド（長さ＝オフセット部）
     } else M.boom=extrude(bb.poly,-zb,zb);
     M.bbr=new Geo()
       .add(pair(hullC([[pb[0],pb[1],105],[pb[0]-320,pb[1]+260,20],[pb[0]+320,pb[1]+260,20]]),zb-2,zb+35));
@@ -2025,7 +2034,9 @@ const EXC={
     M.bpinsA=new Geo().add(cylZ(T[0],T[1],70*sF,-zb-45*sF,zb+45*sF,24)).add(cylZ(pa[0],pa[1],58*sF,-170*sF,170*sF,20));
     const ht=bb.top.map(q=>[q[0],q[1]+40]);
     M.bhose=new Geo();
-    for(const z of [-zb+70,-zb+130,zb-70,zb-130]) M.bhose.add(tube([[ht[0][0]+250,ht[0][1]-20,z],ht[1].concat(z),[ht[2][0]-450,ht[2][1],z]].map(q=>q.length===2?[q[0],q[1],z]:q),24,8));
+    let he=[ht[2][0]-450,ht[2][1]];
+    if(p.osOn){ const x=exOs(p,0).L1-p.boomD*0.5, t=clamp((x-ht[1][0])/(ht[2][0]-ht[1][0]),0,1); he=[ht[1][0]+t*(ht[2][0]-ht[1][0]),ht[1][1]+t*(ht[2][1]-ht[1][1])]; }   // オフセットブーム：支点の手前で止める
+    for(const z of [-zb+70,-zb+130,zb-70,zb-130]) M.bhose.add(tube([[ht[0][0]+250,ht[0][1]-20,z],ht[1].concat(z),he.concat(z)],24,8));
     /* --- アーム --- */
     const La=p.armLen, za=p.armW/2, at=[p.atX,p.atY], ck=[p.ckX,p.ckY], p1=[p.p1X,p.p1Y];
     M.arm=new Geo(); exArmPolys(p).forEach(P=>M.arm.add(extrude(P,-za,za))); M.arm
@@ -2162,7 +2173,7 @@ const EXC={
     put('bbrA',fr.hd,COL.body); put('bpinsA',fr.hd,COL.pin);
     if(p.osOn&&md.osC){ const L1=fr.os.L1, c=md.osC;
       put('osMid',M4.chain(fr.bm,M4.T(L1,0,0),M4.RY(fr.os.ang),M4.T(-L1,0,0)),COL.body); put('osHead',fr.hd,COL.body);
-      put('osRod',M4.chain(fr.bm,M4.T(L1-fr.os.Lo*0.0,c.yr,0),M4.RY(fr.os.ang),RY90),COL.rod); }
+      put('osRod',M4.chain(fr.bm,M4.T(L1,c.yr,c.zr),M4.RY(fr.os.ang),RY90),COL.rod); }
     put('arm',fr.am,COL.body); put('apins',fr.am,COL.pin);
     const cylPut=(f,A,B,z,t,r)=>{ const an=Math.atan2(B[1]-A[1],B[0]-A[0]);
       put(t,M4.chain(f,M4.T(A[0],A[1],z),M4.RZ(an),RY90),COL.body);
