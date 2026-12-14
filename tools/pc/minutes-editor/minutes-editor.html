@@ -9,10 +9,13 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.4.0</title>
+<title>議事録エディタ_R0.4.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.1", "date": "2026-12-14", "changes": [
+    "HTML 形式の指示文を「完成した議事録の HTML ファイルの全文」を出力してもらうものに変更（エディタのひな形をそのまま見本として入れ、<head>・目次・スクリプトはひな形のまま、目次の中は空、見出しに id を付けない、などのきまりを書いた）"
+  ]},
   { "version": "R0.4.0", "date": "2026-12-14", "changes": [
     "全般の設定に「アシスタント（議事録作成エージェント）に登録する指示文」を追加：テキスト形式（Markdown、おすすめ・速い）と HTML 形式（本文だけ）の指示文をボタンでコピーでき、中身も見られる",
     "「貼り付けて作る」（上の行のクリップボードのボタン、最初の画面にも）：アシスタントの返答の全文を貼り付けると議事録にする。テキスト形式（見出し・箇条書き・表）はひな形の見た目と目次のスクリプトで組み立て、本文だけの HTML はひな形に入れ、HTML ファイルの全文はそのまま開く。前後の説明文やコードブロックの記号は自動で取り除く",
@@ -627,11 +630,11 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <label class="chk" style="color:inherit;font-size:13px"><input type="checkbox" id="plainPaste"> 貼り付けは文字だけにする（Word・Teams などの書式を持ち込まない）</label>
   <h4>アシスタント（議事録作成エージェント）に登録する指示文</h4>
   <p class="note" style="margin:0 0 6px">アシスタントに登録しておくと、トランスクリプトのファイルや文字を送るだけで、このエディタで扱いやすい形の議事録を返してくれます。返ってきた文章はそのままコピーし、上の <b>貼り付けて作る</b>（クリップボードの形のボタン）で議事録にできます。</p>
-  <div class="fr"><button class="tb pri" id="copyPromptMd"><i data-ic="copy"></i> テキスト形式の指示文をコピー（おすすめ・速い）</button><button class="tb out" id="copyPromptHtml"><i data-ic="copy"></i> HTML 形式の指示文をコピー</button></div>
+  <div class="fr"><button class="tb pri" id="copyPromptMd"><i data-ic="copy"></i> テキスト形式の指示文をコピー（おすすめ・速い）</button><button class="tb out" id="copyPromptHtml"><i data-ic="copy"></i> HTML ファイル形式の指示文をコピー</button></div>
   <details class="vhd" style="margin-top:6px"><summary>指示文の中身を見る</summary>
     <p class="note" style="margin:4px 0">テキスト形式：見出しと箇条書き（Markdown）で返してもらい、エディタが議事録の HTML に組み立てます。HTML を書くより短いので、返答が速くなります。</p>
     <pre class="prompt" id="promptMdView"></pre>
-    <p class="note" style="margin:8px 0 4px">HTML 形式：議事録の本文の HTML だけを返してもらいます（見た目・目次のスクリプトはエディタのひな形のものを使います）。</p>
+    <p class="note" style="margin:8px 0 4px">HTML ファイル形式：完成した議事録の HTML ファイルの全文を返してもらいます（見た目・目次のスクリプトはエディタのひな形と同じ）。返答をそのまま .html で保存すればブラウザで開けます。返答が長くなるぶん、時間はかかります。</p>
     <pre class="prompt" id="promptHtmlView"></pre>
   </details>
   <h4>設定の保存</h4>
@@ -782,7 +785,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.4.0';
+const VERSION='R0.4.1';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -2032,48 +2035,24 @@ const PROMPT_MD=`あなたは会議の議事録を作るアシスタントです
 ## 次回会議
 - 日時：（日時、または未定）
 `;
-const PROMPT_HTML=`あなたは会議の議事録を作るアシスタントです。送られた Teams 会議のトランスクリプト（ファイル、または貼り付けた文字）から、日本語の議事録を作ってください。
+// 完成した議事録の HTML ファイルを出力してもらう指示文。形はエディタのひな形（#tpl）をそのまま見本にする
+const PROMPT_HTML=`あなたは会議の議事録を作るアシスタントです。送られた Teams 会議のトランスクリプト（ファイル、または貼り付けた文字）から、日本語の議事録を、そのままブラウザで開ける HTML ファイルとして作ってください。
 
 【書き方のきまり】
-・返答は下の【形式】の HTML の本文だけにする。<html>・<head>・<style>・<script> は書かない（見た目と目次はエディタ側で付ける）。前置き・あとがきも書かない
-・見出し（h1、h2、h3）の名前と順番、h2 のアイコン（<i class="fa-solid …">）は変えない。書くことがない項目は「なし」と書く
+・返答は、下の【ひな形】と同じ作りの HTML ファイルの全文（<!DOCTYPE html> から </html> まで）だけにする。前置き・あとがきは書かない
+・<head>（<style> と Font Awesome の <link>）、左の目次（<nav class="sidebar"> と空の <ul id="toc">）、最後の <script> は、ひな形のまま変えずに残す
+・目次の <ul id="toc"> の中は空のままにする（開いたときにスクリプトが見出しから作る）。見出しに id は付けない
+・<title> は「議事録_会議名_YYYYMMDD」、<h1> は「議事録：会議名」にする
+・見出し（h2、h3）の名前と順番、h2 のアイコン（<i class="fa-solid …">）は変えない。書くことがない項目は「なし」と書く
 ・発言は「発言者：内容」の形で、要点を短くまとめる（あいづち・雑談・言い直しは省く）
 ・名前が分からないときは「（氏名）」、日付が分からないときは「未定」と書き、推測で埋めない
 ・確かでない内容は、文の終わりに「（要確認）」を付ける
 ・数字・固有名詞・日付はトランスクリプトのとおりに書く
-・「議事内容」は議題ごとに h3 を作り、議題の数だけ同じ形をくり返す
+・「議事内容」は議題ごとに <h3> を作り、議題の数だけ同じ形（報告内容・議論内容・結論）をくり返す
+・最後の「議事録のドラフトを作成しました…」の段落は残す
 
-【形式】
-<h1>議事録：（会議名）</h1>
-<h2><i class="fa-solid fa-circle-info"></i>会議概要</h2>
-<ul>
-  <li>日時：YYYY年MM月DD日（曜日）HH:MM〜HH:MM</li>
-  <li>場所：Teams</li>
-  <li>出席者：（氏名）、（氏名）</li>
-</ul>
-<h2><i class="fa-solid fa-file-lines"></i>会議のサマリ</h2>
-<p>（会議全体の要点を3〜5行で）</p>
-<h2><i class="fa-solid fa-circle-check"></i>決定事項</h2>
-<div class="decision-box"><ul><li>（決まったこと）</li></ul></div>
-<h2><i class="fa-solid fa-list-check"></i>ToDo</h2>
-<table>
-  <thead><tr><th>関連議題</th><th>ToDo</th><th>担当者</th><th>期日</th></tr></thead>
-  <tbody><tr><td>（議題名）</td><td>（やること）</td><td>（氏名）</td><td>MM/DD</td></tr></tbody>
-</table>
-<h2><i class="fa-solid fa-hourglass-half"></i>保留事項</h2>
-<ul><li>（持ち越しになったこと）</li></ul>
-<h2><i class="fa-solid fa-comments"></i>議事内容</h2>
-<h3>1. （議題名）</h3>
-<ul>
-  <li>報告内容<ul><li>（発言者）：（内容）</li></ul></li>
-  <li>議論内容<ul><li>（発言者）：（内容）</li></ul></li>
-  <li>結論<ul><li>（内容）</li></ul></li>
-</ul>
-<h2><i class="fa-solid fa-note-sticky"></i>その他の注記</h2>
-<ul><li>（補足）</li></ul>
-<h2><i class="fa-solid fa-calendar-days"></i>次回会議</h2>
-<ul><li>日時：（日時、または未定）</li></ul>
-`;
+【ひな形】
+`+$('tpl').value.trim()+'\n';
 $('promptMdView').textContent=PROMPT_MD; $('promptHtmlView').textContent=PROMPT_HTML;
 async function copyText(t,label){
   try{ await navigator.clipboard.writeText(t); }
@@ -2081,7 +2060,7 @@ async function copyText(t,label){
   msg(label+'をコピーしました。アシスタントの指示（カスタム指示・プロンプト）に貼り付けて登録してください');
 }
 $('copyPromptMd').onclick=()=>copyText(PROMPT_MD,'テキスト形式の指示文');
-$('copyPromptHtml').onclick=()=>copyText(PROMPT_HTML,'HTML 形式の指示文');
+$('copyPromptHtml').onclick=()=>copyText(PROMPT_HTML,'HTML ファイル形式の指示文');
 
 /* ---------- 返答を貼り付けて議事録にする ---------- */
 const H2_ICON=[[/概要/,'fa-circle-info'],[/サマリ|要約|まとめ/,'fa-file-lines'],[/決定/,'fa-circle-check'],[/ToDo|TODO|宿題|タスク|アクション/i,'fa-list-check'],[/保留|継続|持ち越し/,'fa-hourglass-half'],[/議事|討議|内容/,'fa-comments'],[/注記|補足|備考|その他/,'fa-note-sticky'],[/次回/,'fa-calendar-days']];
