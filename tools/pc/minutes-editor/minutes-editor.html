@@ -9,10 +9,14 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.4.4</title>
+<title>議事録エディタ_R0.4.5</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.5", "date": "2026-12-15", "changes": [
+    "「新しい版をダウンロード」「この版の HTML を保存」で、前回エディタを保存したフォルダを開き、同じファイル名を入れておくようにしました（ファイルとして開いているときは、今のファイル名）",
+    "議事録を開く・名前を付けて保存するときも、前に開いた・保存した議事録のフォルダを開くようにしました"
+  ] },
   { "version": "R0.4.4", "date": "2026-12-15", "changes": [
     "「貼り付けて作る」：Copilot などで表示された返答（見出しの記号 # が見えない状態）をコピーして貼り付けても、見出し・箇条書き・表の形を読み取って Markdown に直すようにしました",
     "見出しの記号も HTML も無い文字だけのときも、項目の名前（会議概要・決定事項・ToDo・議事内容など）から見出しを作り、タブ区切りの行は表にします",
@@ -812,7 +816,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.4.4';
+const VERSION='R0.4.5';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -1997,10 +2001,20 @@ async function openText(text,name,handle){
 }
 // パネルを開いていなくても、チェックの件数だけボタンに出す
 function runCheckBadge(){ if(dockTab!=='check'&&D){ runCheck(); clearMarks(); } }
+// ファイルを選ぶ画面を、前に使ったファイルのあるフォルダで開く（覚えたファイルが無くなっていたら、ふつうに開く）
+async function lastHandle(key){ try{ return await HDB.get(key); }catch(e){ return null; } }
+async function pickFile(kind,opts,key,start){
+  const fn=kind==='open'?showOpenFilePicker:showSaveFilePicker;
+  start=start||await lastHandle(key);
+  let r;
+  try{ r=await fn(start?{...opts,startIn:start}:opts); }
+  catch(e){ if(e.name==='AbortError'||!start) throw e; r=await fn(opts); }
+  const h=Array.isArray(r)?r[0]:r; HDB.set(key,h); return h;
+}
 async function openFile(){
   if(window.showOpenFilePicker){
     try{
-      const [h]=await showOpenFilePicker({types:[{description:'HTML ファイル',accept:{'text/html':['.html','.htm']}}]});
+      const h=await pickFile('open',{types:[{description:'HTML ファイル',accept:{'text/html':['.html','.htm']}}]},'lastDoc',st.handle);
       const f=await h.getFile(); await openText(decode(await f.arrayBuffer()),f.name,h); return;
     }catch(e){ if(e.name==='AbortError') return; }
   }
@@ -2034,7 +2048,7 @@ async function saveAs(){
   const html=serialize(), name=nameFromTitle();
   if(window.showSaveFilePicker){
     try{
-      const h=await showSaveFilePicker({suggestedName:name,types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]});
+      const h=await pickFile('save',{suggestedName:name,types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]},'lastDoc',st.handle);
       await writeTo(h,html); st.handle=h; st.name=h.name; saved(); msg('保存しました：'+st.name); return;
     }catch(e){ if(e.name==='AbortError') return; msg('保存できませんでした：'+e.message,true); return; }
   }
@@ -2422,10 +2436,13 @@ async function saveHtmlFile(latest){
   let text;
   try{ const r=await fetch(url+'?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); text=await r.text(); }
   catch(e){ $('vmsg').textContent='HTML ファイルを取得できませんでした：'+e.message; return false; }
-  const done=latest?'保存しました。今の minutes-editor.html と置き換えて開き直すと、新しい版で起動します（設定はブラウザに残っているので、そのまま使えます）。':'保存しました。ダブルクリックで Edge・Chrome で開いて使えます。';
+  const done=latest?'保存しました。今使っているファイルに上書きしたときは、このページを開き直すと新しい版で起動します（別の場所・名前に保存したときは、今のファイルと置き換えてください。設定はブラウザに残っているので、そのまま使えます）。':'保存しました。ダブルクリックで Edge・Chrome で開いて使えます。';
   if(window.showSaveFilePicker){
-    try{ const h=await showSaveFilePicker({id:'minutes-editor-html',suggestedName:'minutes-editor.html',types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]});
-      await writeTo(h,text); $('vmsg').textContent=done; return true; }
+    // 前回このエディタを保存したフォルダ・ファイル名で開く（ファイルとして開いているときは、今のファイル名）
+    const prev=await lastHandle('appFile'); const here=!WEB&&decodeURIComponent(location.pathname.split('/').pop()||'');
+    const nm=(prev&&prev.name)||(here&&/\.html?$/i.test(here)?here:'minutes-editor.html');
+    try{ const h=await pickFile('save',{id:'minutes-editor-html',suggestedName:nm,types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]},'appFile');
+      await writeTo(h,text); $('vmsg').textContent=done+`（保存先：${h.name}。次回もこのフォルダを開きます）`; return true; }
     catch(e){ if(e.name==='AbortError') return true; }
   }
   download('minutes-editor.html',text); $('vmsg').textContent='minutes-editor.html をダウンロードしました。'+(latest?'今のファイルと置き換えて開き直してください。':'');
