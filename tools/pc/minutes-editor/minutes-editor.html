@@ -9,10 +9,24 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.4.2</title>
+<title>議事録エディタ_R0.4.5</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.5", "date": "2026-12-15", "changes": [
+    "「新しい版をダウンロード」「この版の HTML を保存」で、前回エディタを保存したフォルダを開き、同じファイル名を入れておくようにしました（ファイルとして開いているときは、今のファイル名）",
+    "議事録を開く・名前を付けて保存するときも、前に開いた・保存した議事録のフォルダを開くようにしました"
+  ] },
+  { "version": "R0.4.4", "date": "2026-12-15", "changes": [
+    "「貼り付けて作る」：Copilot などで表示された返答（見出しの記号 # が見えない状態）をコピーして貼り付けても、見出し・箇条書き・表の形を読み取って Markdown に直すようにしました",
+    "見出しの記号も HTML も無い文字だけのときも、項目の名前（会議概要・決定事項・ToDo・議事内容など）から見出しを作り、タブ区切りの行は表にします",
+    "テキスト形式の指示文を、返答全体を Markdown のコードブロックに入れてもらう形に変えました（記号が消えずにコピーできる）。登録済みの指示文は、コピーし直して登録し直してください"
+  ] },
+  { "version": "R0.4.3", "date": "2026-12-15", "changes": [
+    "ページ内のスクリプトが表示するときに見出しへ足すアイコンなどを、編集画面にも表示するようにしました（表示だけで、保存される HTML には入りません）",
+    "見出しの文字を書き換えたり大項目を足したりしたときは、少し待ってからスクリプトの結果を確かめ直して表示を合わせます",
+    "「チェック」で二重のアイコンを取り除いたあとも、スクリプトが足すアイコンが編集画面に出るようにしました"
+  ] },
   { "version": "R0.4.2", "date": "2026-12-14", "changes": [
     "全般の設定に「アシスタントへのリンク」を追加：ボタンの名前とリンク先（https:// の URL）を最大 5 つ登録でき、上の行と貼り付けの画面にボタンが出て、押すと別のタブでアシスタントを開く（設定の書き出し・自動保存の対象）"
   ]},
@@ -571,7 +585,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
 
 <div class="dlg" id="pasteDlg" hidden><div class="box paste">
   <div class="head"><b>アシスタントの返答を貼り付けて作る</b><button class="tb out" data-close>閉じる</button></div>
-  <p class="note" style="margin:0 0 6px">アシスタントの返答の全文をここに貼り付けて「議事録にする」を押してください。テキスト形式（見出し・箇条書き・表）、本文だけの HTML、HTML ファイルの全文のどれでも読み込めます。前後の説明文やコードブロックの記号（```）は自動で取り除きます。</p>
+  <p class="note" style="margin:0 0 6px">アシスタントの返答の全文をここに貼り付けて「議事録にする」を押してください。テキスト形式（見出し・箇条書き・表）、本文だけの HTML、HTML ファイルの全文のどれでも読み込めます。前後の説明文やコードブロックの記号（```）は自動で取り除きます。Copilot などで表示された返答（見出しの記号 # が見えない状態）をコピーしたときも、見出し・箇条書き・表の形を読み取って Markdown に直します。</p>
   <textarea id="pasteText" spellcheck="false" placeholder="ここに貼り付け（Ctrl+V）"></textarea>
   <div class="fr" style="margin-top:8px"><span class="note" id="pasteKind"></span><span class="grow"></span><span class="alinks" id="aLinksPaste"></span><button class="tb out" id="pasteClip">クリップボードから貼り付け</button><button class="tb pri" id="pasteGo">議事録にする</button></div>
 </div></div>
@@ -645,7 +659,7 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <p class="note" style="margin:0 0 6px">アシスタントに登録しておくと、トランスクリプトのファイルや文字を送るだけで、このエディタで扱いやすい形の議事録を返してくれます。返ってきた文章はそのままコピーし、上の <b>貼り付けて作る</b>（クリップボードの形のボタン）で議事録にできます。</p>
   <div class="fr"><button class="tb pri" id="copyPromptMd"><i data-ic="copy"></i> テキスト形式の指示文をコピー（おすすめ・速い）</button><button class="tb out" id="copyPromptHtml"><i data-ic="copy"></i> HTML ファイル形式の指示文をコピー</button></div>
   <details class="vhd" style="margin-top:6px"><summary>指示文の中身を見る</summary>
-    <p class="note" style="margin:4px 0">テキスト形式：見出しと箇条書き（Markdown）で返してもらい、エディタが議事録の HTML に組み立てます。HTML を書くより短いので、返答が速くなります。</p>
+    <p class="note" style="margin:4px 0">テキスト形式：見出しと箇条書き（Markdown）で返してもらい、エディタが議事録の HTML に組み立てます。HTML を書くより短いので、返答が速くなります。返答はコードブロック（枠）の中に Markdown のまま出るので、枠の右上のコピーボタンか返答全体のコピーで写し、「貼り付けて作る」に貼り付けてください（R0.4.4 より前の指示文を登録している場合は、登録し直すと確実です）。</p>
     <pre class="prompt" id="promptMdView"></pre>
     <p class="note" style="margin:8px 0 4px">HTML ファイル形式：完成した議事録の HTML ファイルの全文を返してもらいます（見た目・目次のスクリプトはエディタのひな形と同じ）。返答をそのまま .html で保存すればブラウザで開けます。返答が長くなるぶん、時間はかかります。</p>
     <pre class="prompt" id="promptHtmlView"></pre>
@@ -802,7 +816,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.4.2';
+const VERSION='R0.4.5';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -897,6 +911,7 @@ function parseAndClean(html){
   const em=removeEmptyItems(doc.body);
   if(em) rep.push(`中身のないリスト項目 ${em} 個`);
   // 6) ページ内スクリプトは編集中は動かさないので取り出しておき、保存時に元の文字のまま戻す
+  st.deco=new Map(); st.decoOn=false; st.decoMsg=false;
   st.scripts=[...doc.querySelectorAll('script')].map(s=>({where:s.closest('head')?'head':'body',html:s.outerHTML}));
   doc.querySelectorAll('script').forEach(s=>s.remove());
   return {doc,rep};
@@ -970,6 +985,7 @@ function fillToc(){
     const a=D.createElement('a'); a.href='#'; a.dataset.meIdx=i; a.textContent=h.textContent.trim()||'（見出し）';
     li.appendChild(a); toc.appendChild(li);
   });
+  applyDeco();
 }
 // ソースを開いているとき、編集画面で押した所の近くまでソースをスクロールする（段落の文字で探す）
 function revealInSrc(target){
@@ -1631,7 +1647,25 @@ function elSig(e){ const fa=[...e.classList].find(c=>/^fa-/.test(c)&&!/^fa-(soli
   return fa?'icon:'+fa:e.tagName.toLowerCase()+'.'+[...e.classList].sort().join('.'); }
 function headsOf(doc){ const t=doc.getElementById('toc'); const side=t?(t.closest('aside,nav,.sidebar')||t):null;
   return [...doc.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(h=>!(side&&side.contains(h))&&!h.closest('[data-me-gen]')); }
-let probeT=0, probeKey='';
+let probeT=0, probeKey='', decoT=0;
+// スクリプトが足す飾りの対応表は「見出しの種類｜文字」で引く（編集画面で足した飾りの文字は除く）
+function headKey(h){ let t=''; const w=h.ownerDocument.createTreeWalker(h,NodeFilter.SHOW_TEXT); let n; while((n=w.nextNode())) if(!n.parentNode.closest('[data-me-gen]')) t+=n.data; return h.tagName+'|'+t.replace(/\s+/g,' ').trim(); }
+function applyDeco(){
+  if(!D||!st.deco||!st.deco.size) return;
+  let unseen=false;
+  headsOf(D).forEach(h=>{
+    const k=headKey(h); if(!st.deco.has(k)){ unseen=true; return; } // まだ確かめていない見出しは、今の表示のまま
+    const want=st.deco.get(k); const cur=[...h.children].filter(x=>x.hasAttribute('data-me-gen'));
+    const sig=x=>{ const c=x.cloneNode(true); c.removeAttribute('data-me-gen'); c.removeAttribute('contenteditable'); return c.outerHTML; };
+    if(cur.length===want.length&&cur.every((x,i)=>sig(x)===want[i].html)) return;
+    cur.forEach(x=>x.remove());
+    const t=D.createElement('template');
+    want.filter(d=>d.start).reverse().forEach(d=>{ t.innerHTML=d.html; const e=t.content.firstElementChild; if(!e) return; e.setAttribute('data-me-gen',''); e.contentEditable='false'; h.insertBefore(e,h.firstChild); });
+    want.filter(d=>!d.start).forEach(d=>{ t.innerHTML=d.html; const e=t.content.firstElementChild; if(!e) return; e.setAttribute('data-me-gen',''); e.contentEditable='false'; h.appendChild(e); });
+  });
+  // 見出しを足した・書き換えたときは、少し待ってからスクリプトの結果を取り直す（飾りが出る見出しのある文書だけ）
+  if(unseen&&st.decoOn&&!st.probing){ clearTimeout(decoT); decoT=setTimeout(()=>{ if(!st.probing) probeScripts(); },1500); }
+}
 function probeScripts(){
   st.dups=[]; const old=$('probeFrame'); if(old) old.remove();
   if(!D||!st.scripts.length) return;
@@ -1649,17 +1683,27 @@ addEventListener('message',e=>{
   clearTimeout(probeT); st.probing=false; const fr=$('probeFrame'); if(fr) fr.remove();
   const heads=headsOf(D); const tmp=document.createElement('div'); const out=[];
   (d.heads||[]).forEach((hh,i)=>{ const h=heads[i]; if(!h) return;
-    tmp.innerHTML=hh; const ren=[...tmp.children].map(elSig); const srcEls=[...h.children]; const srcSig=srcEls.map(elSig);
+    tmp.innerHTML=hh; const renEls=[...tmp.children]; const ren=renEls.map(elSig); const srcEls=[...h.children].filter(x=>!x.hasAttribute('data-me-gen')); const srcSig=srcEls.map(elSig);
     const cnt=a=>a.reduce((m,x)=>(m[x]=(m[x]||0)+1,m),{});
     const rc=cnt(ren), sc=cnt(srcSig); const els=[]; const names=[];
     Object.keys(rc).forEach(k=>{ if(sc[k]&&rc[k]>sc[k]){ const extra=Math.min(sc[k],rc[k]-sc[k]); srcEls.filter(x=>elSig(x)===k).slice(0,extra).forEach(x=>els.push(x)); names.push(k.startsWith('icon:')?'アイコン':'<'+k.split('.')[0]+'>'); } });
     if(els.length) out.push({h,els,what:[...new Set(names)].join('・')+'が二重'});
+    // 保存側に無く、スクリプトが足した要素（見出しのアイコンなど）は、編集画面にも表示だけする
+    const deco=[];
+    renEls.forEach((x,j)=>{ if(sc[ren[j]]) return; if(x.matches('script,style,iframe,object,embed,form,input,textarea,button,select,a')) return;
+      let before=''; for(let n=x.previousSibling;n;n=n.previousSibling) before+=n.textContent||'';
+      const c=x.cloneNode(true); [c,...c.querySelectorAll('*')].forEach(el=>[...el.attributes].forEach(a=>{ if(/^on/i.test(a.name)||/^(href|src|srcset|action|formaction|xlink:href)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name); }));
+      c.querySelectorAll('script,iframe,object,embed').forEach(el=>el.remove());
+      deco.push({html:c.outerHTML,start:!before.trim()}); });
+    if((d.heads||[]).length===heads.length){ st.deco.set(headKey(h),deco); if(deco.length) st.decoOn=true; } // 確かめている間に見出しが増減したら、次の確認に任せる
   });
+  applyDeco();
+  if(st.decoOn&&!out.length&&!st.decoMsg){ st.decoMsg=true; msg('ページ内のスクリプトが見出しに足すアイコンなどを、編集画面にも表示しています（表示だけで、保存はされません）'); }
   st.dups=out; if(dockTab==='check') runCheck(); else runCheckBadge();
   if(out.length) msg(`見出し ${out.length} か所で、ページ内のスクリプトが足すアイコンなどと二重になっています（「チェック」で直せます）`,true);
 });
 function findDraftNote(){ if(!D) return null; return [...D.body.querySelectorAll('p,div')].reverse().find(p=>!p.querySelector('p,div,ul,table,h2,h3')&&DRAFT_NOTE.test(p.textContent)&&/最終|確認|チェック/.test(p.textContent))||null; }
-$('dupAll').onclick=()=>{ (st.dups||[]).forEach(d=>{ d.els.forEach(x=>x.remove()); trimHeadStart(d.h); }); const n=st.dups.length; st.dups=[]; afterCmd(); runCheck(); msg(`${n} か所の二重を取り除きました（元に戻すで戻せます）`); };
+$('dupAll').onclick=()=>{ (st.dups||[]).forEach(d=>{ d.els.forEach(x=>x.remove()); trimHeadStart(d.h); }); const n=st.dups.length; st.dups=[]; afterCmd(); runCheck(); msg(`${n} か所の二重を取り除きました（元に戻すで戻せます）`); probeScripts(); };
 $('checkReload').onclick=()=>{ runCheck(); probeScripts(); runCheck(); };
 
 /* ---------- 右のパネル ---------- */
@@ -1957,10 +2001,20 @@ async function openText(text,name,handle){
 }
 // パネルを開いていなくても、チェックの件数だけボタンに出す
 function runCheckBadge(){ if(dockTab!=='check'&&D){ runCheck(); clearMarks(); } }
+// ファイルを選ぶ画面を、前に使ったファイルのあるフォルダで開く（覚えたファイルが無くなっていたら、ふつうに開く）
+async function lastHandle(key){ try{ return await HDB.get(key); }catch(e){ return null; } }
+async function pickFile(kind,opts,key,start){
+  const fn=kind==='open'?showOpenFilePicker:showSaveFilePicker;
+  start=start||await lastHandle(key);
+  let r;
+  try{ r=await fn(start?{...opts,startIn:start}:opts); }
+  catch(e){ if(e.name==='AbortError'||!start) throw e; r=await fn(opts); }
+  const h=Array.isArray(r)?r[0]:r; HDB.set(key,h); return h;
+}
 async function openFile(){
   if(window.showOpenFilePicker){
     try{
-      const [h]=await showOpenFilePicker({types:[{description:'HTML ファイル',accept:{'text/html':['.html','.htm']}}]});
+      const h=await pickFile('open',{types:[{description:'HTML ファイル',accept:{'text/html':['.html','.htm']}}]},'lastDoc',st.handle);
       const f=await h.getFile(); await openText(decode(await f.arrayBuffer()),f.name,h); return;
     }catch(e){ if(e.name==='AbortError') return; }
   }
@@ -1994,7 +2048,7 @@ async function saveAs(){
   const html=serialize(), name=nameFromTitle();
   if(window.showSaveFilePicker){
     try{
-      const h=await showSaveFilePicker({suggestedName:name,types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]});
+      const h=await pickFile('save',{suggestedName:name,types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]},'lastDoc',st.handle);
       await writeTo(h,html); st.handle=h; st.name=h.name; saved(); msg('保存しました：'+st.name); return;
     }catch(e){ if(e.name==='AbortError') return; msg('保存できませんでした：'+e.message,true); return; }
   }
@@ -2013,7 +2067,7 @@ $('bNew').onclick=$('wNew').onclick=newDoc;
 const PROMPT_MD=`あなたは会議の議事録を作るアシスタントです。送られた Teams 会議のトランスクリプト（ファイル、または貼り付けた文字）から、日本語の議事録を作ってください。
 
 【書き方のきまり】
-・返答は下の【形式】の Markdown だけにする。前置き・あとがき・コードブロックの記号（\`\`\`）は付けない
+・返答は下の【形式】の Markdown だけにし、全体を1つのコードブロック（\`\`\`markdown で始めて \`\`\` で終わる）に入れる。前置き・あとがきは書かない（見出しや箇条書きの記号が消えずにコピーできるように、Markdown として表示しない）
 ・見出し（#、##、###）の名前と順番は変えない。書くことがない項目は「なし」と書く
 ・発言は「発言者：内容」の形で、要点を短くまとめる（あいづち・雑談・言い直しは省く）
 ・名前が分からないときは「（氏名）」、日付が分からないときは「未定」と書き、推測で埋めない
@@ -2112,15 +2166,72 @@ renderALinkRows(); renderALinks();
 /* ---------- 返答を貼り付けて議事録にする ---------- */
 const H2_ICON=[[/概要/,'fa-circle-info'],[/サマリ|要約|まとめ/,'fa-file-lines'],[/決定/,'fa-circle-check'],[/ToDo|TODO|宿題|タスク|アクション/i,'fa-list-check'],[/保留|継続|持ち越し/,'fa-hourglass-half'],[/議事|討議|内容/,'fa-comments'],[/注記|補足|備考|その他/,'fa-note-sticky'],[/次回/,'fa-calendar-days']];
 const DRAFT_TEXT='議事録のドラフトを作成しました。内容に誤りがないか、人間が最終チェックを行ってください。';
+// 見出しの記号が消えた文字（表示された返答をそのままコピーしたもの）で、見出し2とみなす行
+const PLAIN_H2=/^(会議概要|会議のサマリ|サマリ|要約|決定事項|ToDo|TODO|To Do|保留事項|議事内容|その他の注記|その他|次回会議|次回予定)$/i;
+// 記号の無い文字 → Markdown（項目の名前から見出しを作り、ほかの行は箇条書きにする）
+function plainToMd(t){
+  const out=[]; let h2='', first=true, tbl=0;
+  t.replace(/\r\n?/g,'\n').split('\n').forEach(raw=>{
+    const l=raw.replace(/^[\s・•●◦▪‣\-–*]+/,'').trim(); if(!l){ tbl=0; return; }
+    if(first&&/^議事録/.test(l)){ out.push('# '+l); first=false; return; } first=false;
+    if(PLAIN_H2.test(l)){ h2=l; tbl=0; out.push('','## '+l); return; }
+    if(raw.includes('\t')){ const cells=raw.split('\t').map(c=>c.trim()); out.push('| '+cells.join(' | ')+' |'); if(!tbl++) out.push('|'+cells.map(()=>'---').join('|')+'|'); return; }
+    tbl=0;
+    if(/議事内容/.test(h2)){
+      if(/^\d+[.．、]\s*\S/.test(l)&&!/[：:]/.test(l)){ out.push('### '+l); return; }
+      if(/^(報告内容|議論内容|結論|決定事項|質疑応答)$/.test(l)){ out.push('- '+l); return; }
+      out.push('  - '+l); return;
+    }
+    if(/サマリ|要約/.test(h2)){ out.push(l); return; }
+    if(/概要/.test(h2)&&/^\d+[.．]\s*\S/.test(l)){ out.push('  - '+l); return; }
+    out.push('- '+l);
+  });
+  return out.join('\n');
+}
+// 表示された返答（Copilot などでコピーした、見出し・箇条書き・表の HTML）→ Markdown
+function htmlToMd(html){
+  const doc=new DOMParser().parseFromString(html,'text/html'); doc.querySelectorAll('script,style,meta,link,button,svg').forEach(e=>e.remove());
+  // コードブロックに Markdown の議事録が入っていれば、その中身だけ使う（前後の説明は捨てる）
+  const pre=[...doc.querySelectorAll('pre')].map(x=>x.textContent).filter(x=>/^\s{0,3}#{1,2}\s/m.test(x)).sort((a,b)=>b.length-a.length)[0];
+  if(pre) return pre.trim();
+  const out=[];
+  const inline=el=>{ let s=''; el.childNodes.forEach(n=>{ if(n.nodeType===3) s+=n.data; else if(n.nodeType===1){ const tg=n.tagName;
+      if(/^(UL|OL|TABLE|PRE)$/.test(tg)) return;
+      if(tg==='BR') s+=' ';
+      else if(tg==='STRONG'||tg==='B'){ const x=inline(n).trim(); s+=x?'**'+x+'**':''; }
+      else if(tg==='A'&&/^https?:/i.test(n.getAttribute('href')||'')){ s+='['+inline(n).trim()+']('+n.getAttribute('href')+')'; }
+      else s+=inline(n); } });
+    return s.replace(/\s+/g,' '); };
+  const list=(el,d)=>{ let k=0; [...el.children].forEach(li=>{ if(li.tagName!=='LI') return; k++;
+    out.push('  '.repeat(d)+(el.tagName==='OL'?k+'. ':'- ')+inline(li).trim());
+    li.querySelectorAll(':scope > ul, :scope > ol, :scope > * > ul, :scope > * > ol').forEach(sub=>list(sub,d+1)); }); };
+  const walk=el=>{ [...el.childNodes].forEach(n=>{
+    if(n.nodeType===3){ if(n.data.trim()) out.push(n.data.trim()); return; } if(n.nodeType!==1) return;
+    const tg=n.tagName, m=tg.match(/^H([1-6])$/);
+    if(m){ out.push('','#'.repeat(Math.min(+m[1],4))+' '+inline(n).trim()); return; }
+    if(tg==='UL'||tg==='OL'){ list(n,0); out.push(''); return; }
+    if(tg==='TABLE'){ const rows=[...n.querySelectorAll('tr')]; rows.forEach((r,i)=>{ const c=[...r.cells].map(x=>inline(x).trim().replace(/\|/g,'／')); out.push('| '+c.join(' | ')+' |'); if(!i) out.push('|'+c.map(()=>'---').join('|')+'|'); }); out.push(''); return; }
+    if(tg==='PRE'){ out.push(n.textContent.replace(/\n$/,''),''); return; }
+    if(tg==='P'){ const x=inline(n).trim(); if(x) out.push(x,''); return; }
+    if(tg==='HR') return;
+    walk(n); }); };
+  walk(doc.body);
+  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+const HTML_STRUCT=/<(h[1-6]|li|table|pre)[\s>]/i;
+// 貼り付けの中身：見出し・箇条書きの HTML があれば Markdown にして使う（表示された返答をコピーしたとき）
+function clipToText(dt){ const h=dt.getData('text/html'), t=dt.getData('text/plain');
+  if(h&&HTML_STRUCT.test(h)){ const md=htmlToMd(h); if(md.trim()&&!/^\s*<!DOCTYPE|<html[\s>]/i.test(t)) return md; } return t; }
 // 返答の文字が、どの形かを見分ける
 function pasteKind(t){
   t=t||'';
   if(/<!DOCTYPE html|<html[\s>]/i.test(t)) return 'full';
   if(/<(h1|h2|h3|section|ul|table|div)[\s>]/i.test(t)) return 'frag';
   if(/^\s{0,3}#{1,4}\s|^\s*[-*・]\s|^\s*\|/m.test(t)) return 'md';
+  if(t.split('\n').filter(l=>PLAIN_H2.test(l.trim())).length>=2) return 'plain';
   return t.trim()?'text':'';
 }
-const KIND_LABEL={full:'HTML ファイルの全文として読み込みます',frag:'本文の HTML として、ひな形に入れて読み込みます',md:'テキスト形式（見出し・箇条書き）として組み立てます',text:'見出しが見つからないので、段落として入れます','':''};
+const KIND_LABEL={full:'HTML ファイルの全文として読み込みます',frag:'本文の HTML として、ひな形に入れて読み込みます',md:'テキスト形式（見出し・箇条書き）として組み立てます',plain:'見出しの記号（#）はありませんが、項目の名前（会議概要・決定事項など）から組み立てます。箇条書きの入れ子などは崩れることがあります',text:'見出しが見つからないので、段落として入れます','':''};
 // コードブロック（```）の中身を取り出す。前後の説明文は捨てる
 function unfence(t){
   const m=[...t.matchAll(/```[a-zA-Z]*[^\n]*\n([\s\S]*?)```/g)];
@@ -2201,13 +2312,16 @@ function pastedToHtml(raw){
   const t=unfence(t0);
   if(kind==='frag'){ const a=t.search(/<(h1|h2|h3|section|ul|table|div|p)[\s>]/i); return bodyToDoc(t.slice(a),''); }
   if(kind==='md'){ const {body,title}=mdToBody(t); return bodyToDoc(body,title); }
+  if(kind==='plain'){ const {body,title}=mdToBody(plainToMd(t)); return bodyToDoc(body,title); }
   return bodyToDoc(t.split(/\n{2,}/).map(x=>`<p>${esc(x.trim()).replace(/\n/g,'<br>')}</p>`).join('\n'),'');
 }
 function openPasteDlg(text){ $('pasteDlg').hidden=false; if(text!=null) $('pasteText').value=text; updPasteKind(); setTimeout(()=>$('pasteText').focus(),0); }
 function updPasteKind(){ $('pasteKind').textContent=KIND_LABEL[pasteKind($('pasteText').value)]; }
 $('pasteText').addEventListener('input',updPasteKind);
 $('bPaste').onclick=$('wPaste').onclick=()=>openPasteDlg();
-$('pasteClip').onclick=async()=>{ try{ const t=await navigator.clipboard.readText(); $('pasteText').value=t; updPasteKind(); }catch(e){ msg('クリップボードを読めませんでした。枠の中で Ctrl+V で貼り付けてください',true); $('pasteText').focus(); } };
+$('pasteClip').onclick=async()=>{ try{ let t=null;
+  try{ if(navigator.clipboard.read){ for(const it of await navigator.clipboard.read()){ if(it.types.includes('text/html')){ const h=await (await it.getType('text/html')).text(); const p=it.types.includes('text/plain')?await (await it.getType('text/plain')).text():''; t=clipToText({getData:k=>k==='text/html'?h:p}); break; } } } }catch(_){}
+  if(t==null) t=await navigator.clipboard.readText(); $('pasteText').value=t; updPasteKind(); }catch(e){ msg('クリップボードを読めませんでした。枠の中で Ctrl+V で貼り付けてください',true); $('pasteText').focus(); } };
 $('pasteGo').onclick=async()=>{
   const t=$('pasteText').value; if(!t.trim()) return msg('貼り付けた文字がありません',true);
   let html; try{ html=pastedToHtml(t); }catch(e){ return msg('読み込めませんでした：'+e.message,true); }
@@ -2217,7 +2331,9 @@ $('pasteGo').onclick=async()=>{
   msg('貼り付けた内容から議事録を作りました。「チェック」で空欄や（氏名）などを確認し、保存してください（タイトルがファイル名になります）');
 };
 // 何も開いていないときに Ctrl+V したら、貼り付けの画面を出す
-document.addEventListener('paste',e=>{ if(D||e.target.closest('input,textarea,select')) return; const t=e.clipboardData&&e.clipboardData.getData('text/plain'); if(t&&t.trim()){ e.preventDefault(); openPasteDlg(t); } });
+document.addEventListener('paste',e=>{ if(D||e.target.closest('input,textarea,select')) return; const t=e.clipboardData&&clipToText(e.clipboardData); if(t&&t.trim()){ e.preventDefault(); openPasteDlg(t); } });
+// 枠への貼り付けも、見出し・箇条書きの HTML があれば Markdown に直して入れる
+$('pasteText').addEventListener('paste',e=>{ const dt=e.clipboardData; if(!dt) return; const h=dt.getData('text/html'); if(!h||!HTML_STRUCT.test(h)) return; const t=clipToText(dt); if(t===dt.getData('text/plain')) return; e.preventDefault(); const ta=$('pasteText'); ta.setRangeText(t,ta.selectionStart,ta.selectionEnd,'end'); updPasteKind(); });
 $('bSave').onclick=save; $('bSaveAs').onclick=saveAs;
 window.addEventListener('beforeunload',e=>{ if(st.dirty){ saveDraft(); e.preventDefault(); e.returnValue=''; } });
 
@@ -2320,10 +2436,13 @@ async function saveHtmlFile(latest){
   let text;
   try{ const r=await fetch(url+'?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); text=await r.text(); }
   catch(e){ $('vmsg').textContent='HTML ファイルを取得できませんでした：'+e.message; return false; }
-  const done=latest?'保存しました。今の minutes-editor.html と置き換えて開き直すと、新しい版で起動します（設定はブラウザに残っているので、そのまま使えます）。':'保存しました。ダブルクリックで Edge・Chrome で開いて使えます。';
+  const done=latest?'保存しました。今使っているファイルに上書きしたときは、このページを開き直すと新しい版で起動します（別の場所・名前に保存したときは、今のファイルと置き換えてください。設定はブラウザに残っているので、そのまま使えます）。':'保存しました。ダブルクリックで Edge・Chrome で開いて使えます。';
   if(window.showSaveFilePicker){
-    try{ const h=await showSaveFilePicker({id:'minutes-editor-html',suggestedName:'minutes-editor.html',types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]});
-      await writeTo(h,text); $('vmsg').textContent=done; return true; }
+    // 前回このエディタを保存したフォルダ・ファイル名で開く（ファイルとして開いているときは、今のファイル名）
+    const prev=await lastHandle('appFile'); const here=!WEB&&decodeURIComponent(location.pathname.split('/').pop()||'');
+    const nm=(prev&&prev.name)||(here&&/\.html?$/i.test(here)?here:'minutes-editor.html');
+    try{ const h=await pickFile('save',{id:'minutes-editor-html',suggestedName:nm,types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]},'appFile');
+      await writeTo(h,text); $('vmsg').textContent=done+`（保存先：${h.name}。次回もこのフォルダを開きます）`; return true; }
     catch(e){ if(e.name==='AbortError') return true; }
   }
   download('minutes-editor.html',text); $('vmsg').textContent='minutes-editor.html をダウンロードしました。'+(latest?'今のファイルと置き換えて開き直してください。':'');
