@@ -23,7 +23,7 @@
     - `<meta name="apple-mobile-web-app-status-bar-style" content="default">` にする。ページはステータスバーのすぐ下から描画され、ステータスバーは `theme-color` で塗られる。`theme-color` はアプリの背景色（上部のヘッダーの色）にし、テーマを切り替えたら JS で書き換える
     - `black-translucent`（ステータスバーの裏までページを広げる）は使わない。iOS がステータスバー下端あたりをぼかして重ねるため、上部の文字がぼやける（原神素材 R0.6.10〜R0.6.12 で確認）。`black` も関数電卓で上端の約25pxがぼやけていたため使わない
     - **描画の開始位置はステータスバーのすぐ下に固定**し、上部の中身を下げる余白（`safe-area-inset-top + 30px` など）は入れない。全画面表示のときの一番上の要素（ヘッダー・上部バーなど）が上側に余白（padding）を持つ場合は 4px にする（原神素材 R0.6.14 で、ぼやけずに上まで寄せられることを確認）。高さを決めて中身を上下中央にそろえるヘッダーや、タイトルだけの表紙画面はそのままでよい
-    - 対応済み（2026-12-10）：原神素材、関数電卓、HTMLオープン、Multi Tool、生成AI 学習ノート、漢字etcゲーム、こけにわ。FFT解析・方位・水準器はホーム画面アプリの設定（`apple-mobile-web-app-capable`）が無く、全画面表示にならないため対象外
+    - 対応済み（2026-12-10）：原神素材、関数電卓、HTMLオープン、Multi Tool、生成AI 学習ノート、漢字etcゲーム、こけにわ（2026-12-15 に作った Python 学習ノートも、はじめからこの形）。FFT解析・方位・水準器はホーム画面アプリの設定（`apple-mobile-web-app-capable`）が無く、全画面表示にならないため対象外
     - **上端の要素は「不透明で、高さのある sticky／fixed のヘッダー（上部バー）」にする**。iOS は画面上端にある sticky／fixed の要素の色でステータスバーの下を塗り、無いとステータスバーの下をぼかして重ねる（2026-12-10、テストページで実機確認。各アプリも縦向きで確認済み）
       - くっきり：ページ全体のスクロールで、上端が sticky か fixed のヘッダー（原神素材の形）。画面いっぱいの固定の箱の中でスクロールする作りでも、ヘッダーをその箱の外（body の直下など）に fixed で置けばくっきり
       - ぼやける：上端にヘッダーが無い／高さ 4px だけの fixed の帯／**画面いっぱいの `position:fixed` の箱（`.screen{position:fixed;inset:0}` など）の中にある**ヘッダー（sticky でも fixed でも）／`html` 要素に背景色を付けるだけ
@@ -40,7 +40,7 @@
     - QR コードには「ページの URL ＋ `#/i/` ＋コード」を入れ、標準のカメラで読んでもアプリが開いて取り込めるようにする。iPhone では Safari とホーム画面のアプリの保存場所が別なので、Safari で開いたときはその注意とコードのコピーを出す
     - 読み込むときは件数などを見せて確認してから取り込み、今の記録と**合わせる**（今の記録を消さない）
     - JSON ファイルの形：`{ "app": "〇〇", "format": 1, "version": "R0.3.0", "exportedAt": "…", "settings": { … }, … }`
-    - 対応済み：生成AI 学習ノート（設定は含まない）、無料ゲーム
+    - 対応済み：生成AI 学習ノート（設定は含まない）、無料ゲーム、Python 学習ノート
 - **ソフトの更新の確認（「更新を確認」）**：ローカルLLM（`tools/pc/local-llm-html/`）の動きを基本とし、新しく作るソフト・手を入れるソフトはこれに合わせます（既存のソフトは、次に手を入れるときにそろえる）
   - 更新履歴は HTML の先頭近くに `<script type="application/json" id="versionHistory">` として置く。中身は新しい版を先頭にした配列 `[{ "version": "R0.3.2", "date": "2026-12-08", "changes": ["変更点1", "変更点2"] }, …]`。画面の版数と `<title>` もこの先頭の版にそろえる
   - 「更新を確認」は公開中の HTML（GitHub Pages）を取得し、`versionHistory` の先頭の版と今の版を3つの数字で比べる（大きいファイルは `versionHistory` まで読んだら通信を打ち切ってよい）
@@ -95,6 +95,7 @@
 | こけにわ | `games/ios/iphone-kokeniwa/` | 一筆書きパズル（全30面） |
 | 漢字etcゲーム | `games/ios/iphone-kanjietcgames/` | 文字遊び（もじMRI） |
 | 生成AI 学習ノート | `games/ios/iphone-ai-gakusyuu/` | 生成AIのしくみ・ナレッジ活用・プロンプトの作り方を模擬体験で学ぶ教材 |
+| Python 学習ノート | `games/ios/iphone-python-gakusyuu/` | Python をその場で実行しながら学ぶ教材（入門・応用・練習問題、課題の自動の答え合わせ） |
 
 ## フォルダ構成
 
@@ -135,5 +136,6 @@
     └── ios/                    iPhone 向けゲーム
         ├── iphone-kokeniwa/    こけにわ（一筆書きパズル、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
         ├── iphone-kanjietcgames/  漢字etcゲーム（もじMRI ほか、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
-        └── iphone-ai-gakusyuu/   生成AI 学習ノート（生成AIのしくみ・ナレッジ活用・プロンプトを模擬体験で学ぶ、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js + QRコード用ライブラリ lib/）
+        ├── iphone-ai-gakusyuu/   生成AI 学習ノート（生成AIのしくみ・ナレッジ活用・プロンプトを模擬体験で学ぶ、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js + QRコード用ライブラリ lib/）
+        └── iphone-python-gakusyuu/  Python 学習ノート（Python を書いて実行しながら学ぶ、HTML 本体 + Python を動かす py-worker.js + ホーム画面用アイコン + オフライン用 sw.js + lib/（Python 本体の Pyodide・QRコード用ライブラリ））
 ```
