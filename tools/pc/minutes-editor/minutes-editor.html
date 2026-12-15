@@ -9,10 +9,15 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.4.2</title>
+<title>議事録エディタ_R0.4.3</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.3", "date": "2026-12-15", "changes": [
+    "ページ内のスクリプトが表示するときに見出しへ足すアイコンなどを、編集画面にも表示するようにしました（表示だけで、保存される HTML には入りません）",
+    "見出しの文字を書き換えたり大項目を足したりしたときは、少し待ってからスクリプトの結果を確かめ直して表示を合わせます",
+    "「チェック」で二重のアイコンを取り除いたあとも、スクリプトが足すアイコンが編集画面に出るようにしました"
+  ] },
   { "version": "R0.4.2", "date": "2026-12-14", "changes": [
     "全般の設定に「アシスタントへのリンク」を追加：ボタンの名前とリンク先（https:// の URL）を最大 5 つ登録でき、上の行と貼り付けの画面にボタンが出て、押すと別のタブでアシスタントを開く（設定の書き出し・自動保存の対象）"
   ]},
@@ -802,7 +807,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.4.2';
+const VERSION='R0.4.3';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -897,6 +902,7 @@ function parseAndClean(html){
   const em=removeEmptyItems(doc.body);
   if(em) rep.push(`中身のないリスト項目 ${em} 個`);
   // 6) ページ内スクリプトは編集中は動かさないので取り出しておき、保存時に元の文字のまま戻す
+  st.deco=new Map(); st.decoOn=false; st.decoMsg=false;
   st.scripts=[...doc.querySelectorAll('script')].map(s=>({where:s.closest('head')?'head':'body',html:s.outerHTML}));
   doc.querySelectorAll('script').forEach(s=>s.remove());
   return {doc,rep};
@@ -970,6 +976,7 @@ function fillToc(){
     const a=D.createElement('a'); a.href='#'; a.dataset.meIdx=i; a.textContent=h.textContent.trim()||'（見出し）';
     li.appendChild(a); toc.appendChild(li);
   });
+  applyDeco();
 }
 // ソースを開いているとき、編集画面で押した所の近くまでソースをスクロールする（段落の文字で探す）
 function revealInSrc(target){
@@ -1631,7 +1638,25 @@ function elSig(e){ const fa=[...e.classList].find(c=>/^fa-/.test(c)&&!/^fa-(soli
   return fa?'icon:'+fa:e.tagName.toLowerCase()+'.'+[...e.classList].sort().join('.'); }
 function headsOf(doc){ const t=doc.getElementById('toc'); const side=t?(t.closest('aside,nav,.sidebar')||t):null;
   return [...doc.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(h=>!(side&&side.contains(h))&&!h.closest('[data-me-gen]')); }
-let probeT=0, probeKey='';
+let probeT=0, probeKey='', decoT=0;
+// スクリプトが足す飾りの対応表は「見出しの種類｜文字」で引く（編集画面で足した飾りの文字は除く）
+function headKey(h){ let t=''; const w=h.ownerDocument.createTreeWalker(h,NodeFilter.SHOW_TEXT); let n; while((n=w.nextNode())) if(!n.parentNode.closest('[data-me-gen]')) t+=n.data; return h.tagName+'|'+t.replace(/\s+/g,' ').trim(); }
+function applyDeco(){
+  if(!D||!st.deco||!st.deco.size) return;
+  let unseen=false;
+  headsOf(D).forEach(h=>{
+    const k=headKey(h); if(!st.deco.has(k)){ unseen=true; return; } // まだ確かめていない見出しは、今の表示のまま
+    const want=st.deco.get(k); const cur=[...h.children].filter(x=>x.hasAttribute('data-me-gen'));
+    const sig=x=>{ const c=x.cloneNode(true); c.removeAttribute('data-me-gen'); c.removeAttribute('contenteditable'); return c.outerHTML; };
+    if(cur.length===want.length&&cur.every((x,i)=>sig(x)===want[i].html)) return;
+    cur.forEach(x=>x.remove());
+    const t=D.createElement('template');
+    want.filter(d=>d.start).reverse().forEach(d=>{ t.innerHTML=d.html; const e=t.content.firstElementChild; if(!e) return; e.setAttribute('data-me-gen',''); e.contentEditable='false'; h.insertBefore(e,h.firstChild); });
+    want.filter(d=>!d.start).forEach(d=>{ t.innerHTML=d.html; const e=t.content.firstElementChild; if(!e) return; e.setAttribute('data-me-gen',''); e.contentEditable='false'; h.appendChild(e); });
+  });
+  // 見出しを足した・書き換えたときは、少し待ってからスクリプトの結果を取り直す（飾りが出る見出しのある文書だけ）
+  if(unseen&&st.decoOn&&!st.probing){ clearTimeout(decoT); decoT=setTimeout(()=>{ if(!st.probing) probeScripts(); },1500); }
+}
 function probeScripts(){
   st.dups=[]; const old=$('probeFrame'); if(old) old.remove();
   if(!D||!st.scripts.length) return;
@@ -1649,17 +1674,27 @@ addEventListener('message',e=>{
   clearTimeout(probeT); st.probing=false; const fr=$('probeFrame'); if(fr) fr.remove();
   const heads=headsOf(D); const tmp=document.createElement('div'); const out=[];
   (d.heads||[]).forEach((hh,i)=>{ const h=heads[i]; if(!h) return;
-    tmp.innerHTML=hh; const ren=[...tmp.children].map(elSig); const srcEls=[...h.children]; const srcSig=srcEls.map(elSig);
+    tmp.innerHTML=hh; const renEls=[...tmp.children]; const ren=renEls.map(elSig); const srcEls=[...h.children].filter(x=>!x.hasAttribute('data-me-gen')); const srcSig=srcEls.map(elSig);
     const cnt=a=>a.reduce((m,x)=>(m[x]=(m[x]||0)+1,m),{});
     const rc=cnt(ren), sc=cnt(srcSig); const els=[]; const names=[];
     Object.keys(rc).forEach(k=>{ if(sc[k]&&rc[k]>sc[k]){ const extra=Math.min(sc[k],rc[k]-sc[k]); srcEls.filter(x=>elSig(x)===k).slice(0,extra).forEach(x=>els.push(x)); names.push(k.startsWith('icon:')?'アイコン':'<'+k.split('.')[0]+'>'); } });
     if(els.length) out.push({h,els,what:[...new Set(names)].join('・')+'が二重'});
+    // 保存側に無く、スクリプトが足した要素（見出しのアイコンなど）は、編集画面にも表示だけする
+    const deco=[];
+    renEls.forEach((x,j)=>{ if(sc[ren[j]]) return; if(x.matches('script,style,iframe,object,embed,form,input,textarea,button,select,a')) return;
+      let before=''; for(let n=x.previousSibling;n;n=n.previousSibling) before+=n.textContent||'';
+      const c=x.cloneNode(true); [c,...c.querySelectorAll('*')].forEach(el=>[...el.attributes].forEach(a=>{ if(/^on/i.test(a.name)||/^(href|src|srcset|action|formaction|xlink:href)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)) el.removeAttribute(a.name); }));
+      c.querySelectorAll('script,iframe,object,embed').forEach(el=>el.remove());
+      deco.push({html:c.outerHTML,start:!before.trim()}); });
+    if((d.heads||[]).length===heads.length){ st.deco.set(headKey(h),deco); if(deco.length) st.decoOn=true; } // 確かめている間に見出しが増減したら、次の確認に任せる
   });
+  applyDeco();
+  if(st.decoOn&&!out.length&&!st.decoMsg){ st.decoMsg=true; msg('ページ内のスクリプトが見出しに足すアイコンなどを、編集画面にも表示しています（表示だけで、保存はされません）'); }
   st.dups=out; if(dockTab==='check') runCheck(); else runCheckBadge();
   if(out.length) msg(`見出し ${out.length} か所で、ページ内のスクリプトが足すアイコンなどと二重になっています（「チェック」で直せます）`,true);
 });
 function findDraftNote(){ if(!D) return null; return [...D.body.querySelectorAll('p,div')].reverse().find(p=>!p.querySelector('p,div,ul,table,h2,h3')&&DRAFT_NOTE.test(p.textContent)&&/最終|確認|チェック/.test(p.textContent))||null; }
-$('dupAll').onclick=()=>{ (st.dups||[]).forEach(d=>{ d.els.forEach(x=>x.remove()); trimHeadStart(d.h); }); const n=st.dups.length; st.dups=[]; afterCmd(); runCheck(); msg(`${n} か所の二重を取り除きました（元に戻すで戻せます）`); };
+$('dupAll').onclick=()=>{ (st.dups||[]).forEach(d=>{ d.els.forEach(x=>x.remove()); trimHeadStart(d.h); }); const n=st.dups.length; st.dups=[]; afterCmd(); runCheck(); msg(`${n} か所の二重を取り除きました（元に戻すで戻せます）`); probeScripts(); };
 $('checkReload').onclick=()=>{ runCheck(); probeScripts(); runCheck(); };
 
 /* ---------- 右のパネル ---------- */
