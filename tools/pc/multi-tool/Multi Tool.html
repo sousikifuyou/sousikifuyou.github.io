@@ -16,10 +16,15 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.7.1</title>
+<title>Multi Tool_R0.7.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.7.2", "date": "2026-12-15", "changes": [
+    "オフセットブームを実機に近い 2 ピースの形にした：下側ブームの先から屈曲点までがオフセット部で横に振れ、屈曲点から先（大きく下に折れた部分）とアームが平行に移動する",
+    "カタログ値から作成の形式に「後方小旋回・2 ピースオフセットブーム」「超小旋回・2 ピースオフセットブーム」を追加（ブームの屈曲を大きくする）",
+    "7t のオフセットブーム機を「超小旋回」の形に、13t のオフセットブーム機を 2 ピースの形に作り直した。オフセットブームのとき、ブーム上のホースがはみ出していたのを直した"
+  ] },
   { "version": "R0.7.1", "date": "2026-12-14", "changes": [
     "オフセットブームの平行リンクのロッドが浮いて見えていたのを直した（オフセット部の横に並べ、両端をブームと先端部の耳にピンで留める）",
     "オフセットブームのとき、ブーム上の油圧ホースをオフセットの支点の手前で止めるようにした（先が振れても取り残されない）",
@@ -322,7 +327,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.7.1</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.7.2</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -621,7 +626,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.7.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.7.2';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -1697,11 +1702,21 @@ function exOpt(p){
 // 排土板：刃先の高さ h（mm、地面＝0）→ ベース座標での排土板の変換
 function exBladeM(o,h){ const th=Math.asin(clamp((h-o.yp)/o.rr,-1,1))-o.a0; return M4.chain(M4.T(o.xp,o.yp,0),M4.RZ(th),M4.T(-o.xp,-o.yp,0)); }
 // ブームスイング：旋回体座標でフロントを支点まわりに回す変換（＋＝左）
-// オフセットブーム：ブーム座標で、支点（ブーム先端からオフセット部の長さだけ手前）まわりに先の部分を横に振り、
-// 平行リンクでアーム側は向きを変えずに平行移動する。deg（＋＝左＝運転席側）→ {d：アームピンの移動量, L1：支点位置, Lo, ang}
+// オフセットブーム（2 ピース）：ブーム座標で、下側ブームの先の支点 S から屈曲点 K までがオフセット部。
+// オフセット部は S を通りブーム面内で部材に直交する軸まわりに横に振れ、平行リンクで K から先（屈曲点〜アームピン）は向きを変えずに平行移動する。
+// deg（＋＝左＝運転席側）→ {S, K, u：S→K の向き, Lo：オフセット部の長さ, ang, d：K から先の移動量}
 function exOs(p,deg){
-  const Lo=p.osLen>0?Math.min(p.osLen,p.boomLen*0.8):p.boomLen*0.37, a=(p.osOn?deg||0:0)*Math.PI/180;
-  return {Lo,L1:p.boomLen-Lo,ang:a,d:[Lo*(Math.cos(a)-1),0,-Lo*Math.sin(a)]};
+  const K=[p.boomLen*p.kneeR,p.kneeH], kl=Math.hypot(K[0],K[1])||1, u=[K[0]/kl,K[1]/kl];
+  const Lo=Math.min(p.osLen>0?p.osLen:p.boomLen*0.37,kl*0.8), a=(p.osOn?deg||0:0)*Math.PI/180, c=Math.cos(a)-1;
+  return {K,u,Lo,S:[K[0]-u[0]*Lo,K[1]-u[1]*Lo],ang:a,d:[Lo*c*u[0],Lo*c*u[1],-Lo*Math.sin(a)]};
+}
+// オフセット部の回転（ブーム座標、点 P を通る軸まわり。P 省略時は S）
+function exOsM(o,P){ P=P||o.S; const t=Math.atan2(o.u[1],o.u[0]); return M4.chain(M4.T(P[0],P[1],P[2]||0),M4.RZ(t),M4.RY(o.ang),M4.RZ(-t),M4.T(-P[0],-P[1],-(P[2]||0))); }
+// オフセット deg のときの作業範囲（ブーム面内ではアームピンが d だけずれ、アームの向きはそのまま）
+function exWorkOs(p,deg,bk){
+  const o=exOs(p,deg), c=[p.boomLen+o.d[0],o.d[1]], dl=Math.atan2(c[1],c[0])*180/Math.PI;
+  const w=exWork({...p,boomLen:Math.hypot(c[0],c[1]),boomMin:p.boomMin+dl,boomMax:p.boomMax+dl,armMin:p.armMin-dl,armMax:p.armMax-dl},2,bk||exRanges(p).bkt);
+  return {...w,Aoff:Math.hypot(w.A,o.d[2])};
 }
 function exSwingM(p,o,deg){ return p.bswOn?M4.chain(M4.T(o.sx,0,p.bfZ),M4.RY(deg*Math.PI/180),M4.T(-o.sx,0,-p.bfZ)):M4.id(); }
 function exKin(p,s){
@@ -1762,18 +1777,22 @@ const EX_CATOPT=[['blade','排土板','有無'],['bladeX','排土板 刃先位�
 // オフセットブームのカタログ値 → オフセット部の長さ Lo と左右の最大角。
 // 横にずれる量 a＝Lo·sinφ、ブーム面内では Lo(1−cosφ) だけブームが短くなるので、オフセット 0 の最大掘削半径 A と最大オフセット時の半径 Ao から
 // Δ＝A−√(Ao²−a²)＝Lo(1−cosφ)、Δ/a＝tan(φ/2)。半径が無ければ φ＝55° とみなす。オフセット量も無ければ自動（ブーム長の 37%、±55°）
-function exOsCat(c,boomLen){
+function exOsCat(c,p){
+  const boomLen=p.boomLen, cg=Math.cos(Math.atan2(p.kneeH,p.kneeR*p.boomLen));   // 部材の向きとブームの弦の角度差（面内のずれは弦の向きに cosγ 倍で効く）
   const n=v=>isFinite(v)&&v>0, sides=[[c.osAmtL,c.osAL],[c.osAmtR,c.osAR]].filter(([a])=>n(a));
   if(!sides.length) return {osLen:0,osL:55,osR:55};
   const Ls=sides.map(([a,Ao])=>{ let ph=55*Math.PI/180;
-    if(n(Ao)&&n(c.A)&&Ao>a&&Ao<c.A){ ph=2*Math.atan((c.A-Math.sqrt(Ao*Ao-a*a))/a); }
+    if(n(Ao)&&n(c.A)&&Ao>a&&Ao<c.A){ ph=2*Math.atan((c.A-Math.sqrt(Ao*Ao-a*a))/(a*cg)); }
     return a/Math.sin(clamp(ph,0.3,1.4)); });
-  const Lo=Math.min(Ls.reduce((s,v)=>s+v,0)/Ls.length,boomLen*0.8), ang=a=>n(a)?Math.round(Math.asin(clamp(a/Lo,0,1))*1800/Math.PI)/10:55;
+  const Lo=Math.min(Ls.reduce((s,v)=>s+v,0)/Ls.length,Math.hypot(p.kneeR*boomLen,p.kneeH)*0.8), ang=a=>n(a)?Math.round(Math.asin(clamp(a/Lo,0,1))*1800/Math.PI)/10:55;
   return {osLen:Math.round(Lo),osL:ang(c.osAmtL),osR:ang(c.osAmtR)};
 }
 const EX_CATFRONT=[['boomLen','ブーム長さ（ピン間）'],['armLen','アーム長さ（ピン間）'],['bktCap','バケット容量','m³']];
 // 形式ごとの既定（外形寸法が空欄のときに使う比率）
-const EX_FORMS={ std:{name:'標準機',tail:1.078,hood:0.77,front:0.611}, us:{name:'後方小旋回',tail:0.58,hood:0.70,front:0.58} };
+// kneeR・kneeHr があれば、ブームの屈曲位置・屈曲高さ（ブーム長に対する比）をこの形にする（2 ピースのオフセットブームは屈曲点から先が大きく下に折れる）
+const EX_FORMS={ std:{name:'標準機',tail:1.078,hood:0.77,front:0.611}, us:{name:'後方小旋回',tail:0.58,hood:0.70,front:0.58},
+  os:{name:'後方小旋回・2 ピースオフセットブーム',tail:0.58,hood:0.70,front:0.58,kneeR:0.70,kneeHr:0.30},
+  ur:{name:'超小旋回・2 ピースオフセットブーム',tail:0.58,hood:0.70,front:0.58,kneeR:0.85,kneeHr:0.45} };
 // カタログ値 → 寸法（フロントは基準形を g 倍し、ブーム・アーム長と角度を変える）
 function exFromCat(c,x){
   const b=EXC.def, n=v=>isFinite(v)&&v>0;
@@ -1794,12 +1813,18 @@ function exFromCat(c,x){
   p.cbX=x.bfX+(b.cbX-b.bfX)*g; p.cbY=x.bfY-(b.bfY-b.cbY)*g;
   p.pbX=b.pbX*rb; p.pbY=b.pbY*g; p.paX=b.paX*rb; p.paY=b.paY*g;
   p.atX=b.atX*g; p.atY=b.atY*g; p.ckX=b.ckX*g; p.ckY=b.ckY*g;
+  if(fm.kneeR){ // 屈曲の大きいブーム：シリンダのピンはブームの中心線からの位置を保ち、アームシリンダは屈曲点の手前に置く
+    const yc=(x,L,kr,kh)=>x<L*kr?kh*x/(L*kr):kh*(L-x)/(L*(1-kr));
+    p.kneeR=fm.kneeR; p.kneeH=fm.kneeHr*x.boomLen;
+    p.pbY=yc(p.pbX,p.boomLen,p.kneeR,p.kneeH)+(b.pbY-yc(b.pbX,b.boomLen,b.kneeR,b.kneeH))*g;
+    p.paX=p.kneeR*p.boomLen-(b.kneeR*b.boomLen-b.paX)*g; p.paY=yc(p.paX,p.boomLen,p.kneeR,p.kneeH)+(b.paY-yc(b.paX,b.boomLen,b.kneeR,b.kneeH))*g;
+  }
   p.p1X=x.armLen-(b.armLen-b.p1X)*sb; p.p1Y=b.p1Y*sb; p.kX=b.kX*sb; p.kY=b.kY*sb; p.l1=b.l1*sb; p.l2=b.l2*sb;
   p.boomMin=x.boomMin; p.boomMax=x.boomMax; p.armMin=x.armMin; p.armMax=x.armMax;
   // 排土板・ブームスイング（空欄は 0＝自動）
   p.bladeOn=c.blade?1:0; for(const k of ['bladeX','bladeH','bladeW','bladeUp','bladeDown']) p[k]=n(c[k])?c[k]:0;
   p.bswOn=c.bsw&&!c.os?1:0; p.bswL=n(c.bswL)?c.bswL:70; p.bswR=n(c.bswR)?c.bswR:50; p.bswX=0;
-  p.osOn=c.os?1:0; Object.assign(p,c.os?exOsCat(c,x.boomLen):{osLen:0,osL:55,osR:55});
+  p.osOn=c.os?1:0; Object.assign(p,c.os?exOsCat(c,p):{osLen:0,osL:55,osR:55});
   return p;
 }
 // Nelder-Mead（最小化）
@@ -1848,15 +1873,15 @@ function exFitCat(c){
   let r=nelderMead(cost,V.map(()=>0),V.map(()=>1),260);
   r=nelderMead(cost,r.x,V.map(()=>0.4),200);
   const x=mk(r.x), p=exFromCat(c,x);
-  for(const k in p) if(typeof p[k]==='number') p[k]=Math.round(p[k]*(/Min|Max|kneeR/.test(k)?10:1))/(/Min|Max|kneeR/.test(k)?10:1);
+  for(const k in p) if(typeof p[k]==='number') { const f=k==='kneeR'?100:/Min|Max/.test(k)?10:1; p[k]=Math.round(p[k]*f)/f; }
   return {p,work:exWork(p),cost:r.v,targets:tg.map(t=>t[0])};
 }
 // 内蔵の機種プリセット（カタログの外形寸法・作業範囲と、それに合わせた寸法。dims が null は初期値）
 const EX_PRESETS=[   // 小さい機種から順
  {"id":"us7","name":"7t クラス 後方小旋回（排土板付き）","cat":{"form":"us","mass":8.32,"trackLen":2900,"trackH":610,"gauge":1870,"shoeW":450,"swingH":720,"tailR":1390,"upperW":2260,"cabTop":2530,"hoodH":1880,"boomLen":3720,"armLen":2120,"bktCap":0.28,"A":6870,"A2":6720,"B":4650,"C":7580,"D":5480,"D2":1950,"E":2120,"blade":1,"bladeX":1890,"bladeH":472,"bladeW":2320,"bladeUp":370,"bladeDown":290},"dims":{"trackLen":2900,"gauge":1870,"shoeW":450,"trackH":610,"swingH":720,"tailR":1390,"upperW":2260,"upperFront":1311,"hoodH":1880,"railH":2610,"cabTop":2530,"cabW":850,"bfX":47,"bfY":1405,"bfZ":100,"boomLen":3720,"kneeR":0.6,"kneeH":559,"boomW":388,"boomD":492,"armLen":2120,"armW":298,"bktLen":1004,"bktW":726,"hitchH":226,"boomMin":-52,"boomMax":66.2,"armMin":-140.6,"armMax":-10.5,"bktMin":-160,"bktMax":20,"cbX":298,"cbY":745,"pbX":1965,"pbY":168,"paX":1834,"paY":1006,"atX":-596,"atY":268,"ckX":365,"ckY":395,"p1X":1778,"p1Y":70,"kX":-137,"kY":176,"l1":398,"l2":511,"bladeOn":1,"bladeX":1890,"bladeH":472,"bladeW":2320,"bladeUp":370,"bladeDown":290}},
- {"id":"ur7","name":"7t クラス 後方小旋回 オフセットブーム（排土板付き）","cat":{"form":"us","mass":8.99,"trackLen":2900,"trackH":610,"gauge":1870,"shoeW":450,"swingH":720,"tailR":1390,"upperW":2260,"cabTop":2530,"hoodH":1900,"boomLen":3750,"armLen":2030,"bktCap":0.28,"A":6740,"A2":6590,"B":4520,"C":7670,"D":5570,"D2":2130,"E":1570,"blade":1,"bladeX":1890,"bladeH":472,"bladeW":2320,"bladeUp":370,"bladeDown":290,"os":1,"osAmtL":1160,"osAmtR":1140,"osAL":6230,"osAR":6250},"dims":{"trackLen":2900,"gauge":1870,"shoeW":450,"trackH":610,"swingH":720,"tailR":1390,"upperW":2260,"upperFront":1311,"hoodH":1900,"railH":2610,"cabTop":2530,"cabW":850,"bfX":-20,"bfY":1440,"bfZ":100,"boomLen":3750,"kneeR":0.6,"kneeH":574,"boomW":398,"boomD":505,"armLen":2030,"armW":306,"bktLen":1004,"bktW":726,"hitchH":226,"bladeOn":1,"bladeX":1890,"bladeH":472,"bladeW":2320,"bladeUp":370,"bladeDown":290,"osOn":1,"osLen":1393,"osL":56,"boomMin":-51.3,"boomMax":67.7,"armMin":-142.6,"armMax":-9.3,"cbX":213,"cbY":763,"pbX":1981,"pbY":172,"paX":1849,"paY":1032,"atX":-612,"atY":275,"ckX":375,"ckY":405,"p1X":1688,"p1Y":70,"kX":-137,"kY":176,"l1":398,"l2":511}},
+ {"id":"ur7","name":"7t クラス 超小旋回 オフセットブーム（排土板付き）","cat":{"form":"ur","mass":8.99,"trackLen":2900,"trackH":610,"gauge":1870,"shoeW":450,"swingH":720,"tailR":1390,"upperW":2260,"cabTop":2530,"hoodH":1900,"boomLen":3750,"armLen":2030,"bktCap":0.28,"A":6740,"A2":6590,"B":4520,"C":7670,"D":5570,"D2":2130,"E":1570,"blade":1,"bladeX":1890,"bladeH":472,"bladeW":2320,"bladeUp":370,"bladeDown":290,"os":1,"osAmtL":1160,"osAmtR":1140,"osAL":6230,"osAR":6250},"dims":{"trackLen":2900,"gauge":1870,"shoeW":450,"trackH":610,"swingH":720,"tailR":1390,"upperW":2260,"upperFront":1311,"hoodH":1900,"railH":2610,"cabTop":2530,"cabW":850,"bfX":-20,"bfY":1440,"bfZ":100,"boomLen":3750,"kneeR":0.85,"kneeH":1688,"boomW":398,"boomD":505,"armLen":2030,"armW":306,"bktLen":1004,"bktW":726,"hitchH":226,"bladeOn":1,"bladeX":1890,"bladeH":472,"bladeW":2320,"bladeUp":370,"bladeDown":290,"osOn":1,"osLen":1306,"osL":63,"osR":61,"boomMin":-51.3,"boomMax":67.7,"armMin":-142.6,"armMax":-9.3,"cbX":213,"cbY":763,"pbX":1981,"pbY":670,"paX":2940,"paY":2075,"atX":-612,"atY":275,"ckX":375,"ckY":405,"p1X":1688,"p1Y":70,"kX":-137,"kY":176,"l1":398,"l2":511}},
  {"id":"us13","name":"13t クラス 後方小旋回","cat":{"form":"us","mass":14.1,"trackLen":3580,"trackH":790,"gauge":1990,"shoeW":500,"swingH":830,"tailR":1490,"upperW":2480,"cabTop":2790,"railH":2810,"armLen":2520,"bktCap":0.52,"A":8380,"A2":8240,"B":5490,"C":9290,"D":6830,"D2":2510,"E":2190},"dims":{"trackLen":3580,"gauge":1990,"shoeW":500,"trackH":790,"swingH":830,"tailR":1490,"upperW":2480,"upperFront":1438,"hoodH":2202,"railH":2810,"cabTop":2790,"cabW":919,"bfX":58,"bfY":1662,"bfZ":110,"boomLen":4636,"kneeR":0.6,"kneeH":666,"boomW":462,"boomD":586,"armLen":2520,"armW":355,"bktLen":1234,"bktW":892,"hitchH":277,"boomMin":-47.1,"boomMax":69.9,"armMin":-147.6,"armMax":-14.7,"bktMin":-160,"bktMax":20,"cbX":355,"cbY":876,"pbX":2449,"pbY":200,"paX":2285,"paY":1199,"atX":-711,"atY":320,"ckX":435,"ckY":471,"p1X":2100,"p1Y":87,"kX":-169,"kY":217,"l1":489,"l2":628}},
- {"id":"os13","name":"13t クラス 後方小旋回 オフセットブーム（排土板付き）","cat":{"form":"us","mass":15.7,"trackLen":3580,"trackH":790,"gauge":1990,"shoeW":500,"swingH":830,"tailR":1490,"upperW":2480,"cabTop":2790,"railH":2810,"armLen":2140,"bktCap":0.45,"A":7660,"A2":7490,"B":4750,"C":8700,"D":6270,"D2":2660,"E":1350,"blade":1,"bladeH":600,"bladeW":2490,"bladeUp":460,"bladeDown":540,"os":1,"osAmtL":1130,"osAmtR":1130,"osAL":7270,"osAR":7270},"dims":{"trackLen":3580,"gauge":1990,"shoeW":500,"trackH":790,"swingH":830,"tailR":1490,"upperW":2480,"upperFront":1438,"hoodH":2202,"railH":2810,"cabTop":2790,"cabW":919,"bfX":144,"bfY":1684,"bfZ":110,"boomLen":4228,"kneeR":0.6,"kneeH":690,"boomW":478,"boomD":607,"armLen":2140,"armW":368,"bktLen":1176,"bktW":850,"hitchH":264,"bladeOn":1,"bladeH":600,"bladeW":2490,"bladeUp":460,"bladeDown":540,"osOn":1,"osLen":1574,"osL":46,"osR":46,"boomMin":-47.5,"boomMax":69.5,"armMin":-142.4,"armMax":-9.3,"cbX":425,"cbY":870,"pbX":2233,"pbY":207,"paX":2084,"paY":1242,"atX":-736,"atY":331,"ckX":451,"ckY":487,"p1X":1740,"p1Y":83,"kX":-161,"kY":206,"l1":466,"l2":598}},
+ {"id":"os13","name":"13t クラス 後方小旋回 オフセットブーム（排土板付き）","cat":{"form":"os","mass":15.7,"trackLen":3580,"trackH":790,"gauge":1990,"shoeW":500,"swingH":830,"tailR":1490,"upperW":2480,"cabTop":2790,"railH":2810,"armLen":2140,"bktCap":0.45,"A":7660,"A2":7490,"B":4750,"C":8700,"D":6270,"D2":2660,"E":1350,"blade":1,"bladeH":600,"bladeW":2490,"bladeUp":460,"bladeDown":540,"os":1,"osAmtL":1130,"osAmtR":1130,"osAL":7270,"osAR":7270},"dims":{"trackLen":3580,"gauge":1990,"shoeW":500,"trackH":790,"swingH":830,"tailR":1490,"upperW":2480,"upperFront":1438,"hoodH":2202,"railH":2810,"cabTop":2790,"cabW":919,"bfX":144,"bfY":1684,"bfZ":110,"boomLen":4228,"kneeR":0.7,"kneeH":1268,"boomW":478,"boomD":607,"armLen":2140,"armW":368,"bktLen":1176,"bktW":850,"hitchH":264,"bladeOn":1,"bladeH":600,"bladeW":2490,"bladeUp":460,"bladeDown":540,"osOn":1,"osLen":1487,"osL":50,"osR":50,"boomMin":-47.5,"boomMax":69.5,"armMin":-142.4,"armMax":-9.3,"cbX":425,"cbY":870,"pbX":2233,"pbY":502,"paX":2662,"paY":1764,"atX":-736,"atY":331,"ckX":451,"ckY":487,"p1X":1740,"p1Y":83,"kX":-161,"kY":206,"l1":466,"l2":598}},
  {"id":"s20","name":"20t クラス 標準機（初期値）","cat":{"form":"std","mass":20.1,"trackLen":4160,"trackH":900,"gauge":2190,"shoeW":600,"swingH":990,"tailR":2910,"upperW":2700,"cabTop":2950,"railH":3030,"armLen":2910,"bktCap":0.8,"A":9920,"A2":9750,"B":6670,"C":10040,"D":7180,"D2":2650,"E":3180},"dims":null},
  {"id":"us22","name":"22t クラス 後方小旋回","cat":{"form":"us","mass":24.2,"trackLen":4170,"trackH":900,"gauge":2200,"shoeW":600,"swingH":990,"tailR":1680,"upperW":2900,"cabTop":2960,"railH":3050,"armLen":2910,"bktCap":0.8,"A":10110,"A2":9900,"B":6610,"C":11230,"D":8290,"D2":3330,"E":2380},"dims":{"trackLen":4170,"gauge":2200,"shoeW":600,"trackH":900,"swingH":990,"tailR":1680,"upperW":2900,"upperFront":1682,"hoodH":2369,"railH":3050,"cabTop":2960,"cabW":1074,"bfX":110,"bfY":2003,"bfZ":129,"boomLen":5750,"kneeR":0.6,"kneeH":798,"boomW":554,"boomD":703,"armLen":2910,"armW":426,"bktLen":1425,"bktW":1030,"hitchH":320,"boomMin":-48.1,"boomMax":71.4,"armMin":-152.7,"armMax":-17.5,"bktMin":-160,"bktMax":20,"cbX":426,"cbY":1061,"pbX":3037,"pbY":239,"paX":2834,"paY":1437,"atX":-852,"atY":383,"ckX":522,"ckY":564,"p1X":2425,"p1Y":100,"kX":-195,"kY":250,"l1":565,"l2":725}},
  {"id":"s33","name":"33t クラス 標準機（大型）","cat":{"form":"std","mass":32.8,"trackLen":4630,"trackH":1060,"gauge":2590,"shoeW":600,"swingH":1160,"tailR":3600,"upperW":2990,"cabTop":3150,"railH":3230,"armLen":3200,"bktCap":1.4,"A":11100,"A2":10890,"B":7380,"C":10350,"D":7240,"D2":2680,"E":4460},"dims":{"trackLen":4630,"gauge":2590,"shoeW":600,"trackH":1060,"swingH":1160,"tailR":3600,"upperW":2990,"upperFront":1827,"hoodH":2692,"railH":3230,"cabTop":3150,"cabW":1107,"bfX":107,"bfY":2028,"bfZ":133,"boomLen":6242,"kneeR":0.6,"kneeH":883,"boomW":612,"boomD":777,"armLen":3200,"armW":471,"bktLen":1717,"bktW":1241,"hitchH":386,"boomMin":-45.9,"boomMax":55.7,"armMin":-130.7,"armMax":-22,"bktMin":-160,"bktMax":20,"cbX":471,"cbY":987,"pbX":3297,"pbY":265,"paX":3077,"paY":1589,"atX":-941,"atY":424,"ckX":577,"ckY":624,"p1X":2616,"p1Y":121,"kX":-235,"kY":301,"l1":681,"l2":874}}
@@ -2009,23 +2034,24 @@ const EXC={
     const bb=bentBar(p.boomLen,p.kneeR,p.kneeH,p.boomD*0.36,p.boomD/2,p.boomD*0.33);
     const pb=[p.pbX,p.pbY], pa=[p.paX,p.paY], T=[p.boomLen,0];
     let osC=null;
-    if(p.osOn){ // オフセットブーム
-      const q=exOs(p,0), L1=q.L1, yc=x=>x<p.boomLen*p.kneeR?p.kneeH*x/(p.boomLen*p.kneeR):p.kneeH*(p.boomLen-x)/(p.boomLen*(1-p.kneeR));
-      const clipX=(P,x0,left)=>{ const o=[]; for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length], ia=left?a[0]<=x0:a[0]>=x0, ib=left?b[0]<=x0:b[0]>=x0;
-        if(ia) o.push(a); if(ia!==ib){ const t=(x0-a[0])/(b[0]-a[0]); o.push([x0,a[1]+t*(b[1]-a[1])]); } } return o; };
-      const yv=yc(L1), hd=p.boomD*0.40, zo=zb*0.8;
-      M.boom=new Geo().add(extrude(clipX(bb.poly,L1+hd*0.3,true),-zb,zb))
-        .add(pair(hullC([[L1,yv,hd*0.9],[L1-hd*1.6,yv,hd*0.6]]),zb*0.35,zb+20*sF));                  // 支点の二又
-      M.osMid=new Geo().add(extrude(hullC([[L1,yv,hd*0.75],[p.boomLen-hd*0.9,yc(p.boomLen-hd*0.9)*0.5,hd*0.65]]),-zo,zo))   // 横に振る部分
-        .add(cylZ(0,0,hd*0.42,-hd*1.3,hd*1.3,18),M4.chain(M4.T(L1,yv,0),M4.RX(Math.PI/2)));                     // 縦の支点ピン
-      // 平行リンクのロッド：オフセット部の横（z＝zr）に並べ、両端は下側ブームと先端部の耳に縦ピンで留める（平行四辺形）
-      const rr=34*sF, yr=yv*0.45, zr=zb+rr+40*sF, ear=(x,y2)=>new Geo().add(extrude(hullC([[x,yr,rr*1.9],[x-hd*0.9,y2,rr*1.2]]),zb*0.7,zr+rr*1.6))
-        .add(cylZ(0,0,rr*0.75,-rr*2.2,rr*2.2,14),M4.chain(M4.T(x,yr,zr),M4.RX(Math.PI/2)));
-      M.boom.add(ear(L1,yc(L1-hd*0.9)*0.9));
-      M.osHead=new Geo().add(extrude(hullC([[p.boomLen,0,p.boomD*0.36],[p.boomLen-hd*1.4,yc(p.boomLen-hd*1.4)*0.6,p.boomD*0.36],[pa[0],pa[1],110*sF],[pa[0]+300*sF,pa[1]-200*sF,60*sF]]),-zb*0.9,zb*0.9));
-      M.osHead.add(ear(p.boomLen,yc(p.boomLen-hd*0.9)*0.5));
-      osC={L1,yv,yr,zr};
-      M.osRod=cylZ(0,0,rr,0,q.Lo,14);   // 平行リンクのロッド（長さ＝オフセット部）
+    if(p.osOn){ // オフセットブーム（2 ピース）：下側ブーム（〜S）、横に振るオフセット部（S〜K）、平行移動する先端部（K〜アームピン）
+      const q=exOs(p,0), S=q.S, K=q.K, u=q.u, nn=[-u[1],u[0]], dt=(P,v)=>P[0]*v[0]+P[1]*v[1];
+      const clipH=(P,v,c0)=>{ const o=[]; for(let i=0;i<P.length;i++){ const a=P[i], b=P[(i+1)%P.length], ia=dt(a,v)<=c0, ib=dt(b,v)<=c0;   // v·x ≤ c0 の側を残す
+        if(ia) o.push(a); if(ia!==ib){ const t=(c0-dt(a,v))/(dt(b,v)-dt(a,v)); o.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]); } } return o; };
+      const hd=p.boomD*0.40, zo=zb*0.8, pinM=(P,z)=>M4.chain(M4.T(P[0],P[1],z||0),M4.RZ(Math.atan2(nn[1],nn[0])-Math.PI/2),M4.RX(Math.PI/2));   // ブーム面内で部材に直交する向きのピン
+      const at=(P,t,h)=>[P[0]+u[0]*t+nn[0]*h,P[1]+u[1]*t+nn[1]*h];
+      M.boom=new Geo().add(extrude(clipH(bb.poly,u,dt(S,u)+hd*0.3),-zb,zb))
+        .add(pair(hullC([[S[0],S[1],hd*0.9],[...at(S,-hd*1.6,0),hd*0.6]]),zb*0.35,zb+20*sF));                 // 支点の二又
+      M.osMid=new Geo().add(extrude(hullC([[S[0],S[1],hd*0.75],[...at(K,-hd*0.9,0),hd*0.7]]),-zo,zo))           // 横に振るオフセット部
+        .add(cylZ(0,0,hd*0.42,-hd*1.3,hd*1.3,18),pinM(S));                                                     // 支点ピン
+      M.osHead=new Geo().add(extrude(clipH(bb.poly,[-u[0],-u[1]],-dt(K,u)+hd*1.2),-zb*0.9,zb*0.9))             // 屈曲点から先（平行移動）
+        .add(pair(hullC([[K[0],K[1],hd*0.9],[...at(K,-hd*1.3,0),hd*0.6]]),zb*0.35,zb+20*sF)).add(cylZ(0,0,hd*0.42,-hd*1.3,hd*1.3,18),pinM(K));
+      // 平行リンクのロッド：オフセット部の横（z＝zr）に並べ、両端は下側ブームと先端部の耳にピンで留める（平行四辺形）
+      const rr=34*sF, zr=zb+rr+40*sF, ear=(P,dir)=>new Geo().add(extrude(hullC([[P[0],P[1],rr*1.9],[...at(P,dir*hd*0.9,-hd*0.3),rr*1.2]]),zb*0.7,zr+rr*1.6))
+        .add(cylZ(0,0,rr*0.75,-rr*2.2,rr*2.2,14),pinM(P,zr));
+      M.boom.add(ear(S,-1)); M.osHead.add(ear(K,1));
+      osC={zr};
+      M.osRod=tube([[S[0],S[1],zr],[K[0],K[1],zr]],rr,14);
     } else M.boom=extrude(bb.poly,-zb,zb);
     M.bbr=new Geo()
       .add(pair(hullC([[pb[0],pb[1],105],[pb[0]-320,pb[1]+260,20],[pb[0]+320,pb[1]+260,20]]),zb-2,zb+35));
@@ -2034,9 +2060,12 @@ const EXC={
     M.bpinsA=new Geo().add(cylZ(T[0],T[1],70*sF,-zb-45*sF,zb+45*sF,24)).add(cylZ(pa[0],pa[1],58*sF,-170*sF,170*sF,20));
     const ht=bb.top.map(q=>[q[0],q[1]+40]);
     M.bhose=new Geo();
-    let he=[ht[2][0]-450,ht[2][1]];
-    if(p.osOn){ const x=exOs(p,0).L1-p.boomD*0.5, t=clamp((x-ht[1][0])/(ht[2][0]-ht[1][0]),0,1); he=[ht[1][0]+t*(ht[2][0]-ht[1][0]),ht[1][1]+t*(ht[2][1]-ht[1][1])]; }   // オフセットブーム：支点の手前で止める
-    for(const z of [-zb+70,-zb+130,zb-70,zb-130]) M.bhose.add(tube([[ht[0][0]+250,ht[0][1]-20,z],ht[1].concat(z),he.concat(z)],24,8));
+    let hp=[[ht[0][0]+250,ht[0][1]-20],ht[1],[ht[2][0]-450,ht[2][1]]];
+    if(p.osOn){ // オフセットブーム：オフセットの支点の手前で止める
+      const x=exOs(p,0).S[0]-p.boomD*0.6, o=[hp[0]];
+      for(let i=1;i<hp.length;i++){ const a=hp[i-1], b=hp[i]; if(b[0]<=x){ o.push(b); continue; } if(a[0]<x){ const t=(x-a[0])/(b[0]-a[0]); o.push([x,a[1]+t*(b[1]-a[1])]); } break; }
+      hp=o.length>1?o:[hp[0],[hp[0][0]+10,hp[0][1]]]; }
+    for(const z of [-zb+70,-zb+130,zb-70,zb-130]) M.bhose.add(tube(hp.map(q=>[q[0],q[1],z]),24,8));
     /* --- アーム --- */
     const La=p.armLen, za=p.armW/2, at=[p.atX,p.atY], ck=[p.ckX,p.ckY], p1=[p.p1X,p.p1Y];
     M.arm=new Geo(); exArmPolys(p).forEach(P=>M.arm.add(extrude(P,-za,za))); M.arm
@@ -2171,9 +2200,9 @@ const EXC={
     if(fr.bl){ put('blade',fr.bl,COL.body); put('bladeEdge',fr.bl,COL.frame); put('bladeArm',fr.bl,COL.body2); put('bladePin',M4.id(),COL.pin); put('bladeBr',M4.id(),COL.frame); }
     put('boom',fr.bm,COL.body); put('bbr',fr.bm,COL.body); put('bpins',fr.bm,COL.pin); put('bhose',fr.bm,COL.hose);
     put('bbrA',fr.hd,COL.body); put('bpinsA',fr.hd,COL.pin);
-    if(p.osOn&&md.osC){ const L1=fr.os.L1, c=md.osC;
-      put('osMid',M4.chain(fr.bm,M4.T(L1,0,0),M4.RY(fr.os.ang),M4.T(-L1,0,0)),COL.body); put('osHead',fr.hd,COL.body);
-      put('osRod',M4.chain(fr.bm,M4.T(L1,c.yr,c.zr),M4.RY(fr.os.ang),RY90),COL.rod); }
+    if(p.osOn&&md.osC){ const o=fr.os;
+      put('osMid',M4.mul(fr.bm,exOsM(o)),COL.body); put('osHead',fr.hd,COL.body);
+      put('osRod',M4.mul(fr.bm,exOsM(o,[o.S[0],o.S[1],md.osC.zr])),COL.rod); }
     put('arm',fr.am,COL.body); put('apins',fr.am,COL.pin);
     const cylPut=(f,A,B,z,t,r)=>{ const an=Math.atan2(B[1]-A[1],B[0]-A[0]);
       put(t,M4.chain(f,M4.T(A[0],A[1],z),M4.RZ(an),RY90),COL.body);
@@ -2201,7 +2230,7 @@ const EXC={
     const p=this.p, md=this.model, D=Math.PI/180, at=this.att, k=exKin(p,s);
     const fmL=exSwingM(p,md.o,s.bsw||0), fmI=exSwingM(p,md.o,-(s.bsw||0));   // ブームスイング（とその逆）
     const bm=M4.chain(fmL,M4.T(k.F[0],k.F[1],p.bfZ),M4.RZ(s.boom*D));
-    const os=exOs(p,s.os), Du=[os.d[0]*Math.cos(s.boom*D),os.d[0]*Math.sin(s.boom*D),os.d[2]];   // オフセットの移動量（旋回体座標）
+    const os=exOs(p,s.os), Du=[os.d[0]*Math.cos(s.boom*D)-os.d[1]*Math.sin(s.boom*D),os.d[0]*Math.sin(s.boom*D)+os.d[1]*Math.cos(s.boom*D),os.d[2]];   // オフセットの移動量（旋回体座標）
     const am=M4.chain(bm,M4.T(...os.d),M4.T(p.boomLen,0,0),M4.RZ(s.arm*D));
     const km=M4.chain(am,M4.T(p.armLen,0,0),M4.RZ(s.bkt*D));
     const S=[];
@@ -2867,7 +2896,7 @@ function exCatTable(c,w,msg){
     return row(n+(c.os&&k==='E'?'（合わせ込みに使わない）':''),t,m); }).join('');
   const p=EXC.p;
   if(p.osOn){ // オフセットブーム：最大オフセット時の最大掘削半径（ブーム面内ではブームが Lo(1−cosφ) 短くなり、横に Lo·sinφ ずれる）
-    const Lo=exOs(p,0).Lo, off=deg=>{ const f=deg*Math.PI/180; return Math.hypot(exWork({...p,boomLen:p.boomLen-Lo*(1-Math.cos(f))}).A,Lo*Math.sin(f)); };
+    const bk=exRanges(p).bkt, off=deg=>exWorkOs(p,deg,bk).Aoff;
     rows+=row('最大掘削半径（左 最大オフセット）',c.osAL,off(p.osL))+row('最大掘削半径（右 最大オフセット）',c.osAR,off(p.osR));
   }
   $('ex-catres').innerHTML=`<p class="note" style="margin:8px 0 4px">${msg}</p><table class="res"><tr><th>項目（mm）</th><th>カタログ</th><th>モデル</th><th>ずれ</th></tr>${rows}</table>
