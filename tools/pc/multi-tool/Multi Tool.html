@@ -16,10 +16,16 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.7.7</title>
+<title>Multi Tool_R0.8.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.8.0", "date": "2026-12-15", "changes": [
+    "3D 建機に「図を重ねてなぞる（実験的）」を追加：カタログの寸法図や実機の写真（側面）を読み込み、平行投影の側面に重ねて表示",
+    "図の位置は 2 つの基準点（クローラの両端など）を図の上で押して合わせる（大きさ・位置・向き。向きが逆の図は自動で左右反転）",
+    "赤い印（フートピン・ブームの屈曲点・ブーム先端・シリンダやリンクのピン・バケットピン・オフセット部の先）をドラッグすると寸法が変わる。「元に戻す」と「根元側の屈曲を加える／なくす」",
+    "読み込んだ図と位置はブラウザに保存（IndexedDB。外には送らない）"
+  ] },
   { "version": "R0.7.7", "date": "2026-12-15", "changes": [
     "オフセットブームに「（実験的）」と表示した（寸法の項目・カタログ値の入力・形式の選択肢）。カタログ値から作ったときは、形が実機と違うことがある旨を結果の下に出す"
   ] },
@@ -213,6 +219,7 @@ details>summary{cursor:pointer;color:var(--sub);font-weight:600;margin:6px 0}
 #ex-side .form label{white-space:normal;line-height:1.3}
 #ex-main{flex:1;position:relative;min-width:0;overflow:hidden;background:var(--stage)}
 #ex-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+#ex-trace{position:absolute;pointer-events:none;display:none}
 #ex-hud{position:absolute;left:8px;top:8px;background:var(--hud-bg);border:1px solid var(--hud-bd);color:var(--text);border-radius:6px;padding:6px 8px;font:12px/1.5 ui-monospace,Consolas,monospace;pointer-events:none;white-space:pre}
 #ex-views{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
 #ex-views .btn{background:var(--float-btn);font-size:12px;padding:3px 8px}
@@ -346,7 +353,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.7.7</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.8.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -603,6 +610,27 @@ button{touch-action:manipulation}
    <div id="ex-catres"></div>
    <p class="note">最大ダンプ高さは刃先を真下に向けたときの刃先の高さ、最小ダンプ高さはブーム最大上げ・アーム引き込み・ダンプ時のバケット最下点で計算しています。最大垂直掘削深さは対象外です。</p>
   </div>
+  <div class="card" id="ex-tracecard">
+   <h3>図を重ねてなぞる（実験的）</h3>
+   <p class="note">カタログの寸法図や実機の写真（真横から）を 3D の画面に重ね、赤い印（ブームの屈曲点・ピン）をドラッグして形を合わせます。重ねて表示するのは平行投影の側面（「左側面」「右側面」）だけです。</p>
+   <div class="row">
+    <label class="btn" style="display:inline-block">図・写真を読み込む<input type="file" id="tr-file" accept="image/*" style="display:none"></label>
+    <button class="btn" id="tr-clear">図を消す</button>
+   </div>
+   <div class="form" style="margin-top:6px">
+    <label class="full"><input type="checkbox" id="tr-on"> 図を重ねて、印で形を直す</label>
+    <label for="tr-alpha">図の濃さ</label><input type="range" id="tr-alpha" min="0.1" max="1" step="0.05" value="0.5"><span></span>
+    <label for="tr-ref1">基準点 1</label><select id="tr-ref1" style="grid-column:2/4;min-width:0"></select>
+    <label for="tr-ref2">基準点 2</label><select id="tr-ref2" style="grid-column:2/4;min-width:0"></select>
+   </div>
+   <div class="row" style="margin-top:6px">
+    <button class="btn pri" id="tr-pick">図の上で基準点を指定</button>
+    <button class="btn" id="tr-undo">元に戻す</button>
+    <button class="btn" id="tr-bend">根元側の屈曲を加える／なくす</button>
+   </div>
+   <div class="note" id="tr-msg" style="color:#0b3d91;margin-top:4px"></div>
+   <p class="note">使い方：① 図を読み込む ② 基準点 1・2 を選び、「図の上で基準点を指定」を押して図の上のその 2 点を順に押す（図の大きさ・位置・向きが合います。履帯の両端など離れた 2 点が正確です） ③ 赤い印をドラッグして図に合わせる（ブーム先端・バケットピンを動かすとブーム長・アーム長と姿勢が変わり、作業範囲も変わります）。合わせた形は寸法に入るので、「カタログ値から作成」の「名前を付けて保存」や「設定をJSON保存」で残せます。図はこのブラウザに保存されます（外には送りません）。</p>
+  </div>
   <div class="card">
    <h3>寸法（mm）</h3>
    <div class="form" id="ex-dims"></div>
@@ -619,6 +647,7 @@ button{touch-action:manipulation}
  </div>
  <div id="ex-main">
   <canvas id="ex-canvas" tabindex="0"></canvas>
+  <canvas id="ex-trace"></canvas>
   <div id="ex-hud"></div>
   <div id="ex-views">
    <button class="btn" data-view="iso">斜視（透視）</button>
@@ -645,7 +674,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.7.7';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.8.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -2830,7 +2859,7 @@ function exFrame(t){
   exDirty=false;
   const cv=$('ex-canvas'), pr=window.devicePixelRatio||1;
   const info=exDraw(Math.max(1,Math.round(cv.clientWidth*pr)),Math.max(1,Math.round(cv.clientHeight*pr)),pr);
-  $('ex-hud').textContent=MC.hud(info);
+  trDraw(); $('ex-hud').textContent=MC.hud(info);
   if(moved){ exPoseSync(); clearTimeout(exPoseTimer); exPoseTimer=setTimeout(()=>{ savePose(); MC.saveExtra(); },400); }
 }
 function exPng(){
@@ -2995,7 +3024,7 @@ function exSelectMachine(id){
   MC=MACHINES[id]||EXC; $('ex-mach').value=MC.id;
   for(const k in vkeys) vkeys[k]=false; EX.keys={};
   if(!MC.model) MC.build();
-  exBuildForms(); exBuildPads(); exAttFlag(); $('ex-catcard').hidden=MC.id!=='ex';
+  exBuildForms(); exBuildPads(); exAttFlag(); $('ex-catcard').hidden=$('ex-tracecard').hidden=MC.id!=='ex';
   if(currentTab==='ex') exFit();
   redraw();
 }
@@ -3003,6 +3032,170 @@ function exApply(np){
   const err=MC.validate(np); if(err){ alert(err); return; }
   MC.p=np; lsSet(MC.id+'.dims',JSON.stringify(np));
   MC.build(); exBuildForms(); exBuildPads(); exAttFlag(); redraw();
+}
+/* ---------- 図を重ねてなぞる（実験的） ---------- */
+// カタログの寸法図・写真（側面）を下部走行体の側面（x＝前方、y＝上、mm）に貼って 3D の上に重ね、ブームの屈曲点・ピンの印をドラッグして寸法を直す。
+// 図の位置は 2 つの基準点（図の上の点 ↔ モデルの点）で決める（拡大・回転・平行移動。向きが逆の図は左右反転）。重ねるのは平行投影のときだけ。
+// TR.M：図の画素 (u,v) → 側面の mm (X,Y)。X＝M0·u＋M2·v＋M4、Y＝M1·u＋M3·v＋M5（canvas の transform と同じ並び）
+const TR={img:null,on:false,alpha:0.5,M:null,ref:['rear','front'],pick:0,picks:[],drag:null,undo:[],need:false};
+const TR_REFS={rear:['クローラ後端（高さの中央）',p=>[-p.trackLen/2,p.trackH/2]],front:['クローラ前端（高さの中央）',p=>[p.trackLen/2,p.trackH/2]],
+  grear:['地面・クローラ後端の真下',p=>[-p.trackLen/2,0]],gfront:['地面・クローラ前端の真下',p=>[p.trackLen/2,0]],
+  c0:['地面・旋回中心の真下',()=>[0,0]],foot:['ブームのフートピン',p=>[p.bfX,p.bfY]]};
+function trDB(op,val){ // 図は IndexedDB（multiTool の handles、キー traceImg）に Blob で保存
+  return new Promise(res=>{ try{
+    const r=indexedDB.open('multiTool',1); r.onupgradeneeded=()=>r.result.createObjectStore('handles'); r.onerror=()=>res(null);
+    r.onsuccess=()=>{ try{ const t=r.result.transaction('handles',op==='get'?'readonly':'readwrite'), st=t.objectStore('handles');
+      if(op==='get'){ const q=st.get('traceImg'); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }
+      else { if(val) st.put(val,'traceImg'); else st.delete('traceImg'); t.oncomplete=()=>res(true); t.onerror=()=>res(null); } }catch(e){ res(null); } };
+  }catch(e){ res(null); } });
+}
+function trSave(){ lsSet('ex.trace',JSON.stringify({on:TR.on,alpha:TR.alpha,M:TR.M,ref:TR.ref})); }
+function trSetImg(blob,fresh){
+  return new Promise(res=>{ const url=URL.createObjectURL(blob), im=new Image();
+    im.onload=()=>{ TR.img=im;
+      if(fresh||!TR.M){ const p=MC.p, s=p.trackLen*2.6/im.naturalWidth, cx=p.boomLen*0.25, cy=p.bfY, v=trView(), sg=v&&v.base.a[0]<0?-1:1;   // 仮の位置：機体のあたりに、画面で反転しない向きで置く
+        TR.M=[sg*s,0,0,-s,cx-sg*s*im.naturalWidth/2,cy+s*im.naturalHeight/2]; }
+      res(true); };
+    im.onerror=()=>{ URL.revokeObjectURL(url); res(false); }; im.src=url; });
+}
+// 画面（CSS px）への投影。平行投影のときだけ（平面の投影が 1 次変換になる）
+function trView(){
+  const cv=$('ex-canvas'), W=cv.clientWidth, H=cv.clientHeight;
+  if(!EX.cam.ortho||!W||!H||MC.id!=='ex'||!MC.model) return null;
+  const cam=camMake(W,H), PV=M4.mul(cam.P,cam.V), fr=MC.frames();
+  const pr=(m,x,y)=>{ const q=M4.xp(PV,...M4.xp(m,x,y,0)); return [(q[0]+1)/2*W,(1-q[1])/2*H]; };
+  const aff=fm=>{ const m=M4.mul(fr.root,fm), o=pr(m,0,0), X=pr(m,1000,0), Y=pr(m,0,1000);
+    const a=[(X[0]-o[0])/1000,(X[1]-o[1])/1000,(Y[0]-o[0])/1000,(Y[1]-o[1])/1000,o[0],o[1]], det=a[0]*a[3]-a[1]*a[2];
+    const flat=Math.abs(det)<0.15*(a[0]*a[0]+a[1]*a[1]+a[2]*a[2]+a[3]*a[3])/2;   // 面を真横から見ている（上面・正面など）
+    return {a,flat,fw:(x,y)=>[a[0]*x+a[2]*y+a[4],a[1]*x+a[3]*y+a[5]],bw:(sx,sy)=>{ const u=sx-a[4],v=sy-a[5]; return [(a[3]*u-a[2]*v)/det,(-a[1]*u+a[0]*v)/det]; }}; };
+  return {W,H,fr,aff,base:aff(M4.id())};
+}
+// 動かせる印：{id, lbl, A：表示する座標系, S：動かした点を読む座標系, pt, set(P, 新しい寸法, 姿勢, 動かし始めの寸法)}
+function trHandles(v){
+  const p=MC.p, fr=v.fr, L=p.boomLen, D=Math.PI/180, H=[], r=Math.round, r3=x=>Math.round(x*1000)/1000;
+  const add=(id,lbl,fm,pt,set,sfm)=>{ const A=v.aff(fm); H.push({id,lbl,A,S:sfm?v.aff(sfm):A,pt,set}); };
+  add('foot','フートピン',fr.fm,[p.bfX,p.bfY],(P,n)=>{ n.bfX=r(P[0]); n.bfY=r(P[1]); });
+  add('cb','ブームシリンダ 下',fr.fm,[p.cbX,p.cbY],(P,n)=>{ n.cbX=r(P[0]); n.cbY=r(P[1]); });
+  if(p.bendR>0&&p.bendR<p.kneeR) add('bend','根元側の屈曲',fr.bm,[L*p.bendR,p.bendH],(P,n)=>{ n.bendR=r3(clamp(P[0]/n.boomLen,0.03,n.kneeR-0.03)); n.bendH=r(P[1]); });
+  add('knee','屈曲点',fr.bm,[L*p.kneeR,p.kneeH],(P,n)=>{ n.kneeR=r3(clamp(P[0]/n.boomLen,(n.bendR>0?n.bendR:0)+0.03,0.97)); n.kneeH=r(P[1]); });
+  add('pb','ブームシリンダ 上',fr.bm,[p.pbX,p.pbY],(P,n)=>{ n.pbX=r(P[0]); n.pbY=r(P[1]); });
+  if(p.osOn){ const o=exOs(p,0), dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+    if(p.osAt>=1||exBoomLine(p).length===4) add('os','オフセット部の先',fr.bm,o.E,(P,n)=>{ n.osLen=r(Math.max(100,dot(P2.sub(P,o.S),o.u))); });
+    else add('os','オフセット部の根元',fr.bm,o.S,(P,n)=>{ n.osLen=r(Math.max(100,dot(P2.sub(o.K,P),o.u))); }); }
+  add('pa','アームシリンダ 下',fr.hd,[p.paX,p.paY],(P,n)=>{ n.paX=r(P[0]); n.paY=r(P[1]); });
+  add('tip','ブーム先端（アームピン）',fr.hd,[L,0],(P,n,s,p0)=>{   // P は旋回体の座標。オフセットの移動量 d も含めて解く
+    const d=exOs(p0,s.os).d, Q=P2.sub(P,[n.bfX,n.bfY]), q2=Q[0]*Q[0]+Q[1]*Q[1], Lb=Math.sqrt(Math.max(q2-d[1]*d[1],1e4))-d[0];
+    n.boomLen=r(Math.max(500,Lb)); s.boom=(Math.atan2(Q[1],Q[0])-Math.atan2(d[1],n.boomLen+d[0]))/D;
+    const k=p0.boomLen/n.boomLen; n.kneeR=r3(clamp(p0.kneeR*k,0.05,0.97)); if(p0.bendR>0) n.bendR=r3(clamp(p0.bendR*k,0.03,n.kneeR-0.03)); },fr.fm);
+  add('at','アームシリンダ 上',fr.am,[p.atX,p.atY],(P,n)=>{ n.atX=r(P[0]); n.atY=r(P[1]); });
+  add('ck','バケットシリンダ 下',fr.am,[p.ckX,p.ckY],(P,n)=>{ n.ckX=r(P[0]); n.ckY=r(P[1]); });
+  add('p1','サイドリンク支点',fr.am,[p.p1X,p.p1Y],(P,n)=>{ n.p1X=r(P[0]); n.p1Y=r(P[1]); });
+  add('bkt','バケットピン（アーム先端）',fr.am,[p.armLen,0],(P,n,s)=>{ const Q=P2.sub(P,[n.boomLen,0]); n.armLen=r(Math.max(300,P2.len(Q))); s.arm=Math.atan2(Q[1],Q[0])/D; },fr.hd);
+  return H;
+}
+function trMsg(t){
+  const el=$('tr-msg'); if(!el) return;
+  if(t!=null){ el.textContent=t; return; }
+  const ok=!!TR.img;
+  $('tr-pick').disabled=!ok; $('tr-clear').disabled=!ok; $('tr-undo').disabled=!TR.undo.length;
+  if(!ok){ el.textContent=TR.on?'図を読み込むと、ここに重ねて表示します。図が無くても、印をドラッグして形を直せます。':'図・写真を読み込んでください。'; return; }
+  if(TR.pick){ el.textContent=`図の上で「${TR_REFS[TR.ref[TR.pick-1]][0]}」の位置をクリック（タップ）してください（${TR.pick}/2）。`; return; }
+  if(!TR.on){ el.textContent='「図を重ねて、印で形を直す」にチェックを入れると表示します。'; return; }
+  const v=trView();
+  if(!v||v.base.flat){ el.textContent='重ねて表示するのは平行投影の側面だけです。右上の「左側面」か「右側面」を押してください。'; return; }
+  el.textContent=`図の縮尺：1 px ＝ ${fmt(Math.hypot(TR.M[0],TR.M[1]),1)} mm。赤い印をドラッグすると寸法が変わります。`;
+}
+function trDraw(){
+  const oc=$('ex-trace'), cv=$('ex-canvas'), show=TR.on&&MC.id==='ex';
+  oc.style.display=show?'block':'none'; if(!show) return;
+  const dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  Object.assign(oc.style,{left:cv.offsetLeft+'px',top:cv.offsetTop+'px',width:W+'px',height:H+'px'});
+  if(oc.width!==Math.round(W*dpr)||oc.height!==Math.round(H*dpr)){ oc.width=Math.round(W*dpr); oc.height=Math.round(H*dpr); }
+  const g=oc.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,oc.width,oc.height); g.setTransform(dpr,0,0,dpr,0,0);
+  const v=trView(); if(!v||v.base.flat) return;
+  const B=v.base, M=TR.M;
+  if(TR.img&&M){ g.save(); g.globalAlpha=TR.alpha; g.transform(...B.a); g.transform(...M); g.drawImage(TR.img,0,0); g.restore();
+    TR.picks.forEach(q=>{ const s=B.fw(M[0]*q[0]+M[2]*q[1]+M[4],M[1]*q[0]+M[3]*q[1]+M[5]);
+      g.strokeStyle='#1e88e5'; g.lineWidth=2; g.beginPath(); g.moveTo(s[0]-10,s[1]); g.lineTo(s[0]+10,s[1]); g.moveTo(s[0],s[1]-10); g.lineTo(s[0],s[1]+10); g.stroke(); }); }
+  // ブームの中心線（根元〜屈曲〜先端）とアームのピン間
+  const fr=v.fr, BA=v.aff(fr.bm), HA=v.aff(fr.hd), AA=v.aff(fr.am), p=MC.p;
+  g.setLineDash([5,4]); g.strokeStyle='rgba(229,57,53,0.9)'; g.lineWidth=1.5; g.beginPath();
+  exBoomLine(p).forEach((c,i)=>{ const s=(p.osOn&&MC.st.os&&c[0]>=exOs(p,0).E[0]-1?HA:BA).fw(...c); i?g.lineTo(...s):g.moveTo(...s); });
+  g.lineTo(...AA.fw(p.armLen,0)); g.stroke(); g.setLineDash([]);
+  if(TR.pick) return;
+  const hs=trHandles(v), act=TR.drag&&TR.drag.h.id;
+  g.font='11px system-ui,sans-serif'; g.lineJoin='round';
+  const boxes=[];   // 名前は重ならないものだけ出す（動かしている印の名前を優先）
+  hs.sort((x,y)=>(y.id===act)-(x.id===act)).forEach(h=>{ const s=h.A.fw(...h.pt), on=h.id===act;
+    g.beginPath(); g.arc(s[0],s[1],on?7:5.5,0,Math.PI*2); g.fillStyle=on?'#1e88e5':'#e53935'; g.fill(); g.lineWidth=1.5; g.strokeStyle='#fff'; g.stroke();
+    const w=g.measureText(h.lbl).width, bx=[s[0]+8,s[1]-17,s[0]+12+w,s[1]-3];
+    if(boxes.some(q=>bx[0]<q[2]&&q[0]<bx[2]&&bx[1]<q[3]&&q[1]<bx[3])) return; boxes.push(bx);
+    g.lineWidth=3; g.strokeStyle='rgba(255,255,255,0.85)'; g.strokeText(h.lbl,s[0]+8,s[1]-6); g.fillStyle=on?'#0d47a1':'#b71c1c'; g.fillText(h.lbl,s[0]+8,s[1]-6); });
+}
+function trPos(e){ const rc=$('ex-canvas').getBoundingClientRect(); return [e.clientX-rc.left,e.clientY-rc.top]; }
+// 3D 画面を押したとき：基準点の指定か印のドラッグなら true（カメラは動かさない）
+function trDown(e){
+  if(!TR.on||MC.id!=='ex'||e.button>0) return false;
+  const v=trView(); if(!v||v.base.flat) return false;
+  const [sx,sy]=trPos(e);
+  if(TR.pick&&TR.img){ const P=v.base.bw(sx,sy), m=TR.M, det=m[0]*m[3]-m[1]*m[2], u=P[0]-m[4], w=P[1]-m[5];
+    TR.picks.push([(m[3]*u-m[2]*w)/det,(-m[1]*u+m[0]*w)/det]);
+    if(TR.picks.length>=2) trSolve(); else TR.pick=2;
+    trMsg(); trDraw(); return true; }
+  let best=null, bd=e.pointerType==='touch'?24:12, off=null;
+  for(const h of trHandles(v)){ const q=h.A.fw(...h.pt), d=Math.hypot(q[0]-sx,q[1]-sy); if(d<bd){ bd=d; best=h; off=[q[0]-sx,q[1]-sy]; } }
+  if(!best) return false;
+  TR.drag={h:best,id:e.pointerId,off,p0:{...MC.p},s0:{boom:MC.st.boom,arm:MC.st.arm}};
+  trDraw(); return true;
+}
+function trMove(e){
+  const d=TR.drag, [sx,sy]=trPos(e), P=d.h.S.bw(sx+d.off[0],sy+d.off[1]), n={...MC.p};
+  d.h.set(P,n,MC.st,d.p0); MC.p=n; MC.clamp();
+  const ch=Object.keys(n).filter(k=>n[k]!==d.p0[k]).map(k=>`${k} ${n[k]}`);
+  trMsg(`${d.h.lbl}：${ch.join('、')||'変更なし'}`);
+  if(!TR.need){ TR.need=true; requestAnimationFrame(()=>{ TR.need=false; if(!TR.drag&&MC.model) return; MC.build(); redraw(); }); }
+}
+function trUp(){
+  const d=TR.drag; TR.drag=null;
+  if(Object.keys(MC.p).some(k=>MC.p[k]!==d.p0[k])||MC.st.boom!==d.s0.boom||MC.st.arm!==d.s0.arm){ TR.undo.push({p:d.p0,s:d.s0}); if(TR.undo.length>50) TR.undo.shift(); }
+  exApply({...MC.p}); exPoseSync(); savePose(); trMsg();
+}
+// 2 つの基準点から図の位置を決める（左右反転の有無は、図が傾かない方を選ぶ）
+function trSolve(){
+  const [p1,p2]=TR.picks, q1=TR_REFS[TR.ref[0]][1](MC.p), q2=TR_REFS[TR.ref[1]][1](MC.p), dq=P2.sub(q2,q1);
+  let best=null;
+  for(const sg of [1,-1]){ const dp=[sg*(p2[0]-p1[0]),-(p2[1]-p1[1])], n2=dp[0]*dp[0]+dp[1]*dp[1]; if(!n2) continue;
+    const zr=(dq[0]*dp[0]+dq[1]*dp[1])/n2, zi=(dq[1]*dp[0]-dq[0]*dp[1])/n2, m=[zr*sg,zi*sg,zi,-zr,0,0];
+    m[4]=q1[0]-(m[0]*p1[0]+m[2]*p1[1]); m[5]=q1[1]-(m[1]*p1[0]+m[3]*p1[1]);
+    const ang=Math.abs(Math.atan2(zi,zr)); if(!best||ang<best.ang) best={ang,m}; }
+  TR.pick=0; TR.picks=[];
+  if(!best||!(Math.hypot(dq[0],dq[1])>0)){ alert('基準点 1 と 2 は別の点にしてください'); return; }
+  TR.M=best.m; trSave(); redraw();
+}
+function trInit(){
+  try{ const s=JSON.parse(lsGet('ex.trace')||'null'); if(s){ TR.on=!!s.on; TR.alpha=s.alpha||0.5; TR.M=s.M||null; if(s.ref) TR.ref=s.ref; } }catch(e){}
+  const opts=Object.entries(TR_REFS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
+  $('tr-ref1').innerHTML=opts; $('tr-ref2').innerHTML=opts; $('tr-ref1').value=TR.ref[0]; $('tr-ref2').value=TR.ref[1];
+  $('tr-on').checked=TR.on; $('tr-alpha').value=TR.alpha;
+  const sideView=()=>{ if(!EX.cam.ortho||!['left','right'].includes(EX.cam.view)) setView('left'); };
+  $('tr-on').addEventListener('change',()=>{ TR.on=$('tr-on').checked; TR.pick=0; TR.picks=[];
+    if(TR.on){ sideView(); if(MC.st.os||MC.st.bsw){ MC.st.os=0; MC.st.bsw=0; exPoseSync(); savePose(); } }
+    trSave(); trMsg(); redraw(); });
+  $('tr-alpha').addEventListener('input',()=>{ TR.alpha=+$('tr-alpha').value; trSave(); trDraw(); });
+  ['tr-ref1','tr-ref2'].forEach((id,i)=>$(id).addEventListener('change',()=>{ TR.ref[i]=$(id).value; trSave(); }));
+  $('tr-file').addEventListener('change',async e=>{
+    const f=e.target.files[0]; if(!f) return; e.target.value='';
+    sideView();
+    if(!await trSetImg(f,true)){ alert('画像を読み込めませんでした（PDF はページを画像にしてから読み込んでください）'); return; }
+    trDB('put',f); TR.on=true; $('tr-on').checked=true; TR.pick=1; TR.picks=[]; trSave(); closeMobilePanels(); trMsg(); redraw();
+  });
+  $('tr-pick').addEventListener('click',()=>{ if(!TR.img) return; TR.on=true; $('tr-on').checked=true; sideView(); TR.pick=1; TR.picks=[]; trSave(); closeMobilePanels(); trMsg(); redraw(); });
+  $('tr-clear').addEventListener('click',()=>{ if(!confirm('読み込んだ図を消しますか？（寸法はそのままです）')) return; TR.img=null; TR.pick=0; TR.picks=[]; trDB('put',null); trMsg(); redraw(); });
+  $('tr-undo').addEventListener('click',()=>{ const u=TR.undo.pop(); if(!u) return; Object.assign(MC.st,u.s); exApply({...u.p}); exPoseSync(); savePose(); trMsg(); });
+  $('tr-bend').addEventListener('click',()=>{ const p=MC.p; if(MC.id!=='ex') return; TR.undo.push({p:{...p},s:{boom:MC.st.boom,arm:MC.st.arm}});
+    exApply(p.bendR>0?{...p,bendR:0,bendH:0}:{...p,bendR:Math.round(p.kneeR*500)/1000,bendH:Math.round(p.kneeH*0.5)}); trMsg(); });
+  trDB('get').then(b=>{ if(b) trSetImg(b,false).then(()=>{ trMsg(); redraw(); }); });
+  trMsg();
 }
 function exInit(){
   EX.follow=$('ex-follow').checked;
@@ -3020,6 +3213,7 @@ function exInit(){
   cv.addEventListener('pointerdown',e=>{
     if(document.activeElement&&document.activeElement!==cv) document.activeElement.blur();
     cv.focus({preventScroll:true}); closeMobilePanels();
+    if(ptrs.size===0&&trDown(e)){ cv.setPointerCapture(e.pointerId); return; }   // 図を重ねてなぞる：基準点の指定・印のドラッグ
     // ダブルタップで全体表示（タッチの既定動作を止めているので自前で判定）
     if(e.pointerType==='touch'&&ptrs.size===0){ const t=performance.now(), lt=cv._lastTap;
       if(lt&&t-lt.t<320&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<30){ cv._lastTap=null; exFit(); redraw(); } else cv._lastTap={t,x:e.clientX,y:e.clientY}; }
@@ -3028,6 +3222,7 @@ function exInit(){
     else { drag=null; pinch=pinchState(); }
   });
   cv.addEventListener('pointermove',e=>{
+    if(TR.drag&&TR.drag.id===e.pointerId){ trMove(e); return; }
     if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size>=2){ const st=pinchState();
       if(pinch){ EX.cam.dist=clamp(EX.cam.dist*pinch.d/st.d,0.5,400); panBy(st.x-pinch.x,st.y-pinch.y); }
@@ -3038,7 +3233,7 @@ function exInit(){
     else { c.yaw=(c.yaw+dx*0.35+540)%360-180; c.pitch=clamp(c.pitch+dy*0.35,-89.99,89.99); c.view=''; exViewBtns(); }
     redraw();
   });
-  const endDrag=e=>{ ptrs.delete(e.pointerId);
+  const endDrag=e=>{ if(TR.drag&&TR.drag.id===e.pointerId){ trUp(); return; } ptrs.delete(e.pointerId);
     if(ptrs.size===1){ const [q]=[...ptrs.values()]; drag={x:q.x,y:q.y,pan:false}; pinch=null; }   // 2本指→1本指：続けて回転
     else if(ptrs.size===0){ drag=null; pinch=null; saveCam(); } };
   cv.addEventListener('pointerup',endDrag); cv.addEventListener('pointercancel',endDrag);
@@ -3093,7 +3288,7 @@ function exInit(){
       exApply({...MC.def,...j.dims}); exPoseSync(); savePose(); }
     catch(err){ alert('読込に失敗しました：'+err.message); }
   });
-  exCatInit(); $('ex-catcard').hidden=MC.id!=='ex';
+  exCatInit(); trInit(); $('ex-catcard').hidden=$('ex-tracecard').hidden=MC.id!=='ex';
   // 設定の各項目を折りたたみ（見出しを押して開閉。初期は畳む。開閉の状態は保存）
   document.querySelectorAll('#ex-side .card').forEach(card=>{
     const h=card.querySelector(':scope>h3'); if(!h) return;
