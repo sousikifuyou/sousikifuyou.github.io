@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.11.2</title>
+<title>コードエディタ_R0.11.3</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -722,6 +722,7 @@
     <div class="si" id="sbMsg"></div>
     <div class="spacer"></div>
     <div class="si click upd" id="sbUpdate" hidden title="新しい版があります（クリックで更新内容を表示）"></div>
+    <div class="si" id="sbBig" hidden title="大きいファイルなので、軽くするためにミニマップ・構文チェック（JSON 以外）を止め、単語の入力候補はカーソルの近くだけから出しています（50 万文字か 2 万行を超えるファイル）">大きいファイル（軽量）</div>
     <div class="si click" id="sbPos" title="行へ移動（Ctrl+G）"></div>
     <div class="si click" id="sbIndent" title="インデントの設定"></div>
     <div class="si click" id="sbEnc" title="文字コード"></div>
@@ -757,7 +758,8 @@
             <div class="seg" id="setTheme"><button data-v="system">OS の設定に合わせる</button><button data-v="light">ライト</button><button data-v="dark">ダーク</button></div></div>
           <div class="setRow"><div class="lbl">文字の大きさ（エディター）</div><input type="number" id="setFontSize" min="9" max="32" step="1"></div>
           <div class="setRow"><div class="lbl">フォント（エディター）<small>空欄なら Consolas など等幅フォントの標準。例：<code>"Cascadia Code", "BIZ UDGothic"</code></small></div><input type="text" id="setFontFamily" spellcheck="false"></div>
-          <div class="setRow"><div class="lbl">ミニマップ<small>エディターの右側に、ファイル全体の縮小表示を出します</small></div><label class="switch"><input type="checkbox" id="setMinimap"><span></span></label></div>
+          <div class="setRow"><div class="lbl">ミニマップ<small>エディターの右側に、ファイル全体の縮小表示を出します。入力が重いときはオフにするか、下の表示を「ブロック」にすると軽くなります（50 万文字か 2 万行を超える大きいファイルでは、自動で出しません）</small></div><label class="switch"><input type="checkbox" id="setMinimap"><span></span></label></div>
+          <div class="setRow"><div class="lbl">ミニマップの表示</div><select id="setMinimapStyle"><option value="characters">文字（見やすい）</option><option value="blocks">ブロック（軽い）</option></select></div>
           <div class="setRow"><div class="lbl">行番号</div><label class="switch"><input type="checkbox" id="setLineNumbers"><span></span></label></div>
           <div class="setRow"><div class="lbl">インデントのガイド線</div><label class="switch"><input type="checkbox" id="setGuides"><span></span></label></div>
           <div class="setRow"><div class="lbl">空白文字を表示</div><label class="switch"><input type="checkbox" id="setWhitespace"><span></span></label></div>
@@ -914,6 +916,15 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.11.3",
+    "date": "2026-12-15",
+    "changes": [
+      "大きいファイル（50 万文字か 2 万行を超えるもの）を軽くしました。開くときにファイル全体を解析しないようにし、そのファイルだけミニマップと構文チェック（JSON 以外）を止め、単語の入力候補はカーソルの前後だけから探します。ステータスバーに「大きいファイル（軽量）」と出ます（例：6MB の JavaScript を開く時間が約 3.6 秒 → 約 0.1 秒、1文字入力するたびの待ちが約 0.1〜0.2 秒 → ほぼなし）",
+      "設定 → 外観に「ミニマップの表示」（文字／ブロック）を追加。ブロックにすると、ふつうの大きさのファイルでも入力が軽くなります",
+      "アウトラインに出す数を 3000 件までにしました（多いときは絞り込みか Ctrl+Shift+O で探せます）"
+    ]
+  },
   {
     "version": "R0.11.2",
     "date": "2026-12-15",
@@ -3520,7 +3531,7 @@ function folderIcon(open) { return el('span', { class: 'ficon folder' }, svgIcon
  *  設定と画面の状態（localStorage）
  * ===================================================================== */
 const DEFAULTS = {
-  theme: 'system', fontSize: 14, fontFamily: '', tabSize: 2, insertSpaces: true, wordWrap: false, minimap: true, lineNumbers: true,
+  theme: 'system', fontSize: 14, fontFamily: '', tabSize: 2, insertSpaces: true, wordWrap: false, minimap: true, minimapStyle: 'characters', lineNumbers: true,
   indentGuides: true, whitespace: false, autoClose: true, autoComplete: true, lint: true, autoSave: 'off', trimWhitespace: false,
   finalNewline: false, previewAuto: true, pvLink: true, autoUpdate: true, pyNet: false,
   formatOnSave: false, fmtSingleQuote: false, fmtSemi: true, fmtPrintWidth: 80,
@@ -3837,25 +3848,30 @@ function langExt(lang) {
   const f = CM.langs[lang];
   return [langFacet.of(lang), f ? f() : []];
 }
-function lintExt(lang) {
+// 大きいファイル（軽くするモード）：ミニマップと構文チェック（JSON 以外）を止め、単語の入力候補はカーソルの近くだけから探す
+const BIG_CHARS = 500000, BIG_LINES = 20000;
+const isBigDoc = doc => !!doc && (doc.length > BIG_CHARS || doc.lines > BIG_LINES);
+function lintExt(lang, big) {
+  if (big && lang !== 'json') return [];   // 構文チェックはファイル全体を解析するため（JSON は JSON.parse なので軽い）
   return S.settings.lint && LINT_LANGS.has(lang) ? [Ln.linter(syntaxLinter, { delay: 600 }), Ln.lintGutter()] : [];
 }
-function minimapExt() {
-  if (!S.settings.minimap) return [];
-  return CM.showMinimap.compute(['doc'], () => ({ create: () => ({ dom: document.createElement('div') }), displayText: 'characters', showOverlay: 'always' }));
+function minimapExt(big) {
+  if (!S.settings.minimap || big) return [];   // ミニマップは入力のたびにファイル全体を読み直し、開くときに全体を解析するため
+  return CM.showMinimap.compute(['doc'], () => ({ create: () => ({ dom: document.createElement('div') }), displayText: S.settings.minimapStyle === 'blocks' ? 'blocks' : 'characters', showOverlay: 'always' }));
 }
 function tabExt() { const n = Number(S.settings.tabSize) || 2; return [EditorState.tabSize.of(n), Lg.indentUnit.of(S.settings.insertSpaces ? ' '.repeat(n) : '\t')]; }
-function settingEffects(lang) {
+function settingEffects(lang, doc) {
+  const big = isBigDoc(doc);
   return [
     comp.theme.reconfigure(editorTheme()), comp.tab.reconfigure(tabExt()),
     comp.wrap.reconfigure(S.settings.wordWrap ? EditorView.lineWrapping : []),
-    comp.minimap.reconfigure(minimapExt()),
+    comp.minimap.reconfigure(minimapExt(big)),
     comp.lineNums.reconfigure(S.settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
     comp.guides.reconfigure(S.settings.indentGuides ? CM.indentationMarkers({ thickness: 1, colors: { light: '#0000001f', dark: '#ffffff1c', activeLight: '#00000055', activeDark: '#ffffff55' } }) : []),
     comp.ws.reconfigure(S.settings.whitespace ? [highlightWhitespace(), highlightTrailingWhitespace()] : []),
     comp.close.reconfigure(S.settings.autoClose ? [Ac.closeBrackets(), keymap.of(Ac.closeBracketsKeymap)] : []),
     comp.complete.reconfigure(Ac.autocompletion({ activateOnTyping: !!S.settings.autoComplete })),
-    comp.lint.reconfigure(lintExt(lang)),
+    comp.lint.reconfigure(lintExt(lang, big)),
   ];
 }
 
@@ -4484,6 +4500,22 @@ const gitField = CM.state.StateField.define({
 });
 const gitGutterExt = [gitField, CM.view.gutter({ class: 'cm-gitGutter', markers: v => v.state.field(gitField).set })];
 
+// ファイルの中の単語の入力候補。大きいファイルでは、毎回ファイル全体を調べると重いので、カーソルの前後 10 万文字だけから探す
+function wordCompletions(ctx) {
+  const st = ctx.state;
+  if (!isBigDoc(st.doc)) return Ac.completeAnyWord(ctx);
+  const w = ctx.matchBefore(/[\p{L}\p{N}_$]+/u);
+  if (!w && !ctx.explicit) return null;
+  const from = w ? w.from : ctx.pos, a = Math.max(0, ctx.pos - 100000);
+  const text = st.sliceDoc(a, Math.min(st.doc.length, ctx.pos + 100000));
+  const seen = new Set(), options = [], re = /[\p{L}\p{N}_$]{2,}/gu;
+  let m;
+  while ((m = re.exec(text)) && options.length < 2000) {
+    if (a + m.index === from || seen.has(m[0])) continue;
+    seen.add(m[0]); options.push({ label: m[0], type: 'text' });
+  }
+  return { from, options, validFor: /^[\p{L}\p{N}_$]*$/u };
+}
 function makeState(text, lang) {
   return EditorState.create({
     doc: text,
@@ -4503,7 +4535,7 @@ function makeState(text, lang) {
       Lg.bracketMatching(),
       comp.close.of([]),
       comp.complete.of(Ac.autocompletion()),
-      EditorState.languageData.of(() => [{ autocomplete: Ac.completeAnyWord }, { autocomplete: snippetCompletions }, { autocomplete: emmetCompletions }]),
+      EditorState.languageData.of(() => [{ autocomplete: wordCompletions }, { autocomplete: snippetCompletions }, { autocomplete: emmetCompletions }]),
       emmetKeys,
       rectangularSelection({ eventFilter: e => e.altKey && e.shiftKey }),
       EditorView.clickAddsSelectionRange.of(e => e.altKey && !e.shiftKey),
@@ -4566,7 +4598,7 @@ function focusGroup(g) {
     // 同じファイルを両方で開いているときは、このグループの選択位置・取り消しの履歴を使う
     const adopt = view.state.doc.eq(d.state.doc) && view.state.facet(langFacet) === d.lang;
     if (adopt) d.state = view.state; else view.setState(d.state);
-    if ((adopt ? view._gen : d.gen) !== settingsGen) view.dispatch({ effects: settingEffects(d.lang) });
+    if ((adopt ? view._gen : d.gen) !== settingsGen) view.dispatch({ effects: settingEffects(d.lang, view.state.doc) });
     view._gen = d.gen = settingsGen; d.state = view.state;
   }
   const pk = d && !d.untitled && d.kind !== 'diff' && d.kind !== 'table' ? previewKind(active) : null;
@@ -4590,7 +4622,7 @@ function refreshOtherViews() {
   for (const g of Groups.list) {
     if (g === Groups.cur || !g.view || !g.active) continue;
     const d = docs.get(g.active);
-    if (d && d.kind === 'text') { g.view.dispatch({ effects: settingEffects(d.lang) }); g.view._gen = settingsGen; }
+    if (d && d.kind === 'text') { g.view.dispatch({ effects: settingEffects(d.lang, g.view.state.doc) }); g.view._gen = settingsGen; }
   }
 }
 function applySplitSize() {
@@ -4747,7 +4779,7 @@ function activate(path, opts = {}) {
       view = new EditorView({ state: d.state, parent: g.host });
       g.view = view;
     } else view.setState(d.state);
-    if (d.gen !== settingsGen) { view.dispatch({ effects: settingEffects(d.lang) }); d.gen = settingsGen; }
+    if (d.gen !== settingsGen) { view.dispatch({ effects: settingEffects(d.lang, view.state.doc) }); d.gen = settingsGen; }
     view._gen = settingsGen;
     const sc = g.scroll.has(path) ? g.scroll.get(path) : d.scroll;
     requestAnimationFrame(() => { if (active === path) view.scrollDOM.scrollTop = sc; });
@@ -5131,6 +5163,15 @@ function onEditorUpdate(u) {
   }
   if (u.docChanged) {
     fsGen++;
+    // 貼り付けなどで大きいファイルになった・小さくなったら、軽くするモードを切り替える
+    const big = isBigDoc(u.state.doc);
+    if (big !== !!d.big) {
+      d.big = big;
+      setTimeout(() => {
+        if (view && active === d.path && d.kind === 'text') { view.dispatch({ effects: [comp.minimap.reconfigure(minimapExt(big)), comp.lint.reconfigure(lintExt(d.lang, big))] }); d.state = view.state; }
+        renderStatus();
+      }, 0);
+    }
     const was = d.dirty;
     d.dirty = d.untitled ? u.state.doc.length > 0 : !u.state.doc.eq(d.savedDoc);
     if (was !== d.dirty) { renderTabs(); renderTreeDirty(); }
@@ -6006,6 +6047,7 @@ function renderStatus() {
     $('sbEol').textContent = d.eol;
     $('sbLang').textContent = LANG_NAMES[d.lang] || d.lang;
   }
+  $('sbBig').hidden = !(text && isBigDoc(d.state.doc));
   renderPos();
 }
 let flashTimer;
@@ -6931,7 +6973,7 @@ function setSetting(k, v) { S.settings[k] = v; persist(); settingsChanged(); }
 function settingsChanged() {
   settingsGen++;
   const d = active && docs.get(active);
-  if (view && d && d.kind === 'text') { view.dispatch({ effects: settingEffects(d.lang) }); d.gen = settingsGen; d.state = view.state; view._gen = settingsGen; }
+  if (view && d && d.kind === 'text') { view.dispatch({ effects: settingEffects(d.lang, view.state.doc) }); d.gen = settingsGen; d.state = view.state; view._gen = settingsGen; }
   refreshOtherViews();
   renderStatus(); syncSettingsForm();
 }
@@ -7244,7 +7286,7 @@ const HTML_BLOCK = new Set(['html', 'head', 'body', 'header', 'main', 'footer', 
 function symText(st, from, to, max = 80) { const t = st.sliceDoc(from, Math.min(to, from + 400)).replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; }
 // ファイルのシンボルを木の形で返す：[{ name, kind, detail, from, to, sel, children }]
 function docSymbols(st) {
-  const tree = Lg.ensureSyntaxTree(st, st.doc.length, 300) || Lg.syntaxTree(st);
+  const tree = (isBigDoc(st.doc) ? null : Lg.ensureSyntaxTree(st, st.doc.length, 300)) || Lg.syntaxTree(st);
   const root = { children: [] };
   const stack = [{ sym: root, node: null }];
   const childOf = (n, names) => { for (let c = n.firstChild; c; c = c.nextSibling) if (names.includes(c.name)) return c; return null; };
@@ -7375,8 +7417,11 @@ const Outline = {
     const head = view ? view.state.selection.main.head : -1;
     const rows = [];
     let hot = null;
+    const MAX = 3000;   // 多すぎると表示とカーソル位置の印付けが重くなるため
+    let cut = false;
     const walk = (list, depth) => {
       for (const s of list) {
+        if (rows.length >= MAX) { cut = true; return; }
         const match = !q || s.name.toLowerCase().includes(q);
         const kids = [];
         const sub = q ? flatSymbols(s.children).filter(x => x.s.name.toLowerCase().includes(q)) : null;
@@ -7394,6 +7439,7 @@ const Outline = {
       }
     };
     walk(this.syms, 0);
+    if (cut) rows.push(el('div', { class: 'emptyWs', text: `多すぎるため、先頭の ${MAX} 件だけを表示しています（上の欄で絞り込むか、Ctrl+Shift+O で名前で探せます）` }));
     box.replaceChildren(...(rows.length ? rows : [el('div', { class: 'emptyWs', text: q ? '一致するものはありません' : 'このファイルには、一覧に出せるもの（関数・クラス・見出しなど）がありません。' })]));
     this.hot = hot;
     this.markHot();
@@ -7803,7 +7849,7 @@ const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'l
 function syncSettingsForm() {
   for (const b of $('setTheme').children) b.classList.toggle('on', b.dataset.v === S.settings.theme);
   $('setFontSize').value = S.settings.fontSize; $('setFontFamily').value = S.settings.fontFamily;
-  $('setTabSize').value = String(S.settings.tabSize); $('setAutoSave').value = S.settings.autoSave;
+  $('setTabSize').value = String(S.settings.tabSize); $('setAutoSave').value = S.settings.autoSave; $('setMinimapStyle').value = S.settings.minimapStyle === 'blocks' ? 'blocks' : 'characters';
   $('setFmtPrintWidth').value = S.settings.fmtPrintWidth;
   $('setGitName').value = S.settings.gitName; $('setGitEmail').value = S.settings.gitEmail;
   for (const [id, k] of Object.entries(SET_BOOLS)) $(id).checked = !!S.settings[k];
@@ -7817,6 +7863,7 @@ $('setGitName').onchange = e => setSetting('gitName', e.target.value.trim());
 $('setGitEmail').onchange = e => setSetting('gitEmail', e.target.value.trim());
 $('setTabSize').onchange = e => setSetting('tabSize', Number(e.target.value));
 $('setAutoSave').onchange = e => setSetting('autoSave', e.target.value);
+$('setMinimapStyle').onchange = e => setSetting('minimapStyle', e.target.value);
 $('setSnippets').onclick = () => openSnippetsDoc();
 $('setFmtPrintWidth').onchange = e => setSetting('fmtPrintWidth', Math.max(40, Math.min(240, Number(e.target.value) || 80)));
 async function renderFmtNote() {
