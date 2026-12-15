@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.11.3</title>
+<title>コードエディタ_R0.11.4</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -768,6 +768,7 @@
           <div class="setRow"><div class="lbl">タブの幅</div><select id="setTabSize"><option value="2">2</option><option value="4">4</option><option value="8">8</option></select></div>
           <div class="setRow"><div class="lbl">Tab キーでスペースを入れる<small>オフにするとタブ文字で字下げします</small></div><label class="switch"><input type="checkbox" id="setSpaces"><span></span></label></div>
           <div class="setRow"><div class="lbl">折り返して表示（Alt+Z）</div><label class="switch"><input type="checkbox" id="setWrap"><span></span></label></div>
+          <div class="setRow"><div class="lbl">最後の行を越えてスクロール<small>オンにすると、最後の行が画面の一番上に来るまでスクロールできます（VS Code と同じ）。オフにすると、最後の行が画面の一番下で止まります</small></div><label class="switch"><input type="checkbox" id="setPastEnd"><span></span></label></div>
           <div class="setRow"><div class="lbl">括弧・引用符を自動で閉じる</div><label class="switch"><input type="checkbox" id="setAutoClose"><span></span></label></div>
           <div class="setRow"><div class="lbl">入力候補を自動で表示<small>オフでも Ctrl+Space で表示できます</small></div><label class="switch"><input type="checkbox" id="setAutoComplete"><span></span></label></div>
           <div class="setRow"><div class="lbl">構文チェック<small>JavaScript・TypeScript・JSON・CSS・Python の書き間違いを「問題」に表示します</small></div><label class="switch"><input type="checkbox" id="setLint"><span></span></label></div>
@@ -916,6 +917,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.11.4",
+    "date": "2026-12-15",
+    "changes": [
+      "設定 → エディターに「最後の行を越えてスクロール」を追加しました。オン（初めの設定、VS Code と同じ）は最後の行が画面の一番上に来るまでスクロールでき、オフにすると最後の行が画面の一番下で止まります"
+    ]
+  },
   {
     "version": "R0.11.3",
     "date": "2026-12-15",
@@ -3531,7 +3539,7 @@ function folderIcon(open) { return el('span', { class: 'ficon folder' }, svgIcon
  *  設定と画面の状態（localStorage）
  * ===================================================================== */
 const DEFAULTS = {
-  theme: 'system', fontSize: 14, fontFamily: '', tabSize: 2, insertSpaces: true, wordWrap: false, minimap: true, minimapStyle: 'characters', lineNumbers: true,
+  theme: 'system', fontSize: 14, fontFamily: '', tabSize: 2, insertSpaces: true, wordWrap: false, scrollPastEnd: true, minimap: true, minimapStyle: 'characters', lineNumbers: true,
   indentGuides: true, whitespace: false, autoClose: true, autoComplete: true, lint: true, autoSave: 'off', trimWhitespace: false,
   finalNewline: false, previewAuto: true, pvLink: true, autoUpdate: true, pyNet: false,
   formatOnSave: false, fmtSingleQuote: false, fmtSemi: true, fmtPrintWidth: 80,
@@ -3743,7 +3751,7 @@ function encodeForSave(doc, text) {
 const comp = {
   lang: new Compartment, theme: new Compartment, tab: new Compartment, wrap: new Compartment, minimap: new Compartment,
   lineNums: new Compartment, guides: new Compartment, ws: new Compartment, close: new Compartment, lint: new Compartment,
-  complete: new Compartment, readOnly: new Compartment,
+  complete: new Compartment, readOnly: new Compartment, pastEnd: new Compartment,
 };
 let view = null;
 let settingsGen = 0;
@@ -3865,6 +3873,7 @@ function settingEffects(lang, doc) {
   return [
     comp.theme.reconfigure(editorTheme()), comp.tab.reconfigure(tabExt()),
     comp.wrap.reconfigure(S.settings.wordWrap ? EditorView.lineWrapping : []),
+    comp.pastEnd.reconfigure(S.settings.scrollPastEnd ? scrollPastEnd() : []),
     comp.minimap.reconfigure(minimapExt(big)),
     comp.lineNums.reconfigure(S.settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
     comp.guides.reconfigure(S.settings.indentGuides ? CM.indentationMarkers({ thickness: 1, colors: { light: '#0000001f', dark: '#ffffff1c', activeLight: '#00000055', activeDark: '#ffffff55' } }) : []),
@@ -4542,7 +4551,7 @@ function makeState(text, lang) {
       highlightActiveLine(),
       Sr.highlightSelectionMatches(),
       Sr.search({ top: true }),
-      scrollPastEnd(),
+      comp.pastEnd.of(S.settings.scrollPastEnd ? scrollPastEnd() : []),
       Prec.high(keymap.of(vscodeKeys)),
       keymap.of([...Cmd.defaultKeymap, ...Sr.searchKeymap, ...Cmd.historyKeymap, ...Lg.foldKeymap, ...Ac.completionKeymap, ...Ln.lintKeymap, Cmd.indentWithTab]),
       comp.lang.of(langExt(lang)),
@@ -7845,7 +7854,7 @@ for (const d of document.querySelectorAll('.scrim')) {
   d.addEventListener('mousedown', e => { if (e.target === d && d.id !== 'askDlg') d.hidden = true; });
   for (const c of d.querySelectorAll('[data-close]')) c.onclick = () => { d.hidden = true; };
 }
-const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setPvLink: 'pvLink', setAutoUpdate: 'autoUpdate', setFormatOnSave: 'formatOnSave', setFmtSingleQuote: 'fmtSingleQuote', setFmtSemi: 'fmtSemi', setEmmet: 'emmet', setPyReq: 'pyReq' };
+const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setPastEnd: 'scrollPastEnd', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setPvLink: 'pvLink', setAutoUpdate: 'autoUpdate', setFormatOnSave: 'formatOnSave', setFmtSingleQuote: 'fmtSingleQuote', setFmtSemi: 'fmtSemi', setEmmet: 'emmet', setPyReq: 'pyReq' };
 function syncSettingsForm() {
   for (const b of $('setTheme').children) b.classList.toggle('on', b.dataset.v === S.settings.theme);
   $('setFontSize').value = S.settings.fontSize; $('setFontFamily').value = S.settings.fontFamily;
