@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.12.0</title>
+<title>コードエディタ_R0.13.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -185,7 +185,16 @@
   #gitBody { flex: 1; overflow: auto; padding-bottom: 30px; }
   #gitBody .emptyWs button { width: 100%; margin: 10px 0 6px; }
   .gitNote { color: var(--muted); font-size: 12px; line-height: 1.6; padding: 4px 12px; }
-  .gitBranch { padding: 0 12px 6px; font-size: 12px; color: var(--muted); }
+  .gitBranch { padding: 0 12px 6px; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 2px; }
+  .gitBrBtn { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; font-size: 12px; background: transparent; border: 1px solid var(--border); border-radius: 4px; color: var(--text); max-width: 70%; }
+  .gitBrBtn:hover { background: var(--rowHover); }
+  .gitBrBtn svg { width: 13px; height: 13px; flex: none; }
+  .gitBrBtn span:not(.caret) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gitBrBtn .caret { color: var(--muted); font-size: 10px; }
+  #askMsg { white-space: pre-wrap; }
+  .gitMerging { margin: 0 10px 8px; padding: 6px 8px; border: 1px solid var(--warn); border-radius: 6px; font-size: 12px; }
+  .gitMerging .gitNote { padding: 4px 0; }
+  .gitMerging button { margin-top: 6px; }
   #gitMsg { display: block; width: calc(100% - 20px); margin: 0 10px 6px; resize: vertical; min-height: 44px; font: inherit; padding: 5px 7px; }
   .gitCommit { display: block; width: calc(100% - 20px); margin: 0 10px 8px; background: var(--accent2); color: #fff; border-color: transparent; }
   .gitCommit:disabled { opacity: .5; }
@@ -881,7 +890,7 @@
       </table>
       <h3>そのほか</h3>
       <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
-        <tr><td>ソース管理（Git）</td><td>簡単なものだけです（リポジトリを作る・変わったファイルの一覧・コミット・最後のコミットとの比較・変更の取り消し・履歴）。push・pull・clone（GitHub などとのやりとり）、ブランチの作成・切り替え、マージ、ステージ（ファイルの一部だけをコミット）はありません。パソコンのフォルダでは、パソコンに入れた Git と同じ .git を使うので、続き（push など）はパソコンの Git でできます</td></tr>
+        <tr><td>ソース管理（Git）</td><td>簡単なものだけです（リポジトリを作る・変わったファイルの一覧・コミット・最後のコミットとの比較・変更の取り消し・履歴・ブランチの作成・切り替え・取り込み（マージ）・削除）。push・pull・clone（GitHub などとのやりとり）、ステージ（ファイルの一部だけをコミット）、リベース・スタッシュ、競合を左右に並べて直す画面はありません。パソコンのフォルダでは、パソコンに入れた Git と同じ .git を使うので、続き（push など）はパソコンの Git でできます</td></tr>
         <tr><td>CSV・JSON の表示（拡張機能）</td><td>「表として表示」で見られます（並べ替え・絞り込み）。表の中で書き換えることはできません</td></tr>
         <tr><td>リモート開発（SSH・WSL・コンテナ）・Live Share</td><td>ありません</td></tr>
         <tr><td>AI の補助（GitHub Copilot など）</td><td>ありません</td></tr>
@@ -919,6 +928,15 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.13.0",
+    "date": "2026-12-15",
+    "changes": [
+      "Git のブランチを使えるようにしました。ソース管理の「ブランチ：main ▾」を押すと、ブランチの切り替え・新しいブランチを作る・ほかのブランチを今のブランチに取り込む（マージ）・削除ができます（コマンドパレットの「Git：ブランチの切り替え…」も）",
+      "切り替えると、ファイルの一覧と開いているファイルがそのブランチの内容に変わります（そのブランチに無いファイルのタブは閉じます）。保存していないファイルは先に保存するか聞き、コミットしていない変更が切り替え先と食い違うときは、変更を失わないよう止めます",
+      "取り込みで同じ所が両方で変わっていたとき（競合）は、ファイルに両方の内容を <<<<<<< ・======= ・>>>>>>> の印で入れ、直して保存・コミットすると取り込みが終わります（印が残っていればお知らせ）。途中で「取り込みを中止」で元に戻せます"
+    ]
+  },
   {
     "version": "R0.12.0",
     "date": "2026-12-15",
@@ -4539,12 +4557,17 @@ const Git = {
       if (r === 'cancel' || r == null) return;
       if (r === 'save') for (const f of dirty) await saveDoc(f, { quiet: true });
     }
-    let name = S.settings.gitName;
-    if (!name) {
-      name = await ask({ title: 'コミットに記録する名前', message: 'コミットには、誰が変えたかの名前を記録します（このパソコンの中だけ。あとで設定 → ファイル・プレビューで変えられます）。', input: S.settings.gitName || '', buttons: [{ v: true, label: 'OK', primary: true }, { v: null, label: 'キャンセル' }] });
-      if (!name || typeof name !== 'string') return;
-      setSetting('gitName', name.trim());
-      name = name.trim();
+    const name = await this.authorName();
+    if (!name) return;
+    const m = this.mergeState();
+    if (m) {
+      const left = [];
+      for (const f of m.files) { try { if (/^<<<<<<< |^>>>>>>> /m.test(await readText(f))) left.push(f); } catch (_) {} }
+      if (left.length) {
+        const r = await ask({ title: '競合の印が残っています', message: `「${left.join('」「')}」に <<<<<<< ・>>>>>>> の印が残っています。どちらの変更を残すか直してから、コミットしてください。`, buttons: [{ v: 'open', label: '開く', primary: true }, { v: 'go', label: 'このままコミット' }, { v: 'cancel', label: 'キャンセル' }] });
+        if (r === 'open') { openFile(left[0]); return; }
+        if (r !== 'go') return;
+      }
     }
     try {
       const g = await this.ready();
@@ -4552,10 +4575,180 @@ const Git = {
         if (this.status.get(f) === 'D') await g.remove(this.args({ filepath: f }));
         else await g.add(this.args({ filepath: f }));
       }
-      const oid = await g.commit(this.args({ message: msg, author: { name, email: S.settings.gitEmail || '' } }));
+      const extra = m ? { parent: [this.head, m.oid] } : {};
+      const oid = await g.commit(this.args({ message: msg, author: { name, email: S.settings.gitEmail || '' }, ...extra }));
       $('gitMsg').value = '';
-      flashStatus(`コミットしました（${oid.slice(0, 7)}・${files.length} 個のファイル）`);
+      if (m) this.setMergeState(null);
+      flashStatus(m ? `取り込み（マージ）を終えました（${oid.slice(0, 7)}）` : `コミットしました（${oid.slice(0, 7)}・${files.length} 個のファイル）`);
     } catch (e) { toast('コミットできませんでした：' + e.message, 7000, 'err'); }
+    this.refresh();
+  },
+  async authorName() {
+    let name = S.settings.gitName;
+    if (!name) {
+      name = await ask({ title: 'コミットに記録する名前', message: 'コミットには、誰が変えたかの名前を記録します（このパソコンの中だけ。あとで設定 → ファイル・プレビューで変えられます）。', input: S.settings.gitName || '', buttons: [{ v: true, label: 'OK', primary: true }, { v: null, label: 'キャンセル' }] });
+      if (!name || typeof name !== 'string' || !name.trim()) return null;
+      setSetting('gitName', name.trim());
+      name = name.trim();
+    }
+    return name;
+  },
+
+  /* ---- ブランチ ---- */
+  // 取り込み（マージ）の途中で競合を直している状態（ワークスペースごと）
+  mergeState() { const m = S.ui.gitMerge; return m && ws.fs && m.ws === ws.fs.key ? m : null; },
+  setMergeState(m) { S.ui.gitMerge = m ? { ws: ws.fs.key, ...m } : null; persist(); },
+  async branches() { const g = await this.ready(); return (await g.listBranches(this.args())).sort((a, b) => a === 'main' ? -1 : b === 'main' ? 1 : a.localeCompare(b)); },
+  // 保存していないファイルを保存する（ブランチを切り替える・取り込む前）
+  async saveDirty(what) {
+    const dirty = [...docs.values()].filter(d => d.kind === 'text' && d.dirty && !d.untitled && !d.external && !d.settingsDoc && ws.entries.has(d.path));
+    if (!dirty.length) return true;
+    const r = await ask({ title: '保存していないファイルがあります', message: `「${dirty.map(d => d.path).join('」「')}」は保存していません。${what}前に保存しますか？`, buttons: [{ v: 'save', label: '保存して続ける', primary: true }, { v: 'cancel', label: 'キャンセル' }] });
+    if (r !== 'save') return false;
+    for (const d of dirty) await saveDoc(d.path, { quiet: true });
+    return !dirty.some(d => d.dirty);
+  },
+  // ブランチを切り替えた・取り込んだ後に、ファイルの一覧と開いているファイルを読み直す
+  async syncWorkspace() {
+    await refreshEntries(); fsGen++; renderTree();
+    for (const d of [...docs.values()]) {
+      if (d.untitled || d.settingsDoc || d.external || d.kind === 'diff' || d.kind === 'table' || !docs.has(d.path)) continue;
+      if (!ws.entries.has(d.path)) { await closeEverywhere(d.path); continue; }
+      let f;
+      try { f = await ws.fs.read(d.path); } catch (_) { continue; }
+      if (d.kind === 'image') { d.blob = f; if (d.url) { URL.revokeObjectURL(d.url); d.url = null; } if (active === d.path) renderMedia(d); continue; }
+      if (d.kind !== 'text') continue;
+      const c = await decodeContent(d.path, f);
+      if (c.kind !== 'text') continue;
+      const text = c.text.replace(/\r\n?/g, '\n');
+      if (d.dirty || text !== d.state.doc.toString()) replaceDocText(d, text);
+      await noteMtime(d);
+    }
+    this.baseCache = new Map(); this.log = null;
+    if (S.ui.preview && previewPath) { lastPreviewHtml = ''; schedulePreview(100); }
+    renderStatus();
+  },
+  async branchMenu() {
+    await this.detect();
+    if (!this.repo) { toast('Git のリポジトリがありません（ソース管理で「リポジトリを作る」）'); return; }
+    if (this.mergeState()) { toast('取り込み（マージ）の途中です。競合を直してコミットするか、「取り込みを中止」してください', 5000, 'warn'); return; }
+    let list = [];
+    try { list = await this.branches(); } catch (e) { toast(e.message, 5000, 'err'); return; }
+    const items = list.map(b => ({ label: b, sub: b === this.branch ? '今のブランチ' : 'このブランチに切り替える', value: { t: 'co', b } }));
+    items.push({ label: '＋ 新しいブランチを作る…', sub: `今の「${this.branch || 'main'}」から枝分かれ`, value: { t: 'new' } });
+    if (list.length > 1) {
+      items.push({ label: '⇄ ほかのブランチを取り込む（マージ）…', sub: `ほかのブランチの変更を「${this.branch}」に取り込む`, value: { t: 'merge' } });
+      items.push({ label: '✕ ブランチを削除…', sub: '今のブランチ以外', value: { t: 'del' } });
+    }
+    const v = await pick(items, 'ブランチを選んで切り替え、または操作を選ぶ');
+    if (!v) return;
+    if (v.t === 'co') { if (v.b !== this.branch) await this.checkout(v.b); }
+    else if (v.t === 'new') await this.createBranch();
+    else if (v.t === 'merge') await this.mergeMenu();
+    else if (v.t === 'del') await this.deleteMenu();
+  },
+  async createBranch() {
+    if (!this.head) { toast('ブランチを作る前に、1回コミットしてください', 4000, 'warn'); return; }
+    const list = await this.branches();
+    let name = await ask({ title: '新しいブランチ', message: `今の「${this.branch}」の状態から、新しいブランチを作って切り替えます。ファイルはそのままで、これからのコミットは新しいブランチに記録されます（「${this.branch}」は変わりません）。\n名前（例：design-test）`, input: '', buttons: [{ v: true, label: '作って切り替える', primary: true }, { v: null, label: 'キャンセル' }] });
+    if (!name || typeof name !== 'string') return;
+    name = name.trim().replace(/\s+/g, '-');
+    if (!name) return;
+    if (list.includes(name)) { toast(`「${name}」というブランチはもうあります`, 4000, 'warn'); return; }
+    if (/^[-.\/]|[.\/]$|\.\.|\/\/|[~^:?*\[\\]|@\{|\.lock$/.test(name)) { toast('この名前はブランチに使えません（~ ^ : ? * [ \\ .. などは使えません）', 5000, 'warn'); return; }
+    try {
+      const g = await this.ready();
+      await g.branch(this.args({ ref: name, checkout: true }));
+      flashStatus(`ブランチ「${name}」を作って切り替えました`);
+    } catch (e) { toast('ブランチを作れませんでした：' + e.message, 6000, 'err'); }
+    this.log = null; this.refresh();
+  },
+  async checkout(name, force) {
+    if (!force) {
+      if (!(await this.saveDirty('切り替える'))) return;
+      await this.refresh();
+      if (this.status.size) {
+        const r = await ask({ title: 'コミットしていない変更があります', message: `${this.status.size} 個のファイルに、コミットしていない変更があります。そのまま「${name}」に切り替えると、変更は切り替えた先に持って行きます（同じファイルが「${name}」で違う内容のときは切り替えられません）。\n先にコミットしておくと、変更は今のブランチに残ります。`, buttons: [{ v: 'go', label: '変更を持って切り替える' }, { v: 'cancel', label: 'キャンセル（先にコミットする）', primary: true }] });
+        if (r !== 'go') return;
+      }
+    }
+    try {
+      const g = await this.ready();
+      await g.checkout(this.args({ ref: name, force: !!force }));
+    } catch (e) {
+      if (e && (e.code === 'CheckoutConflictError' || e.name === 'CheckoutConflictError')) {
+        const fl = (e.data && e.data.filepaths) || [];
+        const r = await ask({ title: '切り替えられません', message: `「${fl.join('」「')}」に、コミットしていない変更があり、「${name}」では内容が違います。切り替えると変更が失われるので止めました。\n先にコミットするか、変更を取り消してから切り替えてください。`, buttons: [{ v: 'ok', label: 'OK', primary: true }, { v: 'force', label: '変更を捨てて切り替える', danger: true }] });
+        if (r === 'force') return this.checkout(name, true);
+      } else toast('切り替えられませんでした：' + (e && e.message), 7000, 'err');
+      await this.syncWorkspace(); this.refresh();
+      return;
+    }
+    await this.syncWorkspace();
+    flashStatus(`ブランチ「${name}」に切り替えました`);
+    await this.refresh();
+  },
+  async mergeMenu() {
+    const list = (await this.branches()).filter(b => b !== this.branch);
+    if (!list.length) { toast('取り込めるほかのブランチがありません'); return; }
+    const theirs = await pick(list.map(b => ({ label: b, sub: `「${b}」の変更を「${this.branch}」に取り込む`, value: b })), `今のブランチ「${this.branch}」に取り込むブランチを選ぶ`);
+    if (theirs) await this.merge(theirs);
+  },
+  async merge(theirs) {
+    if (!this.head) { toast('先に1回コミットしてください', 4000, 'warn'); return; }
+    if (!(await this.saveDirty('取り込む'))) return;
+    await this.refresh();
+    if (this.status.size) { await ask({ title: 'コミットしていない変更があります', message: `取り込む（マージ）前に、${this.status.size} 個のファイルの変更をコミットするか、取り消してください。`, buttons: [{ v: 'ok', label: 'OK', primary: true }] }); return; }
+    const name = await this.authorName();
+    if (!name) return;
+    const ours = this.branch, g = await this.ready();
+    const opts = { ours, theirs, author: { name, email: S.settings.gitEmail || '' }, message: `Merge branch '${theirs}' into ${ours}` };
+    let r;
+    try { r = await g.merge(this.args(opts)); }
+    catch (e) {
+      if (!(e && (e.code === 'MergeConflictError' || e.name === 'MergeConflictError'))) { toast('取り込めませんでした：' + (e && e.message), 7000, 'err'); return; }
+      const fl = (e.data && e.data.filepaths) || [];
+      const a = await ask({ title: '同じ所が両方で変わっています（競合）', message: `「${fl.join('」「')}」は、「${ours}」と「${theirs}」の両方で同じ所が変わっているので、自動では取り込めませんでした。\n「競合を自分で直す」を選ぶと、ファイルに両方の内容を <<<<<<<（${ours}）・=======・>>>>>>>（${theirs}）の印で並べて入れます。残す方を選んで印を消し、保存してコミットすると取り込みが終わります。`, buttons: [{ v: 'fix', label: '競合を自分で直す', primary: true }, { v: 'cancel', label: '取り込みをやめる' }] });
+      if (a !== 'fix') return;
+      const oid = await g.resolveRef(this.args({ ref: theirs }));
+      try { await g.merge(this.args({ ...opts, abortOnConflict: false })); }
+      catch (e2) { if (!(e2 && (e2.code === 'MergeConflictError' || e2.name === 'MergeConflictError'))) { toast('取り込めませんでした：' + e2.message, 7000, 'err'); await this.abortMerge(true); return; } }
+      this.setMergeState({ theirs, oid, files: fl });
+      await this.syncWorkspace();
+      await this.refresh();
+      $('gitMsg') && ($('gitMsg').value = opts.message);
+      const first = fl.find(f => ws.entries.has(f));
+      if (first) openFile(first);
+      return;
+    }
+    if (r.alreadyMerged) { toast(`「${theirs}」の変更は、もう「${ours}」に入っています`); return; }
+    try { await g.checkout(this.args({ ref: ours, force: true })); } catch (e) { toast('ファイルを書き換えられませんでした：' + e.message, 7000, 'err'); }
+    await this.syncWorkspace();
+    flashStatus(r.fastForward ? `「${theirs}」の変更を「${ours}」に取り込みました（コミットをそのまま進めました）` : `「${theirs}」の変更を「${ours}」に取り込みました（取り込みのコミット ${String(r.oid).slice(0, 7)}）`);
+    await this.refresh();
+  },
+  async abortMerge(quiet) {
+    if (!quiet) {
+      const r = await ask({ title: '取り込みを中止しますか？', message: '取り込む前の状態に戻します。競合を直した内容も消えます。', buttons: [{ v: 'ok', label: '中止する', danger: true }, { v: 'cancel', label: 'キャンセル' }] });
+      if (r !== 'ok') return;
+    }
+    this.setMergeState(null);
+    try { const g = await this.ready(); await g.checkout(this.args({ ref: this.branch, force: true })); } catch (e) { toast('戻せませんでした：' + e.message, 7000, 'err'); }
+    await this.syncWorkspace();
+    if (!quiet) flashStatus('取り込みを中止しました');
+    await this.refresh();
+  },
+  async deleteMenu() {
+    const list = (await this.branches()).filter(b => b !== this.branch);
+    if (!list.length) return;
+    const b = await pick(list.map(b => ({ label: b, sub: '削除する', value: b })), '削除するブランチを選ぶ（今のブランチは削除できません）');
+    if (!b) return;
+    const g = await this.ready();
+    let merged = false;
+    try { const oid = await g.resolveRef(this.args({ ref: b })); merged = oid === this.head || await g.isDescendent(this.args({ oid: this.head, ancestor: oid, depth: -1 })); } catch (_) {}
+    const r = await ask({ title: `ブランチ「${b}」を削除しますか？`, message: merged ? `「${b}」の変更は「${this.branch}」に入っているので、削除しても変更は失われません。` : `「${b}」には、「${this.branch}」に取り込んでいないコミットがあります。削除すると、そのコミットは見られなくなります（元に戻せません）。`, buttons: [{ v: 'ok', label: '削除', danger: true }, { v: 'cancel', label: 'キャンセル' }] });
+    if (r !== 'ok') return;
+    try { await g.deleteBranch(this.args({ ref: b })); flashStatus(`ブランチ「${b}」を削除しました`); } catch (e) { toast('削除できませんでした：' + e.message, 6000, 'err'); }
     this.refresh();
   },
   async loadLog() {
@@ -4606,7 +4799,14 @@ const Git = {
     });
     const histHead = el('div', { class: 'gitSec', onclick: () => { S.ui.gitLog = !S.ui.gitLog; persist(); this.render(); } }, el('span', { class: 'chev' + (S.ui.gitLog ? ' open' : '') }, svgIcon(ICONS.chev)), '履歴（コミット）');
     const kids = [
-      el('div', { class: 'gitBranch', text: `ブランチ：${this.branch || '（なし）'}${this.head ? '' : '　まだコミットがありません'}` }),
+      el('div', { class: 'gitBranch' }, 'ブランチ：',
+        el('button', { class: 'gitBrBtn', title: 'ブランチの切り替え・作成・取り込み（マージ）・削除', onclick: () => this.branchMenu() }, svgIcon('<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10"/><path d="M18 10c0 4-6 3-11.5 7.5"/>'), el('span', { text: this.branch || '（なし）' }), el('span', { class: 'caret', text: '▾' })),
+        this.head ? '' : '　まだコミットがありません'),
+      ...(this.mergeState() ? [el('div', { class: 'gitMerging' },
+        el('div', { text: `「${this.mergeState().theirs}」を「${this.branch}」に取り込み中です。` }),
+        el('div', { class: 'gitNote', text: '競合したファイルの <<<<<<< ・======= ・>>>>>>> の印のところで残す方を選んで印を消し、保存してからコミットすると取り込みが終わります。' }),
+        ...this.mergeState().files.map(f => el('div', { class: 'row gitRow', title: f, onclick: () => openFile(f) }, fileIcon(f), el('span', { class: 'name', text: basename(f) }), el('span', { class: 'gitDir', text: dirname(f) }), el('span', { class: 'gitBadge gD', text: '!' }))),
+        el('button', { text: '取り込みを中止', onclick: () => this.abortMerge() }))] : []),
       el('textarea', { id: 'gitMsg', placeholder: 'メッセージ（何を変えたか）　Ctrl+Enter でコミット', rows: 2, spellcheck: 'false' }),
       el('button', { class: 'gitCommit', text: nSel ? `コミット（${nSel} 個のファイル）` : 'コミット', onclick: () => this.commit(), disabled: !nSel }),
       el('div', { class: 'gitSec' }, `変更（${files.length}）`),
@@ -7265,6 +7465,7 @@ const COMMANDS = [
   { id: 'file.compareSaved', title: '保存した内容と比較', run: () => compareWithSaved(active), when: () => { const d = active && docs.get(active); return !!(d && d.kind === 'text' && !d.untitled && !d.settingsDoc); } },
   { id: 'file.compareWith', title: 'ファイルを比較…（今のファイルと選んだファイル）', run: () => compareWithPicked(), when: () => !!active && !/^(diff|table):/.test(active) },
   { id: 'view.inspect', title: 'プレビューの要素を選んでコードに移動', run: () => setPvInspect(!pvInspectOn), when: () => !!(S.ui.preview && pvSrc.path) },
+  { id: 'git.branch', title: 'Git：ブランチの切り替え・作成・取り込み（マージ）…', run: () => Git.branchMenu(), when: () => Git.supported() },
   { id: 'view.table', title: '表として表示（CSV・TSV・JSON）', run: () => openTable(active), when: () => !!active && isTablePath(active) && !/^(diff|table|settings):/.test(active) },
   { id: 'view.split', title: 'エディターを右に分割', key: 'Ctrl+\\', run: () => isSplit() ? openInOther() : splitRight() , when: () => !!active },
   { id: 'view.splitClose', title: '分割を閉じる', run: () => closeSplit(), when: isSplit },
