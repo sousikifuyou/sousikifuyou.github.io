@@ -27,7 +27,7 @@
 | 無料ゲーム | `tools/ios/iphone-free-games/` | Epic・Steam で今無料のゲームと残り時間（データは12時間ごとに自動更新） |
 | こけにわ | `games/ios/iphone-kokeniwa/` | 一筆書きパズル（全30面） |
 | 漢字etcゲーム | `games/ios/iphone-kanjietcgames/` | 文字遊び（もじMRI） |
-| 生成AI 学習ノート | `games/ios/iphone-ai-gakusyuu/` | 生成AIのしくみを模擬体験で学ぶ教材 |
+| 生成AI 学習ノート | `games/ios/iphone-ai-gakusyuu/` | 生成AIのしくみ・ナレッジ活用・プロンプトの作り方を模擬体験で学ぶ教材 |
 
 ## フォルダ構成
 
@@ -68,5 +68,5 @@
     └── ios/                    iPhone 向けゲーム
         ├── iphone-kokeniwa/    こけにわ（一筆書きパズル、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
         ├── iphone-kanjietcgames/  漢字etcゲーム（もじMRI ほか、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
-        └── iphone-ai-gakusyuu/   生成AI 学習ノート（生成AIのしくみを模擬体験で学ぶ、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js + QRコード用ライブラリ lib/）
+        └── iphone-ai-gakusyuu/   生成AI 学習ノート（生成AIのしくみ・ナレッジ活用・プロンプトを模擬体験で学ぶ、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js + QRコード用ライブラリ lib/）
 ```
