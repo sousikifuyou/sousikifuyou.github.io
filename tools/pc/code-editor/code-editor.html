@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.11.4</title>
+<title>コードエディタ_R0.12.0</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -769,6 +769,7 @@
           <div class="setRow"><div class="lbl">Tab キーでスペースを入れる<small>オフにするとタブ文字で字下げします</small></div><label class="switch"><input type="checkbox" id="setSpaces"><span></span></label></div>
           <div class="setRow"><div class="lbl">折り返して表示（Alt+Z）</div><label class="switch"><input type="checkbox" id="setWrap"><span></span></label></div>
           <div class="setRow"><div class="lbl">最後の行を越えてスクロール<small>オンにすると、最後の行が画面の一番上に来るまでスクロールできます（VS Code と同じ）。オフにすると、最後の行が画面の一番下で止まります</small></div><label class="switch"><input type="checkbox" id="setPastEnd"><span></span></label></div>
+          <div class="setRow"><div class="lbl">CSS の色の見本を表示<small>CSS（SCSS・Less、HTML の &lt;style&gt; と style 属性も）の色（#fff・rgb()・hsl()・red など）の前に小さな色の四角を出します。四角を押すと色を選ぶ画面が開き、選んだ色に書き換えます</small></div><label class="switch"><input type="checkbox" id="setCssColors"><span></span></label></div>
           <div class="setRow"><div class="lbl">括弧・引用符を自動で閉じる</div><label class="switch"><input type="checkbox" id="setAutoClose"><span></span></label></div>
           <div class="setRow"><div class="lbl">入力候補を自動で表示<small>オフでも Ctrl+Space で表示できます</small></div><label class="switch"><input type="checkbox" id="setAutoComplete"><span></span></label></div>
           <div class="setRow"><div class="lbl">構文チェック<small>JavaScript・TypeScript・JSON・CSS・Python の書き間違いを「問題」に表示します</small></div><label class="switch"><input type="checkbox" id="setLint"><span></span></label></div>
@@ -790,6 +791,7 @@
           <div class="setRow"><div class="lbl">Git：コミットに記録するメールアドレス<small>空欄でもかまいません（GitHub などに送るときは、そのアカウントのものにします）</small></div><input type="text" id="setGitEmail" spellcheck="false"></div>
           <div class="setRow"><div class="lbl">プレビューを入力に合わせて自動で更新</div><label class="switch"><input type="checkbox" id="setPreviewAuto"><span></span></label></div>
           <div class="setRow"><div class="lbl">カーソルのある要素をプレビューで示す<small>HTML のタグの中にカーソルを動かすと、プレビューのその要素を少しの間、枠で囲みます</small></div><label class="switch"><input type="checkbox" id="setPvLink"><span></span></label></div>
+          <div class="setRow"><div class="lbl">Markdown のプレビューをエディターのスクロールに合わせる<small>エディターをスクロールするとプレビューも同じ所へ、プレビューをスクロールするとエディターも同じ所へ動きます</small></div><label class="switch"><input type="checkbox" id="setPvMdSync"><span></span></label></div>
           <p class="note">保存していない変更は、このブラウザの中に自動で控えを取っています。ページを閉じたり再読み込みしても、次に開いたときに元に戻ります（保存はされていないので、必要なら Ctrl+S で保存してください）。</p>
         </div>
         <div data-pane="python" hidden>
@@ -917,6 +919,14 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.12.0",
+    "date": "2026-12-15",
+    "changes": [
+      "Markdown のプレビューとエディターのスクロールを合わせるようにしました。エディターをスクロールするとプレビューの同じ所が、プレビューをスクロールするとエディターの同じ所が表示されます。入力でプレビューが作り直されても、表示している場所を保ちます（設定 → ファイル・プレビューで切り替え）",
+      "CSS の色（#fff・rgb()・hsl()・red など）の前に小さな色の見本を出すようにしました。見本を押すと色を選ぶ画面が開き、選んだ色に書き換えます（#fff は 16 進数、rgb()・hsl() はその書き方のまま、透明度は元のまま）。CSS・SCSS・Less と、HTML の <style>・style 属性で使えます（設定 → エディターで切り替え）"
+    ]
+  },
   {
     "version": "R0.11.4",
     "date": "2026-12-15",
@@ -3541,7 +3551,7 @@ function folderIcon(open) { return el('span', { class: 'ficon folder' }, svgIcon
 const DEFAULTS = {
   theme: 'system', fontSize: 14, fontFamily: '', tabSize: 2, insertSpaces: true, wordWrap: false, scrollPastEnd: true, minimap: true, minimapStyle: 'characters', lineNumbers: true,
   indentGuides: true, whitespace: false, autoClose: true, autoComplete: true, lint: true, autoSave: 'off', trimWhitespace: false,
-  finalNewline: false, previewAuto: true, pvLink: true, autoUpdate: true, pyNet: false,
+  finalNewline: false, previewAuto: true, pvLink: true, pvMdSync: true, cssColors: true, autoUpdate: true, pyNet: false,
   formatOnSave: false, fmtSingleQuote: false, fmtSemi: true, fmtPrintWidth: 80,
   emmet: true, snippets: {}, pyReq: true, gitName: '', gitEmail: '', keybindings: {},
 };
@@ -3751,7 +3761,7 @@ function encodeForSave(doc, text) {
 const comp = {
   lang: new Compartment, theme: new Compartment, tab: new Compartment, wrap: new Compartment, minimap: new Compartment,
   lineNums: new Compartment, guides: new Compartment, ws: new Compartment, close: new Compartment, lint: new Compartment,
-  complete: new Compartment, readOnly: new Compartment, pastEnd: new Compartment,
+  complete: new Compartment, readOnly: new Compartment, pastEnd: new Compartment, colors: new Compartment,
 };
 let view = null;
 let settingsGen = 0;
@@ -3810,6 +3820,8 @@ function editorTheme() {
     '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--border)' },
     '.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--border)' },
     '.cm-diagnostic': { padding: '4px 8px' },
+    '.cm-colorSwatch': { display: 'inline-block', width: '.8em', height: '.8em', margin: '0 .25em 0 .05em', verticalAlign: '-.05em', border: '1px solid var(--muted)', borderRadius: '2px', cursor: 'pointer', background: 'repeating-conic-gradient(#999 0 25%, #fff 0 50%) 0 0/6px 6px', overflow: 'hidden', boxSizing: 'border-box' },
+    '.cm-colorSwatch > span': { display: 'block', width: '100%', height: '100%' },
     '.cm-lintRange-error': { backgroundImage: 'none', textDecoration: 'underline wavy var(--err)', textUnderlineOffset: '3px' },
     '.cm-lintRange-warning': { backgroundImage: 'none', textDecoration: 'underline wavy var(--warn)', textUnderlineOffset: '3px' },
     '.cm-indent-markers::before': { opacity: '.55' },
@@ -3868,6 +3880,188 @@ function minimapExt(big) {
   return CM.showMinimap.compute(['doc'], () => ({ create: () => ({ dom: document.createElement('div') }), displayText: S.settings.minimapStyle === 'blocks' ? 'blocks' : 'characters', showOverlay: 'always' }));
 }
 function tabExt() { const n = Number(S.settings.tabSize) || 2; return [EditorState.tabSize.of(n), Lg.indentUnit.of(S.settings.insertSpaces ? ' '.repeat(n) : '\t')]; }
+/* CSS の色の見本と色の選択（設定 cssColors） */
+const COLOR_FN = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)$/i;
+// 色として通るがふつうの色の名前ではない言葉（システムカラーなど）
+const COLOR_NOT = /^(?:inherit|initial|unset|revert|revert-layer|currentcolor|none|auto|canvas|canvastext|linktext|visitedtext|activetext|buttonface|buttontext|buttonborder|field|fieldtext|highlight|highlighttext|selecteditem|selecteditemtext|mark|marktext|graytext|accentcolor|accentcolortext|activeborder|activecaption|appworkspace|background|buttonhighlight|buttonshadow|captiontext|inactiveborder|inactivecaption|inactivecaptiontext|infobackground|infotext|menu|menutext|scrollbar|threeddarkshadow|threedface|threedhighlight|threedlightshadow|threedshadow|window|windowframe|windowtext)$/i;
+const colorOkCache = new Map();
+function isCssColor(t) {
+  let ok = colorOkCache.get(t);
+  if (ok === undefined) {
+    ok = !!(window.CSS && CSS.supports && CSS.supports('color', t));
+    if (colorOkCache.size > 3000) colorOkCache.clear();
+    colorOkCache.set(t, ok);
+  }
+  return ok;
+}
+const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\b([a-zA-Z]+)\(([^()]*)\)|\b[a-zA-Z]{3,20}\b/g;
+// 宣言の値の中か（前にさかのぼって、; { } より先に : があるか）
+function inCssValue(text, i) {
+  for (let k = i - 1, n = 0; k >= 0 && n < 400; k--, n++) {
+    const c = text[k];
+    if (c === ':') return true;
+    if (c === ';' || c === '{' || c === '}' || c === '"' || c === "'" || c === '<' || c === '>') return false;
+  }
+  return false;
+}
+function findColors(state, from, to) {
+  const out = [];
+  const lang = state.facet(langFacet);
+  const tree = Lg.syntaxTree(state);
+  const text = state.doc.sliceString(from, to);
+  COLOR_RE.lastIndex = 0;
+  let m;
+  while ((m = COLOR_RE.exec(text))) {
+    const t = m[0], i = m.index, pos = from + i;
+    const prev = text[i - 1] || '', next = text[i + t.length] || '';
+    if (t[0] === '#') { if (![3, 4, 6, 8].includes(t.length - 1) || /[\w-]/.test(prev)) continue; }
+    else if (m[1]) {
+      // 色の関数でなければ（linear-gradient( など）、かっこの中をもう一度探す
+      if (!COLOR_FN.test(m[1]) || /[\w$@.-]/.test(prev) || !isCssColor(t)) { COLOR_RE.lastIndex = i + m[1].length + 1; continue; }
+    }
+    else {
+      if (/[\w$@.#%-]/.test(prev) || /[\w(-]/.test(next) || COLOR_NOT.test(t)) continue;
+      // 色の名前は大文字小文字を区別しない（RED も色）
+    }
+    if (!inCssValue(text, i)) continue;
+    // 行のコメント（SCSS・Less の //）の後
+    const lineStart = text.lastIndexOf('\n', i) + 1;
+    if (/(^|\s)\/\//.test(text.slice(lineStart, i))) continue;
+    // 構文木：コメントの中は飛ばす。HTML では <style> の中か style 属性の中だけ
+    let ok = lang === 'css', comment = false;
+    for (let n = tree.resolveInner(pos, 1); n; n = n.parent) {
+      if (n.name === 'Comment' || n.name === 'BlockComment' || n.name === 'LineComment') { comment = true; break; }
+      if (n.name === 'StyleSheet' || n.name === 'Styles') ok = true;   // Styles は style 属性の中の CSS
+      if (n.name === 'AttributeValue' && n.parent) {
+        const an = n.parent.getChild('AttributeName');
+        if (an && /^style$/i.test(state.doc.sliceString(an.from, an.to))) ok = true;
+        break;
+      }
+    }
+    if (comment || !ok) continue;
+    if (!isCssColor(t)) continue;
+    out.push({ from: pos, to: pos + t.length, color: t });
+  }
+  return out;
+}
+class ColorSwatch extends CM.view.WidgetType {
+  constructor(color, len) { super(); this.color = color; this.len = len; }
+  eq(o) { return o.color === this.color && o.len === this.len; }
+  toDOM() {
+    const w = document.createElement('span');
+    w.className = 'cm-colorSwatch'; w.title = '押すと色を選べます';
+    const i = document.createElement('span'); i.style.background = this.color; w.append(i);
+    return w;
+  }
+  ignoreEvent() { return false; }
+}
+function colorDecos(view) {
+  const b = [];
+  for (const { from, to } of view.visibleRanges) {
+    // 見えている範囲の行の頭から（rgb( の途中で切らないように）
+    const f = view.state.doc.lineAt(Math.max(0, from - 400)).from, t = view.state.doc.lineAt(to).to;
+    for (const c of findColors(view.state, f, t)) {
+      if (b.length && b[b.length - 1].from >= c.from) continue;
+      b.push(CM.view.Decoration.widget({ widget: new ColorSwatch(c.color, c.to - c.from), side: -1 }).range(c.from));
+    }
+  }
+  return CM.view.Decoration.set(b, true);
+}
+const colorPlugin = CM.view.ViewPlugin.fromClass(class {
+  constructor(v) { this.decorations = colorDecos(v); }
+  update(u) { if (u.docChanged || u.viewportChanged || u.transactions.some(t => t.reconfigured)) this.decorations = colorDecos(u.view); }
+}, {
+  decorations: v => v.decorations,
+  eventHandlers: {
+    mousedown(e, v) {
+      const sw = e.target.closest && e.target.closest('.cm-colorSwatch');
+      if (!sw || e.button !== 0) return false;
+      e.preventDefault();
+      openColorPicker(v, sw);
+      return true;
+    },
+  },
+});
+function colorExt(lang) { return S.settings.cssColors && (lang === 'css' || lang === 'html') ? colorPlugin : []; }
+
+// 色を [r, g, b, a]（0〜255、a は 0〜1）にする（ブラウザに描かせて読む）
+let colorCanvas = null;
+function rgbaOf(str) {
+  if (!colorCanvas) { colorCanvas = document.createElement('canvas'); colorCanvas.width = colorCanvas.height = 1; }
+  const x = colorCanvas.getContext('2d', { willReadFrequently: true });
+  x.clearRect(0, 0, 1, 1); x.fillStyle = '#000'; x.fillStyle = str; x.fillRect(0, 0, 1, 1);
+  const d = x.getImageData(0, 0, 1, 1).data;
+  return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000];
+}
+const hex2 = n => n.toString(16).padStart(2, '0');
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h *= 60;
+  }
+  return [Math.round(h), Math.round(s * 100), Math.round(l * 100)];
+}
+// 選んだ色（#rrggbb）を、元の書き方に合わせた文字にする（透明度は元のまま）
+function formatPickedColor(orig, hex) {
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  const up = /[A-F]/.test(orig) && !/[a-f]/.test(orig);
+  const fixCase = t => up ? t.toUpperCase() : t;
+  if (orig[0] === '#') {
+    const h = orig.slice(1);
+    if (h.length === 4) return fixCase('#' + hex.slice(1) + h[3] + h[3]);
+    if (h.length === 8) return fixCase('#' + hex.slice(1) + h.slice(6));
+    return fixCase(hex);
+  }
+  const fm = /^([a-zA-Z]+)\(([^()]*)\)$/.exec(orig);
+  const a = rgbaOf(orig)[3];
+  if (fm && /^(rgba?|hsla?)$/i.test(fm[1])) {
+    const name = fm[1], args = fm[2], comma = args.includes(',');
+    let alpha = null;
+    if (comma) { const p = args.split(','); if (p.length >= 4) alpha = p[3].trim(); }
+    else { const k = args.indexOf('/'); if (k >= 0) alpha = args.slice(k + 1).trim(); }
+    const hsl = /^hsl/i.test(name);
+    const v = hsl ? (([h, s, l]) => [h, s + '%', l + '%'])(rgbToHsl(r, g, b)) : [r, g, b];
+    if (comma) return `${name}(${v.join(', ')}${alpha != null ? ', ' + alpha : ''})`;
+    return `${name}(${v.join(' ')}${alpha != null ? ' / ' + alpha : ''})`;
+  }
+  // 色の名前・hwb() など：16 進数にする（透明なら透明度も）
+  return a > 0 && a < 1 ? hex + hex2(Math.round(a * 255)) : hex;   // transparent は色を選んだら不透明に
+}
+let colorPick = null;
+function openColorPicker(v, sw) {
+  let pos;
+  try { pos = v.posAtDOM(sw); } catch (_) { return; }
+  const found = findColors(v.state, v.state.doc.lineAt(Math.max(0, pos - 400)).from, v.state.doc.lineAt(pos).to);
+  const c = found.find(x => x.from === pos);
+  if (!c) return;
+  let inp = $('colorPickIn');
+  if (!inp) {
+    inp = el('input', { type: 'color', id: 'colorPickIn' });
+    inp.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none;z-index:1100';
+    document.body.append(inp);
+    inp.addEventListener('input', () => {
+      const p = colorPick; if (!p || !p.view.state) return;
+      const cur = p.view.state.doc.sliceString(p.from, p.to);
+      if (cur !== p.text) { colorPick = null; return; }   // ほかで書き換わった
+      const t = formatPickedColor(p.orig, inp.value);
+      if (t === cur) return;
+      p.view.dispatch({ changes: { from: p.from, to: p.to, insert: t }, userEvent: 'input.color' });
+      p.to = p.from + t.length; p.text = t;
+    });
+    inp.addEventListener('change', () => { if (colorPick) colorPick.view.focus(); colorPick = null; });
+  }
+  const [r, g, b] = rgbaOf(c.color);
+  inp.value = '#' + hex2(r) + hex2(g) + hex2(b);
+  const rc = sw.getBoundingClientRect();
+  inp.style.left = Math.round(rc.left) + 'px'; inp.style.top = Math.round(rc.bottom) + 'px';
+  colorPick = { view: v, from: c.from, to: c.to, text: c.color, orig: c.color };
+  try { if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (_) { inp.click(); }
+}
 function settingEffects(lang, doc) {
   const big = isBigDoc(doc);
   return [
@@ -3881,6 +4075,7 @@ function settingEffects(lang, doc) {
     comp.close.reconfigure(S.settings.autoClose ? [Ac.closeBrackets(), keymap.of(Ac.closeBracketsKeymap)] : []),
     comp.complete.reconfigure(Ac.autocompletion({ activateOnTyping: !!S.settings.autoComplete })),
     comp.lint.reconfigure(lintExt(lang, big)),
+    comp.colors.reconfigure(colorExt(lang)),
   ];
 }
 
@@ -4556,7 +4751,7 @@ function makeState(text, lang) {
       keymap.of([...Cmd.defaultKeymap, ...Sr.searchKeymap, ...Cmd.historyKeymap, ...Lg.foldKeymap, ...Ac.completionKeymap, ...Ln.lintKeymap, Cmd.indentWithTab]),
       comp.lang.of(langExt(lang)),
       comp.theme.of([]), comp.tab.of([]), comp.wrap.of([]), comp.minimap.of([]), comp.guides.of([]), comp.ws.of([]), comp.lint.of([]),
-      comp.readOnly.of([]),
+      comp.readOnly.of([]), comp.colors.of([]),
       EditorView.updateListener.of(onEditorUpdate),
       EditorView.domEventHandlers({ drop: e => !!(e.dataTransfer && e.dataTransfer.files.length) }),
     ],
@@ -6612,13 +6807,75 @@ async function buildHtmlPreview(path, text) {
   return '<!DOCTYPE html>\n' + dp.documentElement.outerHTML;
 }
 function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+/* Markdown のプレビューとエディターのスクロールを合わせる（プレビューの中で動くスクリプト。文字列にして入れる） */
+function mdSyncMain() {
+  var lock = 0, raf = 0;
+  var total = function () { return +document.documentElement.getAttribute('data-ce-lines') || 1; };
+  function marks() {
+    var a = [{ line: 1, y: 0 }], ns = document.querySelectorAll('[data-line]');
+    for (var i = 0; i < ns.length; i++) {
+      var r = ns[i].getBoundingClientRect(); if (!r.height && !r.width) continue;
+      var m = { line: +ns[i].getAttribute('data-line'), y: r.top + scrollY };
+      var p = a[a.length - 1];
+      if (m.line > p.line && m.y >= p.y) a.push(m);
+    }
+    var end = { line: total() + 1, y: Math.max(document.documentElement.scrollHeight, a[a.length - 1].y) };
+    if (end.line > a[a.length - 1].line) a.push(end);
+    return a;
+  }
+  function yForLine(line) {
+    var m = marks();
+    for (var i = 1; i < m.length; i++) if (m[i].line > line) { var p = m[i - 1], n = m[i]; return p.y + (n.y - p.y) * (line - p.line) / (n.line - p.line); }
+    return m[m.length - 1].y;
+  }
+  function lineForY(y) {
+    var m = marks();
+    for (var i = 1; i < m.length; i++) if (m[i].y > y) { var p = m[i - 1], n = m[i]; return p.line + (n.line - p.line) * (y - p.y) / Math.max(1, n.y - p.y); }
+    return m[m.length - 1].line;
+  }
+  addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || d.__ce !== 'mdScroll') return;
+    lock = Date.now() + 250;
+    var y = d.atEnd ? document.documentElement.scrollHeight : Math.max(0, yForLine(d.line) - 12);
+    scrollTo(0, y);
+  });
+  addEventListener('scroll', function () {
+    if (Date.now() < lock || raf) return;
+    raf = requestAnimationFrame(function () {
+      raf = 0;
+      var de = document.documentElement;
+      parent.postMessage({ __ce: 1, type: 'mdScrolled', line: scrollY <= 0 ? 1 : lineForY(scrollY + 12), atEnd: scrollY > 0 && scrollY + innerHeight >= de.scrollHeight - 2 }, '*');
+    });
+  }, { passive: true });
+}
+const PV_MDSYNC_SCRIPT = '<script>(' + mdSyncMain.toString() + ')();<\/script>';
+// ブロックごとに作って、最初のタグに元の行（1 から）を data-line で付ける
+function mdToHtmlWithLines(text) {
+  const opts = { gfm: true, breaks: false };
+  let tokens;
+  try { tokens = CM.marked.lexer(text, opts); } catch (_) { return CM.marked.parse(text, opts); }
+  let line = 1, out = '';
+  for (const t of tokens) {
+    const start = line;
+    line += (String(t.raw || '').match(/\n/g) || []).length;
+    if (t.type === 'space' || t.type === 'def') continue;
+    let h;
+    try { h = CM.marked.parser(Object.assign([t], { links: tokens.links }), opts); } catch (_) { continue; }
+    // 前の空行を含むことがあるので、最初の文字の行に合わせる
+    const lead = (String(t.raw || '').match(/^\s*/)[0].match(/\n/g) || []).length;
+    out += h.replace(/^(\s*<[a-zA-Z][\w-]*)/, `$1 data-line="${start + lead}"`);
+  }
+  return out;
+}
 async function buildMdPreview(path, text) {
-  const body = CM.marked.parse(text, { gfm: true, breaks: false });
+  const body = mdToHtmlWithLines(text);
   const dp = new DOMParser().parseFromString(`<div>${body}</div>`, 'text/html');
   for (const n of dp.querySelectorAll('img[src]')) { const p = resolvePath(dirname(path), n.getAttribute('src')); if (p && ws.entries.has(p)) { try { n.setAttribute('src', await fileDataUrl(p)); } catch (_) {} } }
   for (const s of dp.querySelectorAll('script')) s.remove();
   const c = n => cssVar(n);
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8">${HOOK_SCRIPT}${PV_SHIM_MARK}<style>
+  const lines = text.split('\n').length;
+  return `<!DOCTYPE html><html data-ce-lines="${lines}"><head><meta charset="UTF-8">${HOOK_SCRIPT}${PV_SHIM_MARK}${PV_MDSYNC_SCRIPT}<style>
   body{font:15px/1.75 "Segoe UI","Yu Gothic UI",Meiryo,sans-serif;color:${c('--text')};background:${c('--edBg')};margin:0;padding:20px 28px;max-width:900px;word-wrap:break-word;color-scheme:${isDark() ? 'dark' : 'light'}}
   h1,h2{border-bottom:1px solid ${c('--border')};padding-bottom:.3em}h1,h2,h3,h4{margin:1.3em 0 .6em;line-height:1.3}
   a{color:${c('--accent')}}code{font:.9em Consolas,"BIZ UDGothic",monospace;background:${c('--panel2')};padding:.15em .4em;border-radius:4px}
@@ -6652,7 +6909,7 @@ async function renderPreview() {
   if (html === lastPreviewHtml) return;
   lastPreviewHtml = html;
   runActiveTarget = 'preview';
-  // スクロール位置は保てない（別のオリジンなので）。Markdown は割合で近づける
+  // スクロール位置は保てない（別のオリジンなので）。Markdown は読み込んだ後にエディターの位置に合わせる（mdSyncToPreview）
   frame.srcdoc = withShim(html);
 }
 function setPreview(on) {
@@ -6672,6 +6929,7 @@ window.addEventListener('message', e => {
   if (d.type === 'storage') { if (PvStore.wsKey === ws.fs.key) PvStore.apply(d); return; }
   if (d.type === 'pick') { if (e.source === $('previewFrame').contentWindow) { if (d.mode) setPvInspect(false, true); gotoPreviewSource(d.pos); } return; }
   if (d.type === 'inspectOff') { setPvInspect(false, true); return; }
+  if (d.type === 'mdScrolled') { if (e.source === $('previewFrame').contentWindow) mdSyncFromPreview(d); return; }
   if (d.type === 'pickCss') { if (e.source === $('previewFrame').contentWindow) { setPvInspect(false, true); showCssPick(d); } return; }
   if (d.type === 'nav') {
     const p = resolvePath(dirname(previewPath || ''), d.href);
@@ -7854,7 +8112,7 @@ for (const d of document.querySelectorAll('.scrim')) {
   d.addEventListener('mousedown', e => { if (e.target === d && d.id !== 'askDlg') d.hidden = true; });
   for (const c of d.querySelectorAll('[data-close]')) c.onclick = () => { d.hidden = true; };
 }
-const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setPastEnd: 'scrollPastEnd', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setPvLink: 'pvLink', setAutoUpdate: 'autoUpdate', setFormatOnSave: 'formatOnSave', setFmtSingleQuote: 'fmtSingleQuote', setFmtSemi: 'fmtSemi', setEmmet: 'emmet', setPyReq: 'pyReq' };
+const SET_BOOLS = { setPyNet: 'pyNet', setMinimap: 'minimap', setLineNumbers: 'lineNumbers', setGuides: 'indentGuides', setWhitespace: 'whitespace', setSpaces: 'insertSpaces', setWrap: 'wordWrap', setPastEnd: 'scrollPastEnd', setAutoClose: 'autoClose', setAutoComplete: 'autoComplete', setLint: 'lint', setTrim: 'trimWhitespace', setFinalNewline: 'finalNewline', setPreviewAuto: 'previewAuto', setPvLink: 'pvLink', setPvMdSync: 'pvMdSync', setCssColors: 'cssColors', setAutoUpdate: 'autoUpdate', setFormatOnSave: 'formatOnSave', setFmtSingleQuote: 'fmtSingleQuote', setFmtSemi: 'fmtSemi', setEmmet: 'emmet', setPyReq: 'pyReq' };
 function syncSettingsForm() {
   for (const b of $('setTheme').children) b.classList.toggle('on', b.dataset.v === S.settings.theme);
   $('setFontSize').value = S.settings.fontSize; $('setFontFamily').value = S.settings.fontFamily;
@@ -8105,7 +8363,45 @@ $('wNewFile').onclick = () => startNew(false); $('wOpenFolder').onclick = pickFo
 $('pvReload').onclick = () => { lastPreviewHtml = ''; renderPreview(); };
 $('pvInspect').onclick = () => setPvInspect(!pvInspectOn);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('cssPick').hidden && $('askDlg').hidden && $('palette').hidden && !document.querySelector('.scrim:not([hidden])')) $('cssPick').hidden = true; });
-$('previewFrame').addEventListener('load', () => { if (pvInspectOn) postToPreview({ __ce: 'inspect', on: true }); });
+$('previewFrame').addEventListener('load', () => { if (pvInspectOn) postToPreview({ __ce: 'inspect', on: true }); mdSyncToPreview(); });
+
+/* Markdown のプレビューとエディターのスクロールを合わせる（設定 pvMdSync） */
+let mdEdLock = 0, mdEdRaf = 0;
+function mdSyncActive() {
+  return !!(S.settings.pvMdSync && S.ui.preview && view && active && previewPath === active && previewKind(active) === 'md' && docs.get(active) && docs.get(active).kind === 'text');
+}
+// エディターの上端の行（小数で、行の中のどこまで見えているか）
+function editorTopLine() {
+  const sd = view.scrollDOM, h = sd.getBoundingClientRect().top - view.documentTop;
+  if (h <= 0) return 1;
+  const b = view.lineBlockAtHeight(h);
+  return view.state.doc.lineAt(b.from).number + Math.min(1, Math.max(0, (h - b.top) / Math.max(1, b.height)));
+}
+function mdSyncToPreview() {
+  if (!mdSyncActive()) return;
+  const sd = view.scrollDOM;
+  const atEnd = sd.scrollTop > 0 && sd.scrollTop + sd.clientHeight >= sd.scrollHeight - 2 && !S.settings.scrollPastEnd;
+  postToPreview({ __ce: 'mdScroll', line: editorTopLine(), atEnd });
+}
+function mdSyncFromPreview(d) {
+  if (!mdSyncActive()) return;
+  const sd = view.scrollDOM, doc = view.state.doc;
+  const offset = view.documentTop - sd.getBoundingClientRect().top + sd.scrollTop;   // 文書の上端（スクロールの中での位置）
+  let top;
+  if (d.atEnd) top = view.lineBlockAt(doc.length).bottom + offset - sd.clientHeight + 8;
+  else {
+    const line = Math.max(1, Number(d.line) || 1), n = Math.min(doc.lines, Math.floor(line));
+    const b = view.lineBlockAt(doc.line(n).from);
+    top = n < Math.floor(line) ? b.bottom : b.top + (line - n) * b.height;
+    top = line <= 1 ? 0 : top + offset;
+  }
+  mdEdLock = Date.now() + 250;
+  sd.scrollTop = Math.max(0, top);
+}
+document.addEventListener('scroll', e => {
+  if (!view || e.target !== view.scrollDOM || Date.now() < mdEdLock || mdEdRaf || !mdSyncActive()) return;
+  mdEdRaf = requestAnimationFrame(() => { mdEdRaf = 0; mdSyncToPreview(); });
+}, true);
 $('pvExternal').onclick = previewExternal;
 $('pvClose').onclick = () => setPreview(false);
 for (const b of document.querySelectorAll('.ptab')) b.onclick = () => setPanel(true, b.dataset.ptab);
