@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.11.1</title>
+<title>コードエディタ_R0.11.2</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -418,7 +418,7 @@
   #statusbar .upd { background: #ffffff26; border-radius: 4px; }
 
   /* メニュー・コンテキストメニュー */
-  .menu { position: fixed; z-index: 50; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px var(--shadow); padding: 4px; min-width: 220px; max-height: calc(100vh - 40px); overflow: auto; }
+  .menu { position: fixed; z-index: 1050; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px var(--shadow); padding: 4px; min-width: 220px; max-height: calc(100vh - 40px); overflow: auto; }
   .menu .mi { display: flex; align-items: center; gap: 16px; padding: 5px 10px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
   .menu .mi:hover, .menu .mi.hot { background: var(--accent2); color: #fff; }
   .menu .mi:hover .key, .menu .mi.hot .key { color: #ffffffcc; }
@@ -429,7 +429,7 @@
   .menu hr { border: none; border-top: 1px solid var(--border); margin: 4px 6px; }
 
   /* コマンドパレット */
-  #palette { position: fixed; z-index: 40; top: 40px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100vw - 20px)); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px var(--shadow); padding: 6px; display: flex; flex-direction: column; max-height: min(480px, calc(100vh - 60px)); }
+  #palette { position: fixed; z-index: 1040; top: 40px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100vw - 20px)); background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px var(--shadow); padding: 6px; display: flex; flex-direction: column; max-height: min(480px, calc(100vh - 60px)); }
   #palInput { width: 100%; padding: 6px 10px; font-size: 14px; }
   #palList { overflow: auto; margin-top: 6px; }
   .pi { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
@@ -444,7 +444,8 @@
   .palHint { padding: 6px 10px; color: var(--muted); font-size: 12px; }
 
   /* モーダル（ローカルLLMと同じ形） */
-  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 30; display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow: auto; }
+  /* 画面の上に重ねるもの（設定などの画面・パレット・メニュー・お知らせ）は、エディターの検索バー（CodeMirror、z-index 300）・入力候補より上にする */
+  .scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 1030; display: flex; align-items: flex-start; justify-content: center; padding: 16px; overflow: auto; }
   .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; width: min(720px, 100%); padding: 14px 16px; margin-top: 6vh; box-shadow: 0 12px 32px var(--shadow); }
   .modal.small { width: min(460px, 100%); }
   .modal h2 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
@@ -505,11 +506,11 @@
   .askInput { width: 100%; margin-top: 6px; }
 
   /* お知らせ（右下） */
-  #toasts { position: fixed; right: 14px; bottom: 34px; z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
+  #toasts { position: fixed; right: 14px; bottom: 34px; z-index: 1060; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
   .toast { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 9px 14px; box-shadow: 0 6px 20px var(--shadow); max-width: 420px; line-height: 1.6; pointer-events: auto; }
   .toast.err { border-left-color: var(--err); }
   .toast.warn { border-left-color: var(--warn); }
-  #dropHint { position: fixed; inset: 0; z-index: 70; background: #5b4fc433; border: 3px dashed var(--accent); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; pointer-events: none; }
+  #dropHint { position: fixed; inset: 0; z-index: 1070; background: #5b4fc433; border: 3px dashed var(--accent); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; pointer-events: none; }
   #dropHint span { background: var(--panel); padding: 12px 20px; border-radius: 10px; box-shadow: 0 6px 20px var(--shadow); }
 
   /* CodeMirror の検索パネルなど（テーマに合わせる） */
@@ -913,6 +914,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.11.2",
+    "date": "2026-12-15",
+    "changes": [
+      "エディターの検索バー（Ctrl+F）を出したまま設定・コマンドパレット・メニューなどを開くと、検索バーが手前に重なって表示されていたのを直しました（入力候補の一覧も同じ）"
+    ]
+  },
   {
     "version": "R0.11.1",
     "date": "2026-12-15",
