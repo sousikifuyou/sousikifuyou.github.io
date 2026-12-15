@@ -16,10 +16,13 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.7.1</title>
+<title>Multi Tool_R0.7.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.7.2", "date": "2026-12-15", "changes": [
+    "ファイルとして開いているときの「新しい版をダウンロード」で保存先を選べるようにし、前回保存したフォルダ・ファイル名で保存の画面を開くようにした（上書きすれば、開き直すだけで新しい版になる）"
+  ] },
   { "version": "R0.7.1", "date": "2026-12-14", "changes": [
     "オフセットブームの平行リンクのロッドが浮いて見えていたのを直した（オフセット部の横に並べ、両端をブームと先端部の耳にピンで留める）",
     "オフセットブームのとき、ブーム上の油圧ホースをオフセットの支点の手前で止めるようにした（先が振れても取り残されない）",
@@ -621,7 +624,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.7.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.7.2';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -3119,11 +3122,37 @@ $('verdlg').addEventListener('click',e=>{ if(e.target.id==='verdlg') $('verdlg')
 $('vcheck').addEventListener('click',()=>checkUpdate(true));
 $('vapply').addEventListener('click',async()=>{
   if(WEB){ $('vmsg').textContent=`新しい版 ${latest} を読み込みます…`; setTimeout(()=>location.reload(),300); return; }
-  // ファイルとして開いているとき：公開中の最新版をダウンロードしてもらう
-  try{ const r=await fetch(PUBLIC_URL+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
-    download('Multi Tool.html',await r.blob()); $('vmsg').textContent='ダウンロードしました。今の Multi Tool.html と置き換えて開き直してください。'; }
-  catch(e){ window.open(PUBLIC_URL,'_blank'); }
+  // ファイルとして開いているとき：公開中の最新版を保存してもらう
+  let blob;
+  try{ const r=await fetch(PUBLIC_URL+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); blob=await r.blob(); }
+  catch(e){ window.open(PUBLIC_URL,'_blank'); return; }
+  if(window.showSaveFilePicker){
+    try{
+      // 前に保存した場所を覚えておき、次は同じフォルダ・同じファイル名で保存の画面を開く（覚えたファイルが無くなっていたら、ふつうに開く）
+      const last=await htmlSaveDB('get');
+      const here=decodeURIComponent(location.pathname.split('/').pop()||'');
+      const opts={id:'multi-tool-html',suggestedName:(last&&last.name)||(/\.html?$/i.test(here)?here:'Multi Tool.html'),types:[{description:'HTML ファイル',accept:{'text/html':['.html']}}]};
+      if(last) opts.startIn=last;
+      let h;
+      try{ h=await showSaveFilePicker(opts); }
+      catch(e){ if(!last||e.name==='AbortError') throw e; delete opts.startIn; h=await showSaveFilePicker(opts); }
+      htmlSaveDB('set',h);
+      const w=await h.createWritable(); await w.write(blob); await w.close();
+      $('vmsg').textContent=`保存しました（${h.name}。次回もこのフォルダを開きます）。今使っているファイルに上書きしたときは、開き直すと新しい版で起動します。`; return;
+    }catch(e){ if(e.name==='AbortError') return; }
+  }
+  download('Multi Tool.html',blob); $('vmsg').textContent='ダウンロードしました。今の Multi Tool.html と置き換えて開き直してください。';
 });
+// 新しい版を保存したファイルのハンドルは IndexedDB に覚える（localStorage には入れられないため）
+function htmlSaveDB(op,val){
+  return new Promise(res=>{ try{
+    const r=indexedDB.open('multiTool',1); r.onupgradeneeded=()=>r.result.createObjectStore('handles');
+    r.onerror=()=>res(null);
+    r.onsuccess=()=>{ try{ const t=r.result.transaction('handles',op==='get'?'readonly':'readwrite'); const st=t.objectStore('handles');
+      if(op==='get'){ const q=st.get('htmlSave'); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }
+      else { st.put(val,'htmlSave'); t.oncomplete=()=>res(true); t.onerror=()=>res(null); } }catch(e){ res(null); } };
+  }catch(e){ res(null); } });
+}
 // 開いた時・アプリに戻った時に確認（新しい版があればボタンで知らせる。勝手に読み込み直さない）
 checkUpdate(false); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); });
 if('serviceWorker' in navigator&&WEB) navigator.serviceWorker.register('./sw.js').catch(()=>{});

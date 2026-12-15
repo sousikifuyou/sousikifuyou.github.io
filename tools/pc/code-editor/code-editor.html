@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.11.0</title>
+<title>コードエディタ_R0.11.1</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -913,6 +913,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.11.1",
+    "date": "2026-12-15",
+    "changes": [
+      "「この版の HTML を保存」「新しい版をダウンロード」で、前回保存したファイルを覚えておき、次は同じフォルダ・同じファイル名で保存の画面を開くようにしました（覚えたファイルが無くなっていたら、ふつうに開きます）"
+    ]
+  },
   {
     "version": "R0.11.0",
     "date": "2026-12-13",
@@ -7950,9 +7957,18 @@ async function saveHtmlFile(latest) {
   } catch (e) { toast('HTML ファイルを取得できませんでした：' + e.message, 6000, 'err'); return false; }
   if (window.showSaveFilePicker) {
     try {
-      const h = await showSaveFilePicker({ id: 'code-editor-html', suggestedName: 'code-editor.html', types: [{ description: 'HTML ファイル', accept: { 'text/html': ['.html'] } }] });
+      // 前に保存した場所を覚えておき、次は同じフォルダ・同じファイル名で保存の画面を開く
+      let last = null;
+      try { const r = await DB.get('handles', '__htmlSave'); last = r ? r.handle : null; } catch (_) {}
+      const here = IS_LOCAL_FILE ? decodeURIComponent(location.pathname.split('/').pop() || '') : '';
+      const opts = { id: 'code-editor-html', suggestedName: (last && last.name) || (/\.html?$/i.test(here) ? here : 'code-editor.html'), types: [{ description: 'HTML ファイル', accept: { 'text/html': ['.html'] } }] };
+      if (last) opts.startIn = last;
+      let h;
+      try { h = await showSaveFilePicker(opts); }
+      catch (e) { if (!last || e.name === 'AbortError') throw e; delete opts.startIn; h = await showSaveFilePicker(opts); } // 前の場所がもうないとき
+      try { await DB.put('handles', { id: '__htmlSave', handle: h }); } catch (_) {}
       const w = await h.createWritable(); await w.write(blob); await w.close();
-      toast(latest ? '保存しました。保存したファイルを開き直すと、新しい版で起動します。' : '保存しました。ダブルクリックで Edge・Chrome で開いて使えます。', 7000);
+      toast((latest ? '保存しました。今使っているファイルに上書きしたときは、開き直すと新しい版で起動します。' : '保存しました。ダブルクリックで Edge・Chrome で開いて使えます。') + `（${h.name}。次回もこのフォルダを開きます）`, 7000);
       return true;
     } catch (e) { if (e.name === 'AbortError') return true; }
   }
