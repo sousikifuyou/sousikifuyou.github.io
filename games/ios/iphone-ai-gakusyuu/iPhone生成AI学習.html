@@ -14,6 +14,7 @@
 <title>生成AI 学習ノート</title>
 <script type="application/json" id="versionHistory">
 [
+  {"version": "R0.8.2", "date": "2026-12-16", "changes": ["新しい版があるときは、メニューの上に「新しい版があります」のお知らせを出し、右上の設定ボタンに赤い点、メニューの「設定」に「新しい版」の印を付けるように"]},
   {"version": "R0.8.1", "date": "2026-12-16", "changes": ["更新の確認を設定の画面だけにまとめた（メニューのバージョンの表示をなくし、新しい版があっても自動で読み込み直さないように。設定で更新内容を見てから「更新する」）", "更新履歴をメニューから設定の画面に移した", "入力欄を選んだときに画面が拡大されないように"]},
   {"version": "R0.8.0", "date": "2026-12-15", "changes": ["ナレッジ活用に、ナレッジ4「表・図・長い文書の扱い」を追加", "プロンプトの作り方に、プロンプト4「AIに考えさせる頼み方」、プロンプト5「すぐ使えるプロンプト集」（コピーして使えるひな形12種）を追加"]},
   {"version": "R0.7.0", "date": "2026-12-15", "changes": ["起動時にメニューを開き、「生成AIのしくみ」「ナレッジ活用」「プロンプトの作り方」のコースを選べるように", "新しいコース「ナレッジ活用」：ナレッジアシスタントの作り方、ナレッジファイルの作り方、ナレッジの管理と改善（3章）", "新しいコース「プロンプトの作り方」：プロンプトの型、用途別の書き方、プロンプトの改善と共有（3章）", "用語集に、システムプロンプト・ナレッジファイル・プロンプトテンプレートなど12語を追加"]},
@@ -83,7 +84,12 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1
 html.standalone header.top{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
 .top .in{display:flex;align-items:center;gap:6px;height:50px;max-width:720px;margin:0 auto;padding:0 max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left))}
 .top h1{flex:1;min-width:0;margin:0;font-size:16px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ibtn{width:42px;height:42px;border:0;background:none;border-radius:10px;display:grid;place-items:center;color:var(--accent-text);flex:none}
+.ibtn{width:42px;height:42px;border:0;background:none;border-radius:10px;display:grid;place-items:center;color:var(--accent-text);flex:none;position:relative}
+/* 新しい版があるときの印（設定ボタンの赤い点・メニューの「設定」の「新しい版」） */
+#gear::after{content:"";position:absolute;top:7px;right:7px;width:10px;height:10px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 2px var(--bg);display:none}
+body.has-upd #gear::after{display:block}
+.updtag{display:none!important;font-size:11px;font-weight:600;color:#fff;background:#e5484d;border-radius:6px;padding:1px 7px;white-space:nowrap;flex:none}
+body.has-upd .updtag{display:inline-block!important}
 .ibtn:active{background:var(--surface2)}
 .ibtn.hide{visibility:hidden}
 svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -150,6 +156,8 @@ button.li:active{background:var(--surface2)}
 .vrow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .vnum{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .vst{font-size:13px;color:var(--sub);text-align:right;padding-top:4px}
+.banner{display:flex;align-items:center;gap:10px;background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 40%,transparent);border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:14px}
+.banner span{flex:1}
 .upd{font-size:12px;color:var(--sub);margin:10px 0 0}
 .upd .uh{font-weight:600;margin:6px 0 2px}
 .upd ul{margin:0;padding-left:1.2em}
@@ -301,7 +309,7 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='R0.8.1';
+const APP_VERSION='R0.8.2';
 /* 更新履歴は先頭の versionHistory。APP_VERSION の行は古い版が新しい版を見つけるのに使うので、versionHistory の先頭の版とそろえて残す */
 const VERSION_HISTORY=JSON.parse(document.getElementById('versionHistory').textContent);
 const CHANGELOG=VERSION_HISTORY.map(h=>({v:h.version,d:h.date||'',items:h.changes||[]}));
@@ -3271,7 +3279,7 @@ function viewMenu(){
   setTop('生成AI 学習ノート',null);
   const last=S.last&&CH_BY_ID[S.last.id];
   const prog=co=>{const L=courseChs(co),n=L.filter(c=>S.done[c.id]).length;return [n,L.length]};
-  main.innerHTML=`
+  main.innerHTML=`<div class="wide-narrow" id="upbanner" style="margin:0 auto"></div>
    <div class="wide-narrow" style="margin:0 auto 14px"><section class="card" style="margin:0">
      <p class="kicker">GENERATIVE AI · STUDY NOTE</p>
      <h2>学ぶコースを選んでください</h2>
@@ -3285,10 +3293,11 @@ function viewMenu(){
    <div><h3 class="sec">その他</h3>
    <div class="list">
      <button class="li" data-go="#/glossary"><span class="tt"><b>用語集</b><span>全コースに出てきた言葉をまとめて確認</span></span><span class="chev">${ICON.chev}</span></button>
-     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・更新の確認・学習記録・進捗の引き継ぎ</span></span><span class="chev">${ICON.chev}</span></button>
+     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・更新の確認・学習記録・進捗の引き継ぎ</span></span><span class="updtag">新しい版</span><span class="chev">${ICON.chev}</span></button>
    </div></div></div>`;
   $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
   if(last) $('#resume').onclick=()=>go(`#/ch/${last.id}/${S.last.p}`);
+  updBanner();
 }
 /* コースの目次 */
 function viewCourse(co){
@@ -3817,6 +3826,13 @@ async function checkUpdate(manual){
     if(manual||!U.msg){U.msg=`確認できませんでした（${navigator.onLine===false?'オフライン':(e&&e.message||e)}）。今の版（${APP_VERSION}）のまま使えます`;U.cls='ng'}
   }
   U.busy=false;renderVer();
+  document.body.classList.toggle('has-upd',!!U.newer);updBanner();
+}
+/* メニューの上のお知らせ（新しい版があるとき。押すと設定の更新内容へ） */
+function updBanner(){
+  const b=$('#upbanner');if(!b)return;
+  b.innerHTML=U.newer?`<div class="banner"><span>新しい版 ${esc(U.newer)} があります</span><button class="btn sm pri" id="upgo">内容を見る</button></div>`:'';
+  if(U.newer)$('#upgo').onclick=()=>go('#/settings');
 }
 async function doUpdate(){
   if(IS_FILE){
