@@ -2,7 +2,7 @@
 <html lang="ja" data-theme="auto">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -11,9 +11,14 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./apple-touch-icon.png">
 <script>/* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');</script>
-<title>Python 学習ノート R0.1.0</title>
+<title>Python 学習ノート R0.1.1</title>
 <script type="application/json" id="versionHistory">
 [
+  {"version":"R0.1.1","date":"2026-12-16","changes":[
+    "コード欄などの入力欄を選んだときに、画面が拡大されないように",
+    "更新の確認を設定の画面だけにまとめた（メニューのバージョンの表示・新しい版のお知らせをなくした）",
+    "更新履歴をメニューから設定の画面に移した"
+  ]},
   {"version":"R0.1.0","date":"2026-12-15","changes":[
     "はじめての公開",
     "Python 入門（9章）・Python 応用（6章）・練習問題（3章・12問）",
@@ -2385,7 +2390,7 @@ function renderSide(p){
   const co=p[0]==='ch'&&CH_BY_ID[p[1]]?courseOf(CH_BY_ID[p[1]]):p[0]==='c'?COURSE_BY_ID[p[1]]:null;
   const it=c=>`<button class="sl ${S.done[c.id]?'done':''} ${cur===c.id?'on':''}" data-go="#/ch/${c.id}/0"><span class="sn">${numLabel(c)}</span><span class="st">${esc(c.short)}</span></button>`;
   const ln=(h,t)=>`<button class="sl ${cur==='#'+h?'on':''}" data-go="#/${h}"><span class="st">${t}</span></button>`;
-  side.innerHTML=`${ln('','メニュー')}<p class="sh">コース</p>${COURSES.map(c=>ln('c/'+c.id,c.title)+(co===c?c.parts.map(([h,l])=>`<p class="sh">${h}</p>${l.map(it).join('')}`).join(''):'')).join('')}<p class="sh">その他</p>${ln('play','練習場')}${ln('ref','早見表')}${ln('log','更新履歴')}${ln('settings','設定')}`;
+  side.innerHTML=`${ln('','メニュー')}<p class="sh">コース</p>${COURSES.map(c=>ln('c/'+c.id,c.title)+(co===c?c.parts.map(([h,l])=>`<p class="sh">${h}</p>${l.map(it).join('')}`).join(''):'')).join('')}<p class="sh">その他</p>${ln('play','練習場')}${ln('ref','早見表')}${ln('settings','設定')}`;
   $$('[data-go]',side).forEach(b=>b.onclick=()=>go(b.dataset.go));
 }
 /* PC: 左右の矢印キーでページ移動（入力中は除く） */
@@ -2398,22 +2403,19 @@ window.addEventListener('hashchange',route);
 let rzT; window.addEventListener('resize',()=>{clearTimeout(rzT);rzT=setTimeout(()=>$$('.cell .ed').forEach(grow),120)});
 
 /* ===== メニュー ===== */
-function updBanner(){return U.newer?`<div class="banner"><span>新しい版 ${esc(U.newer)} があります</span><button class="btn sm pri" data-go="#/settings">内容を見る</button></div>`:''}
 function viewMenu(){
   setTop('Python 学習ノート',null);
   const last=S.last&&CH_BY_ID[S.last.id];
   const prog=co=>{const L=courseChs(co),n=L.filter(c=>S.done[c.id]).length;return [n,L.length]};
   const [tp,tt]=taskCount(CHAPTERS);
-  main.innerHTML=`<div id="upbanner">${updBanner()}</div>
-   <div class="hgrid"><section class="card">
+  main.innerHTML=`<div class="wide-narrow" style="margin:0 auto 14px"><section class="card" style="margin:0">
      <p class="kicker">PYTHON · STUDY NOTE</p>
      <h2>学ぶコースを選んでください</h2>
      <p class="muted">本物の Python がブラウザの中で動きます。説明を読んで、コードを書いて、その場で実行。課題は自動で答え合わせします。一度読み込めばオフラインでも使えます。</p>
      ${COURSES.map(co=>{const [n,t]=prog(co);return `<div class="pager" style="margin:0 0 6px"><div class="prog"><i style="width:${n/t*100}%"></i></div><span>${co.title} ${n} / ${t} 章</span></div>`}).join('')}
      <div class="pager" style="margin:0 0 6px"><div class="prog"><i style="width:${tp/tt*100}%;background:var(--hi)"></i></div><span>合格した課題 ${tp} / ${tt}</span></div>
      ${last?`<button class="btn pri" id="resume" style="width:100%;margin-top:8px">続きから：${chLabel(last)} ${esc(last.short)}</button>`:`<button class="btn pri" style="width:100%;margin-top:8px" data-go="#/ch/hello/0">入門1 から始める</button>`}
-   </section>
-   <section class="card" id="ver"></section></div>
+   </section></div>
    <div class="lists">
    <div><h3 class="sec">コース</h3>
    <div class="list">${COURSES.map(co=>{const [n,t]=prog(co),[a,b]=taskCount(courseChs(co));return `<button class="li ${n===t?'done':''}" data-go="#/c/${co.id}"><span class="tt"><span class="small" style="color:var(--accent-text);font-weight:700;letter-spacing:.06em">${co.en}</span><b>${esc(co.title)}</b><span>${esc(co.sub)}</span></span><span style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="tag ${n===t?'ok':''}">${n} / ${t} 章</span><span class="tag ${a===b?'ok':'hi'}">課題 ${a}/${b}</span></span><span class="chev">${ICON.chev}</span></button>`}).join('')}</div></div>
@@ -2421,12 +2423,10 @@ function viewMenu(){
    <div class="list">
      <button class="li" data-go="#/play"><span class="tt"><b>練習場</b><span>自由にコードを書いて実行（書いた内容は保存されます）</span></span><span class="chev">${ICON.chev}</span></button>
      <button class="li" data-go="#/ref"><span class="tt"><b>早見表</b><span>命令・書き方をまとめて確認</span></span><span class="chev">${ICON.chev}</span></button>
-     <button class="li" data-go="#/log"><span class="tt"><b>更新履歴</b><span>これまでのアップデート内容</span></span><span class="chev">${ICON.chev}</span></button>
-     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・文字の大きさ・Python・進捗の引き継ぎ</span></span><span class="chev">${ICON.chev}</span></button>
+     <button class="li" data-go="#/settings"><span class="tt"><b>設定</b><span>テーマ・文字の大きさ・Python・更新の確認・進捗の引き継ぎ</span></span><span class="chev">${ICON.chev}</span></button>
    </div></div></div>`;
   $$('[data-go]',main).forEach(b=>b.onclick=()=>go(b.dataset.go));
   if(last) $('#resume').onclick=()=>go(`#/ch/${last.id}/${S.last.p}`);
-  renderVer();
 }
 /* コースの目次 */
 function viewCourse(co){
@@ -2605,7 +2605,7 @@ function viewSettings(){
      <p class="small" style="margin:16px 0 6px;font-weight:600">方法2：引き継ぎコード</p>
      <p class="small muted" style="margin:0 0 8px">コードをコピーして、メモ・メール・AirDrop などで別の端末に送り、貼り付けて読み込みます。</p>
      <div class="row fill" style="margin-bottom:8px"><button class="btn" id="cpy">コードをコピー</button></div>
-     <textarea class="inp" id="code" rows="3" placeholder="ここに引き継ぎコード（または JSON）を貼り付け" style="font-size:14px" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+     <textarea class="inp" id="code" rows="3" placeholder="ここに引き継ぎコード（または JSON）を貼り付け" style="font-size:16px" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
      <div class="row fill" style="margin:8px 0 16px"><button class="btn" id="imc">貼り付けたコードを読み込む</button></div>
      <p class="small" style="margin:0 0 6px;font-weight:600">方法3：JSON ファイル（練習場のコードも入ります）</p>
      <p class="small muted" style="margin:0 0 8px">ファイルとして保存し、iCloud Drive などを経由して読み込みます。</p>
@@ -2634,7 +2634,7 @@ function viewSettings(){
 }
 
 function viewLog(){
-  setTop('更新履歴','#/');
+  setTop('更新履歴','#/settings');
   main.innerHTML='<div class="wide-narrow" style="margin:0 auto">'+VERSION_HISTORY.map(c=>`<article class="card log"><div class="vrow"><h4>${esc(c.version)}${c.version===APP_VERSION?' <span class="tag ok" style="vertical-align:2px">使用中</span>':''}</h4><span class="d">${esc(c.date||'')}</span></div>
     <ul class="dot" style="margin:8px 0 0">${(c.changes||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></article>`).join('')+
     (U.newer?`<p class="muted small">新しい版 ${esc(U.newer)} が公開されています。設定の「バージョン」から更新できます。</p>`:'')+'</div>';
@@ -2811,7 +2811,7 @@ function cmpVer(a,b){const A=verN(a),B=verN(b);for(let i=0;i<3;i++){if(A[i]!==B[
 function renderVer(){
   const el=$('#ver'); if(!el) return;
   const news=U.newer&&U.hist?U.hist.filter(h=>cmpVer(h.version,APP_VERSION)>0):[];
-  el.innerHTML=`<div class="vrow"><div><div class="muted small">使用中のバージョン</div><div class="vnum">${APP_VERSION}</div></div><div class="vst ${U.cls}">${esc(U.msg||(IS_FILE?'':'開いたときに自動で確認します'))}</div></div>
+  el.innerHTML=`<div class="vrow"><div><div class="muted small">使用中のバージョン</div><div class="vnum">${APP_VERSION}</div></div><div class="vst ${U.cls}">${esc(U.msg||'')}</div></div>
    ${news.length?`<div class="upd"><b>更新内容</b>${news.map(h=>`<div class="uh">${esc(h.version)}${h.date?`（${esc(h.date)}）`:''}</div><ul>${(h.changes||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>`:''}
    <div class="row fill" style="margin-top:12px"><button class="btn" id="vchk" ${U.busy?'disabled':''}>更新を確認</button>${U.newer?`<button class="btn pri" id="vdo">${IS_FILE?'新しい版をダウンロード':'更新する'}</button>`:''}<button class="btn" id="vlog">更新履歴</button></div>`;
   $('#vchk').onclick=()=>checkUpdate(true);
@@ -2835,8 +2835,6 @@ async function checkUpdate(manual){
     const {hist,text}=await fetchPublic(),latest=hist[0].version;
     if(cmpVer(latest,APP_VERSION)>0){
       U.newer=latest;U.hist=hist;U.text=text;U.msg=`新しい版 ${latest} があります`;U.cls='new';
-      const b=$('#upbanner');if(b){b.innerHTML=updBanner();$$('[data-go]',b).forEach(x=>x.onclick=()=>go(x.dataset.go))}
-      if(!manual&&S.notified!==latest){S.notified=latest;save();toast(`新しい版 ${latest} があります（設定から更新できます）`,4200)}
     }else{U.newer=null;U.msg=`最新版です（公開中のバージョン：${latest}）`;U.cls='ok'}
   }catch(e){
     if(manual||!U.msg){U.msg=`確認できませんでした（${navigator.onLine===false?'オフライン':(e&&e.message||e)}）。今の版（${APP_VERSION}）のまま使えます`;U.cls='ng'}
@@ -2863,7 +2861,6 @@ async function hardReload(){
 /* ===== 起動 ===== */
 applyTheme();applyFS();
 route();
-if(S.seenVer&&cmpVer(APP_VERSION,S.seenVer)>0) setTimeout(()=>toast(`${APP_VERSION} に更新しました（内容は「更新履歴」で確認できます）`,4200),400);
 S.seenVer=APP_VERSION; save();
 checkUpdate(false);
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkUpdate(false); });
