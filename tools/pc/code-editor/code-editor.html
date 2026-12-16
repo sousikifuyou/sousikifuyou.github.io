@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.13.0</title>
+<title>コードエディタ_R0.13.1</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -890,7 +890,7 @@
       </table>
       <h3>そのほか</h3>
       <table><tr><th>VS Code の機能</th><th>このエディタ</th></tr>
-        <tr><td>ソース管理（Git）</td><td>簡単なものだけです（リポジトリを作る・変わったファイルの一覧・コミット・最後のコミットとの比較・変更の取り消し・履歴・ブランチの作成・切り替え・取り込み（マージ）・削除）。push・pull・clone（GitHub などとのやりとり）、ステージ（ファイルの一部だけをコミット）、リベース・スタッシュ、競合を左右に並べて直す画面はありません。パソコンのフォルダでは、パソコンに入れた Git と同じ .git を使うので、続き（push など）はパソコンの Git でできます</td></tr>
+        <tr><td>ソース管理（Git）</td><td>簡単なものだけです（リポジトリを作る・変わったファイルの一覧・コミット・最後のコミットとの比較・変更の取り消し・履歴・ブランチの作成・切り替え・取り込み（マージ）・削除）。push・pull・clone（GitHub などとのやりとり）、ステージ（ファイルの一部だけをコミット）、リベース・スタッシュ、競合を3つの画面に並べて直す画面はありません（印の上のボタンで選べます）。パソコンのフォルダでは、パソコンに入れた Git と同じ .git を使うので、続き（push など）はパソコンの Git でできます</td></tr>
         <tr><td>CSV・JSON の表示（拡張機能）</td><td>「表として表示」で見られます（並べ替え・絞り込み）。表の中で書き換えることはできません</td></tr>
         <tr><td>リモート開発（SSH・WSL・コンテナ）・Live Share</td><td>ありません</td></tr>
         <tr><td>AI の補助（GitHub Copilot など）</td><td>ありません</td></tr>
@@ -928,6 +928,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.13.1",
+    "date": "2026-12-16",
+    "changes": [
+      "競合の印（<<<<<<< ・======= ・>>>>>>>）の上に「今の変更を残す｜取り込む変更を残す｜両方を残す」のボタンを出すようにしました（VS Code と同じ）。押すとその側だけが残り、印も消えます。今の変更は緑、取り込む変更は青で色分けします"
+    ]
+  },
   {
     "version": "R0.13.0",
     "date": "2026-12-15",
@@ -3838,6 +3845,16 @@ function editorTheme() {
     '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--border)' },
     '.cm-panels.cm-panels-bottom': { borderTop: '1px solid var(--border)' },
     '.cm-diagnostic': { padding: '4px 8px' },
+    '.cm-conflictBar': { fontFamily: '"Segoe UI", "Yu Gothic UI", Meiryo, "Hiragino Sans", sans-serif', fontSize: '12px', color: 'var(--muted)', padding: '2px 0 1px' },
+    '.cm-conflictBar button': { background: 'none', border: 'none', padding: '0 2px', color: 'var(--muted)', cursor: 'pointer', font: 'inherit' },
+    '.cm-conflictBar button:hover': { color: 'var(--accent)', textDecoration: 'underline' },
+    '.cm-conflictBar span': { margin: '0 4px', opacity: .5 },
+    '.cm-conflictOursHead': { backgroundColor: 'rgba(64, 200, 174, .35)' },
+    '.cm-conflictOurs': { backgroundColor: 'rgba(64, 200, 174, .15)' },
+    '.cm-conflictTheirsHead': { backgroundColor: 'rgba(64, 166, 255, .35)' },
+    '.cm-conflictTheirs': { backgroundColor: 'rgba(64, 166, 255, .15)' },
+    '.cm-conflictBase': { backgroundColor: 'rgba(128, 128, 128, .15)' },
+    '.cm-conflictMark': { color: 'var(--muted)' },
     '.cm-colorSwatch': { display: 'inline-block', width: '.8em', height: '.8em', margin: '0 .25em 0 .05em', verticalAlign: '-.05em', border: '1px solid var(--muted)', borderRadius: '2px', cursor: 'pointer', background: 'repeating-conic-gradient(#999 0 25%, #fff 0 50%) 0 0/6px 6px', overflow: 'hidden', boxSizing: 'border-box' },
     '.cm-colorSwatch > span': { display: 'block', width: '100%', height: '100%' },
     '.cm-lintRange-error': { backgroundImage: 'none', textDecoration: 'underline wavy var(--err)', textUnderlineOffset: '3px' },
@@ -4708,7 +4725,7 @@ const Git = {
     catch (e) {
       if (!(e && (e.code === 'MergeConflictError' || e.name === 'MergeConflictError'))) { toast('取り込めませんでした：' + (e && e.message), 7000, 'err'); return; }
       const fl = (e.data && e.data.filepaths) || [];
-      const a = await ask({ title: '同じ所が両方で変わっています（競合）', message: `「${fl.join('」「')}」は、「${ours}」と「${theirs}」の両方で同じ所が変わっているので、自動では取り込めませんでした。\n「競合を自分で直す」を選ぶと、ファイルに両方の内容を <<<<<<<（${ours}）・=======・>>>>>>>（${theirs}）の印で並べて入れます。残す方を選んで印を消し、保存してコミットすると取り込みが終わります。`, buttons: [{ v: 'fix', label: '競合を自分で直す', primary: true }, { v: 'cancel', label: '取り込みをやめる' }] });
+      const a = await ask({ title: '同じ所が両方で変わっています（競合）', message: `「${fl.join('」「')}」は、「${ours}」と「${theirs}」の両方で同じ所が変わっているので、自動では取り込めませんでした。\n「競合を自分で直す」を選ぶと、ファイルに両方の内容を <<<<<<<（${ours}）・=======・>>>>>>>（${theirs}）の印で並べて入れます。印の上の「今の変更を残す」「取り込む変更を残す」「両方を残す」を押すか、手で直して印を消し、保存してコミットすると取り込みが終わります。`, buttons: [{ v: 'fix', label: '競合を自分で直す', primary: true }, { v: 'cancel', label: '取り込みをやめる' }] });
       if (a !== 'fix') return;
       const oid = await g.resolveRef(this.args({ ref: theirs }));
       try { await g.merge(this.args({ ...opts, abortOnConflict: false })); }
@@ -4804,7 +4821,7 @@ const Git = {
         this.head ? '' : '　まだコミットがありません'),
       ...(this.mergeState() ? [el('div', { class: 'gitMerging' },
         el('div', { text: `「${this.mergeState().theirs}」を「${this.branch}」に取り込み中です。` }),
-        el('div', { class: 'gitNote', text: '競合したファイルの <<<<<<< ・======= ・>>>>>>> の印のところで残す方を選んで印を消し、保存してからコミットすると取り込みが終わります。' }),
+        el('div', { class: 'gitNote', text: '競合したファイルを開き、印の上の「今の変更を残す」「取り込む変更を残す」「両方を残す」を押して（手で直してもよい）、保存してからコミットすると取り込みが終わります。' }),
         ...this.mergeState().files.map(f => el('div', { class: 'row gitRow', title: f, onclick: () => openFile(f) }, fileIcon(f), el('span', { class: 'name', text: basename(f) }), el('span', { class: 'gitDir', text: dirname(f) }), el('span', { class: 'gitBadge gD', text: '!' }))),
         el('button', { text: '取り込みを中止', onclick: () => this.abortMerge() }))] : []),
       el('textarea', { id: 'gitMsg', placeholder: 'メッセージ（何を変えたか）　Ctrl+Enter でコミット', rows: 2, spellcheck: 'false' }),
@@ -4904,6 +4921,80 @@ const gitField = CM.state.StateField.define({
 });
 const gitGutterExt = [gitField, CM.view.gutter({ class: 'cm-gitGutter', markers: v => v.state.field(gitField).set })];
 
+/* 競合の印（<<<<<<< ・======= ・>>>>>>>）の上に「どちらを残すか」のボタン（VS Code と同じ） */
+// 印の組を探す：{ start, base, sep, end }（それぞれ行の番号）と名前
+function findConflicts(doc) {
+  const out = [];
+  if (isBigDoc(doc)) return out;
+  let cur = null, n = 0;
+  for (const it = doc.iterLines(); !it.next().done;) {
+    n++;
+    const t = it.value;
+    if (t.charCodeAt(0) !== 60 && t.charCodeAt(0) !== 61 && t.charCodeAt(0) !== 62 && t.charCodeAt(0) !== 124) continue;
+    let m;
+    if ((m = /^<{7}(?: (.*))?$/.exec(t))) cur = { start: n, ours: (m[1] || '').trim() };
+    else if (!cur) continue;
+    else if (/^\|{7}(?: .*)?$/.test(t) && !cur.sep && !cur.base) cur.base = n;
+    else if (/^={7}$/.test(t) && !cur.sep) cur.sep = n;
+    else if ((m = /^>{7}(?: (.*))?$/.exec(t)) && cur.sep) { cur.end = n; cur.theirs = (m[1] || '').trim(); out.push(cur); cur = null; }
+  }
+  return out;
+}
+// 残す側の文字（行の終わりの改行も含む）
+function conflictText(doc, c, which) {
+  const part = (a, b) => a + 1 <= b - 1 ? doc.sliceString(doc.line(a + 1).from, doc.line(b - 1).to) + '\n' : '';
+  const ours = part(c.start, c.base || c.sep), theirs = part(c.sep, c.end);
+  return which === 'ours' ? ours : which === 'theirs' ? theirs : ours + theirs;
+}
+function resolveConflict(view, startLine, which) {
+  const doc = view.state.doc;
+  const c = findConflicts(doc).find(x => x.start === startLine);
+  if (!c) return;
+  let text = conflictText(doc, c, which);
+  const from = doc.line(c.start).from;
+  let to = doc.line(c.end).to;
+  if (to < doc.length) to++;          // 印の最後の行の改行も
+  else text = text.replace(/\n$/, '');
+  view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from }, userEvent: 'input.conflict', scrollIntoView: true });
+  view.focus();
+  const left = findConflicts(view.state.doc).length;
+  flashStatus(left ? `競合を1つ直しました（残り ${left} 個）` : '競合をすべて直しました。保存してからコミットしてください');
+}
+class ConflictBar extends CM.view.WidgetType {
+  constructor(c) { super(); this.c = c; }
+  eq(o) { return o.c.start === this.c.start && o.c.ours === this.c.ours && o.c.theirs === this.c.theirs; }
+  toDOM(view) {
+    const c = this.c, nm = s => s ? `（${s}）` : '';
+    const b = (label, which, title) => el('button', { text: label, title, onmousedown: e => e.preventDefault(), onclick: e => { e.preventDefault(); resolveConflict(view, c.start, which); } });
+    return el('div', { class: 'cm-conflictBar' },
+      b('今の変更を残す' + nm(c.ours), 'ours', '<<<<<<< と ======= の間（今のブランチ）を残します'), el('span', { text: '｜' }),
+      b('取り込む変更を残す' + nm(c.theirs), 'theirs', '======= と >>>>>>> の間（取り込むブランチ）を残します'), el('span', { text: '｜' }),
+      b('両方を残す', 'both', '両方を順に残します（今の変更が先）'));
+  }
+  ignoreEvent() { return true; }
+}
+function conflictDecos(state) {
+  const doc = state.doc, list = findConflicts(doc);
+  if (!list.length) return CM.view.Decoration.none;
+  const D = CM.view.Decoration, r = [];
+  const line = (n, cls) => r.push(D.line({ class: cls }).range(doc.line(n).from));
+  for (const c of list) {
+    r.push(D.widget({ widget: new ConflictBar(c), block: true, side: -1 }).range(doc.line(c.start).from));
+    line(c.start, 'cm-conflictMark cm-conflictOursHead');
+    for (let i = c.start + 1; i < (c.base || c.sep); i++) line(i, 'cm-conflictOurs');
+    if (c.base) for (let i = c.base; i < c.sep; i++) line(i, 'cm-conflictBase');
+    line(c.sep, 'cm-conflictMark');
+    for (let i = c.sep + 1; i < c.end; i++) line(i, 'cm-conflictTheirs');
+    line(c.end, 'cm-conflictMark cm-conflictTheirsHead');
+  }
+  return D.set(r, true);
+}
+const conflictField = CM.state.StateField.define({
+  create: st => conflictDecos(st),
+  update: (v, tr) => tr.docChanged ? conflictDecos(tr.state) : v,
+  provide: f => EditorView.decorations.from(f),
+});
+
 // ファイルの中の単語の入力候補。大きいファイルでは、毎回ファイル全体を調べると重いので、カーソルの前後 10 万文字だけから探す
 function wordCompletions(ctx) {
   const st = ctx.state;
@@ -4926,7 +5017,7 @@ function makeState(text, lang) {
     extensions: [
       EditorState.phrases.of(PHRASES),
       comp.lineNums.of(S.settings.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
-      gitGutterExt,
+      gitGutterExt, conflictField,
       Lg.foldGutter({ openText: '⌄', closedText: '›' }),
       highlightSpecialChars(),
       Cmd.history(),
