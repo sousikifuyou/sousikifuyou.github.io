@@ -1,0 +1,23 @@
+# ベクターエディタ
+
+このフォルダ（`tools/pc/vector-editor/`）のソフトの説明です。Claude Code はこのフォルダのファイルを開くと、この内容を自動で読み込みます。
+**このソフトを更新したら、下の「今の状態」も書き直してください**（版数・日付・残っている課題・次にやること）。
+
+- **何をするか**：Illustrator のようなベクター描画エディタ。PC の Edge／Chrome で、インストールなしの単独 HTML として使う（最終的には iPhone 向けの画面も作りたい）
+- **仕組み**：`vector-editor.html` 1ファイル、外部ライブラリなし
+  - **データ**（`doc`）：`{ w, h, bg（'#rrggbb' か null＝透明）, objs, next }`。オブジェクトは `id`・`type`・`name`・`m`（SVG の matrix の6つの数）・`hidden`・`locked`・`op`（不透明度）と、葉のものは塗り `fill {k:none|solid|lin|rad, c, c2, a（線形の角度）}`・線 `stroke {k:none|solid, c}`・`sw`・`dash`・`cap`・`join`
+    - 種類：`rect {x,y,w,h,rx}`・`ellipse {cx,cy,rx,ry}`・`path {subs:[{nodes:[{x,y,ix,iy,ox,oy,s}],closed}], rule}`（ix/iy＝入るハンドル、ox/oy＝出るハンドル、s＝スムーズ）・`text {x,y,text（改行あり）,size,font,bold,italic,anchor,lh}`・`image {x,y,w,h,href（data: URL）}`・`group {children}`
+    - **変形の持ち方**（`applyD`→`normalize`）：パスは変形を点に焼き込み `m` は常に単位行列。長方形・楕円は拡大縮小を寸法に焼き込み `m` は回転と移動だけ（斜めにゆがむとパスに変える）。文字・画像は `m` に持つ。グループは `m` を持たず、変形は中の葉にかける。線の幅は初期設定では拡大縮小で変えない（設定 `scaleStroke` で変える）
+  - **描画**：`render()` が `doc` から SVG の文字を作り `#content` に入れ直す（`svgOf`、`data-id` 付き）。塗りのない形には当たり判定用の見えない太い線（`data-hit`、`vector-effect:non-scaling-stroke`）を重ね、文字は `pointer-events="bounding-box"`。大きさは `getBBox`（`lbox`／`wboxOf`）。表示は `#world` の translate＋scale（`view {x,y,z}`）、選択枠・アンカー・ガイドは画面座標の `#uiG`、選んだものの輪郭は `#hlG`
+  - **選択**：選択ツールは一番上の階層の id（`sel`）、ダイレクト選択は葉の id → 選んだアンカー（`"サブパス:番号"`）の `dsel`。枠（`frameObjs`）は1つならそのオブジェクトの向き（回転した枠）、複数なら全体の外枠。拡大縮小・回転・反転は枠の座標で作った変形を `F.m・D・F.m⁻¹` でかける
+  - **操作**（pointer events、ドラッグは `drag.kind`）：move（Shift で水平・垂直、Alt で複製、スマートガイド `snapMove`／グリッド）、scale（8つのつまみ、Shift で縦横比、Alt で中心から）、rotate（四隅の外側、Shift で 15°）、marquee、draw（長方形・楕円・直線）、pencil（`rdp` で間引き、`smoothNodes` でなめらかに）、penHandle（ペン。最初のアンカーで閉じる）、nodes／handle（ダイレクト選択。一部のアンカーを動かす長方形・楕円はパスに変える。押しただけならそのアンカーだけを選ぶ）。ダブルクリックは座標から要素を探す（ポインターのキャプチャーで対象がキャンバスになるため）：アンカーでスムーズ／コーナー（`toggleSmooth`）、線の上でアンカー追加（`addAnchorAt`、ド・カステリョで分割）、文字で編集
+  - **文字の編集**：`#textEdit`（textarea、`field-sizing:content`）をその位置に重ね、入力のたびに `doc` に反映。編集中の SVG の文字は隠す。空で確定すると削除
+  - **パネル**：プロパティ（変形 X・Y は外枠、W・H は1つならそのオブジェクトの大きさ、角度、反転・90° 回転／塗り／線／不透明度・角丸／文字／整列・分布／重ね順・グループ・パスに変換・複製・削除／アートボード）とレイヤー（一番上の階層の一覧、表示・ロック、ダブルクリックで名前、ドラッグで重ね順）。何も選んでいないときの塗り・線は次に描くもの（`defStyle`、文字は `textDef`）
+  - **元に戻す**：`commit()` が `doc` の JSON を履歴に積む（300 回・合計約 150MB まで）
+  - **ファイル**：保存は SVG に、編集用のデータ（`doc` の JSON）を `<metadata id="vector-editor-data">` に入れる（`docSVG`）。開くときにそれがあればそのまま戻し、無ければ `importSVG` で取り込む（見えない `#importHost` に入れて `getComputedStyle` で CSS のクラスも読む。rect・circle・ellipse・line・polyline・polygon・path（`parsePathD`：M L H V C S Q T A Z、円弧は `arcToCubics`）・text・image・g・use・入れ子の svg。グラデーションは最初と最後の色。script・foreignObject・on〜 属性は取り除く。clipPath・mask・filter などは無視）。File System Access API（読込・上書き・名前を付けて保存）、使えなければ input とダウンロード。前回のフォルダを開く（`pickFile`、IndexedDB の `handles`：`lastDoc`・`lastExport`・`appFile`・`settingsDir`）
+  - **書き出し**：PNG・JPEG（SVG を画像にして canvas に描く `rasterize`、倍率・透明）・SVG（編集用のデータなし）。範囲はアートボードか選んでいるもの。**配置**：画像（data: URL で埋め込む、アートボードの 8 割に収まる大きさ）と SVG（取り込んでグループに）。ドラッグ＆ドロップでも（空のときの SVG 1つは開く）
+  - **コピー・貼り付け**：copy／cut／paste のイベントで、選んだものを SVG の文字（`<metadata id="vector-editor-clip">` に JSON）としてクリップボードへ。貼り付けはそのデータがあればそのまま、無ければ SVG として取り込み、画像も貼れる。同じものを続けて貼ると 10 ずつずらす
+  - **一時保存**：変更のたびに IndexedDB `vectorEditor` の `kv`（キー `draft`、ファイルのハンドルも）に保存し、開いたときに復元する
+  - テーマ（`vectorEditor.v1.theme`）、「更新を確認」（タイトルを押した全般の設定。ルートの `CLAUDE.md` のとおり）、「この版の HTML を保存」、設定の書き出し・読み込み・フォルダへの自動保存（`SETTING_KEYS`：theme・showGrid・gridSize・snapGrid・snapObj・scaleStroke・nudge・defStyle・panelTab・textDef、ファイル名 `vector-editor-settings.json`）
+- **今の状態**（2026-12-18 時点）：R0.1.0（最初の版）。こちらの Chromium で、図形・ペン・鉛筆・文字を描く、移動・拡大縮小・回転・Alt 複製、アンカーの移動・追加、グループ・元に戻す、保存した SVG を開き直す、ほかの SVG の取り込み、PNG 書き出しを確認。実際の PC（Edge）での確認はまだ
+  - 次の候補：iPhone 向けの画面（ツールを下に並べる、指2本での拡大縮小・移動、ホーム画面アプリの共通部品）、パスの合体・型抜き（パスファインダー）、複数のアートボード・定規とガイド、レイヤーのフォルダ（グループの中を一覧で開く）、文字のアウトライン化、スウォッチ（よく使う色）、矢印などの線の飾り
