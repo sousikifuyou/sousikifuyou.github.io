@@ -2,7 +2,10 @@
 """genshin-db の data.min.json から、アプリ用の軽量 JSON (genshin-data.json) を生成する。
 
 使い方:
-  python3 build_genshin_data.py <data.min.json> <出力先.json> [genshin-dbのバージョン]
+  python3 build_genshin_data.py <data.min.json> <出力先.json> [genshin-dbのバージョン] [amber-supplement.json]
+
+4 番目の引数に amber_supplement.py の出力を渡すと、genshin-db に無いキャラ・武器・素材・画像名を
+Project Amber のデータで補う（genshin-db にあるものは genshin-db を優先）。
 
 genshin-db (https://github.com/theBowja/genshin-db) は npm で配布されている
 原神データベース。パッケージ内の src/min/data.min.json を直接読むだけで、
@@ -61,7 +64,48 @@ def days_of(item):
     return sorted({DAY[d] for d in item.get("daysOfWeek", []) if d in DAY}, key=DAY_ORDER.index)
 
 
-def build(raw, source_version):
+def merge_supplement(raw, sup):
+    """Project Amber の補助データを genshin-db の形のまま raw に足す。足した名前の一覧を返す。"""
+    ja = raw["data"]["Japanese"]
+    vers = raw.setdefault("version", {})
+    images = raw.setdefault("image", {})
+    have_mats = {v["id"] for v in ja["materials"].values()}
+    for m in sup.get("materials", []):
+        if m["id"] in have_mats:
+            continue
+        ja["materials"][f"amber{m['id']}"] = {k: v for k, v in m.items() if k != "icon"}
+        images.setdefault("materials", {})[f"amber{m['id']}"] = {"filename_icon": m.get("icon")}
+    for key, icon in sup.get("charIcons", {}).items():
+        if key in ja["characters"]:
+            images.setdefault("characters", {}).setdefault(key, {})["filename_icon"] = icon
+    for key, icon in sup.get("weaponIcons", {}).items():
+        if key in ja["weapons"]:
+            images.setdefault("weapons", {}).setdefault(key, {})["filename_icon"] = icon
+    added = {"characters": [], "weapons": []}
+    have_chars = {v.get("id") for v in ja["characters"].values()}
+    for key, c in sup.get("characters", {}).items():
+        if c["id"] in have_chars or key in ja["characters"]:
+            continue
+        ja["characters"][key] = {k: c[k] for k in ("id", "name", "elementType", "weaponType", "rarity", "region", "costs")}
+        ja["talents"][key] = {"costs": c.get("talentCosts") or {}}
+        images.setdefault("characters", {})[key] = {"filename_icon": c.get("icon")}
+        vers.setdefault("characters", {})[key] = c.get("version", "")
+        added["characters"].append(c["name"])
+    have_weapons = {v.get("id") for v in ja["weapons"].values()}
+    for key, w in sup.get("weapons", {}).items():
+        if w["id"] in have_weapons or key in ja["weapons"]:
+            continue
+        stat, _, val = (w.get("substat") or "").rpartition(" ")
+        ja["weapons"][key] = {"id": w["id"], "name": w["name"], "rarity": w.get("rarity"),
+                              "weaponType": w.get("weaponType", ""), "mainStatText": stat, "baseStatText": val,
+                              "effectName": w.get("effectName", ""), "costs": w.get("costs") or {}}
+        images.setdefault("weapons", {})[key] = {"filename_icon": w.get("icon")}
+        vers.setdefault("weapons", {})[key] = w.get("version", "")
+        added["weapons"].append(w["name"])
+    return added
+
+
+def build(raw, source_version, supplement=None):
     ja = raw["data"]["Japanese"]
     en = raw["data"]["English"]
     versions = raw.get("version", {})
@@ -306,7 +350,8 @@ def build(raw, source_version):
     return {
         "schema": 1,
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "source": {"name": "genshin-db", "version": source_version, "gameVersion": latest},
+        "source": {"name": "genshin-db", "version": source_version, "gameVersion": latest,
+                   **({"supplement": supplement} if supplement else {})},
         "talentSeries": talent_series,
         "weaponSeries": weapon_series,
         "characters": characters,
@@ -324,7 +369,17 @@ def main():
     source_version = sys.argv[3] if len(sys.argv) > 3 else ""
     with open(src, encoding="utf-8") as f:
         raw = json.load(f)
-    out = build(raw, source_version)
+    supplement = None
+    sup_path = sys.argv[4] if len(sys.argv) > 4 else ""
+    if sup_path:
+        try:
+            with open(sup_path, encoding="utf-8") as f:
+                added = merge_supplement(raw, json.load(f))
+            supplement = {"name": "Project Amber", **added}
+            print(f"Project Amber で補足: {added}")
+        except (FileNotFoundError, json.JSONDecodeError, KeyError) as e:
+            print(f"補助データを使わずに生成します: {e!r}")
+    out = build(raw, source_version, supplement)
 
     # 内容に変化がなければ generatedAt も更新しない（無駄なコミットを防ぐ）
     try:
