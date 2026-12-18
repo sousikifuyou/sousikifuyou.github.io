@@ -32,12 +32,20 @@ jobs:
           test -f package/src/min/data.min.json
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: genshin-db に無い新キャラ・武器・画像を Project Amber で補う（失敗しても続ける）
+        continue-on-error: true
+        run: |
+          python3 "$APP_DIR/scripts/amber_supplement.py" \
+            "$RUNNER_TEMP/gdb/package/src/min/data.min.json" \
+            "$RUNNER_TEMP/amber-supplement.json"
+
       - name: アプリ用 JSON を生成
         run: |
           python3 "$APP_DIR/scripts/build_genshin_data.py" \
             "$RUNNER_TEMP/gdb/package/src/min/data.min.json" \
             "$APP_DIR/genshin-data.json" \
-            "${{ steps.fetch.outputs.version }}"
+            "${{ steps.fetch.outputs.version }}" \
+            "$RUNNER_TEMP/amber-supplement.json"
 
       - name: 変更があればコミット
         run: |
