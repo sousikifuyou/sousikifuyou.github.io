@@ -31,6 +31,7 @@ TOOLS = [
     ("vector-search", "ベクトル検索", "PC", "tools/pc/html-vector-search/html-vector-search.html"),
     ("code-editor", "コードエディタ", "PC", "tools/pc/code-editor/code-editor.html"),
     ("minutes-editor", "議事録エディタ", "PC", "tools/pc/minutes-editor/minutes-editor.html"),
+    ("vector-editor", "ベクターエディタ", "PC", "tools/pc/vector-editor/vector-editor.html"),
     ("fft", "FFT解析", "iPhone", "tools/ios/iphone-fft/iPhone FFT.html"),
     ("angle", "方位・水準器", "iPhone", "tools/ios/iphone-angle/iPhone角度.html"),
     ("genshin", "原神素材", "iPhone", "tools/ios/iphone-genshin-materials/iPhone Genshin.html"),
