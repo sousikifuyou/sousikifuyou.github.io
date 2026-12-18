@@ -85,7 +85,6 @@ def build(raw):
     ja = raw["data"]["Japanese"]
     vers = raw.get("version", {})
     images = raw.get("image", {})
-    now = time.time()
 
     gdb_chars = {v["id"]: k for k, v in ja["characters"].items() if v.get("id")}
     gdb_weapons = {v["id"]: k for k, v in ja["weapons"].items() if v.get("id")}
@@ -118,12 +117,10 @@ def build(raw):
         if k and not (images.get("weapons", {}).get(k) or {}).get("filename_icon") and v.get("icon"):
             out["weaponIcons"][k] = v["icon"]
 
-    # ---- genshin-db に無いキャラ（旅人・未実装・ベータを除く） ----
+    # ---- genshin-db に無いキャラ（旅人を除く。未実装・ベータも入れる：先に素材を集められるように） ----
     for v in av.values():
         i = v.get("id")
-        if not isinstance(i, int) or i in TRAVELER_IDS or i in gdb_chars or v.get("beta"):
-            continue
-        if not v.get("release") or v["release"] > now or v.get("element") not in ELEMENT:
+        if not isinstance(i, int) or i in TRAVELER_IDS or i in gdb_chars or v.get("element") not in ELEMENT:
             continue
         d = fetch(f"avatar/{i}")
         names = d.get("items") or {}
@@ -147,20 +144,20 @@ def build(raw):
             "id": i, "name": v["name"], "elementType": ELEMENT[v["element"]], "weaponType": v.get("weaponType", ""),
             "rarity": v.get("rank"), "region": region_map.get(v.get("region"), ""),
             "costs": asc, "talentCosts": tal, "icon": v.get("icon"),
-            "version": guess_version(v["release"]),
-            "release": datetime.fromtimestamp(v["release"], timezone.utc).strftime("%Y-%m-%d"),
+            "version": guess_version(v["release"]) if v.get("release") else "",
+            "release": datetime.fromtimestamp(v["release"], timezone.utc).strftime("%Y-%m-%d") if v.get("release") else "",
         }
         for row in list(asc.values()) + list(tal.values()):
             need_mats.update(x["id"] for x in row)
 
-    # ---- genshin-db に無い武器（★3以上。武器スキン・変化形態・ベータを除く） ----
+    # ---- genshin-db に無い武器（★3以上。武器スキン・変化形態を除く。未実装・ベータも入れる） ----
     latest = max([c["version"] for c in out["characters"].values() if c["version"]] +
                  [v for v in vers.get("characters", {}).values() if re.match(r"^\d+\.\d+$", str(v))],
                  key=lambda v: tuple(map(int, v.split("."))), default="")
     stat_text = {w.get("mainStatType"): w.get("mainStatText") for w in ja["weapons"].values() if w.get("mainStatType")}
     for v in wp.values():
         i = v.get("id")
-        if not isinstance(i, int) or i in gdb_weapons or i >= 100000 or v.get("beta") or v.get("isWeaponSkin"):
+        if not isinstance(i, int) or i in gdb_weapons or i >= 100000 or v.get("isWeaponSkin"):
             continue
         if (v.get("rank") or 0) < 3:
             continue
