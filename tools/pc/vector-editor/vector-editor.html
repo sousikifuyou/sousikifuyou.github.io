@@ -21,10 +21,17 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.12.4</title>
+<title>ベクターエディタ_R0.12.5</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.5", "date": "2026-12-19", "changes": [
+    "クリックで作った多角形・スター・円弧・スパイラルも、レイヤーパネルでそれぞれの名前を出すようにしました",
+    "全般の設定のグリッド間隔・矢印キーで動かす量に、0 以下や空の値を入れたとき、欄がその値のまま残っていたのを、今の値に戻すようにしました（範囲の外は範囲内の値にして表示）",
+    "文字の大きさ・行送りに 0 を入れたとき 12・1.2 になっていたのを、ほかの無効な値と同じく何もしないようにしました。文字の大きさの上限を 1296 にしました",
+    "パスファインダーで結果が空のときのメッセージを、操作に合わせました（型抜きは「すべて切り抜かれて何も残りません」など）",
+    "グループ編集モードを抜けたら、下に残っていた説明を消すようにしました"
+  ]},
   { "version": "R0.12.4", "date": "2026-12-19", "changes": [
     "アートボードの追加を元に戻したとき、アートボードの一覧が空白になっていたのを直しました",
     "たくさん（300 個より多く）選んでいるときは、選択の印を形の線ではなく外枠の四角にして、描き直しを軽くしました（2000 個で約 124ms → 約 54ms）。選択が変わらないときは印を作り直さないようにしました",
@@ -859,7 +866,7 @@ let sel=[];              // 選択ツール：一番上の階層のオブジェ�
 let dsel=new Map();      // ダイレクト選択：葉のオブジェクトの id → 選んだアンカー（"サブパス:番号"）の Set
 let keyId=null;            // キーオブジェクト（整列の基準）
 let tool='select', drag=null, hover=null, penId=null, editingId=null, spaceDown=false, lastSp=null;
-let isoId=null, isoAnc=null, isoIn=false, isoDim=false;   // グループ編集モード（isoId＝編集中のグループ）
+let isoId=null, isoAnc=null, isoIn=false, isoDim=false, isoMsg=false;   // グループ編集モード（isoId＝編集中のグループ）
 let toolOrigin=null, lastSelKey='';                          // 回転・リフレクト・拡大縮小の道具の基準点
 let xfRec=null;                                              // 最後の変形（変形の繰り返し）：{D}＝そのままの変形、{L}＝選んだものの中央を基準にかける。copy・sc
 const isDT=t=>t==='direct'||t==='anchor'||t==='lasso';      // アンカーを扱う道具
@@ -1216,6 +1223,7 @@ const svg=$('cv');
 function render(){
   idx=new Map(); const defs=[]; layerFix();
   isoAnc=isoId?isoPath(isoId):null; if(!isoAnc) isoId=null; isoIn=isoDim=false;
+  if(!isoId&&isoMsg){ isoMsg=false; const m=$('msg'); if(/で終わり）$/.test(m.textContent)) m.textContent=''; }   // グループ編集モードを抜けたら説明を消す
   $('content').innerHTML=doc.layers.map(L=>`<g data-layer="${L.id}"${L.hidden?' display="none"':''}${L.locked?' pointer-events="none"':''}>`+doc.objs.filter(o=>o.layer===L.id).map(o=>svgOf(o,defs,true,null,!!L.locked)).join('')+'</g>').join('');
   $('ddefs').innerHTML=defs.join('');
   elMap=new Map(); $('content').querySelectorAll('[data-id]:not([data-hit])').forEach(el=>elMap.set(el.dataset.id,el));
@@ -2037,7 +2045,7 @@ function onUp(e){
       if(!b||W*view.z<6||H*view.z<6) newText(a); else newText({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},W,H);
       drawUI(); return; }
     case 'draw':
-      if(!d.id&&NEW_SHAPES.includes(d.shape)){ const a=d.a, arc=d.shape==='arc'; const o=mk('path',{subs:shapeSubsOf(d.shape,a,arc?{x:a.x+100,y:a.y+100}:{x:a.x,y:a.y-50},true),rule:''},arc||d.shape==='spiral'); cont().push(o); sel=[o.id]; }
+      if(!d.id&&NEW_SHAPES.includes(d.shape)){ const a=d.a, arc=d.shape==='arc'; const o=mk('path',{subs:shapeSubsOf(d.shape,a,arc?{x:a.x+100,y:a.y+100}:{x:a.x,y:a.y-50},true),rule:'',kind:d.shape},arc||d.shape==='spiral'); cont().push(o); sel=[o.id]; }
       else if(!d.id&&d.shape!=='line'){ const a=d.a; const o=d.shape==='rect'?mk('rect',{x:a.x,y:a.y,w:100,h:100,rx:0}):mk('ellipse',{cx:a.x+50,cy:a.y+50,rx:50,ry:50}); cont().push(o); sel=[o.id]; }
       else if(d.id){ const o=get(d.id); const pb=o&&o.type==='path'&&NEW_SHAPES.includes(d.shape)?boxOfPts(o.subs[0].nodes):null;
         if(o&&(o.type==='rect'&&(o.w<0.5&&o.h<0.5)||o.type==='ellipse'&&o.rx<0.25&&o.ry<0.25||pb&&pb.w<0.5&&pb.h<0.5)){ removeObj(d.id); sel=[]; } }
@@ -2146,7 +2154,7 @@ function enterIso(gid,leaf){
   finishText(); if(penId) finishPen();
   isoId=gid; if(tool!=='select') setTool('select'); render();
   sel=leaf&&idx.has(leaf)?[topOf(leaf)]:[]; selChanged();
-  msg('グループ編集モード：グループの中だけを編集します（Esc か、何もない所をダブルクリックで終わり）');
+  msg('グループ編集モード：グループの中だけを編集します（Esc か、何もない所をダブルクリックで終わり）'); isoMsg=true;
 }
 function exitIso(){
   if(!isoId) return; const r=idx.get(isoId), prev=isoId;
@@ -2590,7 +2598,7 @@ function pathfinder(mode){
       faces.forEach(fc=>fc.g.forEach(poly=>out.push(mkRes([poly],fc.st,true)))); }
   }catch(e){ msg('計算できませんでした：'+e.message,true); return; }
   out=out.filter(Boolean);
-  if(!out.length){ msg(PF_NAME[mode]+'：結果が空になりました（重なりがありません）'); return; }
+  if(!out.length){ msg(PF_NAME[mode]+'：結果が空になりました（'+(mode==='minus'||mode==='minusBack'?'すべて切り抜かれて何も残りません':mode==='excl'?'重なりが打ち消し合って何も残りません':mode==='inter'?'すべてに共通する重なりがありません':'形が残りません')+'）'); return; }
   let res=out;
   if(asGroup&&out.length>1) res=[{id:newId(),type:'group',name:'',m:M.I(),op:1,children:out}];
   const last=Math.max(...items.map(o=>arr.indexOf(o)));
@@ -3217,8 +3225,9 @@ onIn('pRx','change',()=>{ const n=numIn('pRx'), rs=targets().flatMap(o=>leaves(o
   if(n==null||!rs.length){ resetIn('pRx'); return; } const v=Math.max(0,n); if(rs.every(l=>(l.rx||0)===v)){ resetIn('pRx'); return; }
   rs.forEach(l=>{ l.rx=v; }); render(); commit(); resetIn('pRx'); });
 onIn('tFont','change',()=>applyText(t=>{ t.font=$('tFont').value; }));
-onIn('tSize','change',()=>{ if(numIn('tSize')==null){ resetIn('tSize'); return; } applyText(t=>{ t.size=Math.max(1,+$('tSize').value||12); }); resetIn('tSize'); });
-onIn('tLh','change',()=>{ if(numIn('tLh')==null){ resetIn('tLh'); return; } applyText(t=>{ t.lh=Math.max(0.5,+$('tLh').value||1.2); }); resetIn('tLh'); });
+// 0 以下・空・数字でない値は何もしない。大きさは 1〜1296（Illustrator と同じ上限）、行送りは 0.5〜10
+onIn('tSize','change',()=>{ const v=numIn('tSize'); if(v==null||v<=0){ resetIn('tSize'); return; } applyText(t=>{ t.size=clamp(v,1,1296); }); resetIn('tSize'); });
+onIn('tLh','change',()=>{ const v=numIn('tLh'); if(v==null||v<=0){ resetIn('tLh'); return; } applyText(t=>{ t.lh=clamp(v,0.5,10); }); resetIn('tLh'); });
 onIn('tAnchor','change',()=>applyText(t=>{ t.anchor=$('tAnchor').value; }));
 $('alTo').value=lsGet('alTo')==='board'?'board':'auto';
 onIn('alTo','change',()=>lsSet('alTo',$('alTo').value));
@@ -3793,7 +3802,8 @@ function syncSettingsUI(){
   $('sScaleStroke').checked=lsGet('scaleStroke')==='1'; $('sSnapPt').checked=lsGet('snapPt')!=='0'; syncSnapBtns(); $('sNudge').value=+lsGet('nudge')||1;
 }
 $('sShowGrid').addEventListener('change',()=>{ lsSet('showGrid',$('sShowGrid').checked?'1':'0'); applyGrid(); });
-$('sGridSize').addEventListener('change',()=>{ lsSet('gridSize',String(Math.max(1,+$('sGridSize').value||10))); applyGrid(); });
+// 空・数字でない・0 以下は保存せず欄を今の値に戻す。範囲の外は範囲内にして欄にも出す
+$('sGridSize').addEventListener('change',()=>{ const v=numIn('sGridSize'); if(v!=null&&v>0) lsSet('gridSize',String(clamp(v,1,1000))); $('sGridSize').value=gridSize(); applyGrid(); });
 $('sSnapGrid').addEventListener('change',()=>{ lsSet('snapGrid',$('sSnapGrid').checked?'1':'0'); syncSnapBtns(); });
 $('sSnapObj').addEventListener('change',()=>{ lsSet('snapObj',$('sSnapObj').checked?'1':'0'); syncSnapBtns(); });
 $('sScaleStroke').addEventListener('change',()=>lsSet('scaleStroke',$('sScaleStroke').checked?'1':'0'));
@@ -3805,7 +3815,7 @@ function syncSnapBtns(){ for(const k in SNAP_BTN){ const b=$(SNAP_BTN[k]); b.cla
 function toggleSnap(k){ const v=!snapIsOn(k); lsSet(k,v?'1':'0'); candCache=null; syncSnapBtns(); syncSettingsUI();
   msg({snapObj:'スマートガイド',snapPt:'ポイントにスナップ',snapGrid:'グリッドにスナップ'}[k]+(v?'：オン':'：オフ')); }
 for(const k in SNAP_BTN) $(SNAP_BTN[k]).onclick=()=>toggleSnap(k);
-$('sNudge').addEventListener('change',()=>lsSet('nudge',String(Math.max(0.1,+$('sNudge').value||1))));
+$('sNudge').addEventListener('change',()=>{ const v=numIn('sNudge'); if(v!=null&&v>0) lsSet('nudge',String(clamp(v,0.1,1000))); $('sNudge').value=+lsGet('nudge')||1; });
 
 /* ---------- 更新の確認 ---------- */
 // 版数を比べる（R0.1.0 形式。旧形式 R0.50 などは 0.5.0 として扱う）
