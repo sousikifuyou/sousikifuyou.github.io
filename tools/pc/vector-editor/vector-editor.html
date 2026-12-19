@@ -21,10 +21,17 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.13.1</title>
+<title>ベクターエディタ_R0.14.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.14.0", "date": "2026-12-19", "changes": [
+    "カラーパネルを付けました（パネルの一番上の「カラー・スウォッチ」）：塗り・線の重なった四角（X で切り替え）、カラーモード（グレースケール・RGB・HSB・CMYK）のスライダーと数値、16進の欄、スペクトルから選ぶ、なし・白・黒",
+    "スライダーの帯に、その値を変えたときの色を表示（HSB で彩度・明度を 0 にしても色相を覚えておく）",
+    "スウォッチのパネルを付けました（押すとカラーパネルで手前の方に付ける、今の色を登録、右クリックで削除）",
+    "道具の下の塗り・線の四角も、押すと手前になって色を変える対象に（手前の方をもう一度押すと色のポップアップ）。/ で手前の方をなしに",
+    "パネルのタブを切り替えても位置が変わらないようにしました（選んだタブを太字にしていたので幅が変わっていた）"
+  ] },
   { "version": "R0.13.1", "date": "2026-12-19", "changes": [
     "パネルの「▾」（畳む・広げる）のボタンが効かなかったのを直しました（タブの切り替えの処理が上書きしていました）",
     "コントロールの数値の欄に無効な値（文字の大きさ −3、不透明度 200、線幅 −1、空など）を入れたとき、確定したら今の値を表示し直すようにしました",
@@ -273,6 +280,7 @@ body.noTools #tools{display:none}
 #indF,#indS{position:absolute;width:22px;height:22px;border:1px solid var(--mut);cursor:pointer;box-sizing:border-box}
 #indF{left:2px;top:2px;z-index:2}
 #indS{left:14px;top:14px;z-index:1}
+#fsInd.sAct #indS{z-index:3}
 #indS::after{content:"";position:absolute;inset:5px;background:var(--panel);border:1px solid var(--mut)}
 .none-paint{background:linear-gradient(to top right,#fff 45%,#e53935 45%,#e53935 55%,#fff 55%)!important}
 #fsBtns{display:flex;gap:2px}
@@ -312,7 +320,8 @@ footer .tg.inv{border-style:dashed}
 #refPt{display:inline-grid;grid-template-columns:repeat(3,9px);gap:3px;padding:2px;border:1px solid var(--line);border-radius:3px}
 #refPt span{width:9px;height:9px;border:1px solid var(--mut);box-sizing:border-box;cursor:pointer;border-radius:1px}
 #refPt span.on{background:var(--acc);border-color:var(--acc)}
-#swList{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+#swList,#swList2{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+#swList2 .sw{width:20px;height:20px}
 .aprow{display:flex;align-items:center;gap:6px;margin:6px 0}
 .aplb{width:52px;flex:none;color:var(--fg)}
 button.aplb{border:none;background:none;padding:0;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
@@ -338,6 +347,46 @@ button.aplb{border:none;background:none;padding:0;text-align:left;text-decoratio
 #dockTop button{border:none;background:none;padding:0 6px;font-size:10px;line-height:14px;color:var(--mut)}
 .pg{display:flex;flex-direction:column;min-height:0;background:var(--panel);flex:1 1 0}
 #pg2{flex:0 1 auto;max-height:50%}
+#pg3{flex:none}
+#pg3 .tabc{flex:none;max-height:260px}
+/* カラーパネル */
+.cpTop{display:flex;gap:8px;align-items:flex-start;padding-top:4px}
+.cpSq{position:relative;width:52px;height:52px;flex:none}
+#cpF,#cpS{position:absolute;width:30px;height:30px;box-sizing:border-box;border:1px solid var(--mut);cursor:pointer}
+#cpF{left:0;top:0;z-index:2}
+#cpS{left:16px;top:16px;z-index:1}
+#cpS::after{content:"";position:absolute;inset:7px;background:var(--panel);border:1px solid var(--mut)}
+.cpSq.sAct #cpS{z-index:3}
+#cpF.none-paint,#cpS.none-paint,#cpNone{background:linear-gradient(to top right,#fff calc(50% - 1px),#e5262b calc(50% - 1px),#e5262b calc(50% + 1px),#fff calc(50% + 1px))}
+#cpSwap,#cpDef{position:absolute;border:none;background:none;padding:0;width:14px;height:14px;font-size:11px;line-height:14px;color:var(--fg)}
+#cpSwap{right:0;top:0}
+#cpDef{left:0;bottom:0}
+#cpDef i{position:absolute;left:1px;top:1px;width:7px;height:7px;background:#fff;border:1px solid #000;z-index:1}
+#cpDef::after{content:"";position:absolute;left:5px;top:5px;width:7px;height:7px;background:#000;border:1px solid #888}
+.cpMain{flex:1;min-width:0}
+.cpMain .row{margin:0 0 3px}
+#cpHex{width:62px;font-family:ui-monospace,monospace}
+.cpr{display:flex;align-items:center;gap:4px;height:22px}
+.cpr b{width:12px;font-weight:600;color:var(--mut);flex:none;text-align:center}
+.cpr input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:8px;border-radius:2px;border:1px solid var(--line);background:var(--trk,#888);margin:0}
+.cpr input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:8px;height:14px;border-radius:2px;background:var(--panel);border:1px solid var(--fg);box-shadow:0 0 0 1px var(--panel)}
+.cpr input[type=range]::-moz-range-thumb{width:7px;height:13px;border-radius:2px;background:var(--panel);border:1px solid var(--fg)}
+.cpr input[type=number]{width:46px;flex:none}
+.cpr i{font-style:normal;color:var(--mut);width:10px;flex:none}
+.cpSpec{display:flex;gap:4px;margin-top:6px;height:42px}
+.cpQuick{display:flex;flex-direction:column;gap:2px;flex:none}
+.cpQuick button{width:14px;height:12px;padding:0;border:1px solid var(--mut);border-radius:0}
+#cpWhite{background:#fff}#cpBlack{background:#000}
+#cpSpecC{flex:1;min-width:0;height:42px;border:1px solid var(--line);cursor:crosshair;touch-action:none}
+.cpTop.dis .cpMain,.cpSpec.dis{opacity:.45}
+html.touch #cpF,html.touch #cpS{width:34px;height:34px}
+html.touch .cpSq{width:60px;height:60px}
+html.touch #cpS{left:20px;top:20px}
+html.touch .cpr{height:32px}
+html.touch #cpHex{width:84px}
+html.touch .cpr input[type=number]{width:58px}
+html.touch .cpSpec,html.touch #cpSpecC{height:56px}
+html.touch .cpQuick button{width:20px;height:16px}
 .pg.col{flex:none!important}
 .pg.col .tabc{display:none}
 .pgh{display:flex;align-items:stretch;background:var(--hd);flex:none}
@@ -355,7 +404,7 @@ button.aplb{border:none;background:none;padding:0;text-align:left;text-decoratio
 #panel.iconic .pg.fly .tabc{display:block}
 .tabs{display:flex;flex:none}
 .tabs button{flex:none;border:none;border-radius:0;background:none;padding:4px 9px;color:var(--mut)}
-.tabs button.on{background:var(--panel);color:var(--fg);font-weight:600}
+.tabs button.on{background:var(--panel);color:var(--fg)}  /* 太字にすると幅が変わって横のタブがずれるので、色だけで区別する */
 .tabc{flex:1;overflow:auto;padding:2px 10px 10px}
 details{border-bottom:1px solid var(--line);padding:4px 0}
 summary{font-weight:600;cursor:pointer;padding:2px 0}
@@ -573,6 +622,28 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 
   <aside id="panel">
     <div id="dockTop"><button id="dockMin" title="パネルをアイコンにする／広げる">»</button></div>
+    <div class="pg" id="pg3">
+      <div class="tabs pgh"><button data-tab="color" class="on">カラー</button><button data-tab="swatch">スウォッチ</button><span class="sp"></span><button class="pgc" title="このパネルをたたむ・広げる（タブのダブルクリックでも）">▾</button></div>
+      <div id="tab-color" class="tabc">
+        <div class="cpTop">
+          <div class="cpSq" title="塗りと線：押した方が手前になり、色の変更の対象になる（X で切り替え、手前の方をもう一度押すと色のポップアップ）">
+            <span id="cpF" title="塗り"></span><span id="cpS" title="線"></span>
+            <button id="cpSwap" title="塗りと線を入れ替え（Shift+X）">⇄</button><button id="cpDef" title="初期設定の塗りと線（D）"><i></i></button>
+          </div>
+          <div class="cpMain">
+            <div class="row"><select id="cpMode" title="カラーモード"><option value="gray">グレースケール</option><option value="rgb">RGB</option><option value="hsb">HSB</option><option value="cmyk">CMYK</option></select><span class="sp"></span><label title="16進数の色">#<input id="cpHex" type="text" maxlength="7" spellcheck="false"></label></div>
+            <div id="cpRows"></div>
+          </div>
+        </div>
+        <div class="cpSpec"><div class="cpQuick"><button id="cpNone" title="なし（/）"></button><button id="cpWhite" title="白"></button><button id="cpBlack" title="黒"></button></div><canvas id="cpSpecC" title="押す・ドラッグで色を選ぶ"></canvas></div>
+        <div class="note" id="cpNote" hidden></div>
+      </div>
+      <div id="tab-swatch" class="tabc" hidden>
+        <div id="swList2" class="swl"></div>
+        <div class="row" style="margin-top:6px"><button class="tb" id="swAdd2" title="今の色（カラーパネルで手前の方）をスウォッチに登録">＋ 今の色を登録</button></div>
+        <div class="note">押すと、カラーパネルで手前の方（塗りか線）に付けます（Shift でもう一方）。登録した色は右クリックか Alt+クリックで削除</div>
+      </div>
+    </div>
     <div class="pg" id="pg1">
       <div class="tabs pgh"><button data-tab="prop" class="on">プロパティ</button><button data-tab="layers">レイヤー</button><button data-tab="board">アートボード</button><span class="sp"></span><button class="pgc" title="このパネルをたたむ・広げる（タブのダブルクリックでも）">▾</button></div>
       <div id="tab-prop" class="tabc">
@@ -680,7 +751,8 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
       </div>
     </div>
     <div id="dockIcons">
-      <button data-tab="prop" title="プロパティ"><i data-ic="dkProp"></i></button><button data-tab="layers" title="レイヤー"><i data-ic="dkLayers"></i></button><button data-tab="board" title="アートボード"><i data-ic="artboard"></i></button>
+      <button data-tab="color" title="カラー"><i data-ic="dkColor"></i></button><button data-tab="swatch" title="スウォッチ"><i data-ic="dkSwatch"></i></button>
+      <hr><button data-tab="prop" title="プロパティ"><i data-ic="dkProp"></i></button><button data-tab="layers" title="レイヤー"><i data-ic="dkLayers"></i></button><button data-tab="board" title="アートボード"><i data-ic="artboard"></i></button>
       <hr><button data-tab="xf" title="変形"><i data-ic="dkXf"></i></button><button data-tab="al" title="整列"><i data-ic="alL"></i></button><button data-tab="pf" title="パスファインダー"><i data-ic="pfUnite"></i></button>
     </div>
   </aside>
@@ -838,7 +910,9 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   <table>
     <tr><td>画面の配置</td><td>上から、メニュー（ファイル・編集・オブジェクト・書式・選択・表示・ウィンドウ・ヘルプ）、コントロール（選んでいるものの種類・塗り・線・不透明度・X・Y・W・H・文字・整列）、左に道具、右にパネル、下に表示倍率・アートボードの切り替え・今の道具・吸着の切り替え。メニューは押すと開き、開いている間はほかのメニューへマウスを動かすだけで切り替わります。コントロール・道具・パネルの表示は「ウィンドウ」メニューで</td></tr>
     <tr><td>道具のグループ</td><td>右下に小さな三角がある道具は、似た道具をまとめています（ペン・アンカーポイント／直線・円弧・スパイラル／長方形・楕円・多角形・スター／回転・リフレクト）。長押しか右クリックで一覧を出して選びます（Alt+クリックで順に切り替え）。最後に使った道具がボタンに出ます</td></tr>
-    <tr><td>パネルのドック</td><td>右のパネルは2つのグループ（プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）。タブのダブルクリックか右端の ▾ で畳む、上の » でアイコンだけにする（アイコンを押すとそのパネルだけ横に出ます）。並びは覚えておきます</td></tr>
+    <tr><td>パネルのドック</td><td>右のパネルは3つのグループ（カラー・スウォッチ／プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）。タブのダブルクリックか右端の ▾ で畳む、上の » でアイコンだけにする（アイコンを押すとそのパネルだけ横に出ます）。並びは覚えておきます</td></tr>
+    <tr><td>カラー</td><td>左の重なった四角で、色を変える対象（塗り・線）を選びます（押した方が手前。X で切り替え、手前の方をもう一度押すと色のポップアップ。⇄ で入れ替え Shift+X、小さい白黒で初期設定 D）。カラーモード（グレースケール・RGB・HSB・CMYK）を選び、スライダー・数値・16進の欄で色を決めます。スライダーの帯は、その値を変えたときの色です。下のスペクトルを押す・ドラッグしても選べます（左の小さな四角はなし・白・黒、/ でもなし）。何も選んでいないときは次に描く色。CMYK は画面の色からの簡単な換算です</td></tr>
+    <tr><td>スウォッチ</td><td>色の一覧。押すとカラーパネルで手前の方（塗りか線）に付けます（Shift でもう一方）。「今の色を登録」で登録、登録した色は右クリックか Alt+クリックで削除</td></tr>
     <tr><td>プロパティ</td><td>選んでいるものに関係する項目だけが出ます（何も選んでいないときは次に描く色）。項目の見出しを押すと開く・閉じる（覚えておきます）</td></tr>
     <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角・矢印（始点・終点の種類、大きさ、入れ替え。開いたパス・直線に付き、線の色で描く）</td></tr>
     <tr><td>クイック操作</td><td>選んでいるものに使える操作のボタン（グループ解除・パスに変換・複合パス・連結・重ね順・移動などのダイアログ・変形の繰り返し など）</td></tr>
@@ -919,7 +993,7 @@ const VERSION_HISTORY=JSON.parse($('versionHistory').textContent);
 const VERSION=VERSION_HISTORY[0].version;
 const LS='vectorEditor.v1.';
 // 設定の書き出し・自動保存の対象
-const SETTING_KEYS=['uiMode','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
+const SETTING_KEYS=['uiMode','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','panelTab3','colorMode','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
 function lsGet(k){ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -935,6 +1009,8 @@ const ICONS={
   panel:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16 M17.5 8h1.5 M17.5 11h1.5"/>',
   dkProp:'<path d="M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   dkLayers:'<path d="M12 4l9 4.5-9 4.5-9-4.5z M3 12.5l9 4.5 9-4.5 M3 16.5l9 4.5 9-4.5"/>',
+  dkColor:'<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16" opacity=".5"/><circle cx="12" cy="12" r="3"/>',
+  dkSwatch:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
   dkXf:'<rect x="5" y="5" width="14" height="14" stroke-dasharray="2 2"/><rect x="3" y="3" width="4" height="4"/><rect x="17" y="3" width="4" height="4"/><rect x="3" y="17" width="4" height="4"/><rect x="17" y="17" width="4" height="4"/>',
   new:'<path d="M6 3h8l4 4v14H6z M14 3v4h4 M12 11v6M9 14h6"/>',
   open:'<path d="M3 6h6l2 2h10v11H3z"/>',
@@ -3167,7 +3243,7 @@ function menuDefs(name){
   const ts=targets(), tops=selTops(), has=ts.length>0, one=tops.length===1&&get(tops[0]), img=one&&one.type==='image', grp=one&&one.type==='group';
   const txt=ts.some(o=>leaves(o).some(l=>l.type==='text')), clip=tops.some(id=>clipOf(get(id))), cmp=ts.some(o=>o.type==='path'&&o.subs&&o.subs.length>1);
   const on=k=>k==='showRulers'?rulersOn():k==='showGuides'?guidesOn():k==='lockGuides'?guidesLocked():k==='showGrid'?lsGet('showGrid')==='1':snapIsOn(k);
-  const pnl=t=>[{prop:'プロパティ',layers:'レイヤー',board:'アートボード',xf:'変形',al:'整列',pf:'パスファインダー'}[t],()=>showPanel(t),{layers:'F7',xf:'Shift+F8',al:'Shift+F7',pf:'Shift+Ctrl+F9'}[t]||'',true,!!(pgOf(t)&&!pgOf(t).classList.contains('col')&&!$('tab-'+t).hidden&&!document.body.classList.contains('hidePanel')&&!document.body.classList.contains('hideAll'))];
+  const pnl=t=>[{color:'カラー',swatch:'スウォッチ',prop:'プロパティ',layers:'レイヤー',board:'アートボード',xf:'変形',al:'整列',pf:'パスファインダー'}[t],()=>showPanel(t),{color:'F6',layers:'F7',xf:'Shift+F8',al:'Shift+F7',pf:'Shift+Ctrl+F9'}[t]||'',true,!!(pgOf(t)&&!pgOf(t).classList.contains('col')&&!$('tab-'+t).hidden&&!document.body.classList.contains('hidePanel')&&!document.body.classList.contains('hideAll'))];
   const M={
     file:[['新規…',newDialog,'Ctrl+Alt+N',true],['開く…',openFile,'Ctrl+O',true],null,['保存',save,'Ctrl+S',true],['別名で保存…',saveAs,'Ctrl+Shift+S',true],null,
       ['配置…',()=>$('bPlace').click(),'',true],['書き出し…',exportDialog,'Ctrl+E',true],null,['画像トレース…',ACT.trace,'',!!img],['クリップボードの画像をトレースして貼り付け',ACT.tracePaste,'',true],null,['環境設定…',openSettings,'Ctrl+K',true]],
@@ -3193,7 +3269,7 @@ function menuDefs(name){
       ['グリッドを表示',()=>{ lsSet('showGrid',lsGet('showGrid')==='1'?'0':'1'); applyGrid(); syncSettingsUI(); },"Ctrl+'",true,on('showGrid')],null,
       ['スマートガイド',()=>toggleSnap('snapObj'),'Ctrl+U',true,on('snapObj')],['ポイントにスナップ',()=>toggleSnap('snapPt'),'',true,on('snapPt')],['グリッドにスナップ',()=>toggleSnap('snapGrid'),'',true,on('snapGrid')]],
     window:[['コントロール',()=>toggleBar('showCtrl'),'',true,lsGet('showCtrl')!=='0'],['ツール',()=>toggleBar('showTools'),'',true,lsGet('showTools')!=='0'],null,
-      pnl('prop'),pnl('layers'),pnl('board'),null,pnl('xf'),pnl('al'),pnl('pf'),null,
+      pnl('color'),pnl('swatch'),null,pnl('prop'),pnl('layers'),pnl('board'),null,pnl('xf'),pnl('al'),pnl('pf'),null,
       [dockSt.icon?'パネルを広げる':'パネルをアイコンにする',()=>$('dockMin').click(),'',true],['パネルをすべて隠す・出す',()=>togglePanels('all'),'Tab',true]],
     help:[['使い方',()=>{ $('helpDlg').hidden=false; },'',true],['更新を確認・バージョン情報',openSettings,'',true]],
   };
@@ -3308,6 +3384,8 @@ document.addEventListener('keydown',e=>{
     nudge(k==='ArrowLeft'?-s:k==='ArrowRight'?s:0,k==='ArrowUp'?-s:k==='ArrowDown'?s:0); return; }
   if(e.altKey) return;
   if(K==='x'&&e.shiftKey){ swapColors(); return; }
+  if(K==='x'){ setCpWhich(cpWhich==='fill'?'stroke':'fill'); return; }
+  if(K==='/'&&!e.shiftKey){ setPaint(cpWhich,null); return; }
   if(K==='d'&&!e.shiftKey){ defColors(); return; }
   if(K==='c'&&e.shiftKey){ setTool('anchor'); return; }
   if(K==='o'&&e.shiftKey){ setTool('artboard'); return; }
@@ -3445,6 +3523,7 @@ function syncPanel(){
   if(!drag){ if(isD()){ let n=0; dsel.forEach(k=>n+=k.size); $('selInfo').textContent=dsel.size?`${dsel.size} 個${n?`・アンカー ${n} 個`:''}`:''; }
     else $('selInfo').textContent=sel.length?`${sel.length} 個を選択`:''; }
   syncCtrl(ts,tops,txt);
+  syncColorPanel(s);
 }
 // コントロールパネル（上の2段目）と下の帯：パネルの欄の値を写す。入力はパネルの欄に入れて change を送る（処理はパネルと同じ）
 const CTRL_PROXY={cX:'pX',cY:'pY',cW:'pW',cH:'pH',cSW:'sW',cFont:'tFont',cSize:'tSize'};
@@ -3569,7 +3648,9 @@ function renderSwatches(){
   $('swList').innerHTML=`<span class="sw none-paint" data-c="" title="なし"></span>`+SW_DEF.map(c=>sw(c)).join('')
     +(user.length?'<div class="swh">登録した色</div>'+user.map((c,i)=>sw(c,` data-u="${i}"`,c+'（右クリックで削除）')).join(''):'')
     +(rec.length?'<div class="swh">最近使った色</div>'+rec.map(c=>sw(c)).join(''):'');
+  mirrorSwatches();
 }
+function mirrorSwatches(){ const a=$('swList'), b=$('swList2'); if(a&&b) b.innerHTML=a.innerHTML; }
 function addRecent(c){ c=hex6(c); const r=lsArr('recentColors').filter(x=>x!==c); r.unshift(c); lsSet('recentColors',JSON.stringify(r.slice(0,14))); renderSwatches(); }
 function setPaint(which,c){
   applyStyle(s=>{ if(which==='fill'){ if(c){ if(s.fill.k!=='lin'&&s.fill.k!=='rad') s.fill.k='solid'; s.fill.c=c; } else s.fill.k='none'; }
@@ -3580,35 +3661,43 @@ function delSwatch(i){ const u=lsArr('swatches'); u.splice(i,1); lsSet('swatches
 $('swList').addEventListener('click',e=>{ const el=e.target.closest('.sw'); if(!el) return; if(e.altKey&&el.dataset.u!=null){ delSwatch(+el.dataset.u); return; }
   const w=popWhich==='stroke'?(e.shiftKey?'fill':'stroke'):(e.shiftKey?'stroke':'fill'); setPaint(w,el.dataset.c||null); });
 $('swList').addEventListener('contextmenu',e=>{ const el=e.target.closest('.sw'); if(!el||el.dataset.u==null) return; e.preventDefault(); delSwatch(+el.dataset.u); });
+$('swList2').addEventListener('click',e=>{ const el=e.target.closest('.sw'); if(!el) return; if(e.altKey&&el.dataset.u!=null){ delSwatch(+el.dataset.u); return; }
+  const w=e.shiftKey?(cpWhich==='fill'?'stroke':'fill'):cpWhich; setPaint(w,el.dataset.c||null); });
+$('swList2').addEventListener('contextmenu',e=>{ const el=e.target.closest('.sw'); if(!el||el.dataset.u==null) return; e.preventDefault(); delSwatch(+el.dataset.u); });
+$('swAdd2').onclick=()=>{ const s=firstLeaf(targets())||defStyle, pt=cpWhich==='fill'?s.fill:s.stroke; if(pt.k==='none'){ msg('「なし」は登録できません'); return; } const c=hex6(pt.c), u=lsArr('swatches');
+  if(u.includes(c)){ msg('もう登録してあります：'+c); return; } u.push(c); lsSet('swatches',JSON.stringify(u)); renderSwatches(); msg('スウォッチに登録しました：'+c); };
 $('swAdd').onclick=e=>{ const s=firstLeaf(targets())||defStyle, c=hex6((popWhich==='stroke')!==e.shiftKey?s.stroke.c:s.fill.c), u=lsArr('swatches');
   if(u.includes(c)){ msg('もう登録してあります：'+c); return; } u.push(c); lsSet('swatches',JSON.stringify(u)); renderSwatches(); msg('スウォッチに登録しました：'+c); };
 renderSwatches();
 $('isoExit').onclick=exitIso;
-$('indF').onclick=()=>openPop('fill',$('indF')); $('indS').onclick=()=>openPop('stroke',$('indS'));
+$('indF').onclick=()=>{ if(cpWhich!=='fill') setCpWhich('fill'); else openPop('fill',$('indF')); }; $('indS').onclick=()=>{ if(cpWhich!=='stroke') setCpWhich('stroke'); else openPop('stroke',$('indS')); };
 $('bSwap').onclick=swapColors; $('bDefC').onclick=defColors;
 // タブ
 // パネル：2つのまとまり（#pg1：プロパティ・レイヤー・アートボード、#pg2：変形・整列・パスファインダー）をタブで切り替える
 // 状態（たたんだまとまり・アイコンだけ）は localStorage の dock、選んだタブは panelTab・panelTab2 に覚える
-const dockSt=(()=>{ try{ return Object.assign({c1:false,c2:false,icon:false},JSON.parse(lsGet('dock')||'{}')); }catch(e){ return {c1:false,c2:false,icon:false}; } })();
+// まとまり → [たたむ状態のキー, 選んだタブを覚えるキー, タブ]
+const PGK={pg3:['c3','panelTab3',['color','swatch']],pg1:['c1','panelTab',['prop','layers','board']],pg2:['c2','panelTab2',['xf','al','pf']]};
+const DOCK0={c1:false,c2:false,c3:false,icon:false};
+const dockSt=(()=>{ try{ return Object.assign({},DOCK0,JSON.parse(lsGet('dock')||'{}')); }catch(e){ return Object.assign({},DOCK0); } })();
 function saveDock(){ lsSet('dock',JSON.stringify(dockSt)); }
 function pgOf(t){ const b=document.querySelector(`.pgh button[data-tab="${t}"]`); return b&&b.closest('.pg'); }
 function showTab(t,opt){ const g=pgOf(t); if(!g) return; opt=opt||{};
   g.querySelectorAll('.pgh button[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   g.querySelectorAll(':scope>.tabc').forEach(c=>c.hidden=c.id!=='tab-'+t);
-  lsSet(g.id==='pg1'?'panelTab':'panelTab2',t);
-  if(!opt.keep){ const k=g.id==='pg1'?'c1':'c2'; if(dockSt[k]){ dockSt[k]=false; saveDock(); } applyDock(); }
+  lsSet(PGK[g.id][1],t);
+  if(!opt.keep){ const k=PGK[g.id][0]; if(dockSt[k]){ dockSt[k]=false; saveDock(); } applyDock(); }
   // アイコンだけのときは、そのまとまりを横に出す
   if($('panel').classList.contains('iconic')&&!opt.keep) flyGroup(g,t);
   document.querySelectorAll('#dockIcons button').forEach(b=>b.classList.toggle('on',!!document.querySelector('.pg.fly')&&b.dataset.tab===t));
   renderLayers(); }
-function applyDock(){ $('pg1').classList.toggle('col',!!dockSt.c1); $('pg2').classList.toggle('col',!!dockSt.c2);
+function applyDock(){ for(const id in PGK) $(id).classList.toggle('col',!!dockSt[PGK[id][0]]);
   const ic=!!dockSt.icon; $('panel').classList.toggle('iconic',ic); $('dockMin').textContent=ic?'«':'»'; $('dockMin').title=ic?'パネルを広げる':'パネルをアイコンにする';
   if(!ic) document.querySelectorAll('.pg.fly').forEach(g=>g.classList.remove('fly'));
   requestAnimationFrame(()=>{ if(doc){ drawUI(); drawRulers(); renderLayers(); } }); }
 function flyGroup(g,t){ document.querySelectorAll('.pg.fly').forEach(x=>{ if(x!==g) x.classList.remove('fly'); });
   const ib=document.querySelector(`#dockIcons button[data-tab="${t}"]`), pr=$('panel').getBoundingClientRect();
   if(ib) $('panel').style.setProperty('--flyTop',Math.max(14,ib.getBoundingClientRect().top-pr.top)+'px'); g.classList.add('fly'); }
-function toggleGroup(g){ const k=g.id==='pg1'?'c1':'c2'; dockSt[k]=!dockSt[k]; saveDock(); applyDock(); }
+function toggleGroup(g){ const k=PGK[g.id][0]; dockSt[k]=!dockSt[k]; saveDock(); applyDock(); }
 document.querySelectorAll('.pgh button[data-tab]').forEach(b=>{ b.onclick=()=>showTab(b.dataset.tab); b.ondblclick=()=>toggleGroup(b.closest('.pg')); });
 document.querySelectorAll('.pgh .pgc').forEach(b=>b.onclick=()=>toggleGroup(b.closest('.pg')));
 document.querySelectorAll('#dockIcons button[data-tab]').forEach(b=>b.onclick=()=>{ const g=pgOf(b.dataset.tab); if(g&&g.classList.contains('fly')&&g.querySelector(`.pgh button.on[data-tab="${b.dataset.tab}"]`)){ g.classList.remove('fly'); b.classList.remove('on'); return; } showTab(b.dataset.tab); });
@@ -3929,8 +4018,84 @@ const DB={
 const HDB={ get:k=>DB.get('handles',k), set:(k,v)=>DB.set('handles',k,v) };
 let draftT=0;
 // 覚えたタブ・パネルの状態に戻す（起動時・設定の読み込み時。文書を読み込んでから）
-function restoreTabs(){ try{ Object.assign(dockSt,{c1:false,c2:false,icon:false},JSON.parse(lsGet('dock')||'{}')); }catch(e){}
-  const t1=lsGet('panelTab'), t2=lsGet('panelTab2'); showTab(['prop','layers','board'].includes(t1)?t1:'prop',{keep:true}); showTab(['xf','al','pf'].includes(t2)?t2:'xf',{keep:true});
+/* ---------- カラーパネル ---------- */
+// 色の変更の対象（塗り・線）。道具の下の四角とカラーパネルの四角で手前に出す
+let cpWhich='fill', cpMode='rgb', cpHsv=null;  // cpHsv：HSB で、彩度・明度が 0 のときに色相を失わないよう覚える {hex,h,s,v}
+const CP_DEF={gray:[['K',0,100,'%']],rgb:[['R',0,255,''],['G',0,255,''],['B',0,255,'']],hsb:[['H',0,360,'°'],['S',0,100,'%'],['B',0,100,'%']],cmyk:[['C',0,100,'%'],['M',0,100,'%'],['Y',0,100,'%'],['K',0,100,'%']]};
+const hexRgb=h=>{ h=hex6(h); return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]; };
+const cpRgbHex=(r,g,b)=>'#'+[r,g,b].map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
+function rgbHsv(r,g,b){ r/=255; g/=255; b/=255; const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn; let h=0;
+  if(d){ h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; h*=60; if(h<0) h+=360; } return [h,mx?d/mx*100:0,mx*100]; }
+function hsvRgb(h,s,v){ s/=100; v/=100; const c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c; const k=Math.floor(((h%360)+360)%360/60);
+  const t=[[c,x,0],[x,c,0],[0,c,x],[0,x,c],[x,0,c],[c,0,x]][k]; return t.map(u=>(u+m)*255); }
+// 色 → モードの値
+function cpVals(hex){ const [r,g,b]=hexRgb(hex);
+  if(cpMode==='rgb') return [r,g,b];
+  if(cpMode==='gray') return [Math.round((1-(0.299*r+0.587*g+0.114*b)/255)*100)];
+  if(cpMode==='hsb'){ let [h,sa,v]=rgbHsv(r,g,b); if(cpHsv&&cpHsv.hex===hex6(hex)){ h=cpHsv.h; sa=cpHsv.s; v=cpHsv.v; } else { if(!sa&&cpHsv) h=cpHsv.h; } return [Math.round(h),Math.round(sa),Math.round(v)]; }
+  const k=1-Math.max(r,g,b)/255; if(k>=1) return [0,0,0,100];
+  return [(1-r/255-k)/(1-k),(1-g/255-k)/(1-k),(1-b/255-k)/(1-k),k].map(u=>Math.round(u*100)); }
+// モードの値 → 色
+function cpHexOf(v){
+  if(cpMode==='rgb') return cpRgbHex(v[0],v[1],v[2]);
+  if(cpMode==='gray'){ const g=255*(1-v[0]/100); return cpRgbHex(g,g,g); }
+  if(cpMode==='hsb'){ const hex=cpRgbHex(...hsvRgb(v[0],v[1],v[2])); cpHsv={hex,h:v[0],s:v[1],v:v[2]}; return hex; }
+  const k=v[3]/100; return cpRgbHex(255*(1-v[0]/100)*(1-k),255*(1-v[1]/100)*(1-k),255*(1-v[2]/100)*(1-k)); }
+function buildCpRows(){ const rows=CP_DEF[cpMode]; $('cpMode').value=cpMode;
+  $('cpRows').innerHTML=rows.map((d,i)=>`<div class="cpr"><b>${d[0]}</b><input type="range" min="${d[1]}" max="${d[2]}" step="1" data-i="${i}"><input type="number" min="${d[1]}" max="${d[2]}" step="1" data-i="${i}"><i>${d[3]}</i></div>`).join('');
+  if(doc) syncPanel(); }
+function cpPaint(st){ return cpWhich==='fill'?st.fill:st.stroke; }
+// スライダーの色の帯：ほかの値をそのままにして、その値だけを端から端まで変えた色
+function cpTrack(i,v){ const d=CP_DEF[cpMode][i], n=cpMode==='hsb'&&i===0?7:2, stops=[];
+  const keep=cpHsv; for(let j=0;j<n;j++){ const w=v.slice(); w[i]=d[1]+(d[2]-d[1])*j/(n-1); stops.push(cpHexOf(w)); } cpHsv=keep; return `linear-gradient(to right,${stops.join(',')})`; }
+function syncColorPanel(st){
+  if(!$('tab-color')) return;
+  const sq=document.querySelector('.cpSq'); sq.classList.toggle('sAct',cpWhich==='stroke'); $('fsInd').classList.toggle('sAct',cpWhich==='stroke');
+  const pf=st.fill, ps=st.stroke;
+  $('cpF').className=pf.k==='none'?'none-paint':''; $('cpF').style.background=pf.k==='none'?'':pf.k==='solid'?pf.c:`linear-gradient(${pf.c},${pf.c2||pf.c})`;
+  $('cpS').className=ps.k==='none'?'none-paint':''; $('cpS').style.background=ps.k==='none'?'':ps.c;
+  const pt=cpPaint(st), none=pt.k==='none', hex=hex6(pt.c||'#000000');
+  document.querySelector('.cpTop').classList.toggle('dis',none);
+  $('cpNote').hidden=!(pt.k==='lin'||pt.k==='rad')&&!none; $('cpNote').textContent=none?`${cpWhich==='fill'?'塗り':'線'}は「なし」です。スライダー・スペクトルで色を選ぶと単色になります`:'グラデーションの始まりの色を変えます（終わりの色・角度は塗りのポップアップで）';
+  if(document.activeElement!==$('cpHex')) $('cpHex').value=hex.slice(1);
+  const v=cpVals(hex), act=document.activeElement;
+  $('cpRows').querySelectorAll('.cpr').forEach((row,i)=>{ const rg=row.querySelector('input[type=range]'), nm=row.querySelector('input[type=number]');
+    if(act!==rg) rg.value=v[i]; if(act!==nm) nm.value=v[i]; rg.style.setProperty('--trk',cpTrack(i,v)); });
+}
+function setCpWhich(w){ cpWhich=w; if(doc) syncPanel(); }
+// 色を付ける（ドラッグ中は doCommit なし、離したら commit）
+function cpApply(hex,doCommit){ const w=cpWhich;
+  applyStyle(st=>{ if(w==='fill'){ if(st.fill.k!=='lin'&&st.fill.k!=='rad') st.fill.k='solid'; st.fill.c=hex; } else { st.stroke.k='solid'; st.stroke.c=hex; if(!st.sw) st.sw=1; } },doCommit);
+  if(doCommit) addRecent(hex); }
+function cpFromRows(src){ const v=[...$('cpRows').querySelectorAll('.cpr')].map((row,i)=>{ const d=CP_DEF[cpMode][i], el=row.querySelector(src&&src.closest('.cpr')===row?`input[type=${src.type}]`:'input[type=range]'); let x=+el.value; if(!isFinite(x)) x=d[1]; return clamp(x,d[1],d[2]); }); return cpHexOf(v); }
+$('cpRows').addEventListener('input',e=>{ const el=e.target; if(el.type==='number'&&(el.value===''||!isFinite(+el.value))) return; const h=cpFromRows(el); cpApply(h,false); });
+$('cpRows').addEventListener('change',e=>{ const el=e.target; if(el.type==='number'&&(el.value===''||!isFinite(+el.value))){ syncPanel(); el.value=el.previousElementSibling.value; return; }
+  const h=cpFromRows(el); cpApply(h,true); if(el.type==='number'){ syncPanel(); el.value=el.previousElementSibling.value; } });
+$('cpMode').onchange=()=>{ cpMode=$('cpMode').value; lsSet('colorMode',cpMode); buildCpRows(); };
+$('cpHex').addEventListener('change',()=>{ const t=$('cpHex').value.trim().replace(/^#/,''); if(/^([0-9a-f]{3}|[0-9a-f]{6})$/i.test(t)) cpApply(hex6('#'+t),true); else msg('16進数の色は 3 桁か 6 桁で入れてください（例：ff8800）'); syncPanel(); $('cpHex').value=hex6(cpPaint(firstLeaf(targets())||defStyle).c||'#000000').slice(1); });
+$('cpHex').addEventListener('keydown',e=>{ if(e.key==='Enter') $('cpHex').blur(); e.stopPropagation(); });
+$('cpRows').addEventListener('keydown',e=>e.stopPropagation());
+$('cpF').onclick=()=>{ if(cpWhich!=='fill') setCpWhich('fill'); else openPop('fill',$('cpF')); };
+$('cpS').onclick=()=>{ if(cpWhich!=='stroke') setCpWhich('stroke'); else openPop('stroke',$('cpS')); };
+$('cpSwap').onclick=swapColors; $('cpDef').onclick=defColors;
+$('cpNone').onclick=()=>setPaint(cpWhich,null); $('cpWhite').onclick=()=>setPaint(cpWhich,'#ffffff'); $('cpBlack').onclick=()=>setPaint(cpWhich,'#000000');
+// スペクトル：横が色相、上半分は白へ、下半分は黒へ
+function drawSpec(){ const c=$('cpSpecC'); if(!c.offsetParent) return; const r=c.getBoundingClientRect(), dpr=devicePixelRatio||1, w=Math.max(1,Math.round(r.width*dpr)), h=Math.max(1,Math.round(r.height*dpr));
+  if(c.width===w&&c.height===h&&c.dataset.ok) return; c.width=w; c.height=h; c.dataset.ok='1'; const g=c.getContext('2d');
+  const gh=g.createLinearGradient(0,0,w,0); for(let i=0;i<=6;i++) gh.addColorStop(i/6,`hsl(${i*60},100%,50%)`); g.fillStyle=gh; g.fillRect(0,0,w,h);
+  const gv=g.createLinearGradient(0,0,0,h); gv.addColorStop(0,'#fff'); gv.addColorStop(.5,'rgba(255,255,255,0)'); gv.addColorStop(.5,'rgba(0,0,0,0)'); gv.addColorStop(1,'#000'); g.fillStyle=gv; g.fillRect(0,0,w,h); }
+function specColor(e){ const r=$('cpSpecC').getBoundingClientRect(), x=clamp((e.clientX-r.left)/r.width,0,1), y=clamp((e.clientY-r.top)/r.height,0,1);
+  let [R,G,B]=hsvRgb(x*360,100,100); if(y<.5){ const t=1-y*2; R+=(255-R)*t; G+=(255-G)*t; B+=(255-B)*t; } else { const t=1-(y-.5)*2; R*=t; G*=t; B*=t; }
+  if(cpMode==='hsb') cpHsv=null; return cpRgbHex(R,G,B); }
+let specDrag=false;
+$('cpSpecC').addEventListener('pointerdown',e=>{ e.preventDefault(); specDrag=true; $('cpSpecC').setPointerCapture(e.pointerId); cpApply(specColor(e),false); });
+$('cpSpecC').addEventListener('pointermove',e=>{ if(specDrag) cpApply(specColor(e),false); });
+const specEnd=e=>{ if(!specDrag) return; specDrag=false; cpApply(specColor(e),true); };
+$('cpSpecC').addEventListener('pointerup',specEnd); $('cpSpecC').addEventListener('pointercancel',e=>{ if(specDrag){ specDrag=false; commit(); } });
+new ResizeObserver(()=>{ delete $('cpSpecC').dataset.ok; drawSpec(); }).observe($('cpSpecC'));
+function restoreTabs(){ try{ Object.assign(dockSt,DOCK0,JSON.parse(lsGet('dock')||'{}')); }catch(e){}
+  for(const id in PGK){ const [,k,tabs]=PGK[id], t=lsGet(k); showTab(tabs.includes(t)?t:tabs[0],{keep:true}); }
+  cpMode=['gray','rgb','hsb','cmyk'].includes(lsGet('colorMode'))?lsGet('colorMode'):'rgb'; buildCpRows();
   applyDock(); applyBars(); renderLayers(); }
 function saveDraftSoon(){ clearTimeout(draftT); draftT=setTimeout(saveDraft,800); }
 // 一時保存はタブごと（'draft:タブの番号'）。タブの番号は sessionStorage に入れ、読み込み直しても同じタブの分を戻す。
