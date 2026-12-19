@@ -21,10 +21,13 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.8.0</title>
+<title>ベクターエディタ_R0.8.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.8.1", "date": "2026-12-19", "changes": [
+    "Ctrl+; を Illustrator と同じ「ガイドを隠す・表示」に変更（拡大は Ctrl++、日本語キーボードでは Ctrl+Shift+;）"
+  ] },
   { "version": "R0.8.0", "date": "2026-12-19", "changes": [
     "iPhone・iPad で開くと、タッチ向けの画面になるようにした（設定の「画面」で PC 向け・タッチ向けを選ぶこともできる）。ボタン・つまみ・アンカーを大きく、押せる範囲も広く",
     "iPhone（幅の狭い画面）では、道具を下に横一列で並べ、パネルは「パネル」ボタンで下から出す。上のボタンは横にスクロール",
@@ -648,7 +651,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <tr><td>Ctrl+2／Ctrl+Alt+2</td><td>ロック／すべてのロックを解除</td></tr>
     <tr><td>Ctrl+3／Ctrl+Alt+3</td><td>隠す／すべて表示</td></tr>
     <tr><td>Ctrl+F／Ctrl+B／Ctrl+Shift+V</td><td>前面へペースト／背面へペースト／同じ位置にペースト（このエディタでコピーしたもの）</td></tr>
-    <tr><td>Ctrl+Alt+;／Ctrl+5</td><td>ガイドをロック／選んだものの端にガイドを引く</td></tr>
+    <tr><td>Ctrl+;／Ctrl+Alt+;／Ctrl+5</td><td>ガイドを隠す・表示／ガイドをロック／選んだものの端にガイドを引く</td></tr>
     <tr><td>Ctrl+K</td><td>設定</td></tr>
     <tr><td>Tab／Shift+Tab</td><td>道具とパネルを隠す／パネルだけ隠す</td></tr>
     <tr><td>Ctrl+Alt+N・Ctrl+Alt+E</td><td>新規（Ctrl+N はブラウザの新しいウインドウになるため）・書き出し</td></tr>
@@ -659,7 +662,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <tr><td>Ctrl+G／Ctrl+Shift+G</td><td>グループ／グループ解除</td></tr>
     <tr><td>Ctrl+]／Ctrl+[</td><td>前面へ／背面へ（Shift で最前面／最背面）</td></tr>
     <tr><td>矢印キー</td><td>少し動かす（Shift で 10 倍）</td></tr>
-    <tr><td>Ctrl+0／Ctrl+1／Ctrl++／Ctrl+-</td><td>全体を表示／100%／拡大／縮小</td></tr>
+    <tr><td>Ctrl+0／Ctrl+1／Ctrl++／Ctrl+-</td><td>全体を表示／100%／拡大／縮小（日本語キーボードの拡大は Ctrl+Shift+;）</td></tr>
     <tr><td>Ctrl+'</td><td>グリッドの表示・非表示</td></tr>
     <tr><td>Ctrl+U</td><td>スマートガイドのオン・オフ（下の帯のボタンでも。「ポイント」「グリッド」の吸着も下の帯で切り替え）</td></tr>
     <tr><td>Ctrl を押しながらドラッグ</td><td>押している間だけ、吸着（スマートガイド・ポイント・グリッド）のオン・オフを逆にする。オンのときは吸着せず自由に動かせ、オフのときは吸着する（下の帯のボタンが点線になる）</td></tr>
@@ -2699,6 +2702,8 @@ document.addEventListener('keydown',e=>{
     if(e.code==='Digit3'){ e.preventDefault(); if(e.altKey) clearFlag('hidden'); else setFlag('hidden',true); return; }
     if(e.code==='Digit5'&&!e.altKey){ e.preventDefault(); guidesFromSel(); return; }
     if((e.code==='Semicolon'||K===';'||K==='+')&&e.altKey&&!e.shiftKey){ e.preventDefault(); toggleGuides('lockGuides'); return; }
+    // Ctrl+;：ガイドを隠す・表示（Illustrator と同じ）。拡大は Ctrl++（日本語キーボードでは Ctrl+Shift+;）
+    if(K===';'&&!e.altKey&&!e.shiftKey){ e.preventDefault(); toggleGuides('showGuides'); return; }
     if(K==='n'&&e.altKey){ e.preventDefault(); newDialog(); return; }
     if(K==='e'&&e.altKey){ e.preventDefault(); exportDialog(); return; }
     if(K==='v'&&e.shiftKey&&!e.altKey){ e.preventDefault(); pasteSpecial('place'); return; }
@@ -2729,7 +2734,7 @@ document.addEventListener('keydown',e=>{
       case '{': arrange('back'); break;
       case '0': fitView(); break;
       case '1': zoomAt(center(),1); break;
-      case '=': case '+': case ';': zoomAt(center(),view.z*1.25); break;
+      case '=': case '+': zoomAt(center(),view.z*1.25); break;
       case '-': zoomAt(center(),view.z/1.25); break;
       case 'u': toggleSnap('snapObj'); break;
       case "'": case '7': lsSet('showGrid',lsGet('showGrid')==='1'?'0':'1'); applyGrid(); syncSettingsUI(); break;
