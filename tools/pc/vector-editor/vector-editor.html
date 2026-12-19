@@ -9,10 +9,15 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>ベクターエディタ_R0.4.0</title>
+<title>ベクターエディタ_R0.4.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.1", "date": "2026-12-19", "changes": [
+    "コピー（Ctrl+C・切り取り）で、選んだものを画像（PNG、背景は透明、細かさは 3 倍まで）としてクリップボードに入れるようにした。Excel・Word・PowerPoint などに図として貼り付けられる。このエディタに貼り付けると、今までどおり編集できる形で貼られる（ほかのタブのこのエディタでも）",
+    "SVG の文字としてコピーしたいとき（ほかのお絵かきソフトなど向け）は、右クリックの「SVG の文字としてコピー」",
+    "レイヤーの名前（グループの名前も）をダブルクリックで変えられなかったのを直した（一覧の中でそのまま名前を入力。Enter で決定、Esc でやめる）。右クリックの「名前を変更」でも変えられる"
+  ] },
   { "version": "R0.4.0", "date": "2026-12-19", "changes": [
     "パスファインダー：形状モード（合体・前面オブジェクトで型抜き・交差・中マド）と、分割・刈り込み・背面オブジェクトで型抜き。曲線は曲線のまま計算する（2つ以上選ぶとプロパティに出る。グループは1つの形として扱う）",
     "プロパティのパネルを Illustrator のように整理：選んでいるものに関係する項目だけを出す（何も選んでいないときはアートボードと次に描く色、整列は選んだとき、パスファインダーは2つ以上のとき）",
@@ -487,7 +492,7 @@ footer button{padding:0 6px;font-size:12px}
   <h4>キー操作</h4>
   <table>
     <tr><td>Ctrl+Z／Ctrl+Shift+Z（Ctrl+Y）</td><td>元に戻す／やり直し</td></tr>
-    <tr><td>Ctrl+C／X／V</td><td>コピー／切り取り／貼り付け（SVG の文字としてコピーするので、ほかのソフトにも貼り付けられる。SVG の文字や画像も貼り付けられる）</td></tr>
+    <tr><td>Ctrl+C／X／V</td><td>コピー／切り取り／貼り付け。コピーは画像（PNG）としてクリップボードに入れるので、Excel・Word・PowerPoint などに図として貼り付けられる（このエディタに貼ると編集できる形のまま）。ほかのお絵かきソフト向けに SVG の文字でコピーしたいときは右クリックの「SVG の文字としてコピー」。SVG の文字や画像も貼り付けられる。Office にベクターのまま入れたいときは、「書き出し」で SVG を保存して Office の「挿入 → 画像」で入れる</td></tr>
     <tr><td>Ctrl+D</td><td>変形の繰り返し（最後の移動・回転・拡大縮小・リフレクトをもう一度。Alt でコピーしながら変形した後ならコピーを繰り返す）。まだ変形していなければ複製</td></tr>
     <tr><td>Ctrl+Shift+M・Enter</td><td>移動のダイアログ（Enter は選択ツールのとき）</td></tr>
     <tr><td>Ctrl+J</td><td>連結（端点を2つ選んでつなぐ、開いたパスを閉じる）</td></tr>
@@ -1915,7 +1920,7 @@ $('bSelMenu').onclick=selMenu;
 function defColors(){ applyStyle(s=>{ s.fill={k:'solid',c:'#ffffff',c2:s.fill.c2||'#000000',a:s.fill.a||0}; s.stroke={k:'solid',c:'#000000'}; if(!s.sw) s.sw=1; },true); }
 function swapColors(){ applyStyle(s=>{ const fl=s.fill, st=s.stroke; s.fill={k:st.k,c:st.c,c2:fl.c2,a:fl.a}; s.stroke={k:fl.k==='none'?'none':'solid',c:fl.c}; if(!s.sw) s.sw=1; },true); }
 const ACT={
-  cut:()=>{ copySel(true); }, copy:()=>{ copySel(false); }, paste:()=>pasteFromMenu(),
+  cut:()=>{ copySel(true); }, copy:()=>{ copySel(false); }, copySvg:copySvgText, paste:()=>pasteFromMenu(), rename:()=>{ const id=selTops()[0]; if(id) startRename(id); },
   dup:duplicate, del, group, ungroup, selAll:selectAll,
   front:()=>arrange('front'), fwd:()=>arrange('fwd'), bwd:()=>arrange('bwd'), back:()=>arrange('back'),
   alL:()=>align('alL'), alC:()=>align('alC'), alR:()=>align('alR'), alT:()=>align('alT'), alM:()=>align('alM'), alB:()=>align('alB'), dsH:()=>align('dsH'), dsV:()=>align('dsV'),
@@ -1938,14 +1943,49 @@ function clipData(){
   const body=os.map(o=>svgOf(o,defs,false)).join('');
   return `<svg ${SVG_NS} width="${f(Math.max(b.w,1))}" height="${f(Math.max(b.h,1))}" viewBox="${f(b.x)} ${f(b.y)} ${f(Math.max(b.w,1))} ${f(Math.max(b.h,1))}"><metadata id="vector-editor-clip">${esc(JSON.stringify({app:'vector-editor',objs:os}))}</metadata>${defs.length?`<defs>${defs.join('')}</defs>`:''}${body}</svg>`;
 }
+// 選んでいるものの PNG（背景は透明。線の太さの分だけ余白を足す。細かさは 3 倍まで、長い辺は 4000px まで）
+function pngOfSel(){
+  const os=selTops().map(get).filter(Boolean), b0=union(os.map(wboxOf)); if(!b0) return null;
+  const pad=Math.max(1,...os.flatMap(o=>leaves(o)).map(l=>l.stroke&&l.stroke.k!=='none'&&l.sw>0?l.sw/2+1:1));
+  const b={x:b0.x-pad,y:b0.y-pad,w:Math.max(1,b0.w+2*pad),h:Math.max(1,b0.h+2*pad)};
+  return rasterize(os,b,clamp(Math.min(3,4000/Math.max(b.w,b.h)),0.05,3),'image/png',true);
+}
+// 画像の目印（大きさと、8×8 に縮めた色）：貼り付けられた画像が、このエディタでコピーしたものか見分ける
+async function imgSig(blob){
+  try{ const bm=await createImageBitmap(blob), cv=document.createElement('canvas'); cv.width=cv.height=8; const cx=cv.getContext('2d');
+    cx.fillStyle='#fff'; cx.fillRect(0,0,8,8); cx.drawImage(bm,0,0,8,8); const d=[...cx.getImageData(0,0,8,8).data].filter((_,i)=>i%4<3);
+    return {w:bm.width,h:bm.height,d}; }catch(e){ return null; }
+}
+const CLIP_KEY=LS+'clip';
+// このエディタでコピーした画像なら、そのときの SVG（編集用のデータ入り）を返す
+async function ownClip(file){
+  let rec=null; try{ rec=JSON.parse(localStorage.getItem(CLIP_KEY)||'null'); }catch(e){}
+  if(!rec||!rec.sig||!rec.svg) return null;
+  const sg=await imgSig(file); if(!sg||sg.w!==rec.sig.w||sg.h!==rec.sig.h) return null;
+  let diff=0; sg.d.forEach((v,i)=>{ diff+=Math.abs(v-(rec.sig.d[i]||0)); }); diff/=sg.d.length||1;
+  return diff<16||Date.now()-rec.t<30*60e3?rec.svg:null;
+}
+// コピー：画像（PNG）としてクリップボードに入れる（Excel・Word などに図として貼れる）。
+// このエディタへの貼り付けでは、覚えておいた SVG（編集用のデータ入り）を使う。画像にできないブラウザは SVG の文字
 function copySel(cut,ev){
   const s=clipData(); if(!s) return false;
   clipLocal=s; lastPaste={text:null,n:0};
-  if(ev) ev.clipboardData.setData('text/plain',s);
+  const canPng=!!(navigator.clipboard&&navigator.clipboard.write&&window.ClipboardItem);
+  if(canPng){
+    const png=pngOfSel();
+    if(png) navigator.clipboard.write([new ClipboardItem({'image/png':png})]).then(async()=>{
+        const sig=await imgSig(await png); try{ localStorage.setItem(CLIP_KEY,JSON.stringify({sig,svg:s,t:Date.now()})); }catch(e){ try{ localStorage.removeItem(CLIP_KEY); }catch(_){} } })
+      .catch(()=>{ (navigator.clipboard.writeText?navigator.clipboard.writeText(s):Promise.reject()).then(()=>msg('画像としてコピーできなかったため、SVG の文字としてコピーしました')).catch(()=>msg('クリップボードに入れられませんでした（このページの中では貼り付けられます）',true)); });
+  } else if(ev) ev.clipboardData.setData('text/plain',s);
   else if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(s).catch(()=>{});
   if(cut) del();
-  msg(cut?'切り取りました':'コピーしました（SVG としてほかのソフトにも貼り付けられます）');
+  msg((cut?'切り取りました':'コピーしました')+(canPng?'（Excel・Word などには図として貼り付けられます）':'（SVG の文字として）'));
   return true;
+}
+// SVG の文字としてコピー（ほかのお絵かきソフトなど向け）
+function copySvgText(){
+  const s=clipData(); if(!s) return; clipLocal=s; lastPaste={text:null,n:0};
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(()=>msg('SVG の文字としてコピーしました')).catch(()=>msg('コピーできませんでした',true));
 }
 const inField=t=>!!(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]'));
 const dlgOpen=()=>[...document.querySelectorAll('.dlg')].some(d=>!d.hidden);
@@ -1956,7 +1996,7 @@ document.addEventListener('paste',async e=>{
   const img=[...dt.files].find(x=>/^image\//.test(x.type)), text=dt.getData('text/plain');
   e.preventDefault();
   if(text&&/<svg[\s>]/i.test(text)){ pasteSVG(text); return; }
-  if(img){ if(img.type==='image/svg+xml') pasteSVG(await img.text()); else placeImage(img); return; }
+  if(img){ if(img.type==='image/svg+xml'){ pasteSVG(await img.text()); return; } const own=await ownClip(img); if(own) pasteSVG(own); else placeImage(img); return; }
   if(clipLocal&&!text) pasteSVG(clipLocal);
 });
 async function pasteFromMenu(){
@@ -1996,12 +2036,12 @@ function showCtx(x,y){
   const tops=selTops(), has=tops.length>0, ts=targets(), grp=tops.some(id=>get(id)&&get(id).type==='group'), shapes=ts.some(o=>leaves(o).some(l=>l.type==='rect'||l.type==='ellipse'));
   const paths=ts.flatMap(o=>leaves(o)).filter(l=>l.type==='path'), cmp=paths.some(p=>p.subs.length>1), open=paths.some(p=>p.subs.some(sb=>!sb.closed&&sb.nodes.length>1));
   const one=tops.length===1&&get(tops[0])&&get(tops[0]).type==='group';
-  const items=[['切り取り','cut',has,'Ctrl+X'],['コピー','copy',has,'Ctrl+C'],['貼り付け','paste',true,'Ctrl+V'],['複製','dup',has,''],['変形の繰り返し','again',has&&!!xfRec,'Ctrl+D'],['削除','del',has,'Delete'],null,
+  const items=[['切り取り','cut',has,'Ctrl+X'],['コピー','copy',has,'Ctrl+C'],['SVG の文字としてコピー','copySvg',has,''],['貼り付け','paste',true,'Ctrl+V'],['複製','dup',has,''],['変形の繰り返し','again',has&&!!xfRec,'Ctrl+D'],['削除','del',has,'Delete'],null,
     ['グループ','group',has,'Ctrl+G'],['グループ解除','ungroup',grp,'Ctrl+Shift+G'],one?['グループ編集モード','isoEnter',true,'ダブルクリック']:null,isoId?['グループ編集モードを終了','isoExit',true,'Esc']:null,
     ['パスに変換','toPath',shapes,''],['複合パスを作成','compound',ts.length>1,'Ctrl+8'],['複合パスを解除','uncompound',cmp,'Ctrl+Alt+Shift+8'],['連結','join',open,'Ctrl+J'],null,
     ['最前面へ','front',has,'Ctrl+Shift+]'],['前面へ','fwd',has,'Ctrl+]'],['背面へ','bwd',has,'Ctrl+['],['最背面へ','back',has,'Ctrl+Shift+['],null,
     ['移動…','xfMove',has,'Ctrl+Shift+M'],['回転…','xfRot',has,''],['拡大・縮小…','xfScale',has,''],['リフレクト…','xfRef',has,''],['左右反転','flipH',has,''],['上下反転','flipV',has,''],null,
-    ['ロック','lock',has,''],['隠す','hide',has,''],['すべてのロックを解除','unlockAll',true,''],['すべて表示','showAll',true,''],null,['すべて選択','selAll',true,'Ctrl+A']].filter((it,i,a)=>it!==null||a[i-1]!==null);
+    ['名前を変更','rename',tops.length===1,''],['ロック','lock',has,''],['隠す','hide',has,''],['すべてのロックを解除','unlockAll',true,''],['すべて表示','showAll',true,''],null,['すべて選択','selAll',true,'Ctrl+A']].filter((it,i,a)=>it!==null||a[i-1]!==null);
   showMenu(x,y,items);
 }
 function showMenu(x,y,items){
@@ -2281,9 +2321,16 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dat
 
 /* ---------- レイヤー ---------- */
 function label(o){ if(o.name) return o.name; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; return TYPE_NAME[o.type]||o.type; }
+// 中身が変わったときだけ一覧を作り直す（選択が変わっただけなら印だけ変える。作り直すとダブルクリックが届かないため）
+let layersKey='', renaming=null;
 function renderLayers(){
-  if($('tab-layers').hidden) return; const tops=new Set(selTops());
-  $('layerList').innerHTML=doc.objs.slice().reverse().map(o=>`<div class="lrow${tops.has(o.id)?' on':''}${o.hidden?' hid':''}" data-id="${o.id}" draggable="true">`
+  if($('tab-layers').hidden||renaming) return; const tops=new Set(selTops());
+  const key=JSON.stringify(doc.objs.map(o=>[o.id,o.type,!!o.hidden,!!o.locked,label(o)]));
+  if(key!==layersKey||!$('layerList').firstChild){ layersKey=key; buildLayers(); }
+  $('layerList').querySelectorAll('.lrow').forEach(r=>r.classList.toggle('on',tops.has(r.dataset.id)));
+}
+function buildLayers(){
+  $('layerList').innerHTML=doc.objs.slice().reverse().map(o=>`<div class="lrow${o.hidden?' hid':''}" data-id="${o.id}" draggable="true">`
     +`<button class="lb${o.hidden?' off':''}" data-l="eye" title="${o.hidden?'表示する':'隠す'}">${icon('eye')}</button>`
     +`<button class="lb${o.locked?'':' off'}" data-l="lock" title="${o.locked?'ロックを解除':'ロックする'}">${icon('lock')}</button>`
     +`<span class="ltype">${TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span></div>`).join('')||'<div class="note">まだ何もありません</div>';
@@ -2298,8 +2345,22 @@ $('layerList').addEventListener('click',e=>{
   if(e.shiftKey||e.ctrlKey) sel=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]; else sel=[id];
   selChanged();
 });
-$('layerList').addEventListener('dblclick',e=>{ const row=e.target.closest('.lrow'); if(!row||e.target.closest('[data-l]')) return; const o=get(row.dataset.id); if(!o) return;
-  const v=prompt('名前（空にすると種類の名前）',o.name||''); if(v==null) return; o.name=v.trim(); commit(); renderLayers(); schedulePanel(); });
+$('layerList').addEventListener('dblclick',e=>{ const row=e.target.closest('.lrow'); if(!row||e.target.closest('[data-l]')||e.target.closest('input')) return; startRename(row.dataset.id); });
+// 名前を変える：一番上の階層ならレイヤーの一覧の中で入力、グループの中のものは入力の画面で
+function startRename(id){
+  const o=get(id); if(!o) return;
+  const done=v=>{ if(v==null) return; o.name=v.trim(); layersKey=''; commit(); renderLayers(); schedulePanel(); msg(o.name?'名前を「'+o.name+'」にしました':'名前を消しました（種類の名前で表示）'); };
+  if(!doc.objs.includes(o)){ done(prompt('名前（空にすると種類の名前）',o.name||'')); return; }
+  if($('tab-layers').hidden) showTab('layers');
+  renderLayers();
+  const row=[...$('layerList').querySelectorAll('.lrow')].find(r=>r.dataset.id===id), nm=row&&row.querySelector('.lname'); if(!nm) return;
+  const inp=document.createElement('input'); inp.type='text'; inp.value=o.name||''; inp.placeholder=label(Object.assign({},o,{name:''})); inp.style.cssText='flex:1;min-width:0;font:inherit;padding:0 3px';
+  row.draggable=false; nm.replaceWith(inp); renaming=id; inp.focus(); inp.select();
+  let fin=false; const end=ok=>{ if(fin) return; fin=true; renaming=null; const v=inp.value; layersKey=''; if(ok) done(v); else renderLayers(); };
+  inp.addEventListener('keydown',ev=>{ ev.stopPropagation(); if(ev.key==='Enter'&&!ev.isComposing){ ev.preventDefault(); end(true); } else if(ev.key==='Escape'){ ev.preventDefault(); end(false); } });
+  inp.addEventListener('blur',()=>end(true));
+  inp.addEventListener('click',ev=>ev.stopPropagation());
+}
 let dragRow=null;
 $('layerList').addEventListener('dragstart',e=>{ const row=e.target.closest('.lrow'); if(!row) return; dragRow=row.dataset.id; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',dragRow); });
 $('layerList').addEventListener('dragover',e=>{ const row=e.target.closest('.lrow'); if(!row||!dragRow) return; e.preventDefault();
