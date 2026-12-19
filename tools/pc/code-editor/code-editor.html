@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.13.2</title>
+<title>コードエディタ_R0.13.3</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -928,6 +928,16 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.13.3",
+    "date": "2026-12-19",
+    "changes": [
+      "Chrome で、JavaScript のエラーの行番号がまだずれていた（script.js の 3 行目が 15 行目など）のを直しました。Chrome がファイル名と文書全体の行番号を組み合わせて返すことがあったため、行の対応表だけで直すようにしました",
+      "パソコンのフォルダで「リポジトリを作る」と、ブラウザの決まりで「.git」フォルダを作れずに失敗することがあったのを直しました。作れないときは、Git の記録をこのブラウザの中に置いて使えるようにしました（そのときは案内を出します。パソコンに入れた Git からは見えません）",
+      "Shift_JIS などで表せない文字を「?」にして保存したとき、エディターの中も「?」にそろえるようにしました（今までは元の文字のまま表示され、ファイルと食い違っていました。元に戻す（Ctrl+Z）で戻せます）",
+      "CON・NUL・COM1 など Windows で使えない名前や、最後が「.」・空白の名前は、作る前に日本語で知らせるようにしました。ファイルの作成・保存・名前の変更・削除や Git の操作で出るエラーも、英語のままではなく日本語で表示します"
+    ]
+  },
   {
     "version": "R0.13.2",
     "date": "2026-12-19",
@@ -3518,7 +3528,38 @@ function resolvePath(dir, rel) {
   }
   return parts.join('/');
 }
-function validName(n) { return n && !/[\\/:*?"<>|]/.test(n) && n !== '.' && n !== '..'; }
+// 名前の問題（無ければ ''）。パソコン（Windows）で使えない名前も先に止める
+function nameProblem(n) {
+  if (!n) return '名前が空です';
+  if (/[\\/:*?"<>|]/.test(n)) return '名前に使えない文字が含まれています（\\ / : * ? " < > |）';
+  if (n === '.' || n === '..') return '「.」「..」は名前に使えません';
+  if (/[\x00-\x1f]/.test(n)) return '名前に制御文字が含まれています';
+  if (/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\.|$)/i.test(n)) return `「${n}」は Windows で使えない名前です（CON・PRN・AUX・NUL・COM1〜9・LPT1〜9 は、拡張子を付けても使えません）`;
+  if (/[. ]$/.test(n)) return '名前の最後を「.」や空白にはできません（Windows で使えない名前です）';
+  return '';
+}
+function validName(n) { return !nameProblem(n); }
+// ファイル操作のエラーを日本語に（ブラウザのエラーは英語のため）
+function fsErrMsg(e) {
+  if (!e) return '不明なエラー';
+  const m = String(e.message || e), n = e.name || '';
+  if (e.code && /^E[A-Z]+$/.test(e.code)) return ({ ENOENT: 'ファイルが見つかりません', EEXIST: '同じ名前のものがすでにあります', ENOTDIR: 'フォルダではありません', EISDIR: 'フォルダです', ENOTEMPTY: 'フォルダが空ではありません' }[e.code] || e.code) + '（' + m.replace(/^E[A-Z]+:\s*/, '') + '）';
+  const c = e.code || '';
+  if (c === 'AlreadyExistsError') return '同じ名前のものがすでにあります';
+  if (c === 'InvalidRefNameError') return '名前に使えない文字があります（空白や ~ ^ : ? * [ \\ など）';
+  if (c === 'NotFoundError' && e.data) return '見つかりません（' + m + '）';
+  if (n === 'NotAllowedError') return 'フォルダへの書き込みの許可がありません（フォルダを開き直して「編集を許可」してください）';
+  if (n === 'NotFoundError') return 'ファイルやフォルダが見つかりません（ほかのアプリで移動・削除されたかもしれません）';
+  if (n === 'TypeMismatchError') return '同じ名前のファイル（またはフォルダ）がすでにあります';
+  if (n === 'NoModificationAllowedError') return '書き込めません（ほかのアプリが使っているか、読み取り専用です）';
+  if (n === 'InvalidModificationError') return 'この操作はできません（中身のあるフォルダなど）';
+  if (n === 'QuotaExceededError') return '保存できる容量が足りません';
+  if (n === 'InvalidStateError') return 'ファイルがほかで変更されました。もう一度お試しください';
+  if (n === 'SecurityError' || /not allowed|security policy/i.test(m)) return 'この名前は使えません（Windows で使えない名前（CON・PRN・AUX・NUL・COM1〜9・LPT1〜9）や、末尾が「.」・空白の名前、.git などブラウザが安全のために禁止している名前）';
+  if (n === 'AbortError') return '中止しました';
+  if (/^Failed to execute/.test(m)) return 'ブラウザが操作を受け付けませんでした（' + (n || 'Error') + '）';
+  return m;
+}
 
 /* ---------- 言語 ---------- */
 const LANG_NAMES = {
@@ -3678,6 +3719,9 @@ const DB = {
   put(store, val) { return this.run(store, 'readwrite', st => st.put(val)); },
   del(store, key) { return this.run(store, 'readwrite', st => st.delete(key)); },
   all(store) { return this.run(store, 'readonly', st => st.getAll()); },
+  // 名前（キー）が pre で始まるものだけ
+  keys(store, pre) { return this.run(store, 'readonly', st => st.getAllKeys(IDBKeyRange.bound(pre, pre + '\uffff'))); },
+  delPrefix(store, pre) { return this.run(store, 'readwrite', st => st.delete(IDBKeyRange.bound(pre, pre + '\uffff'))); },
 };
 
 /* ---------- ブラウザ内のワークスペース ---------- */
@@ -3873,14 +3917,28 @@ async function checkEncodingBeforeSave(d, text) {
     const r = await ask({ title: '文字コードを正しく読めていないファイルです', message: `「${displayName(d.path)}」は ${d.encoding} として開きましたが、読めない文字（�）がありました。このまま保存すると、その部分の元の文字は戻せなくなります。\nステータスバーの文字コード（${d.encoding}）を押して「文字コードを指定して開き直す」で、正しく読めることがあります。`, buttons: [{ v: 'save', label: 'このまま保存', danger: true }, { v: 'cancel', label: 'キャンセル', primary: true }] });
     if (r !== 'save') return false;
     d.broken = false;
+    replaceInDoc(d, new Set(['\ufffd']));   // 保存すると ? になるので、エディタの中も ? にそろえる
+    text = d.state.doc.toString();
   }
   const bad = encodeText(text, d.encoding).bad;
   if (bad.length) {
     const r = await ask({ title: `${d.encoding} で表せない文字があります`, message: `「${displayName(d.path)}」に、${d.encoding} では表せない文字（${bad.slice(0, 10).join(' ')}${bad.length > 10 ? ' など' : ''}）があります。`, buttons: [{ v: 'utf8', label: 'UTF-8 に変えて保存', primary: true }, { v: 'q', label: `${d.encoding} で保存（その文字は ? になる）` }, { v: 'cancel', label: 'キャンセル' }] });
     if (r === 'utf8') { d.encoding = 'UTF-8'; renderStatus(); return true; }
-    return r === 'q';
+    if (r !== 'q') return false;
+    replaceInDoc(d, new Set(bad));   // ファイルと同じになるよう、エディタの中のその文字も ? にする（元に戻す（Ctrl+Z）で戻せる）
+    return true;
   }
   return true;
+}
+// 文書の中の、set に入っている文字を ? に置き換える（開いていれば画面にも反映）
+function replaceInDoc(d, set) {
+  const st = d.state, txt = st.doc.toString(), changes = [];
+  let i = 0;
+  for (const ch of txt) { if (set.has(ch)) changes.push({ from: i, to: i + ch.length, insert: '?' }); i += ch.length; }
+  if (!changes.length) return;
+  const v = active === d.path && view && view.state === st ? view : (Groups.list.find(x => x.view && x.view.state === st) || {}).view;
+  if (v) { v.dispatch({ changes }); d.state = v.state; }
+  else d.state = st.update({ changes }).state;
 }
 // ステータスバーの文字コード：開き直す・保存する文字コードを変える
 async function pickEncoding() {
@@ -4521,7 +4579,33 @@ function mkStat(isDir, size, mtime) {
 }
 const parts = p => String(p).split('/').filter(s => s && s !== '.');
 // パソコンのフォルダ（File System Access API）を、isomorphic-git が使う fs の形にする
-function folderGitFs(root) {
+// パソコンのフォルダ：.git を作れないとき（ブラウザの決まりで .git という名前のフォルダが作れない Chrome がある）は、
+// .git の中身だけを IndexedDB の git の入れ物に「@フォルダのキー/.git/…」の名前で置く（idbKey）
+function idbGitPart(pre) {
+  const k = s => pre + s.join('/');
+  const P = {
+    async readFile(p, o) { const s = parts(p), r = await DB.get('git', k(s)); if (!r) throw fsErr('ENOENT', p); if (r.dir) throw fsErr('EISDIR', p); return wantText(o) ? gitDec.decode(r.data) : r.data; },
+    async writeFile(p, data) { const s = parts(p); await DB.put('git', { path: k(s), data: typeof data === 'string' ? gitEnc.encode(data) : new Uint8Array(data), mtime: Date.now() }); },
+    async unlink(p) { await DB.del('git', k(parts(p))); },
+    async readdir(p) {
+      const s = parts(p), base = k(s) + '/', names = new Set();
+      if (!(await P.stat(p)).isDirectory()) throw fsErr('ENOTDIR', p);
+      for (const key of await DB.keys('git', base)) names.add(key.slice(base.length).split('/')[0]);
+      names.delete('');
+      return [...names];
+    },
+    async mkdir(p) { await DB.put('git', { path: k(parts(p)), dir: true }); },
+    async rmdir(p) { if ((await P.readdir(p)).length) throw fsErr('ENOTEMPTY', p); await DB.del('git', k(parts(p))); },
+    async stat(p) {
+      const s = parts(p), r = await DB.get('git', k(s));
+      if (r) return r.dir ? mkStat(true) : mkStat(false, r.data ? r.data.length : 0, r.mtime);
+      if ((await DB.keys('git', k(s) + '/')).length) return mkStat(true);
+      throw fsErr('ENOENT', p);
+    },
+  };
+  return P;
+}
+function folderGitFs(root, idbKey) {
   const nav = async (segs, create) => {
     let h = root;
     for (const s of segs) {
@@ -4552,6 +4636,13 @@ function folderGitFs(root) {
     async symlink(t, p) { throw fsErr('EPERM', p); },
     async chmod() {},
   };
+  if (idbKey) {
+    const I = idbGitPart(idbKey), isGit = p => parts(p)[0] === '.git';
+    for (const m of ['readFile', 'writeFile', 'unlink', 'readdir', 'mkdir', 'rmdir', 'stat']) {
+      const f = P[m];
+      P[m] = (p, ...a) => isGit(p) ? I[m](p, ...a) : f(p, ...a);
+    }
+  }
   return { promises: P };
 }
 // ブラウザ内のワークスペース：作業中のファイルは files、.git の中身は git の入れ物（IndexedDB）
@@ -4581,7 +4672,7 @@ function browserGitFs() {
       const s = parts(p), pre = s.length ? s.join('/') + '/' : '';
       if (s.length && !(await P.stat(p)).isDirectory()) throw fsErr('ENOTDIR', p);
       const { f, g } = await all(), names = new Set();
-      for (const r of isGit(s) ? g : s.length ? f : [...f, ...g]) if (r.path.startsWith(pre)) names.add(r.path.slice(pre.length).split('/')[0]);
+      for (const r of isGit(s) ? g : s.length ? f : [...f, ...g]) if (r.path.startsWith(pre) && r.path[0] !== '@') names.add(r.path.slice(pre.length).split('/')[0]);
       names.delete('');
       return [...names];
     },
@@ -4608,25 +4699,45 @@ function browserGitFs() {
 const GIT_STATE_NAMES = { M: '変更', U: '新しいファイル（追跡していない）', A: '追加', D: '削除' };
 const Git = {
   lib: null, repo: null, wsKey: null, status: new Map(), branch: '', head: null, baseCache: new Map(), busy: false, log: null, openCommit: null, selected: new Map(),
-  fs() { return ws.fs instanceof FolderFS ? folderGitFs(ws.fs.root) : ws.fs instanceof BrowserFS ? browserGitFs() : null; },
+  fs() { return ws.fs instanceof FolderFS ? folderGitFs(ws.fs.root, this.idb ? this.idbKey() : null) : ws.fs instanceof BrowserFS ? browserGitFs() : null; },
+  idbKey() { return '@' + ws.fs.key + '/'; },
+  idb: false,
   args(extra) { return { fs: this.fs(), dir: '/', ...extra }; },
   supported() { return !!(ws.fs && (ws.fs instanceof FolderFS || ws.fs instanceof BrowserFS)); },
   // ワークスペースが Git のリポジトリかを調べる（.git があるか）
   async detect() {
     if (!this.supported()) { this.repo = false; this.wsKey = ws.fs && ws.fs.key; return false; }
     if (this.wsKey !== ws.fs.key) { this.wsKey = ws.fs.key; this.status = new Map(); this.baseCache = new Map(); this.log = null; this.head = null; this.selected = new Map(); }
+    this.idb = false;
     try { this.repo = (await this.fs().promises.stat('/.git')).isDirectory(); } catch (_) { this.repo = false; }
+    // フォルダに .git が無ければ、ブラウザ内に置いた .git（作れなかったときの代わり）を探す
+    if (!this.repo && ws.fs instanceof FolderFS) {
+      this.idb = true;
+      try { this.repo = (await this.fs().promises.stat('/.git')).isDirectory(); } catch (_) { this.repo = false; }
+      if (!this.repo) this.idb = false;
+    }
     return this.repo;
   },
   async ready() { if (!this.lib) this.lib = await GitLib.load(); return this.lib; },
   async init() {
     try {
       const g = await this.ready();
+      this.idb = false;
+      if (ws.fs instanceof FolderFS) {
+        // .git フォルダを作れるか先に試す（ブラウザの決まりで .git だけ作れないことがある）
+        try { await ws.fs.root.getDirectoryHandle('.git', { create: true }); }
+        catch (e) { if (e && e.name === 'NotAllowedError') throw e; this.idb = true; }
+      }
       await g.init(this.args({ defaultBranch: 'main' }));
-      if (ws.fs instanceof FolderFS) { addEntry('.git', true, true); renderTree(); }
-      toast('Git のリポジトリを作りました（.git フォルダ）。変更を「コミット」して記録できます');
+      if (this.idb) {
+        await ask({ title: 'Git の記録はブラウザの中に置きました', message: 'このブラウザでは、フォルダの中に「.git」という名前のフォルダを作れませんでした（ブラウザの安全のための決まり）。\n\nそのため Git の記録（.git の中身）は、このブラウザの中に置きました。コミット・履歴・ブランチなどはこのエディタでそのまま使えます。\n\n・パソコンに入れた Git（コマンドや GitHub Desktop）からは、この記録は見えません\n・ブラウザのサイトのデータを消すと、記録も消えます（フォルダのファイルは消えません）', buttons: [{ v: 'ok', label: 'わかりました', primary: true }] });
+        toast('Git のリポジトリを作りました（記録はブラウザ内）。変更を「コミット」して記録できます');
+      } else {
+        if (ws.fs instanceof FolderFS) { addEntry('.git', true, true); renderTree(); }
+        toast('Git のリポジトリを作りました（.git フォルダ）。変更を「コミット」して記録できます');
+      }
       await this.refresh();
-    } catch (e) { toast('リポジトリを作れませんでした：' + e.message, 6000, 'err'); }
+    } catch (e) { this.idb = false; toast('リポジトリを作れませんでした：' + fsErrMsg(e), 6000, 'err'); }
   },
   async refresh() {
     if (this.busy) { this.again = true; return; }
@@ -4734,7 +4845,7 @@ const Git = {
       $('gitMsg').value = '';
       if (m) this.setMergeState(null);
       flashStatus(m ? `取り込み（マージ）を終えました（${oid.slice(0, 7)}）` : `コミットしました（${oid.slice(0, 7)}・${files.length} 個のファイル）`);
-    } catch (e) { toast('コミットできませんでした：' + e.message, 7000, 'err'); }
+    } catch (e) { toast('コミットできませんでした：' + fsErrMsg(e), 7000, 'err'); }
     this.refresh();
   },
   async authorName() {
@@ -4814,7 +4925,7 @@ const Git = {
       const g = await this.ready();
       await g.branch(this.args({ ref: name, checkout: true }));
       flashStatus(`ブランチ「${name}」を作って切り替えました`);
-    } catch (e) { toast('ブランチを作れませんでした：' + e.message, 6000, 'err'); }
+    } catch (e) { toast('ブランチを作れませんでした：' + fsErrMsg(e), 6000, 'err'); }
     this.log = null; this.refresh();
   },
   async checkout(name, force) {
@@ -4834,7 +4945,7 @@ const Git = {
         const fl = (e.data && e.data.filepaths) || [];
         const r = await ask({ title: '切り替えられません', message: `「${fl.join('」「')}」に、コミットしていない変更があり、「${name}」では内容が違います。切り替えると変更が失われるので止めました。\n先にコミットするか、変更を取り消してから切り替えてください。`, buttons: [{ v: 'ok', label: 'OK', primary: true }, { v: 'force', label: '変更を捨てて切り替える', danger: true }] });
         if (r === 'force') return this.checkout(name, true);
-      } else toast('切り替えられませんでした：' + (e && e.message), 7000, 'err');
+      } else toast('切り替えられませんでした：' + fsErrMsg(e), 7000, 'err');
       await this.syncWorkspace(); this.refresh();
       return;
     }
@@ -4860,7 +4971,7 @@ const Git = {
     let r;
     try { r = await g.merge(this.args(opts)); }
     catch (e) {
-      if (!(e && (e.code === 'MergeConflictError' || e.name === 'MergeConflictError'))) { toast('取り込めませんでした：' + (e && e.message), 7000, 'err'); return; }
+      if (!(e && (e.code === 'MergeConflictError' || e.name === 'MergeConflictError'))) { toast('取り込めませんでした：' + fsErrMsg(e), 7000, 'err'); return; }
       const fl = (e.data && e.data.filepaths) || [];
       const a = await ask({ title: '同じ所が両方で変わっています（競合）', message: `「${fl.join('」「')}」は、「${ours}」と「${theirs}」の両方で同じ所が変わっているので、自動では取り込めませんでした。\n「競合を自分で直す」を選ぶと、ファイルに両方の内容を <<<<<<<（${ours}）・=======・>>>>>>>（${theirs}）の印で並べて入れます。印の上の「今の変更を残す」「取り込む変更を残す」「両方を残す」を押すか、手で直して印を消し、保存してコミットすると取り込みが終わります。`, buttons: [{ v: 'fix', label: '競合を自分で直す', primary: true }, { v: 'cancel', label: '取り込みをやめる' }] });
       if (a !== 'fix') return;
@@ -4887,7 +4998,7 @@ const Git = {
       if (r !== 'ok') return;
     }
     this.setMergeState(null);
-    try { const g = await this.ready(); await g.checkout(this.args({ ref: this.branch, force: true })); } catch (e) { toast('戻せませんでした：' + e.message, 7000, 'err'); }
+    try { const g = await this.ready(); await g.checkout(this.args({ ref: this.branch, force: true })); } catch (e) { toast('戻せませんでした：' + fsErrMsg(e), 7000, 'err'); }
     await this.syncWorkspace();
     if (!quiet) flashStatus('取り込みを中止しました');
     await this.refresh();
@@ -4902,7 +5013,7 @@ const Git = {
     try { const oid = await g.resolveRef(this.args({ ref: b })); merged = oid === this.head || await g.isDescendent(this.args({ oid: this.head, ancestor: oid, depth: -1 })); } catch (_) {}
     const r = await ask({ title: `ブランチ「${b}」を削除しますか？`, message: merged ? `「${b}」の変更は「${this.branch}」に入っているので、削除しても変更は失われません。` : `「${b}」には、「${this.branch}」に取り込んでいないコミットがあります。削除すると、そのコミットは見られなくなります（元に戻せません）。`, buttons: [{ v: 'ok', label: '削除', danger: true }, { v: 'cancel', label: 'キャンセル' }] });
     if (r !== 'ok') return;
-    try { await g.deleteBranch(this.args({ ref: b })); flashStatus(`ブランチ「${b}」を削除しました`); } catch (e) { toast('削除できませんでした：' + e.message, 6000, 'err'); }
+    try { await g.deleteBranch(this.args({ ref: b })); flashStatus(`ブランチ「${b}」を削除しました`); } catch (e) { toast('削除できませんでした：' + fsErrMsg(e), 6000, 'err'); }
     this.refresh();
   },
   async loadLog() {
@@ -5875,12 +5986,13 @@ async function saveDoc(path, opts = {}) {
     d.state = st;
   }
   if (!(await checkEncodingBeforeSave(d, st.doc.toString()))) return false;
+  st = d.state;   // ? に置き換えたときは変わっている
   const text = encodeForSave(d, st.doc.toString());
   try {
     if (d.external) { const w = await d.external.createWritable(); await w.write(text); await w.close(); }
     else { await ws.fs.write(d.path, text); if (!ws.entries.has(d.path)) { addEntry(d.path, false); renderTree(); } }
   } catch (e) {
-    toast('保存できませんでした：' + e.message, 6000, 'err');
+    toast('保存できませんでした：' + fsErrMsg(e), 6000, 'err');
     return false;
   }
   d.savedDoc = st.doc;
@@ -5911,18 +6023,18 @@ async function saveAs(path) {
       flashStatus('パソコンに保存しました：' + h.name);
       if (d.untitled) { d.savedDoc = d.state.doc; d.dirty = false; renderTabs(); }
       return true;
-    } catch (e) { if (e.name !== 'AbortError') toast('保存できませんでした：' + e.message, 5000, 'err'); return false; }
+    } catch (e) { if (e.name !== 'AbortError') toast('保存できませんでした：' + fsErrMsg(e), 5000, 'err'); return false; }
   }
   const np = resolvePath('', name.trim());
-  if (!np || !np.split('/').every(validName)) { toast('ファイル名が正しくありません', 4000, 'err'); return false; }
+  if (!np || !np.split('/').every(validName)) { toast('ファイル名が正しくありません：' + (np ? np.split('/').map(nameProblem).find(x => x) : '名前が空です'), 5000, 'err'); return false; }
   if (ws.entries.has(np) && np !== d.path) {
     if (isDirPath(np)) { toast('同じ名前のフォルダーがあります', 4000, 'err'); return false; }
     const ok = await ask({ title: '上書きの確認', message: `「${np}」はすでにあります。上書きしますか？`, buttons: [{ v: true, label: '上書き', danger: true }, { v: false, label: 'キャンセル' }] });
     if (!ok) return false;
   }
+  if (!(await checkEncodingBeforeSave(d, d.state.doc.toString()))) return false;
   const text = d.state.doc.toString();
-  if (!(await checkEncodingBeforeSave(d, text))) return false;
-  try { await ws.fs.write(np, encodeForSave(d, text)); } catch (e) { toast('保存できませんでした：' + e.message, 6000, 'err'); return false; }
+  try { await ws.fs.write(np, encodeForSave(d, text)); } catch (e) { toast('保存できませんでした：' + fsErrMsg(e), 6000, 'err'); return false; }
   addEntry(np, false); renderTree();
   if (d.untitled) {   // 無題のタブを、保存したファイルに置き換える
     docs.delete(d.path);
@@ -6149,12 +6261,12 @@ async function switchWorkspaceMenu(anchor) {
  * ===================================================================== */
 async function createEntry(dir, name, isDir) {
   const parts = name.split('/').filter(Boolean);
-  if (!parts.length || !parts.every(validName)) { toast('名前に使えない文字が含まれています（\\ : * ? " < > |）', 4000, 'err'); renderTree(); return; }
+  if (!parts.length || !parts.every(validName)) { toast(parts.length ? parts.map(nameProblem).find(x => x) : '名前が空です', 5000, 'err'); renderTree(); return; }
   const p = joinPath(dir, parts.join('/'));
   if (ws.entries.has(p)) { toast(`「${p}」はすでにあります`, 4000, 'err'); renderTree(); return; }
   try {
     if (isDir) await ws.fs.mkdir(p); else await ws.fs.write(p, '');
-  } catch (e) { toast('作成できませんでした：' + e.message, 5000, 'err'); renderTree(); return; }
+  } catch (e) { toast('作成できませんでした：' + fsErrMsg(e), 5000, 'err'); renderTree(); return; }
   addEntry(p, isDir); fsGen++;
   let d = dirname(p); while (d) { ws.expanded.add(d); d = dirname(d); }
   if (isDir) ws.expanded.add(p);
@@ -6172,7 +6284,7 @@ async function movePath(from, to) {
   storeActive();
   const affected = [...docs.values()].filter(d => d.path === from || d.path.startsWith(from + '/'));
   try { await ws.fs.rename(from, to, isDir); }
-  catch (e) { toast('移動・名前の変更ができませんでした：' + e.message, 6000, 'err'); await refreshEntries(); renderTree(); return; }
+  catch (e) { toast('移動・名前の変更ができませんでした：' + fsErrMsg(e), 6000, 'err'); await refreshEntries(); renderTree(); return; }
   fsGen++;
   const moved = [...ws.entries].filter(([p]) => p === from || p.startsWith(from + '/'));
   for (const [p] of moved) ws.entries.delete(p);
@@ -6205,7 +6317,7 @@ async function deletePaths(paths) {
   const ok = await ask({ title: '削除の確認', message: msg + (ws.fs.key === 'browser' ? '（元に戻せません）' : '（パソコンのファイルが削除されます。元に戻せません）'), buttons: [{ v: true, label: '削除', danger: true }, { v: false, label: 'キャンセル' }] });
   if (!ok) return;
   for (const p of paths) {
-    try { await ws.fs.remove(p); fsGen++; } catch (e) { toast('削除できませんでした：' + e.message, 5000, 'err'); continue; }
+    try { await ws.fs.remove(p); fsGen++; } catch (e) { toast('削除できませんでした：' + fsErrMsg(e), 5000, 'err'); continue; }
     for (const k of [...ws.entries.keys()]) if (k === p || k.startsWith(p + '/')) ws.entries.delete(k);
     for (const d of [...docs.values()]) if (d.path === p || d.path.startsWith(p + '/')) { delBackup(d.path); await closeEverywhere(d.path); }
     if (previewPath && (previewPath === p || previewPath.startsWith(p + '/'))) { previewPath = null; schedulePreview(0); }
@@ -6394,7 +6506,7 @@ function renderTree() {
     if (treeEdit && treeEdit.kind === 'new' && treeEdit.dir === dir) frag.append(editRow(depth, '', v => createEntry(dir, v, treeEdit_isDir)));
     for (const c of childrenOf(dir)) {
       if (treeEdit && treeEdit.kind === 'rename' && treeEdit.path === c.path) {
-        frag.append(editRow(depth, basename(c.path), v => { if (!validName(v)) { toast('名前に使えない文字が含まれています（\\ / : * ? " < > |）', 4000, 'err'); renderTree(); return; } movePath(c.path, joinPath(dirname(c.path), v)); }));
+        frag.append(editRow(depth, basename(c.path), v => { if (!validName(v)) { toast(nameProblem(v), 5000, 'err'); renderTree(); return; } movePath(c.path, joinPath(dirname(c.path), v)); }));
         continue;
       }
       const open = c.dir && ws.expanded.has(c.path);
@@ -6729,7 +6841,8 @@ let lastPreviewHtml = '';
 const PV_SHIM_MARK = '<!--ce-storage-->';   // ここに保存データの代わり（storageShim）を入れる。中身が変わってもプレビューを作り直さないよう、比べるときは印のまま
 function withShim(html) { const i = html.indexOf(PV_SHIM_MARK); return withLineMap(i < 0 ? html : html.slice(0, i) + storageShim() + html.slice(i + PV_SHIM_MARK.length)); }
 // エラーの行番号を元のファイルの行に直すための対応表（data-ce-sl の付いた <script> が、文書の何行目から何行目か）。
-// 実行時のエラーは //# sourceURL で直るが、書き間違い（SyntaxError）は文書全体の行番号で来るため
+// Chrome は //# sourceURL を付けても文書全体の行番号を返すことがあるため（R0.13.3）、sourceURL は付けずに、すべてこの表で直す
+// （ES モジュールのファイルは別の読み込みなので、そのファイルの行番号のまま）
 function withLineMap(html) {
   const k = html.indexOf('/*CEMAP*/[]');
   if (k < 0) return html;
@@ -6743,7 +6856,6 @@ function withLineMap(html) {
   }
   return html.slice(0, k) + '/*CEMAP*/' + JSON.stringify(map).replace(/</g, '\\u003c') + html.slice(k + 11);
 }
-const pvSourceURL = p => `\n//# sourceURL=${PV_BASE}${String(p).split('/').map(encodeURIComponent).join('/')}`;
 const isJsScript = s => /^(|text\/javascript|application\/javascript|module)$/i.test((s.getAttribute('type') || '').trim());
 function schedulePreview(ms) { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, ms); }
 
@@ -7238,7 +7350,7 @@ async function buildHtmlPreview(path, text) {
     if (!has(p)) continue;
     previewUses.add(p); s.removeAttribute('src');
     if ((s.getAttribute('type') || '').toLowerCase() === 'module') { modStarts.push(p); s.textContent = `import ${JSON.stringify(PV_BASE + p.split('/').map(encodeURIComponent).join('/'))};`; }
-    else if (isJsScript(s)) { s.textContent = ((await readText(p)) + pvSourceURL(p)).replace(/<\/script/gi, '<\\/script'); s.setAttribute('data-ce-sl', p); s.removeAttribute('data-ce-src'); }
+    else if (isJsScript(s)) { s.textContent = (await readText(p)).replace(/<\/script/gi, '<\\/script'); s.setAttribute('data-ce-sl', p); s.removeAttribute('data-ce-src'); }
     else s.textContent = (await readText(p)).replace(/<\/script/gi, '<\\/script');
   }
   // <script type="module"> の中の import
@@ -7256,7 +7368,7 @@ async function buildHtmlPreview(path, text) {
     const e = tagEnd.get(+pos);
     if (e == null) continue;
     const L = lineAtPos(e);
-    s.textContent = '\n'.repeat(Math.max(0, L - 1)) + s.textContent + pvSourceURL(path);
+    s.textContent = '\n'.repeat(Math.max(0, L - 1)) + s.textContent;
     s.setAttribute('data-ce-sl', path);
   }
   if (modStarts.length) {
@@ -7455,7 +7567,7 @@ async function runActive() {
   runFrame = el('iframe', { sandbox: 'allow-scripts allow-modals', style: { display: 'none' } });
   runActiveTarget = 'run';
   const name = d.untitled ? displayName(active) : active;
-  const code = (d.state.doc.toString() + pvSourceURL(name)).replace(/<\/script/gi, '<\\/script');
+  const code = d.state.doc.toString().replace(/<\/script/gi, '<\\/script');
   await PvStore.load();
   runFrame.srcdoc = withLineMap(`<!DOCTYPE html><html><head>${HOOK_SCRIPT}${storageShim()}</head><body><script data-ce-sl="${String(name).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${code}\n<\/script></body></html>`);
   document.body.append(runFrame);
@@ -7856,7 +7968,7 @@ async function revertActive() {
     d.savedDoc = view.state.doc; d.dirty = false; d.state = view.state;
     delBackup(d.path); renderTabs(); renderTreeDirty();
     flashStatus('保存した内容に戻しました');
-  } catch (e) { toast('元に戻せませんでした：' + e.message, 5000, 'err'); }
+  } catch (e) { toast('元に戻せませんでした：' + fsErrMsg(e), 5000, 'err'); }
 }
 /* ---------- 整形（Prettier。初めて使うときに lib/prettier/ から読み込み、ブラウザに保存） ---------- */
 const PRETTIER_VERSION = '3.10.2';
