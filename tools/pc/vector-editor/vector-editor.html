@@ -21,10 +21,14 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.10.0</title>
+<title>ベクターエディタ_R0.11.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.0", "date": "2026-12-19", "changes": [
+    "文字のアウトライン化（Ctrl+Shift+O、クイック操作・右クリックの「アウトライン」）：文字を塗りの色のままパス（複合パス）にする。ポイント文字・エリア内文字・回転した文字に対応",
+    "フォントの形はブラウザから直接読めないため、画面に出ている文字を大きく描いてなぞった近似のパス（細部がわずかに丸くなることがある）"
+  ] },
   { "version": "R0.10.0", "date": "2026-12-19", "changes": [
     "エリア内文字：文字の道具でドラッグして枠を作ると、枠の幅で自動で折り返す文字に（日本語は文字ごと、英語は単語ごと。句読点などは行の頭に来ないように）",
     "エリア内文字の枠は選択ツールで大きさを変えられる（文字の大きさは変わらず、折り返しが変わる）。入りきらない文字があるときは枠の右下に赤い＋",
@@ -666,6 +670,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <tr><td>Ctrl+2／Ctrl+Alt+2</td><td>ロック／すべてのロックを解除</td></tr>
     <tr><td>Ctrl+3／Ctrl+Alt+3</td><td>隠す／すべて表示</td></tr>
     <tr><td>Ctrl+F／Ctrl+B／Ctrl+Shift+V</td><td>前面へペースト／背面へペースト／同じ位置にペースト（このエディタでコピーしたもの）</td></tr>
+    <tr><td>Ctrl+Shift+O</td><td>文字のアウトライン化（文字をパスにする。画面のフォントの形をなぞった近似）</td></tr>
     <tr><td>Ctrl+;／Ctrl+Alt+;／Ctrl+5</td><td>ガイドを隠す・表示／ガイドをロック／選んだものの端にガイドを引く</td></tr>
     <tr><td>Ctrl+K</td><td>設定</td></tr>
     <tr><td>Tab／Shift+Tab</td><td>道具とパネルを隠す／パネルだけ隠す</td></tr>
@@ -2496,6 +2501,37 @@ $('bSelMenu').onclick=selMenu;
 
 function defColors(){ applyStyle(s=>{ s.fill={k:'solid',c:'#ffffff',c2:s.fill.c2||'#000000',a:s.fill.a||0}; s.stroke={k:'solid',c:'#000000'}; if(!s.sw) s.sw=1; },true); }
 function swapColors(){ applyStyle(s=>{ const fl=s.fill, st=s.stroke; s.fill={k:st.k,c:st.c,c2:fl.c2,a:fl.a}; s.stroke={k:fl.k==='none'?'none':'solid',c:fl.c}; if(!s.sw) s.sw=1; },true); }
+/* ---------- 文字のアウトライン化 ----------
+   フォントの形を直接読めないので、行ごとに文字を大きく（1 文字およそ 240 画素）canvas に描き、画像トレース（白黒）でなぞってパスにする */
+function outlineObj(o){
+  const L=textLayout(o).lines, subs=[], pad=8;
+  const mc=document.createElement('canvas').getContext('2d'), fnt=k=>`${o.italic?'italic ':''}${o.bold?'bold ':''}${o.size*k}px ${o.font}`;
+  mc.font=fnt(1); const maxW=Math.max(1,...L.map(l=>mc.measureText(l.t).width));
+  const k=Math.max(0.5,Math.min(240/o.size,6000/maxW,6000/(o.size*1.6)));
+  for(const l of L){ if(!l.t.trim()) continue;
+    mc.font=fnt(k); const tw=Math.ceil(mc.measureText(l.t).width), W=tw+pad*2+Math.ceil(o.size*k*0.3), H=Math.ceil(o.size*k*1.6)+pad*2, base=pad+o.size*k*1.15;
+    const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const cx=cv.getContext('2d',{willReadFrequently:true});
+    cx.fillStyle='#fff'; cx.fillRect(0,0,W,H); cx.fillStyle='#000'; cx.font=fnt(k); cx.textBaseline='alphabetic'; cx.fillText(l.t,pad,base);
+    const left=o.anchor==='middle'?l.x-tw/k/2:o.anchor==='end'?l.x-tw/k:l.x;
+    const res=traceImage({w:W,h:H,data:cx.getImageData(0,0,W,H).data},{mode:'bw',thr:128,detail:8,smooth:4,noise:3});
+    const map=(x,y)=>M.ap(o.m,left+(x-pad)/k,l.y+(y-base)/k);
+    res.forEach(R=>R.loops.forEach(lp=>subs.push({closed:true,nodes:lp.map(n=>{ const p=map(n.x,n.y), i=map(n.ix,n.iy), q=map(n.ox,n.oy); return {x:p.x,y:p.y,ix:i.x,iy:i.y,ox:q.x,oy:q.y,s:n.s}; })})));
+  }
+  if(!subs.length) return null;
+  const p={id:newId(),type:'path',name:o.name||('アウトライン「'+String(o.text).replace(/\s+/g,' ').slice(0,12)+'」'),m:M.I(),op:o.op,subs,rule:'evenodd',fill:clone(o.fill),stroke:clone(o.stroke),sw:o.sw,dash:o.dash||'',cap:o.cap||'butt',join:o.join||'miter'};
+  ['hidden','locked','cm','layer'].forEach(key=>{ if(o[key]) p[key]=o[key]; });
+  return p;
+}
+function outlineText(){
+  if(editingId) finishText();
+  const ts=targets().flatMap(o=>leaves(o)).filter(l=>l.type==='text'&&!hid(l)); if(!ts.length){ msg('アウトラインにする文字を選んでください'); return; }
+  let n=0; const rep=new Map();
+  ts.forEach(o=>{ const p=outlineObj(o); if(!p) return; replaceObj(o.id,p); rep.set(o.id,p.id); n++; });
+  if(!n){ msg('アウトラインにできませんでした（空白だけの文字）'); return; }
+  sel=sel.map(id=>rep.get(id)||id); const nd2=new Map(); for(const [id,k] of dsel) nd2.set(rep.get(id)||id,rep.has(id)?new Set():k); dsel=nd2;
+  render(); commit(); selChanged();
+  msg(`${n} 個の文字をアウトライン（パス）にしました。画面のフォントの形をなぞった近似です`);
+}
 // エリア内文字 ⇔ ポイント文字
 function toAreaText(){ const ts=targets().flatMap(o=>leaves(o)).filter(l=>l.type==='text'&&!isArea(l)); if(!ts.length) return;
   ts.forEach(o=>{ const b=lbox(o)||{x:o.x,y:o.y-o.size,w:o.size*4,h:o.size*o.lh}; o.x=b.x; o.y=b.y; o.aw=Math.ceil(b.w+o.size*0.5); o.ah=Math.ceil(b.h+o.size*0.2); });
@@ -2505,7 +2541,7 @@ function toPointText(){ const ts=targets().flatMap(o=>leaves(o)).filter(isArea);
     o.text=L.lines.map(l=>l.t).join('\n'); o.x=L.lines[0]?L.lines[0].x:o.x; o.y=L.lines[0]?L.lines[0].y:o.y+o.size*0.88; delete o.aw; delete o.ah; });
   render(); commit(); selChanged(); msg('ポイント文字に変換しました（折り返した所は改行になります）'+(lost?'。枠に入りきらなかった文字も表示しました':'')); }
 const ACT={
-  toArea:toAreaText, toPoint:toPointText,
+  toArea:toAreaText, toPoint:toPointText, outline:outlineText,
   cut:()=>{ copySel(true); }, copy:()=>{ copySel(false); }, copySvg:copySvgText, paste:()=>pasteFromMenu(), rename:()=>{ const id=selTops()[0]; if(id) startRename(id); },
   dup:duplicate, del, group, ungroup, selAll:selectAll,
   front:()=>arrange('front'), fwd:()=>arrange('fwd'), bwd:()=>arrange('bwd'), back:()=>arrange('back'),
@@ -2795,7 +2831,7 @@ function showCtx(x,y){
   const one=tops.length===1&&get(tops[0])&&get(tops[0]).type==='group', clipSel=tops.some(id=>clipOf(get(id)));
   const items=[['切り取り','cut',has,'Ctrl+X'],['コピー','copy',has,'Ctrl+C'],['SVG の文字としてコピー','copySvg',has,''],['貼り付け','paste',true,'Ctrl+V'],['トレースして貼り付け','tracePaste',true,''],['複製','dup',has,''],['変形の繰り返し','again',has&&!!xfRec,'Ctrl+D'],['削除','del',has,'Delete'],null,
     ['グループ','group',has,'Ctrl+G'],['グループ解除','ungroup',grp,'Ctrl+Shift+G'],one?['グループ編集モード','isoEnter',true,'ダブルクリック']:null,isoId?['グループ編集モードを終了','isoExit',true,'Esc']:null,
-    ['画像トレース…','trace',tops.length===1&&get(tops[0])&&get(tops[0]).type==='image',''],['パスに変換','toPath',shapes,''],['複合パスを作成','compound',ts.length>1,'Ctrl+8'],['複合パスを解除','uncompound',cmp,'Ctrl+Alt+Shift+8'],['連結','join',open,'Ctrl+J'],null,
+    ['画像トレース…','trace',tops.length===1&&get(tops[0])&&get(tops[0]).type==='image',''],['パスに変換','toPath',shapes,''],['アウトラインを作成','outline',ts.some(o=>leaves(o).some(l=>l.type==='text')),'Ctrl+Shift+O'],['複合パスを作成','compound',ts.length>1,'Ctrl+8'],['複合パスを解除','uncompound',cmp,'Ctrl+Alt+Shift+8'],['連結','join',open,'Ctrl+J'],null,
     ['クリッピングマスクを作成','clipMake',tops.length>1,'Ctrl+7'],['クリッピングマスクを解除','clipRelease',clipSel,'Ctrl+Alt+7'],null,
     ['最前面へ','front',has,'Ctrl+Shift+]'],['前面へ','fwd',has,'Ctrl+]'],['背面へ','bwd',has,'Ctrl+['],['最背面へ','back',has,'Ctrl+Shift+['],null,
     ['移動…','xfMove',has,'Ctrl+Shift+M'],['回転…','xfRot',has,''],['拡大・縮小…','xfScale',has,''],['リフレクト…','xfRef',has,''],['左右反転','flipH',has,''],['上下反転','flipV',has,''],null,
@@ -2832,6 +2868,7 @@ document.addEventListener('keydown',e=>{
     if(K==='n'&&e.altKey){ e.preventDefault(); newDialog(); return; }
     if(K==='e'&&e.altKey){ e.preventDefault(); exportDialog(); return; }
     if(K==='v'&&e.shiftKey&&!e.altKey){ e.preventDefault(); pasteSpecial('place'); return; }
+    if(K==='o'&&e.shiftKey&&!e.altKey){ e.preventDefault(); outlineText(); return; }
     if((K==='f'||K==='b')&&!e.shiftKey&&!e.altKey){ e.preventDefault(); pasteSpecial(K==='f'?'front':'back'); return; }
     if(K==='k'){ e.preventDefault(); openSettings(); return; }
     // 日本語キーボードの ' は Shift+7 なので、Ctrl+Shift+7 はグリッドの表示（Ctrl+'）
@@ -2928,6 +2965,7 @@ function renderQA(ts,tops){
   if(objs.length===1&&clipOf(objs[0])) out.push(B('clipEditMask','マスクを編集','マスクの形を選んで、動かす・大きさや形を変える'),B('clipEditIn','内容を編集','切り抜かれている中身を動かす・編集する'));
   if(isoId) out.push(B('isoExit','編集モード終了','グループ編集モードを終わる（Esc）'));
   if(objs.length===1&&objs[0].type==='image') out.push(B('trace','画像トレース','画像の形をなぞって、パス（SVG）に変換する'));
+  if(ls.some(l=>l.type==='text')) out.push(B('outline','アウトライン','アウトラインを作成（Ctrl+Shift+O）：文字をパスにする（フォントの無いところでも同じ形。文字としては編集できなくなる）'));
   if(ls.some(l=>l.type==='text'&&!isArea(l))) out.push(B('toArea','エリア内文字に','エリア内文字に変換：枠の幅で自動で折り返す文字にする（枠は選択ツールで大きさを変えられる）'));
   if(ls.some(isArea)) out.push(B('toPoint','ポイント文字に','ポイント文字に変換：折り返しをやめ、今の折り返しの位置を改行にする'));
   if(ls.some(l=>l.type==='rect'||l.type==='ellipse')) out.push(B('toPath','パスに変換','長方形・楕円をパスに変換（アンカーを自由に動かせる）'));
