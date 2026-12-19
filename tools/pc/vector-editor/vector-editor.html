@@ -21,10 +21,16 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.13.0</title>
+<title>ベクターエディタ_R0.13.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.13.1", "date": "2026-12-19", "changes": [
+    "パネルの「▾」（畳む・広げる）のボタンが効かなかったのを直しました（タブの切り替えの処理が上書きしていました）",
+    "コントロールの数値の欄に無効な値（文字の大きさ −3、不透明度 200、線幅 −1、空など）を入れたとき、確定したら今の値を表示し直すようにしました",
+    "コントロールの X・Y・W・H などを小数2桁までの表示にし、数値の欄の上下ボタンを省いて数値が切れないようにしました",
+    "コントロールの左端の名前は長いと「…」で省き、幅が足りないときは間隔を詰め、それでも入らなければ整列のボタン（パネルにもある）を隠して、横にあふれないようにしました"
+  ] },
   { "version": "R0.13.0", "date": "2026-12-19", "changes": [
     "画面を Illustrator に近い配置に変えました（アイコン・名前などは独自のもの）：落ち着いた灰色のテーマ（ライト・ダーク）と小さめの文字・ボタン",
     "上にメニュー（ファイル・編集・オブジェクト・書式・選択・表示・ウィンドウ・ヘルプ）を付け、変形・重ね順・整列・パス・パスファインダーなどはサブメニューから使えるようにしました",
@@ -220,18 +226,23 @@ header .ib{width:26px;height:26px}
 /* コントロールパネル */
 #ctrlBar{display:flex;align-items:center;gap:4px;height:32px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--panel);flex:none;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 #ctrlBar .cgrp{display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-left:1px solid var(--line);height:22px}
-#ctrlBar .ckind{font-weight:600;min-width:64px;padding-right:4px}
+#ctrlBar .ckind{font-weight:600;min-width:64px;max-width:150px;overflow:hidden;text-overflow:ellipsis;flex:none;margin-right:4px}
 #ctrlBar .clb{color:var(--fg)}
 #ctrlBar .clink{border:none;background:none;padding:0;text-decoration:underline dotted;text-underline-offset:3px}
 #ctrlBar .cchip{display:inline-flex;align-items:center;gap:2px;padding:1px 3px}
-#ctrlBar input[type=number]{width:52px}
-#ctrlBar #cSize{width:46px}
-#ctrlBar #cFont{width:130px}
+#ctrlBar input[type=number]{width:56px;-moz-appearance:textfield;appearance:textfield}
+#ctrlBar input[type=number]::-webkit-inner-spin-button,#ctrlBar input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#ctrlBar #cSize{width:42px}
+#ctrlBar #cFont{width:112px}
 #ctrlBar label{gap:2px}
 #ctrlBar .ib{width:24px;height:24px}
 #ctrlBar .ib svg{width:16px;height:16px}
 #ctrlBar .tb{padding:1px 7px}
 body.noCtrl #ctrlBar{display:none}
+/* 幅が足りないとき：1段目は名前と間隔を詰める、2段目は整列（パネルにもある）を隠す */
+#ctrlBar.t1 .ckind{max-width:90px;min-width:0}
+#ctrlBar.t1 .cgrp{padding:0 5px}
+#ctrlBar.t2 #cAlG{display:none}
 .grp{display:flex;gap:1px;padding-right:6px;border-right:1px solid var(--line)}
 #docName{margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
 #docName .dot{color:var(--acc)}
@@ -3439,20 +3450,25 @@ function syncPanel(){
 const CTRL_PROXY={cX:'pX',cY:'pY',cW:'pW',cH:'pH',cSW:'sW',cFont:'tFont',cSize:'tSize'};
 function syncCtrl(ts,tops,txt){
   const has=ts.length>0;
-  $('cKind').textContent=tool==='artboard'?'アートボード':has?(ts.length===1?(label(ts[0])||''):`${ts.length} 個`):'選択なし';
-  for(const c in CTRL_PROXY){ const src=$(CTRL_PROXY[c]); if(c==='cFont'&&$('cFont').dataset.n!==String(src.options.length)){ $('cFont').innerHTML=src.innerHTML; $('cFont').dataset.n=String(src.options.length); } setV(c,src.value); $(c).disabled=src.disabled; }
+  $('cKind').textContent=tool==='artboard'?'アートボード':has?(ts.length===1?(label(ts[0])||''):`${ts.length} 個`):'選択なし'; $('cKind').title=$('cKind').textContent;
+  for(const c in CTRL_PROXY){ const src=$(CTRL_PROXY[c]); if(c==='cFont'&&$('cFont').dataset.n!==String(src.options.length)){ $('cFont').innerHTML=src.innerHTML; $('cFont').dataset.n=String(src.options.length); } setV(c,ctrlFmt(c,src.value)); $(c).disabled=src.disabled; }
   setV('cOp',$('pOp').value);
   $('cFChip').className=$('fChip').className; $('cFChip').style.background=$('fChip').style.background;
   $('cSChip').className=$('sChip').className; $('cSChip').style.background=$('sChip').style.background;
   $('cTextG').hidden=!txt&&tool!=='text'; $('cXfG').hidden=!has; $('cAlG').hidden=!has||tool==='artboard'; $('cBdG').hidden=has&&tool!=='artboard';
   $('cAlG').querySelectorAll('button').forEach(b=>b.disabled=!has);
+  fitCtrl();
   // 下の帯：アートボードの切り替えと道具の名前
   const h=$('dSel').innerHTML; if($('stBoard').dataset.h!==h){ $('stBoard').innerHTML=h; $('stBoard').dataset.h=h; } $('stBoard').value=String(curB);
   $('bdPrev').disabled=curB<=0; $('bdNext').disabled=curB>=doc.boards.length-1;
   const tb=document.querySelector(`#tools .tl[data-tool="${tool}"]`); $('stTool').textContent=tb?tb.title.split(/[（：]/)[0]:'';
 }
-for(const c in CTRL_PROXY) $(c).addEventListener('change',()=>{ const src=$(CTRL_PROXY[c]); src.value=$(c).value; src.dispatchEvent(new Event('change')); setV(c,src.value); });
-$('cOp').addEventListener('change',()=>{ const v=numIn('cOp'); if(v==null){ setV('cOp',$('pOp').value); return; } $('pOp').value=String(clamp(Math.round(v),0,100)); $('pOp').dispatchEvent(new Event('input')); $('pOp').dispatchEvent(new Event('change')); syncPanel(); });
+function fitCtrl(){ const c=$('ctrlBar'); if(!c||!c.offsetParent) return; c.classList.remove('t1','t2'); for(const k of ['t1','t2']){ if(c.scrollWidth<=c.clientWidth+1) break; c.classList.add(k); } }
+addEventListener('resize',()=>fitCtrl());
+function ctrlFmt(c,v){ if(c==='cFont'||v===''||!isFinite(+v)) return v; return String(Math.round(+v*100)/100); }
+// 確定したら（無効な値で何も変わらなかったときも）、今の値を表示し直す。入力中の欄は setV が飛ばすので直接入れる
+for(const c in CTRL_PROXY) $(c).addEventListener('change',()=>{ const src=$(CTRL_PROXY[c]); src.value=$(c).value; src.dispatchEvent(new Event('change')); syncPanel(); $(c).value=ctrlFmt(c,src.value); });
+$('cOp').addEventListener('change',()=>{ const v=numIn('cOp'); if(v!=null){ $('pOp').value=String(clamp(Math.round(v),0,100)); $('pOp').dispatchEvent(new Event('input')); $('pOp').dispatchEvent(new Event('change')); } syncPanel(); $('cOp').value=$('pOp').value; });
 $('cF').onclick=()=>openPop('fill',$('cF')); $('cS').onclick=()=>openPop('stroke',$('cS')); $('cSDet').onclick=()=>openPop('line',$('cSDet'));
 $('cBoard').onclick=()=>{ setTool('artboard'); showPanel('board'); }; $('cDocSet').onclick=()=>openSettings();
 $('stBoard').onchange=()=>{ selBoard(+$('stBoard').value); fitView(); };
@@ -3601,7 +3617,7 @@ $('dockMin').onclick=()=>{ dockSt.icon=!dockSt.icon; saveDock(); applyDock(); };
 document.addEventListener('pointerdown',e=>{ const f=document.querySelector('.pg.fly'); if(f&&!f.contains(e.target)&&!e.target.closest('#dockIcons')&&!e.target.closest('#pop')&&!e.target.closest('#ctx')&&!e.target.closest('.dlg')){ f.classList.remove('fly'); document.querySelectorAll('#dockIcons button').forEach(b=>b.classList.remove('on')); } },true);
 // 「ウィンドウ」メニューなどから：パネルを出してそのタブを開く
 function showPanel(t){ const b=document.body; b.classList.remove('hideAll','hidePanel'); if(touchUI()&&matchMedia('(max-width:760px)').matches) b.classList.add('panelOpen'); showTab(t); }
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+document.querySelectorAll('.tabs button[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---------- レイヤー ---------- */
 function label(o){ if(o.name) return o.name; if(o.cm) return 'クリッピングパス'; if(clipOf(o)) return `クリップグループ（${o.children.length-1}）`; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; if(o.type==='path'&&KIND_NAME[o.kind]) return KIND_NAME[o.kind]; return TYPE_NAME[o.type]||o.type; }
