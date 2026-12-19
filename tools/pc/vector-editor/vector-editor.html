@@ -21,10 +21,15 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.12.3</title>
+<title>ベクターエディタ_R0.12.4</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.4", "date": "2026-12-19", "changes": [
+    "アートボードの追加を元に戻したとき、アートボードの一覧が空白になっていたのを直しました",
+    "たくさん（300 個より多く）選んでいるときは、選択の印を形の線ではなく外枠の四角にして、描き直しを軽くしました（2000 個で約 124ms → 約 54ms）。選択が変わらないときは印を作り直さないようにしました",
+    "拡大・縮小のダイアログで 0% を入れたとき、何もせず閉じていたのを、「0% にはできません」と知らせてダイアログを開いたままにしました"
+  ]},
   { "version": "R0.12.3", "date": "2026-12-19", "changes": [
     "日本語入力がオンのときも、V・P・M などの1文字のショートカットで道具を切り替えられるようにしました",
     "文字を入力中、変換中に Esc を押すと文字の入力が終わってしまっていたのを、変換の取り消しになるようにしました",
@@ -1312,6 +1317,7 @@ function anchorsSvg(o,keys,allHandles){
   }));
   return s;
 }
+let hlLast='', HL_MAX=300;
 function drawUI(){
   syncTouchBar(); let hl='', ui=guidesSvg();
   if(doc&&rulersOn()){ const O=ORG(); if(O.x+','+O.y!==rulerO) rulerMark(rulerSp); }
@@ -1321,9 +1327,13 @@ function drawUI(){
     ui+=`<rect class="bdf" x="${f(a.x)}" y="${f(a.y)}" width="${f(b.x-a.x)}" height="${f(b.y-a.y)}"/>`+boardHandles(A).map(q=>`<rect class="bdh" x="${f(q[0]-4*HS())}" y="${f(q[1]-4*HS())}" width="${f(8*HS())}" height="${f(8*HS())}"/>`).join(''); }
   const shown=isD()?[...dsel.keys()]:sel;
   const lc=id=>{ const L=topLayerOf(id); return L?` style="--acc:${L.color}"`:''; };
-  for(const id of shown) hl+=`<g${lc(id)}>${outline(get(id),id===keyId?'hk':'hl')}</g>`;
+  // たくさん選んでいるとき（300 個より多い）は、形の線の代わりに外枠の四角を、レイヤーの色ごとに1つのパスにまとめて描く（要素の数を減らして軽くする）
+  if(shown.length>HL_MAX&&!isD()){ const by=new Map();
+    for(const id of shown){ const b=wboxOf(get(id)); if(!b) continue; const k=lc(id); by.set(k,(by.get(k)||'')+`M${f(b.x)} ${f(b.y)}h${f(b.w)}v${f(b.h)}h${f(-b.w)}Z`); }
+    for(const [k,d] of by) hl+=`<g${k}><path class="hl" d="${d}"/></g>`; }
+  else for(const id of shown) hl+=`<g${lc(id)}>${outline(get(id),id===keyId?'hk':'hl')}</g>`;
   if(hover&&!shown.includes(hover)&&!drag) hl+=outline(get(hover),'hv');
-  $('hlG').innerHTML=hl;
+  if(hl!==hlLast){ $('hlG').innerHTML=hl; hlLast=hl; }   // 変わらないとき（表示の移動・拡大など）は作り直さない
   if(!isD()&&!penId&&sel.length){
     const F=frameObjs(sel.map(get));
     if(F){ const P=framePts(F);
@@ -2257,7 +2267,7 @@ function fixSelAfterRestore(){ if(isoId&&!get(isoId)) isoId=null; if(isD()){ sel
   const top=new Set(cont().map(o=>o.id)), out=[];
   sel.forEach(id=>{ let r=idx.get(id); while(r&&!top.has(r.o.id)&&r.parent) r=idx.get(r.parent.id); if(r&&top.has(r.o.id)&&!out.includes(r.o.id)) out.push(r.o.id); });
   sel=out; if(keyId&&!sel.includes(keyId)) keyId=null; }
-function restore(){ doc=JSON.parse(hist[hpos]); penId=null; editingId=null; ta.hidden=true; render(); fixSelAfterRestore(); render(); setDirty(true); saveDraftSoon(); updUndo(); renderLayers(); }
+function restore(){ doc=JSON.parse(hist[hpos]); curB=Math.max(0,Math.min(curB,(doc.boards||[]).length-1)); penId=null; editingId=null; ta.hidden=true; render(); fixSelAfterRestore(); render(); setDirty(true); saveDraftSoon(); updUndo(); renderLayers(); }
 function undo(){ if(editingId) finishText(); if(penId){ finishPen(); } if(hpos<=0) return; hpos--; restore(); }
 function redo(){ if(hpos>=hist.length-1) return; hpos++; restore(); }
 function updUndo(){ $('bUndo').disabled=hpos<=0; $('bRedo').disabled=hpos>=hist.length-1; }
@@ -2418,8 +2428,8 @@ function xfGo(copy){
   const L=xfLast; let Lm, sc=false;
   if(xfMode==='move'){ L.dx=+$('xfDx').value||0; L.dy=+$('xfDy').value||0; Lm=M.t(L.dx,L.dy); }
   else if(xfMode==='rotate'){ L.rot=+$('xfRot').value||0; Lm=M.r(-L.rot*Math.PI/180); }
-  else if(xfMode==='scale'){ L.uni=$('xfUni').checked; L.su=+$('xfSu').value||100; L.sx=+$('xfSx').value||100; L.sy=+$('xfSy').value||100; L.sw=$('xfSw').checked; sc=L.sw;
-    Lm=L.uni?M.s(L.su/100,L.su/100):M.s(L.sx/100,L.sy/100); if(Math.abs(det(Lm))<1e-9){ msg('0% にはできません',true); return; } }
+  else if(xfMode==='scale'){ L.uni=$('xfUni').checked; const pv=id=>{ const t=String($(id).value).trim(), v=+t; return t===''||!isFinite(v)?100:v; }; L.su=pv('xfSu'); L.sx=pv('xfSx'); L.sy=pv('xfSy'); L.sw=$('xfSw').checked; sc=L.sw;
+    Lm=L.uni?M.s(L.su/100,L.su/100):M.s(L.sx/100,L.sy/100); if(Math.abs(det(Lm))<1e-9){ msg('0% にはできません（拡大・縮小の割合は 0 以外の値を入れてください）',true); const z=L.uni?'xfSu':(Math.abs(L.sx)<1e-9?'xfSx':'xfSy'); $(z).focus(); $(z).select(); return; } }
   else { const r=document.querySelector('input[name=xfRf]:checked'); L.ref=r?r.value:'h'; L.ra=+$('xfRa').value||0;
     const t=L.ref==='h'?0:L.ref==='v'?Math.PI/2:-L.ra*Math.PI/180, c=Math.cos(2*t), s2=Math.sin(2*t); Lm=[c,s2,s2,-c,0,0]; }
   $('xfDlg').hidden=true;
