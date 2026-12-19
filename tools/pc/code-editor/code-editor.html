@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.13.1</title>
+<title>コードエディタ_R0.13.2</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -734,7 +734,7 @@
     <div class="si" id="sbBig" hidden title="大きいファイルなので、軽くするためにミニマップ・構文チェック（JSON 以外）を止め、単語の入力候補はカーソルの近くだけから出しています（50 万文字か 2 万行を超えるファイル）">大きいファイル（軽量）</div>
     <div class="si click" id="sbPos" title="行へ移動（Ctrl+G）"></div>
     <div class="si click" id="sbIndent" title="インデントの設定"></div>
-    <div class="si click" id="sbEnc" title="文字コード"></div>
+    <div class="si click" id="sbEnc" title="文字コード（押すと開き直す・保存する文字コードを変える）"></div>
     <div class="si click" id="sbEol" title="改行コード（クリックで切り替え）"></div>
     <div class="si click" id="sbLang" title="言語モードの選択"></div>
     <div class="si click" id="sbTheme" title="テーマの切り替え"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></div>
@@ -875,7 +875,7 @@
         <tr><td>パソコンのフォルダを開く</td><td>Edge・Chrome のみ（Firefox・Safari はブラウザの中のワークスペースか、ZIP の読み込み・書き出し）。開くたびにブラウザの許可が要ることがあります</td></tr>
         <tr><td>ほかのソフトで変えたファイルの自動反映</td><td>すぐには反映しません。このエディターに戻ったとき（ブラウザのタブ・ウィンドウを選び直したとき）に確かめて読み直します。ブラウザ内のワークスペースは、ほかのソフトからは変えられません</td></tr>
         <tr><td>複数のフォルダを1つのワークスペースに（マルチルート）</td><td>開けるフォルダは1つだけです</td></tr>
-        <tr><td>文字コードを選んで保存</td><td>保存は UTF-8 だけです（Shift_JIS のファイルは読めますが、保存すると UTF-8 になります）</td></tr>
+        <tr><td>文字コード</td><td>UTF-8・UTF-8（BOM 付き）・Shift_JIS・EUC-JP・UTF-16（LE・BE）だけです（ステータスバーの文字コードから開き直す・保存する文字コードを変えるができます）。JIS（ISO-2022-JP）・GB18030 などはありません。Shift_JIS は Windows と同じ機種依存文字を含みます</td></tr>
         <tr><td>とても大きなファイル</td><td>数十 MB を超えるファイルは重くなります</td></tr>
       </table>
       <h3>実行・ターミナル・デバッグ</h3>
@@ -928,6 +928,18 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.13.2",
+    "date": "2026-12-19",
+    "changes": [
+      "JavaScript を実行（F5）したときと HTML のプレビューで、エラーの行番号が 12 行ほどずれていたのを直しました。「（script.js の 3 行目）」のようにファイル名と元のファイルの行で出します（HTML の中に書いたスクリプト・読み込んだ JS・モジュール、書き間違い（SyntaxError）も）",
+      "同じファイルを左右に分割して開いているとき、元に戻す（Ctrl+Z）の履歴が左右で別々になり、一度も無かった内容になることがあったのを直しました。VS Code と同じく、どちらで押しても最後の変更から戻ります。Ctrl+Shift+Z でもやり直しできるようにしました",
+      "EUC-JP のファイルが Shift_JIS と判定されて文字化けしていたのを直しました（両方で読んで日本語らしい方を選びます）。どの文字コードでも正しく読めないときは知らせ、ステータスバーの文字コードに ⚠ を出し、保存の前に確かめます",
+      "Shift_JIS・EUC-JP・UTF-16 のファイルは、保存すると UTF-8 に変わっていたのを、元の文字コードのまま保存するようにしました（表せない文字があるときは、UTF-8 に変えるか聞きます）。ステータスバーの文字コードを押すと「文字コードを指定して開き直す」「保存する文字コードを変える」ができます",
+      "無題のファイル（HTML・Markdown）でプレビューを開くと、前にプレビューしていた別のファイルが出ていたのを直しました。無題のままプレビューできます",
+      "設定の文字の大きさ・1行の長さの目安に 0 を入れたときだけ初めの値に戻っていたのを、ほかの数と同じく範囲の端（最小）にそろえるようにしました"
+    ]
+  },
   {
     "version": "R0.13.1",
     "date": "2026-12-16",
@@ -3540,7 +3552,11 @@ const BINARY_EXT = new Set([...IMAGE_EXT, 'pdf', 'zip', '7z', 'rar', 'gz', 'tar'
   'mp3', 'mp4', 'wav', 'ogg', 'webm', 'mov', 'avi', 'xlsx', 'xls', 'docx', 'doc', 'pptx', 'ppt', 'class', 'jar', 'pyc', 'wasm', 'psd', 'onnx', 'sqlite', 'db']);
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', ico: 'image/x-icon', avif: 'image/avif', svg: 'image/svg+xml',
   css: 'text/css', js: 'text/javascript', json: 'application/json', html: 'text/html', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', mp3: 'audio/mpeg', mp4: 'video/mp4', wav: 'audio/wav', webm: 'video/webm', ogg: 'audio/ogg', pdf: 'application/pdf' };
-function previewKind(path) { const e = extOf(path); return e === 'html' || e === 'htm' ? 'html' : e === 'md' || e === 'markdown' ? 'md' : e === 'svg' ? 'svg' : null; }
+function previewKind(path) {
+  const d = typeof docs !== 'undefined' && docs.get(path);
+  if (d && d.untitled) return d.lang === 'html' ? 'html' : d.lang === 'markdown' ? 'md' : null;   // 無題のファイルは言語で決める
+  const e = extOf(path); return e === 'html' || e === 'htm' ? 'html' : e === 'md' || e === 'markdown' ? 'md' : e === 'svg' ? 'svg' : null;
+}
 
 /* ファイルのアイコン（拡張子ごとの色付きの文字） */
 const FICON = {
@@ -3683,7 +3699,7 @@ class BrowserFS {
     if (!need.length) return;
     await DB.run('files', 'readwrite', st => { for (const p of need) st.put({ path: p, dir: true }); });
   }
-  async write(path, content) { await this.ensureDirs(path); await DB.put('files', { path, content, mtime: Date.now() }); }
+  async write(path, content) { if (content instanceof Uint8Array) content = new Blob([content]); await this.ensureDirs(path); await DB.put('files', { path, content, mtime: Date.now() }); }
   async mkdir(path) { await this.ensureDirs(path); await DB.put('files', { path, dir: true }); }
   async remove(path) {
     const recs = await DB.all('files');
@@ -3768,16 +3784,136 @@ async function decodeContent(path, raw) {
   if (BINARY_EXT.has(ext) || buf.subarray(0, 8000).includes(0)) return { kind: 'binary', blob: raw, size: buf.length };
   return { kind: 'text', ...decodeBytes(buf) };
 }
+const ENCODINGS = ['UTF-8', 'UTF-8 (BOM)', 'Shift_JIS', 'EUC-JP', 'UTF-16 LE', 'UTF-16 BE'];
+const ENC_LABEL = { 'UTF-8': 'utf-8', 'UTF-8 (BOM)': 'utf-8', 'Shift_JIS': 'shift_jis', 'EUC-JP': 'euc-jp', 'UTF-16 LE': 'utf-16le', 'UTF-16 BE': 'utf-16be' };
+// 日本語らしさ（Shift_JIS と EUC-JP のどちらで読むかを決める）。EUC-JP を Shift_JIS で読むと半角カナだらけになる
+function jpScore(t) {
+  let sc = 0;
+  const n = Math.min(t.length, 200000);
+  for (let i = 0; i < n; i++) {
+    const c = t.charCodeAt(i);
+    if (c < 0x80) continue;
+    if (c >= 0x3041 && c <= 0x30FF) sc += 2;
+    else if (c >= 0x4E00 && c <= 0x9FFF) sc += 1;
+    else if ((c >= 0x3000 && c <= 0x303F) || (c >= 0xFF01 && c <= 0xFF5E)) sc += 1;
+    else if (c >= 0xFF61 && c <= 0xFF9F) sc -= 1;
+    else if (c >= 0xE000 && c <= 0xF8FF) sc -= 3;
+    else if (c === 0xFFFD) sc -= 5;
+    else sc -= 1;
+  }
+  return sc;
+}
+function decodeWith(buf, enc) {
+  if (enc === 'UTF-8 (BOM)' && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) buf = buf.subarray(3);
+  if (enc === 'UTF-16 LE' && buf[0] === 0xFF && buf[1] === 0xFE) buf = buf.subarray(2);
+  if (enc === 'UTF-16 BE' && buf[0] === 0xFE && buf[1] === 0xFF) buf = buf.subarray(2);
+  const text = new TextDecoder(ENC_LABEL[enc] || 'utf-8').decode(buf);
+  return { text, encoding: enc, broken: text.includes('\ufffd') };
+}
 function decodeBytes(buf) {
   if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) return { text: new TextDecoder().decode(buf.subarray(3)), encoding: 'UTF-8 (BOM)' };
   if (buf[0] === 0xFF && buf[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(buf.subarray(2)), encoding: 'UTF-16 LE' };
-  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), encoding: 'UTF-8' }; }
-  catch (_) { return { text: new TextDecoder('shift_jis').decode(buf), encoding: 'Shift_JIS' }; }
+  if (buf[0] === 0xFE && buf[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(buf.subarray(2)), encoding: 'UTF-16 BE' };
+  try { return { text: new TextDecoder('utf-8', { fatal: true }).decode(buf), encoding: 'UTF-8' }; } catch (_) {}
+  // Shift_JIS と EUC-JP の両方で読んでみて、日本語らしい方
+  const ok = [];
+  for (const enc of ['Shift_JIS', 'EUC-JP']) { try { const t = new TextDecoder(ENC_LABEL[enc], { fatal: true }).decode(buf); ok.push({ text: t, encoding: enc, sc: jpScore(t) }); } catch (_) {} }
+  if (ok.length) { ok.sort((a, b) => b.sc - a.sc); return { text: ok[0].text, encoding: ok[0].encoding }; }
+  // どれでも正しく読めない：読めない文字（�）の少ない方で開き、壊れていると印を付ける
+  const tries = ['UTF-8', 'Shift_JIS', 'EUC-JP'].map(enc => { const r = decodeWith(buf, enc); r.bad = (r.text.match(/\ufffd/g) || []).length; return r; });
+  tries.sort((a, b) => a.bad - b.bad);
+  return { text: tries[0].text, encoding: tries[0].encoding, broken: true };
+}
+// Shift_JIS・EUC-JP で保存するための表（文字 → バイト）。ブラウザの読み取りの機能を逆に使って作る
+const encTables = {};
+function encTable(enc) {
+  if (encTables[enc]) return encTables[enc];
+  const m = new Map(), dec = new TextDecoder(ENC_LABEL[enc], { fatal: true });
+  const add = bytes => { try { const t = dec.decode(new Uint8Array(bytes)); if (t.length && !t.includes('\ufffd') && !m.has(t)) m.set(t, bytes); } catch (_) {} };
+  if (enc === 'Shift_JIS') {
+    for (let a = 0xA1; a <= 0xDF; a++) add([a]);
+    const leads = [];
+    for (let a = 0x81; a <= 0x9F; a++) leads.push(a);
+    for (let a = 0xE0; a <= 0xFC; a++) if (a !== 0xED && a !== 0xEE) leads.push(a);
+    leads.push(0xED, 0xEE);   // NEC 選定 IBM 拡張は最後（同じ文字は IBM 拡張の方を使う。WHATWG の書き方と同じ）
+    for (const a of leads) for (let b = 0x40; b <= 0xFC; b++) if (b !== 0x7F) add([a, b]);
+  } else {
+    for (let b = 0xA1; b <= 0xDF; b++) add([0x8E, b]);
+    for (let a = 0xA1; a <= 0xFE; a++) for (let b = 0xA1; b <= 0xFE; b++) add([a, b]);
+  }
+  encTables[enc] = m;
+  return m;
+}
+// 文字コードに直す。表せない文字は ? にして、その文字を bad に入れる
+function encodeText(text, enc) {
+  if (enc === 'UTF-8' || !enc || !ENC_LABEL[enc]) return { data: text, bad: [] };
+  if (enc === 'UTF-8 (BOM)') return { data: '\ufeff' + text, bad: [] };
+  if (enc === 'UTF-16 LE' || enc === 'UTF-16 BE') {
+    const le = enc === 'UTF-16 LE', out = new Uint8Array(2 + text.length * 2);
+    out[0] = le ? 0xFF : 0xFE; out[1] = le ? 0xFE : 0xFF;
+    for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); out[2 + i * 2] = le ? c & 255 : c >> 8; out[3 + i * 2] = le ? c >> 8 : c & 255; }
+    return { data: out, bad: [] };
+  }
+  const tab = encTable(enc), out = [], bad = new Set();
+  for (const ch of text) {
+    const c = ch.codePointAt(0);
+    if (c < 0x80) { out.push(c); continue; }
+    const b = tab.get(ch);
+    if (b) for (const x of b) out.push(x); else { if (ch !== '\ufffd') bad.add(ch); out.push(0x3F); }   // � は読めなかった文字（broken で確かめる）
+  }
+  return { data: new Uint8Array(out), bad: [...bad] };
 }
 function encodeForSave(doc, text) {
   if (doc.eol === 'CRLF') text = text.replace(/\r?\n/g, '\r\n');
-  if (doc.encoding === 'UTF-8 (BOM)') text = '﻿' + text;
-  return text;  // Shift_JIS・UTF-16 のファイルも UTF-8 で保存する
+  return encodeText(text, doc.encoding).data;
+}
+// 保存の前の確かめ：元の文字コードで表せない文字・読めなかった文字（�）があるとき。false なら保存しない
+async function checkEncodingBeforeSave(d, text) {
+  if (d.broken) {
+    const r = await ask({ title: '文字コードを正しく読めていないファイルです', message: `「${displayName(d.path)}」は ${d.encoding} として開きましたが、読めない文字（�）がありました。このまま保存すると、その部分の元の文字は戻せなくなります。\nステータスバーの文字コード（${d.encoding}）を押して「文字コードを指定して開き直す」で、正しく読めることがあります。`, buttons: [{ v: 'save', label: 'このまま保存', danger: true }, { v: 'cancel', label: 'キャンセル', primary: true }] });
+    if (r !== 'save') return false;
+    d.broken = false;
+  }
+  const bad = encodeText(text, d.encoding).bad;
+  if (bad.length) {
+    const r = await ask({ title: `${d.encoding} で表せない文字があります`, message: `「${displayName(d.path)}」に、${d.encoding} では表せない文字（${bad.slice(0, 10).join(' ')}${bad.length > 10 ? ' など' : ''}）があります。`, buttons: [{ v: 'utf8', label: 'UTF-8 に変えて保存', primary: true }, { v: 'q', label: `${d.encoding} で保存（その文字は ? になる）` }, { v: 'cancel', label: 'キャンセル' }] });
+    if (r === 'utf8') { d.encoding = 'UTF-8'; renderStatus(); return true; }
+    return r === 'q';
+  }
+  return true;
+}
+// ステータスバーの文字コード：開き直す・保存する文字コードを変える
+async function pickEncoding() {
+  const d = active && docs.get(active);
+  if (!d || d.kind !== 'text') return;
+  const canReopen = !d.untitled && !d.settingsDoc && (d.external || ws.entries.has(d.path));
+  const act = await pick([
+    ...(canReopen ? [{ label: '文字コードを指定して開き直す', sub: '文字化けしているときに', value: 'reopen' }] : []),
+    { label: '保存する文字コードを変える', sub: `今：${d.encoding || 'UTF-8'}`, value: 'save' },
+  ], `文字コード：${d.encoding || 'UTF-8'}${d.broken ? '（読めない文字があります）' : ''}`);
+  if (!act) return;
+  const enc = await pick(ENCODINGS.map(e => ({ label: e, sub: e === (d.encoding || 'UTF-8') ? '今の文字コード' : '', value: e })), act === 'reopen' ? '開き直す文字コードを選ぶ' : '保存する文字コードを選ぶ');
+  if (!enc) return;
+  if (act === 'save') {
+    d.encoding = enc; renderStatus();
+    if (d.untitled) { flashStatus(`保存するときの文字コードを ${enc} にしました`); return; }
+    if (await saveDoc(d.path)) flashStatus(`${enc} で保存しました：${displayName(d.path)}`);
+    return;
+  }
+  if (d.dirty) {
+    const r = await ask({ title: '保存していない変更があります', message: `開き直すと、「${displayName(d.path)}」の保存していない変更は消えます。`, buttons: [{ v: 'ok', label: '変更を捨てて開き直す', danger: true }, { v: 'cancel', label: 'キャンセル' }] });
+    if (r !== 'ok') return;
+  }
+  try {
+    const raw = d.external ? await d.external.getFile() : await ws.fs.read(d.path);
+    const buf = typeof raw === 'string' ? new TextEncoder().encode(raw) : new Uint8Array(await raw.arrayBuffer());
+    const c = decodeWith(buf, enc);
+    replaceDocText(d, c.text.replace(/\r\n?/g, '\n'));
+    d.encoding = enc; d.broken = c.broken;
+    renderStatus();
+    if (c.broken) toast(`${enc} でも読めない文字（�）があります。ほかの文字コードを試してください`, 5000, 'warn');
+    else flashStatus(`${enc} で開き直しました`);
+  } catch (e) { toast('開き直せませんでした：' + e.message, 5000, 'err'); }
 }
 
 /* =====================================================================
@@ -4117,6 +4253,7 @@ function settingEffects(lang, doc) {
 /* VS Code と同じキー（CodeMirror の標準より先に効かせる） */
 const vscodeKeys = [
   { key: 'Mod-l', run: Cmd.selectLine, preventDefault: true },
+  { key: 'Mod-Shift-z', run: Cmd.redo, preventDefault: true },   // CodeMirror は Windows では Ctrl+Shift+Z をやり直しにしない（VS Code はする）
   { key: 'Mod-h', run: Sr.openSearchPanel, preventDefault: true },
   { key: 'Mod-Alt-ArrowUp', run: Cmd.addCursorAbove, preventDefault: true },
   { key: 'Mod-Alt-ArrowDown', run: Cmd.addCursorBelow, preventDefault: true },
@@ -5090,13 +5227,23 @@ function focusGroup(g) {
   swapGlobals(g);
   const d = active && docs.get(active);
   if (d && d.kind === 'text' && view) {
-    // 同じファイルを両方で開いているときは、このグループの選択位置・取り消しの履歴を使う
     const adopt = view.state.doc.eq(d.state.doc) && view.state.facet(langFacet) === d.lang;
-    if (adopt) d.state = view.state; else view.setState(d.state);
+    const shared = adopt && prev && prev.view && groupActive(prev) === active && prev.view.state.doc.eq(view.state.doc);
+    if (shared) {
+      // 同じファイルを両方で開いているときは、取り消しの履歴を1つにする（VS Code と同じ）：
+      // さっきまで操作していたグループの状態（履歴を含む）を引き継ぎ、選択位置・折りたたみ・スクロールはこのグループのものにする
+      const own = view.state, src = prev.view.state, top = view.scrollDOM.scrollTop, left = view.scrollDOM.scrollLeft;
+      const folds = st => { const r = []; Lg.foldedRanges(st).between(0, st.doc.length, (from, to) => { r.push({ from, to }); }); return r; };
+      const st = src.update({ selection: own.selection, effects: [...folds(src).map(r => Lg.unfoldEffect.of(r)), ...folds(own).map(r => Lg.foldEffect.of(r))], annotations: CM.state.Transaction.addToHistory.of(false) }).state;
+      view.setState(st);
+      view.scrollDOM.scrollTop = top; view.scrollDOM.scrollLeft = left;
+      view._gen = prev.view._gen;
+      d.state = view.state;
+    } else if (adopt) d.state = view.state; else view.setState(d.state);
     if ((adopt ? view._gen : d.gen) !== settingsGen) view.dispatch({ effects: settingEffects(d.lang, view.state.doc) });
     view._gen = d.gen = settingsGen; d.state = view.state;
   }
-  const pk = d && !d.untitled && d.kind !== 'diff' && d.kind !== 'table' ? previewKind(active) : null;
+  const pk = d && d.kind !== 'diff' && d.kind !== 'table' ? previewKind(active) : null;
   if (pk && !d.external && previewPath !== active) { previewPath = active; if (S.ui.preview) schedulePreview(0); }
   renderBreadcrumbs(prev); renderBreadcrumbs(); renderStatus(); renderTreeActive(); updateProblems();
   if (d && d.kind === 'text' && view) navNote(active, view.state.selection.main.head, view.state.doc);
@@ -5214,6 +5361,7 @@ async function openFile(path, opts = {}) {
       d = { path, kind: c.kind, encoding: c.encoding || '', blob: c.blob, size: c.size, scroll: 0, external: opts.handle || null, gen: -1, mtime: raw && raw.lastModified ? raw.lastModified : null };
       if (c.kind === 'text') {
         d.eol = /\r\n/.test(c.text.slice(0, 100000)) ? 'CRLF' : 'LF';
+        if (c.broken) { d.broken = true; toast(`「${basename(path)}」は文字コードを正しく判定できず、読めない文字（�）があります。このまま保存すると元に戻せません。ステータスバーの文字コード（${c.encoding} ⚠）を押して、文字コードを指定して開き直してください`, 9000, 'warn'); }
         const text = c.text.replace(/\r\n?/g, '\n');
         d.lang = langOf(path);
         d.state = makeState(text, d.lang);
@@ -5285,7 +5433,7 @@ function activate(path, opts = {}) {
     if (Git.repo) Git.updateGutters();
   } else if (d) renderMedia(d);
   if (Outline.visible()) Outline.refresh();
-  const pk = d && !d.untitled && d.kind !== 'diff' && d.kind !== 'table' ? previewKind(path) : null;
+  const pk = d && d.kind !== 'diff' && d.kind !== 'table' ? previewKind(path) : null;
   if (pk && !d.external) { previewPath = path; if (S.ui.preview) schedulePreview(0); }
   renderTabs(); renderBreadcrumbs(); renderStatus(); renderTreeActive(); updateProblems(); saveSession();
 }
@@ -5621,7 +5769,7 @@ async function checkExternalChanges() {
       if (c.kind !== 'text') continue;
       const text = c.text.replace(/\r\n?/g, '\n');
       if (text === d.savedDoc.toString()) continue;
-      if (!d.dirty) { replaceDocText(d, text); if (c.encoding) d.encoding = c.encoding; reloaded.push(displayName(d.path)); }
+      if (!d.dirty) { replaceDocText(d, text); if (c.encoding) { d.encoding = c.encoding; d.broken = !!c.broken; } reloaded.push(displayName(d.path)); }
       else conflictToast(d, text);
     }
     if (reloaded.length) { toast(`ほかのソフトで変更されたファイルを読み直しました：${reloaded.join('、')}`, 4000); if (S.ui.preview && previewPath) schedulePreview(100); renderStatus(); }
@@ -5726,6 +5874,7 @@ async function saveDoc(path, opts = {}) {
     if (active === d.path && view) { view.dispatch(tr); st = view.state; } else st = tr.state;
     d.state = st;
   }
+  if (!(await checkEncodingBeforeSave(d, st.doc.toString()))) return false;
   const text = encodeForSave(d, st.doc.toString());
   try {
     if (d.external) { const w = await d.external.createWritable(); await w.write(text); await w.close(); }
@@ -5739,7 +5888,6 @@ async function saveDoc(path, opts = {}) {
   fsGen++;
   delBackup(d.path);
   await noteMtime(d);
-  if (d.encoding === 'Shift_JIS' || d.encoding === 'UTF-16 LE') { toast(`「${basename(d.path)}」は ${d.encoding} から UTF-8 に変えて保存しました`, 5000, 'warn'); d.encoding = 'UTF-8'; }
   renderTabs(); renderTreeDirty(); renderStatus();
   if (!opts.quiet) flashStatus(`保存しました：${d.path}`);
   if (Git.repo) Git.refreshSoon();
@@ -5757,6 +5905,7 @@ async function saveAs(path) {
   if (name == null || name === 'cancel') return false;
   if (name === 'pc') {
     try {
+      if (!(await checkEncodingBeforeSave(d, d.state.doc.toString()))) return false;
       const h = await showSaveFilePicker({ suggestedName: basename(def) });
       const w = await h.createWritable(); await w.write(encodeForSave(d, d.state.doc.toString())); await w.close();
       flashStatus('パソコンに保存しました：' + h.name);
@@ -5772,6 +5921,7 @@ async function saveAs(path) {
     if (!ok) return false;
   }
   const text = d.state.doc.toString();
+  if (!(await checkEncodingBeforeSave(d, text))) return false;
   try { await ws.fs.write(np, encodeForSave(d, text)); } catch (e) { toast('保存できませんでした：' + e.message, 6000, 'err'); return false; }
   addEntry(np, false); renderTree();
   if (d.untitled) {   // 無題のタブを、保存したファイルに置き換える
@@ -5781,6 +5931,7 @@ async function saveAs(path) {
     d.savedDoc = d.state.doc; d.dirty = false;
     docs.set(np, d);
     renameInGroups(old, np);
+    if (previewPath === old) { previewPath = np; lastPreviewHtml = ''; }
     if (active === np && view) { view.dispatch({ effects: [comp.lang.reconfigure(langExt(d.lang)), comp.lint.reconfigure(lintExt(d.lang))] }); d.state = view.state; }
     activate(np);
   } else {
@@ -6177,7 +6328,8 @@ async function downloadWorkspaceZip(dir = '') {
     if (dir && !p.startsWith(dir + '/')) continue;
     try {
       const d = docs.get(p);
-      const data = d && d.kind === 'text' ? new TextEncoder().encode(encodeForSave(d, d.state.doc.toString())) : new Uint8Array(await (await readBlob(p)).arrayBuffer());
+      let data = d && d.kind === 'text' ? encodeForSave(d, d.state.doc.toString()) : new Uint8Array(await (await readBlob(p)).arrayBuffer());
+      if (typeof data === 'string') data = new TextEncoder().encode(data);
       files.push({ path: dir ? p.slice(dir.length + 1) : p, data });
     } catch (e) { console.warn(p, e); }
   }
@@ -6538,7 +6690,8 @@ function renderStatus() {
   $('sbIndent').hidden = $('sbEnc').hidden = $('sbEol').hidden = $('sbLang').hidden = !text;
   if (text) {
     $('sbIndent').textContent = (S.settings.insertSpaces ? 'スペース: ' : 'タブ: ') + S.settings.tabSize;
-    $('sbEnc').textContent = d.encoding || 'UTF-8';
+    $('sbEnc').textContent = (d.encoding || 'UTF-8') + (d.broken ? ' ⚠' : '');
+    $('sbEnc').title = d.broken ? '読めない文字（�）があります。押すと文字コードを指定して開き直せます' : '文字コード（押すと開き直す・保存する文字コードを変える）';
     $('sbEol').textContent = d.eol;
     $('sbLang').textContent = LANG_NAMES[d.lang] || d.lang;
   }
@@ -6574,10 +6727,27 @@ let previewUses = new Set();   // 今のプレビューが読み込んでいる�
 let previewTimer = null;
 let lastPreviewHtml = '';
 const PV_SHIM_MARK = '<!--ce-storage-->';   // ここに保存データの代わり（storageShim）を入れる。中身が変わってもプレビューを作り直さないよう、比べるときは印のまま
-function withShim(html) { const i = html.indexOf(PV_SHIM_MARK); return i < 0 ? html : html.slice(0, i) + storageShim() + html.slice(i + PV_SHIM_MARK.length); }
+function withShim(html) { const i = html.indexOf(PV_SHIM_MARK); return withLineMap(i < 0 ? html : html.slice(0, i) + storageShim() + html.slice(i + PV_SHIM_MARK.length)); }
+// エラーの行番号を元のファイルの行に直すための対応表（data-ce-sl の付いた <script> が、文書の何行目から何行目か）。
+// 実行時のエラーは //# sourceURL で直るが、書き間違い（SyntaxError）は文書全体の行番号で来るため
+function withLineMap(html) {
+  const k = html.indexOf('/*CEMAP*/[]');
+  if (k < 0) return html;
+  const map = [], re = /<script\b[^>]*?\sdata-ce-sl="([^"]*)"[^>]*>/gi;
+  let m, line = 1, at = 0;
+  const lineOf = i => { for (; at < i; at++) if (html.charCodeAt(at) === 10) line++; return line; };
+  while ((m = re.exec(html))) {
+    const start = m.index + m[0].length, end = html.indexOf('</script', start);
+    const a = lineOf(start), b = lineOf(end < 0 ? html.length : end);
+    map.push([a, b, m[1].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')]);
+  }
+  return html.slice(0, k) + '/*CEMAP*/' + JSON.stringify(map).replace(/</g, '\\u003c') + html.slice(k + 11);
+}
+const pvSourceURL = p => `\n//# sourceURL=${PV_BASE}${String(p).split('/').map(encodeURIComponent).join('/')}`;
+const isJsScript = s => /^(|text\/javascript|application\/javascript|module)$/i.test((s.getAttribute('type') || '').trim());
 function schedulePreview(ms) { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, ms); }
 
-const HOOK_SCRIPT = `<script>(function(){var send=function(t,a){try{parent.postMessage({__ce:1,type:t,args:[].map.call(a,function(x){try{if(typeof x==='string')return x;if(x instanceof Error)return x.stack||String(x);if(x===undefined)return 'undefined';if(typeof x==='function')return String(x);if(x instanceof Node)return '<'+(x.nodeName||'').toLowerCase()+'>';return JSON.stringify(x,null,1)}catch(e){return String(x)}})},'*')}catch(e){}};['log','info','warn','error','debug'].forEach(function(k){var o=console[k];console[k]=function(){send(k,arguments);o.apply(console,arguments)}});addEventListener('error',function(e){send('error',[(e.message||'エラー')+(e.lineno?'（'+e.lineno+' 行目）':'')])});addEventListener('unhandledrejection',function(e){send('error',['Uncaught (in promise) '+((e.reason&&e.reason.stack)||e.reason)])});addEventListener('message',function(e){var d=e.data;if(!d||d.__ce!=='eval')return;try{var r=(0,eval)(d.code);send('result',[r])}catch(err){send('error',[String(err)])}});document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||/^(#|[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(h))return;e.preventDefault();parent.postMessage({__ce:1,type:'nav',href:h},'*')},true)})();<\/script>`;
+const HOOK_SCRIPT = `<script>(function(){var send=function(t,a){try{parent.postMessage({__ce:1,type:t,args:[].map.call(a,function(x){try{if(typeof x==='string')return x;if(x instanceof Error)return x.stack||String(x);if(x===undefined)return 'undefined';if(typeof x==='function')return String(x);if(x instanceof Node)return '<'+(x.nodeName||'').toLowerCase()+'>';return JSON.stringify(x,null,1)}catch(e){return String(x)}})},'*')}catch(e){}};['log','info','warn','error','debug'].forEach(function(k){var o=console[k];console[k]=function(){send(k,arguments);o.apply(console,arguments)}});window.__ceMap=/*CEMAP*/[];var where=function(e){var l=e.lineno;if(!l)return '';var f=e.filename||'',m=window.__ceMap||[],i,doc=!f||f===location.href||f.indexOf('about:')===0||f.indexOf('blob:')===0,syn=/SyntaxError/.test(e.message||'');if(f.indexOf('https://workspace.local/')===0){try{f=decodeURIComponent(f.slice(24))}catch(x){f=f.slice(24)}}if(doc||syn){for(i=0;i<m.length;i++)if(l>=m[i][0]&&l<=m[i][1]&&(doc||m[i][2]===f))return '（'+m[i][2]+' の '+(l-m[i][0]+1)+' 行目）'}return doc?'（'+l+' 行目）':'（'+f+' の '+l+' 行目）'};addEventListener('error',function(e){send('error',[(e.message||'エラー')+where(e)])});addEventListener('unhandledrejection',function(e){send('error',['Uncaught (in promise) '+((e.reason&&e.reason.stack)||e.reason)])});addEventListener('message',function(e){var d=e.data;if(!d||d.__ce!=='eval')return;try{var r=(0,eval)(d.code);send('result',[r])}catch(err){send('error',[String(err)])}});document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||/^(#|[a-z][a-z0-9+.-]*:|\\/\\/)/i.test(h))return;e.preventDefault();parent.postMessage({__ce:1,type:'nav',href:h},'*')},true)})();<\/script>`;
 
 async function blobToDataUrl(b) { return new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); }); }
 async function fileDataUrl(p) {
@@ -7068,12 +7238,26 @@ async function buildHtmlPreview(path, text) {
     if (!has(p)) continue;
     previewUses.add(p); s.removeAttribute('src');
     if ((s.getAttribute('type') || '').toLowerCase() === 'module') { modStarts.push(p); s.textContent = `import ${JSON.stringify(PV_BASE + p.split('/').map(encodeURIComponent).join('/'))};`; }
+    else if (isJsScript(s)) { s.textContent = ((await readText(p)) + pvSourceURL(p)).replace(/<\/script/gi, '<\\/script'); s.setAttribute('data-ce-sl', p); s.removeAttribute('data-ce-src'); }
     else s.textContent = (await readText(p)).replace(/<\/script/gi, '<\\/script');
   }
   // <script type="module"> の中の import
   for (const s of dp.querySelectorAll('script[type="module" i]:not([src])')) {
     if (s.textContent.startsWith('import "' + PV_BASE)) continue;
     const r = rewriteImports(s.textContent, dir); s.textContent = r.code; modStarts.push(...r.found);
+  }
+  // HTML の中に書いたスクリプト：前に改行を足して、エラーの行番号が HTML の行と同じになるようにする
+  const tagEnd = new Map(scanStartTags(text).map(t => [t.pos, t.end]));
+  let lnAt = 0, lnN = 1;
+  const lineAtPos = i => { if (i < lnAt) { lnAt = 0; lnN = 1; } for (; lnAt < i; lnAt++) if (text.charCodeAt(lnAt) === 10) lnN++; return lnN; };
+  for (const s of dp.querySelectorAll('script:not([src])')) {
+    const pos = s.getAttribute('data-ce-src');
+    if (pos == null || s.hasAttribute('data-ce-sl') || !isJsScript(s) || s.textContent.startsWith('import "' + PV_BASE)) continue;
+    const e = tagEnd.get(+pos);
+    if (e == null) continue;
+    const L = lineAtPos(e);
+    s.textContent = '\n'.repeat(Math.max(0, L - 1)) + s.textContent + pvSourceURL(path);
+    s.setAttribute('data-ce-sl', path);
   }
   if (modStarts.length) {
     const imports = await buildModuleMap(modStarts);
@@ -7185,7 +7369,7 @@ async function renderPreview() {
   $('previewEmpty').hidden = true;
   const path = previewPath, kind = previewKind(path);
   if (path !== pvSrc.path) $('cssPick').hidden = true;
-  $('previewTitle').replaceChildren('プレビュー：', el('b', { text: basename(path) }));
+  $('previewTitle').replaceChildren('プレビュー：', el('b', { text: docs.get(path) && docs.get(path).untitled ? displayName(path) : basename(path) }));
   previewUses = new Set([path]);
   await PvStore.load();
   let html;
@@ -7209,7 +7393,7 @@ function setPreview(on) {
   $('tbPreview').classList.toggle('on', on); $('actRun').classList.toggle('on', on);
   if (on) {
     const d = active && docs.get(active);
-    if (d && !d.untitled && previewKind(active)) previewPath = active;
+    if (d && previewKind(active)) previewPath = active;
     lastPreviewHtml = ''; schedulePreview(0);
   }
 }
@@ -7260,7 +7444,7 @@ let runFrame = null, runActiveTarget = 'preview';
 async function runActive() {
   const d = active && docs.get(active);
   if (!d || d.kind !== 'text') { toast('実行できるファイルを開いてください'); return; }
-  const pk = !d.untitled && !d.external && previewKind(active);
+  const pk = !d.external && previewKind(active);
   if (pk) { previewPath = active; lastPreviewHtml = ''; setPreview(true); setPanel(true, 'console'); return; }
   if (d.lang === 'python') { storeActive(); Term.runFile(active); return; }
   if (d.lang !== 'javascript') { toast('実行できるのは Python・JavaScript と HTML・Markdown（プレビュー）です', 4000, 'warn'); return; }
@@ -7270,9 +7454,10 @@ async function runActive() {
   if (runFrame) runFrame.remove();
   runFrame = el('iframe', { sandbox: 'allow-scripts allow-modals', style: { display: 'none' } });
   runActiveTarget = 'run';
-  const code = d.state.doc.toString().replace(/<\/script/gi, '<\\/script');
+  const name = d.untitled ? displayName(active) : active;
+  const code = (d.state.doc.toString() + pvSourceURL(name)).replace(/<\/script/gi, '<\\/script');
   await PvStore.load();
-  runFrame.srcdoc = `<!DOCTYPE html><html><head>${HOOK_SCRIPT}${storageShim()}</head><body><script>${code}\n<\/script></body></html>`;
+  runFrame.srcdoc = withLineMap(`<!DOCTYPE html><html><head>${HOOK_SCRIPT}${storageShim()}</head><body><script data-ce-sl="${String(name).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">${code}\n<\/script></body></html>`);
   document.body.append(runFrame);
 }
 
@@ -7393,8 +7578,7 @@ async function replaceAll() {
         const crlf = /\r\n/.test(c.text);
         let nt = c.text.replace(/\r\n/g, '\n').replace(re, repFn);
         if (crlf) nt = nt.replace(/\n/g, '\r\n');
-        if (c.encoding === 'UTF-8 (BOM)') nt = '﻿' + nt;
-        await ws.fs.write(r.path, nt); n++;
+        await ws.fs.write(r.path, encodeText(nt, c.encoding).data); n++;
       } catch (e) { toast(`「${r.path}」を置換できませんでした：${e.message}`, 5000, 'err'); }
     }
   }
@@ -7658,7 +7842,7 @@ async function reloadDoc(p) {
   const text = c.text.replace(/\r\n?/g, '\n');
   const tr = d.state.update({ changes: { from: 0, to: d.state.doc.length, insert: text } });
   if (active === p && view) { view.dispatch(tr); d.state = view.state; } else d.state = tr.state;
-  d.savedDoc = d.state.doc; d.dirty = false; d.encoding = c.encoding;
+  d.savedDoc = d.state.doc; d.dirty = false; d.encoding = c.encoding; d.broken = !!c.broken;
   renderTabs();
 }
 async function revertActive() {
@@ -8416,7 +8600,14 @@ function syncSettingsForm() {
   $('setLocalSave').checked = !!S.backup.localSave;
 }
 for (const b of $('setTheme').children) b.onclick = () => { S.settings.theme = b.dataset.v; persist(); applyTheme(); syncSettingsForm(); };
-$('setFontSize').onchange = e => setSetting('fontSize', Math.max(9, Math.min(32, Number(e.target.value) || 14)));
+// 数の設定：空・数でないときだけ元の値に戻し、0 や負の数は範囲の端にそろえる（入力欄にも書き戻す）
+function numSetting(input, min, max, def) {
+  const s = String(input.value).trim(), n = Number(s);
+  const v = s === '' || !Number.isFinite(n) ? def : Math.max(min, Math.min(max, Math.round(n)));
+  input.value = v;
+  return v;
+}
+$('setFontSize').onchange = e => setSetting('fontSize', numSetting(e.target, 9, 32, S.settings.fontSize || 14));
 $('setFontFamily').onchange = e => setSetting('fontFamily', e.target.value.trim());
 $('setGitName').onchange = e => setSetting('gitName', e.target.value.trim());
 $('setGitEmail').onchange = e => setSetting('gitEmail', e.target.value.trim());
@@ -8424,7 +8615,7 @@ $('setTabSize').onchange = e => setSetting('tabSize', Number(e.target.value));
 $('setAutoSave').onchange = e => setSetting('autoSave', e.target.value);
 $('setMinimapStyle').onchange = e => setSetting('minimapStyle', e.target.value);
 $('setSnippets').onclick = () => openSnippetsDoc();
-$('setFmtPrintWidth').onchange = e => setSetting('fmtPrintWidth', Math.max(40, Math.min(240, Number(e.target.value) || 80)));
+$('setFmtPrintWidth').onchange = e => setSetting('fmtPrintWidth', numSetting(e.target, 40, 240, S.settings.fmtPrintWidth || 80));
 async function renderFmtNote() {
   const ok = Prettier.loaded.has('standalone.js') || await Prettier.cached();
   $('fmtNote').textContent = ok ? `準備できています（版 ${PRETTIER_VERSION}、ブラウザに保存済み。オフラインでも使えます）` : `初めて整形するときに読み込み（約 2.3 MB）、ブラウザに保存します。${IS_LOCAL_FILE ? 'ファイルとして開いているので、公開ページから読み込みます（インターネットが必要）。' : ''}`;
@@ -8702,7 +8893,7 @@ $('pnClear').onclick = () => S.ui.panelTab === 'terminal' ? Term.clear() : clear
 $('sbProblems').onclick = () => setPanel(!(S.ui.panel && S.ui.panelTab === 'problems'), 'problems');
 $('sbPos').onclick = () => openPalette(':');
 $('sbIndent').onclick = pickIndent; $('sbEol').onclick = toggleEol; $('sbLang').onclick = pickLanguage; $('sbTheme').onclick = cycleTheme;
-$('sbEnc').onclick = () => toast('保存は UTF-8 で行います（BOM 付きのファイルは BOM 付きのまま）。Shift_JIS のファイルも読めますが、保存すると UTF-8 になります。', 6000);
+$('sbEnc').onclick = pickEncoding;
 $('fileInput').onchange = async e => { const fs = [...e.target.files].map(f => ({ path: f.name, file: f })); e.target.value = ''; if (fs.length) { await importFiles(fs, targetDir()); if (fs.length === 1) openFile(joinPath(targetDir(), fs[0].path)); } };
 $('dirInput').onchange = async e => { const fs = [...e.target.files].map(f => ({ path: f.webkitRelativePath || f.name, file: f })); e.target.value = ''; if (fs.length) await importFiles(fs, targetDir()); };
 $('zipInput').onchange = async e => {
