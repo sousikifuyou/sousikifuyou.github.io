@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="ベクター">
-<meta name="theme-color" content="#fafafa">
+<meta name="theme-color" content="#e2e2e2">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <script>
 // テーマ：保存値（auto／light／dark）を描画前に適用。auto は OS の設定に合わせる
@@ -21,10 +21,19 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.12.8</title>
+<title>ベクターエディタ_R0.13.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.13.0", "date": "2026-12-19", "changes": [
+    "画面を Illustrator に近い配置に変えました（アイコン・名前などは独自のもの）：落ち着いた灰色のテーマ（ライト・ダーク）と小さめの文字・ボタン",
+    "上にメニュー（ファイル・編集・オブジェクト・書式・選択・表示・ウィンドウ・ヘルプ）を付け、変形・重ね順・整列・パス・パスファインダーなどはサブメニューから使えるようにしました",
+    "メニューの下にコントロール（選んでいるものの種類・塗り・線・不透明度・X・Y・W・H・文字・整列、何も選んでいないときはアートボードと文書の設定）を付けました",
+    "道具を1列にし、似た道具をグループにまとめました（長押し・右クリックで一覧、Alt+クリックで切り替え）",
+    "右のパネルを2つのグループ（プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）に分け、畳む・アイコンだけにする（押すと横に出る）を付けました",
+    "下のバーに表示倍率・アートボードの切り替え（◀ ▶・一覧）・今の道具を出しました",
+    "iPhone・iPad のタッチ向けの画面も同じ配置に（メニュー・コントロールは横にスクロール、iPhone の道具は下に1列）"
+  ] },
   { "version": "R0.12.8", "date": "2026-12-19", "changes": [
     "レイヤーのタブを開いたまま閉じると、次に開いたとき画面が出ずに止まっていたのを直しました（作業の内容は残っています）",
     "開いてすぐ（前回の作業を読み込んでいる間）に操作すると、エラーになることがあったのを直しました（読み込みが終わるまで画面の操作を受け付けない）",
@@ -175,24 +184,54 @@
 ]
 </script>
 <style>
-:root{ --bg:#f3f3f3; --panel:#fafafa; --fg:#222; --mut:#777; --line:#d4d4d4; --acc:#1a73e8; --stage:#dedede; --btn:#fff; --btnh:#e6eefb; --on:#d2e3fc; --err:#c62828; color-scheme:light; }
-[data-theme=dark]{ --bg:#252526; --panel:#2b2b2e; --fg:#ddd; --mut:#9a9a9a; --line:#454549; --acc:#4c9aff; --stage:#1a1a1b; --btn:#353538; --btnh:#3d4452; --on:#27466e; --err:#ff8a80; color-scheme:dark; }
+:root{ --bg:#e4e4e4; --panel:#f0f0f0; --hd:#e2e2e2; --fg:#1e1e1e; --mut:#6e6e6e; --line:#c8c8c8; --acc:#1473e6; --stage:#d0d0d0; --btn:#fafafa; --inp:#fff; --btnh:#dfe8f6; --on:#cfe0fa; --err:#c62828; color-scheme:light; }
+/* ダーク：落ち着いた灰色（パネルは濃い灰色、作業画面はやや明るい灰色） */
+[data-theme=dark]{ --bg:#2a2a2a; --panel:#323232; --hd:#2a2a2a; --fg:#e6e6e6; --mut:#a3a3a3; --line:#1f1f1f; --acc:#3b8cf0; --stage:#454545; --btn:#3d3d3d; --inp:#262626; --btnh:#474b52; --on:#2c4a70; --err:#ff8a80; color-scheme:dark; }
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
-body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:13px/1.45 system-ui,"Segoe UI","Yu Gothic UI","Meiryo",sans-serif;overflow:hidden;user-select:none}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:12px/1.45 system-ui,"Segoe UI","Yu Gothic UI","Meiryo",sans-serif;overflow:hidden;user-select:none}
 button{font:inherit;color:inherit;background:var(--btn);border:1px solid var(--line);border-radius:4px;padding:3px 8px;cursor:pointer}
 button:hover{background:var(--btnh)}
 button:disabled{opacity:.4;cursor:default}
 button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 button.ib{padding:0;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-color:transparent;background:transparent}
 button.ib:hover{background:var(--btnh)}
-input,select,textarea{font:inherit;color:inherit;background:var(--btn);border:1px solid var(--line);border-radius:3px;padding:2px 4px}
-input[type=number]{width:64px}
+input,select,textarea{font:inherit;color:inherit;background:var(--inp);border:1px solid var(--line);border-radius:3px;padding:2px 4px}
+input[type=number]{width:58px}
 input[type=color]{width:32px;height:24px;padding:0 2px;cursor:pointer}
 input[type=checkbox]{margin:0}
 i[data-ic]{display:inline-flex}
 i[data-ic] svg,.lb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-header#top{display:flex;align-items:center;gap:6px;padding:3px 8px;border-bottom:1px solid var(--line);background:var(--panel);height:38px;box-sizing:border-box;flex:none}
+header#top{display:flex;align-items:center;gap:6px;padding:0 6px;border-bottom:1px solid var(--line);background:var(--hd);height:30px;box-sizing:border-box;flex:none}
+/* メニューバー */
+#menubar{display:flex;align-items:stretch;height:100%}
+#menubar .mb{border:none;border-radius:0;background:none;padding:0 9px;height:100%}
+#menubar .mb:hover,#menubar .mb.on{background:var(--btnh)}
+header .ib{width:26px;height:26px}
+#topQuick{border-right:none;padding-right:0}
+#mbMenu,#mbSub{position:fixed;z-index:61;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.28);padding:3px 0;min-width:230px;max-height:calc(100vh - 8px);overflow:auto;box-sizing:border-box}
+#mbMenu .it,#mbSub .it{padding:4px 14px 4px 26px;cursor:default;display:flex;justify-content:space-between;gap:24px;position:relative;white-space:nowrap}
+#mbMenu .it:hover,#mbMenu .it.open,#mbSub .it:hover{background:var(--acc);color:#fff}
+#mbMenu .it:hover kbd,#mbSub .it:hover kbd{color:#fff}
+#mbMenu .it.dis,#mbSub .it.dis{opacity:.4;pointer-events:none}
+#mbMenu .it.chk::before,#mbSub .it.chk::before{content:"✓";position:absolute;left:9px}
+#mbMenu kbd,#mbSub kbd{color:var(--mut);font:inherit;font-size:11px}
+#mbMenu .sep,#mbSub .sep{border-top:1px solid var(--line);margin:3px 0}
+/* コントロールパネル */
+#ctrlBar{display:flex;align-items:center;gap:4px;height:32px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--panel);flex:none;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+#ctrlBar .cgrp{display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-left:1px solid var(--line);height:22px}
+#ctrlBar .ckind{font-weight:600;min-width:64px;padding-right:4px}
+#ctrlBar .clb{color:var(--fg)}
+#ctrlBar .clink{border:none;background:none;padding:0;text-decoration:underline dotted;text-underline-offset:3px}
+#ctrlBar .cchip{display:inline-flex;align-items:center;gap:2px;padding:1px 3px}
+#ctrlBar input[type=number]{width:52px}
+#ctrlBar #cSize{width:46px}
+#ctrlBar #cFont{width:130px}
+#ctrlBar label{gap:2px}
+#ctrlBar .ib{width:24px;height:24px}
+#ctrlBar .ib svg{width:16px;height:16px}
+#ctrlBar .tb{padding:1px 7px}
+body.noCtrl #ctrlBar{display:none}
 .grp{display:flex;gap:1px;padding-right:6px;border-right:1px solid var(--line)}
 #docName{margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
 #docName .dot{color:var(--acc)}
@@ -202,13 +241,24 @@ header#top{display:flex;align-items:center;gap:6px;padding:3px 8px;border-bottom
 #appname.new::after{content:" ●";color:#e53935}
 #vlabel{font-weight:400;color:var(--mut);font-size:12px}
 #main{flex:1;display:flex;min-height:0}
-#tools{width:82px;flex:none;display:grid;grid-template-columns:36px 36px;justify-content:center;align-content:start;gap:2px;padding:6px 0;border-right:1px solid var(--line);background:var(--panel);overflow:auto;box-sizing:border-box}
-#tools hr,#fsInd,#fsBtns{grid-column:1/-1;justify-self:center}
+#tools{width:44px;flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0;border-right:1px solid var(--line);background:var(--panel);overflow:auto;box-sizing:border-box}
+/* 道具のまとまり：いつもは最後に使った道具だけを出し、長押し・右クリックで同じまとまりの道具を並べる（右下の三角が目印） */
+.tgrp{position:relative;flex:none}
+.tgrp .tl{display:none!important}
+.tgrp .tl.cur{display:flex!important}
+.tgrp.multi::after{content:"";position:absolute;right:2px;bottom:2px;border:3px solid transparent;border-right-color:var(--mut);border-bottom-color:var(--mut);pointer-events:none}
+#toolFly{position:fixed;z-index:62;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.28);padding:3px 0;min-width:170px}
+#toolFly .tfi{display:flex;align-items:center;gap:8px;width:100%;border:none;border-radius:0;background:none;padding:4px 12px 4px 8px;text-align:left}
+#toolFly .tfi:hover{background:var(--acc);color:#fff}
+#toolFly .tfi.on{font-weight:600}
+#toolFly .tfi kbd{margin-left:auto;color:inherit;opacity:.7;font:inherit;font-size:11px}
+body.noTools #tools{display:none}
+#tools hr,#fsInd,#fsBtns{flex:none}
 #tools .tl{width:36px;height:34px;border-color:transparent;background:transparent;padding:0;display:flex;align-items:center;justify-content:center}
 #tools .tl:hover{background:var(--btnh)}
 #tools .tl.on{background:var(--on);border-color:var(--acc)}
-#tools hr{width:66px;border:none;border-top:1px solid var(--line);margin:4px 0}
-#fsInd{position:relative;width:40px;height:40px;margin-top:4px;flex:none}
+#tools hr{width:30px;border:none;border-top:1px solid var(--line);margin:4px 0}
+#fsInd{position:relative;width:38px;height:38px;margin-top:4px;flex:none}
 #indF,#indS{position:absolute;width:22px;height:22px;border:1px solid var(--mut);cursor:pointer;box-sizing:border-box}
 #indF{left:2px;top:2px;z-index:2}
 #indS{left:14px;top:14px;z-index:1}
@@ -271,10 +321,30 @@ button.aplb{border:none;background:none;padding:0;text-align:left;text-decoratio
 #uiG .ovf rect{fill:#fff;stroke:#e5262b;stroke-width:1}#uiG .ovf path{stroke:#e5262b;stroke-width:1.4;fill:none}
 #textEdit.area{white-space:pre-wrap;field-sizing:fixed;word-break:break-all;line-break:strict}
 #textEdit{position:absolute;margin:0;padding:0;border:1px dashed var(--acc);background:rgba(255,255,255,.75);outline:none;resize:none;overflow:hidden;white-space:pre;field-sizing:content;min-width:1em;min-height:1em;z-index:5;user-select:text;border-radius:0;transform-origin:0 0}
-#panel{width:272px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
-.tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
-.tabs button{flex:1;border:none;border-radius:0;background:none;padding:6px;border-bottom:2px solid transparent}
-.tabs button.on{border-bottom-color:var(--acc);font-weight:600}
+#panel{width:272px;flex:none;border-left:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;min-height:0;position:relative;gap:2px}
+/* パネル：2つのまとまり（タブで切り替え）。タブのダブルクリック・▾ でたたむ。» でアイコンだけにする */
+#dockTop{display:flex;justify-content:flex-end;flex:none;height:14px;background:var(--hd)}
+#dockTop button{border:none;background:none;padding:0 6px;font-size:10px;line-height:14px;color:var(--mut)}
+.pg{display:flex;flex-direction:column;min-height:0;background:var(--panel);flex:1 1 0}
+#pg2{flex:0 1 auto;max-height:50%}
+.pg.col{flex:none!important}
+.pg.col .tabc{display:none}
+.pgh{display:flex;align-items:stretch;background:var(--hd);flex:none}
+.pgh .pgc{flex:none;padding:0 8px;border:none;border-radius:0;background:none;color:var(--mut)}
+.pg.col .pgc{transform:rotate(-90deg)}
+.pnl{padding:2px 0}
+#dockIcons{display:none;flex-direction:column;align-items:center;gap:2px;padding:4px 0;background:var(--panel);flex:1}
+#dockIcons button{width:30px;height:30px;padding:0;border:none;background:none;display:flex;align-items:center;justify-content:center}
+#dockIcons button:hover,#dockIcons button.on{background:var(--btnh)}
+#dockIcons hr{width:22px;border:none;border-top:1px solid var(--line);margin:3px 0}
+#panel.iconic{width:38px}
+#panel.iconic .pg{display:none}
+#panel.iconic #dockIcons{display:flex}
+#panel.iconic .pg.fly{display:flex;position:absolute;right:100%;top:var(--flyTop,14px);width:272px;max-height:calc(100% - 20px);z-index:30;border:1px solid var(--line);box-shadow:-4px 4px 18px rgba(0,0,0,.28)}
+#panel.iconic .pg.fly .tabc{display:block}
+.tabs{display:flex;flex:none}
+.tabs button{flex:none;border:none;border-radius:0;background:none;padding:4px 9px;color:var(--mut)}
+.tabs button.on{background:var(--panel);color:var(--fg);font-weight:600}
 .tabc{flex:1;overflow:auto;padding:2px 10px 10px}
 details{border-bottom:1px solid var(--line);padding:4px 0}
 summary{font-weight:600;cursor:pointer;padding:2px 0}
@@ -317,11 +387,14 @@ label{display:inline-flex;align-items:center;gap:4px}
 .trOpt .row{display:flex;align-items:center;gap:6px;margin:5px 0}
 .trOpt input[type=range]{width:120px;vertical-align:middle}
 .trOpt .v{font-size:12px;color:var(--mut);min-width:26px}
-footer{height:26px;flex:none;display:flex;align-items:center;gap:10px;padding:0 8px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;white-space:nowrap}
+footer{height:24px;flex:none;display:flex;align-items:center;gap:10px;padding:0 6px;border-top:1px solid var(--line);background:var(--hd);font-size:11px;white-space:nowrap}
+footer .stb{display:inline-flex;align-items:center;gap:2px}
+footer .stb select{font-size:11px;padding:0 2px;max-width:140px}
+#stTool{color:var(--mut);min-width:60px}
 #msg{overflow:hidden;text-overflow:ellipsis}
 #msg.err{color:var(--err)}
 #pos,#selInfo{color:var(--mut)}
-footer button{padding:0 6px;font-size:12px}
+footer button{padding:0 5px;font-size:11px}
 #zoomPct{min-width:44px;text-align:center;display:inline-block}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:50}
 .dlg .box{background:var(--panel);color:var(--fg);border-radius:8px;padding:14px 20px 16px;max-width:680px;width:calc(100% - 40px);max-height:calc(100% - 40px);overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3);user-select:text;box-sizing:border-box}
@@ -347,7 +420,16 @@ body.hideAll #tools,body.hideAll #panel,body.hidePanel #panel{display:none}
 /* ---------- タッチ向けの画面（iPhone・iPad） ---------- */
 html.touch{-webkit-text-size-adjust:100%}
 html.touch body{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-html.touch header#top{height:46px;position:sticky;top:0;z-index:10;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+html.touch header#top{height:44px;position:sticky;top:0;z-index:10;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+html.touch #menubar .mb{padding:0 12px;font-size:14px}
+html.touch #mbMenu .it,html.touch #mbSub .it{padding:10px 18px 10px 30px;font-size:14px}
+html.touch #ctrlBar{height:42px;scrollbar-width:none}
+html.touch #ctrlBar::-webkit-scrollbar{display:none}
+html.touch #ctrlBar input,html.touch #ctrlBar select{font-size:16px}
+html.touch #ctrlBar .ib{width:34px;height:34px}
+html.touch #toolFly .tfi{padding:10px 16px 10px 10px;font-size:14px}
+html.touch .pgh button{padding:10px 12px}
+html.touch #dockTop{height:22px}html.touch #dockTop button{line-height:22px;font-size:13px}
 html.touch header#top::-webkit-scrollbar{display:none}
 html.touch header#top>*{flex-shrink:0}
 html.touch header .tb,html.touch footer button{white-space:nowrap}
@@ -355,7 +437,7 @@ html.standalone header#top{padding-top:4px}
 html.touch button.ib{width:40px;height:40px;flex:none}
 html.touch button.ib svg{width:22px;height:22px}
 html.touch .tb,html.touch header button,html.touch footer button{min-height:34px}
-html.touch #tools{width:100px;grid-template-columns:44px 44px}
+html.touch #tools{width:54px}
 html.touch #tools .tl{width:44px;height:42px}
 html.touch #tools .tl svg{width:22px;height:22px}
 html.touch #panel{width:300px}
@@ -374,11 +456,15 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   html.touch #stage{order:1}
   html.touch #tools{order:3;width:auto;height:56px;display:flex;flex-direction:row;align-items:center;gap:2px;padding:0 6px;border-right:none;border-top:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   html.touch #tools::-webkit-scrollbar{display:none}
-  html.touch #tools .tl{flex:none}
+  html.touch #tools .tgrp{flex:none}
   html.touch #tools hr{width:0;height:32px;border:none;border-left:1px solid var(--line);margin:0 4px;flex:none}
   html.touch #fsInd{margin:0 4px;flex:none}
   html.touch #fsBtns{display:flex;flex-direction:column;flex:none}
-  html.touch #panel{position:absolute;left:0;right:0;bottom:56px;width:auto;height:min(62%,520px);z-index:20;border-left:none;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.2);display:none}
+  html.touch #panel{position:absolute;left:0;right:0;bottom:56px;width:auto;height:min(62%,520px);z-index:20;border-left:none;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.2);display:none;overflow:auto}
+  html.touch #panel .pg{flex:none}
+  html.touch #pg2{max-height:none}
+  html.touch #panel.iconic{width:auto}html.touch #panel.iconic .pg{display:flex}html.touch #panel.iconic #dockIcons,html.touch #dockTop{display:none}
+  html.touch #ctrlBar .ckind{display:none}
   html.touch body.panelOpen #panel{display:flex}
   html.touch body.hideAll #tools{display:none}
   html.touch #docName{max-width:30vw}
@@ -394,55 +480,63 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 </head>
 <body>
 <header id="top">
-  <div class="grp">
+  <nav id="menubar" aria-label="メニュー">
+    <button class="mb" data-menu="file">ファイル</button><button class="mb" data-menu="edit">編集</button><button class="mb" data-menu="object">オブジェクト</button><button class="mb" data-menu="type">書式</button><button class="mb" data-menu="select">選択</button><button class="mb" data-menu="view">表示</button><button class="mb" data-menu="window">ウィンドウ</button><button class="mb" data-menu="help">ヘルプ</button>
+  </nav>
+  <span id="docName"></span>
+  <span class="sp"></span>
+  <div class="grp" id="topQuick">
+    <button class="ib" id="bUndo" title="元に戻す（Ctrl+Z）"><i data-ic="undo"></i></button>
+    <button class="ib" id="bRedo" title="やり直し（Ctrl+Shift+Z／Ctrl+Y）"><i data-ic="redo"></i></button>
+  </div>
+  <button class="ib" id="bPanel" title="パネルの表示・非表示（Tab：道具とパネル、Shift+Tab：パネルだけ）"><i data-ic="panel"></i></button>
+  <button id="appname" title="全般の設定・更新の確認">ベクターエディタ <span id="vlabel"></span></button>
+  <button id="bSettings" class="setb" title="全般の設定（テーマ・吸着・設定の保存・更新の確認）"><i data-ic="gear"></i>設定</button>
+  <div hidden>
     <button class="ib" id="bNew" title="新規（Ctrl+N）"><i data-ic="new"></i></button>
     <button class="ib" id="bOpen" title="開く（Ctrl+O）：SVG ファイル"><i data-ic="open"></i></button>
     <button class="ib" id="bSave" title="保存（Ctrl+S）：編集用の情報を入れた SVG"><i data-ic="save"></i></button>
     <button class="ib" id="bSaveAs" title="名前を付けて保存（Ctrl+Shift+S）"><i data-ic="saveas"></i></button>
     <button class="ib" id="bPlace" title="配置：画像（PNG・JPEG など）や SVG を取り込む"><i data-ic="image"></i></button>
     <button class="ib" id="bExport" title="書き出し（Ctrl+E）：PNG・JPEG・SVG"><i data-ic="export"></i></button>
+    <button class="ib" id="bHelp" title="使い方"><i data-ic="help"></i></button>
+    <button id="bSelMenu" class="tb">選択 ▾</button>
   </div>
-  <div class="grp">
-    <button class="ib" id="bUndo" title="元に戻す（Ctrl+Z）"><i data-ic="undo"></i></button>
-    <button class="ib" id="bRedo" title="やり直し（Ctrl+Shift+Z／Ctrl+Y）"><i data-ic="redo"></i></button>
-  </div>
-  <div class="grp"><button id="bSelMenu" class="tb" title="選択の便利な機能（反転・同じ色のものを選ぶ など）">選択 ▾</button></div>
-  <span id="docName"></span>
-  <span class="sp"></span>
-  <button class="ib" id="bPanel" title="パネルの表示・非表示（Tab：道具とパネル、Shift+Tab：パネルだけ）"><i data-ic="panel"></i></button>
-  <button id="appname" title="全般の設定・更新の確認">ベクターエディタ <span id="vlabel"></span></button>
-  <button class="ib" id="bHelp" title="使い方"><i data-ic="help"></i></button>
-  <button id="bSettings" class="setb" title="全般の設定（テーマ・吸着・設定の保存・更新の確認）"><i data-ic="gear"></i>設定</button>
 </header>
+<!-- コントロールパネル：選んでいるものの主な設定を横一列に -->
+<div id="ctrlBar">
+  <span id="cKind" class="ckind"></span>
+  <span class="cgrp"><span class="clb">塗り</span><button class="cchip" id="cF" title="塗り：押すとスウォッチ・色・グラデーション"><span class="chip" id="cFChip"></span>▾</button></span>
+  <span class="cgrp"><button class="clb clink" id="cSDet" title="線の種類（破線など）・線端・角・矢印">線</button><button class="cchip" id="cS" title="線の色：押すとスウォッチ・色"><span class="chip" id="cSChip"></span>▾</button><input id="cSW" type="number" min="0" step="0.5" title="線幅"></span>
+  <span class="cgrp"><span class="clb">不透明度</span><input id="cOp" type="number" min="0" max="100" step="1" title="不透明度（%）">%</span>
+  <span class="cgrp" id="cTextG"><select id="cFont" title="フォント"></select><input id="cSize" type="number" min="1" step="1" title="文字の大きさ"></span>
+  <span class="cgrp" id="cXfG"><label>X<input id="cX" type="number" step="1"></label><label>Y<input id="cY" type="number" step="1"></label><label>W<input id="cW" type="number" step="1" min="0"></label><label>H<input id="cH" type="number" step="1" min="0"></label></span>
+  <span class="cgrp" id="cAlG"><button class="ib" data-act="alL" title="左揃え"><i data-ic="alL"></i></button><button class="ib" data-act="alC" title="左右中央揃え"><i data-ic="alC"></i></button><button class="ib" data-act="alR" title="右揃え"><i data-ic="alR"></i></button><button class="ib" data-act="alT" title="上揃え"><i data-ic="alT"></i></button><button class="ib" data-act="alM" title="上下中央揃え"><i data-ic="alM"></i></button><button class="ib" data-act="alB" title="下揃え"><i data-ic="alB"></i></button></span>
+  <span class="cgrp" id="cBdG"><button class="tb" id="cBoard" title="アートボードの道具（Shift+O）とアートボードのパネル">アートボード</button><button class="tb" id="cDocSet" title="全般の設定（Ctrl+K）">環境設定</button></span>
+</div>
 
 <div id="main">
   <nav id="tools">
-    <button class="tl" data-tool="select" title="選択（V）：オブジェクトを選んで移動・拡大縮小・回転。グループをダブルクリックでグループ編集モード"><i data-ic="select"></i></button>
-    <button class="tl" data-tool="direct" title="ダイレクト選択（A）：アンカーポイントとハンドルを編集"><i data-ic="direct"></i></button>
-    <button class="tl" data-tool="anchor" title="アンカーポイント（Shift+C）：アンカーを押すとコーナーに、ドラッグでハンドルを引き出す、ハンドルのドラッグで片側だけ動かす"><i data-ic="anchor"></i></button>
-    <button class="tl" data-tool="lasso" title="なげなわ（Q）：囲んだアンカーポイントを選ぶ（Shift で追加、Alt で外す）"><i data-ic="lasso"></i></button>
-    <button class="tl" data-tool="pen" title="ペン（P）：クリックで直線、ドラッグで曲線。開いたパスの端点を押すと続きから描く"><i data-ic="pen"></i></button>
-    <button class="tl" data-tool="pencil" title="鉛筆（N）：フリーハンドで描く"><i data-ic="pencil"></i></button>
-    <button class="tl" data-tool="line" title="直線（\）"><i data-ic="line"></i></button>
-    <button class="tl" data-tool="arc" title="円弧：ドラッグで四分円の弧"><i data-ic="arc"></i></button>
-    <button class="tl" data-tool="rect" title="長方形（M）"><i data-ic="rect"></i></button>
-    <button class="tl" data-tool="ellipse" title="楕円（L）"><i data-ic="ellipse"></i></button>
-    <button class="tl" data-tool="polygon" title="多角形：中心からドラッグ（Shift で正立、↑↓ で辺の数）"><i data-ic="polygon"></i></button>
-    <button class="tl" data-tool="star" title="スター：中心からドラッグ（Shift で正立、↑↓ で角の数）"><i data-ic="star"></i></button>
-    <button class="tl" data-tool="spiral" title="スパイラル：中心からドラッグ（↑↓ で巻き数）"><i data-ic="spiral"></i></button>
-    <button class="tl" data-tool="text" title="文字（T）"><i data-ic="text"></i></button>
-    <button class="tl" data-tool="rotate" title="回転（R）：クリックで基準点、ドラッグで回転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="rotT"></i></button>
-    <button class="tl" data-tool="reflect" title="リフレクト（O）：クリックで基準点、ドラッグで軸を決めて反転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="reflect"></i></button>
-    <button class="tl" data-tool="scale" title="拡大縮小（S）：クリックで基準点、ドラッグで拡大縮小（Shift で縦横比を保つ、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="scaleT"></i></button>
-    <button class="tl" data-tool="eyedrop" title="スポイト（I）：押したオブジェクトの塗り・線を、選んでいるものに写す"><i data-ic="eyedrop"></i></button>
-    <button class="tl" data-tool="artboard" title="アートボード（Shift+O）：何もない所をドラッグで新しいアートボード、押して選ぶ、ドラッグで移動（中のものも一緒）、四隅・辺で大きさ。Delete で削除"><i data-ic="artboard"></i></button>
+    <div class="tgrp" data-g="select"><button class="tl" data-tool="select" title="選択（V）：オブジェクトを選んで移動・拡大縮小・回転。グループをダブルクリックでグループ編集モード"><i data-ic="select"></i></button></div>
+    <div class="tgrp" data-g="direct"><button class="tl" data-tool="direct" title="ダイレクト選択（A）：アンカーポイントとハンドルを編集"><i data-ic="direct"></i></button></div>
+    <div class="tgrp" data-g="lasso"><button class="tl" data-tool="lasso" title="なげなわ（Q）：囲んだアンカーポイントを選ぶ（Shift で追加、Alt で外す）"><i data-ic="lasso"></i></button></div>
+    <div class="tgrp multi" data-g="pen"><button class="tl" data-tool="pen" title="ペン（P）：クリックで直線、ドラッグで曲線。開いたパスの端点を押すと続きから描く"><i data-ic="pen"></i></button><button class="tl" data-tool="anchor" title="アンカーポイント（Shift+C）：アンカーを押すとコーナーに、ドラッグでハンドルを引き出す、ハンドルのドラッグで片側だけ動かす"><i data-ic="anchor"></i></button></div>
+    <div class="tgrp" data-g="text"><button class="tl" data-tool="text" title="文字（T）"><i data-ic="text"></i></button></div>
+    <div class="tgrp multi" data-g="line"><button class="tl" data-tool="line" title="直線（\）"><i data-ic="line"></i></button><button class="tl" data-tool="arc" title="円弧：ドラッグで四分円の弧"><i data-ic="arc"></i></button><button class="tl" data-tool="spiral" title="スパイラル：中心からドラッグ（↑↓ で巻き数）"><i data-ic="spiral"></i></button></div>
+    <div class="tgrp multi" data-g="rect"><button class="tl" data-tool="rect" title="長方形（M）"><i data-ic="rect"></i></button><button class="tl" data-tool="ellipse" title="楕円（L）"><i data-ic="ellipse"></i></button><button class="tl" data-tool="polygon" title="多角形：中心からドラッグ（Shift で正立、↑↓ で辺の数）"><i data-ic="polygon"></i></button><button class="tl" data-tool="star" title="スター：中心からドラッグ（Shift で正立、↑↓ で角の数）"><i data-ic="star"></i></button></div>
+    <div class="tgrp" data-g="pencil"><button class="tl" data-tool="pencil" title="鉛筆（N）：フリーハンドで描く"><i data-ic="pencil"></i></button></div>
+    <div class="tgrp multi" data-g="rotate"><button class="tl" data-tool="rotate" title="回転（R）：クリックで基準点、ドラッグで回転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="rotT"></i></button><button class="tl" data-tool="reflect" title="リフレクト（O）：クリックで基準点、ドラッグで軸を決めて反転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="reflect"></i></button></div>
+    <div class="tgrp" data-g="scale"><button class="tl" data-tool="scale" title="拡大縮小（S）：クリックで基準点、ドラッグで拡大縮小（Shift で縦横比を保つ、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="scaleT"></i></button></div>
+    <div class="tgrp" data-g="eyedrop"><button class="tl" data-tool="eyedrop" title="スポイト（I）：押したオブジェクトの塗り・線を、選んでいるものに写す"><i data-ic="eyedrop"></i></button></div>
+    <div class="tgrp" data-g="artboard"><button class="tl" data-tool="artboard" title="アートボード（Shift+O）：何もない所をドラッグで新しいアートボード、押して選ぶ、ドラッグで移動（中のものも一緒）、四隅・辺で大きさ。Delete で削除"><i data-ic="artboard"></i></button></div>
     <hr>
-    <button class="tl" data-tool="hand" title="手のひら（H、Space を押しながらドラッグでも）"><i data-ic="hand"></i></button>
-    <button class="tl" data-tool="zoom" title="ズーム（Z）：クリックで拡大、Alt+クリックで縮小"><i data-ic="zoom"></i></button>
+    <div class="tgrp" data-g="hand"><button class="tl" data-tool="hand" title="手のひら（H、Space を押しながらドラッグでも）"><i data-ic="hand"></i></button></div>
+    <div class="tgrp" data-g="zoom"><button class="tl" data-tool="zoom" title="ズーム（Z）：クリックで拡大、Alt+クリックで縮小"><i data-ic="zoom"></i></button></div>
     <hr>
     <div id="fsInd" title="塗りと線（押すと色を選ぶ）"><span id="indF" title="塗り"></span><span id="indS" title="線"></span></div>
     <div id="fsBtns"><button id="bSwap" title="塗りと線を入れ替え（Shift+X）">⇄</button><button id="bDefC" title="初期の色（白い塗り・黒い線）（D）">◩</button></div>
   </nav>
+  <div id="toolFly" hidden></div>
 
   <div id="stage">
     <div id="touchBar"><button id="tbShift" title="Shift を押したままの扱い（もう一度押すと戻る）">Shift</button><button id="tbAlt" title="Alt を押したままの扱い（コピー・中心から など）">Alt</button><button id="tbDone" hidden title="ペンのパスを確定（Enter と同じ）">確定</button><button id="tbDel" hidden title="選んだものを削除">削除</button></div>
@@ -467,28 +561,16 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   </div>
 
   <aside id="panel">
-    <div class="tabs"><button data-tab="prop" class="on">プロパティ</button><button data-tab="layers">レイヤー</button></div>
-    <div id="tab-prop" class="tabc">
-      <div class="note" id="propHead" style="margin-top:6px"></div>
+    <div id="dockTop"><button id="dockMin" title="パネルをアイコンにする／広げる">»</button></div>
+    <div class="pg" id="pg1">
+      <div class="tabs pgh"><button data-tab="prop" class="on">プロパティ</button><button data-tab="layers">レイヤー</button><button data-tab="board">アートボード</button><span class="sp"></span><button class="pgc" title="このパネルをたたむ・広げる（タブのダブルクリックでも）">▾</button></div>
+      <div id="tab-prop" class="tabc">
+        <div class="note" id="propHead" style="margin-top:6px"></div>
       <details open id="toSec" hidden><summary>道具の設定</summary>
         <div class="row" data-to="polygon"><label>辺の数<input id="toSides" type="number" min="3" max="100" step="1"></label></div>
         <div class="row" data-to="star"><label>角の数<input id="toPoints" type="number" min="3" max="100" step="1"></label><label>内側の比率<input id="toRatio" type="number" min="1" max="99" step="1">%</label></div>
         <div class="row" data-to="spiral"><label>巻き数<input id="toTurns" type="number" min="0.5" max="30" step="0.5"></label><label>減衰<input id="toDecay" type="number" min="5" max="99" step="1">%</label></div>
         <div class="note" id="toNote"></div>
-      </details>
-      <details open id="secXf"><summary>変形</summary>
-        <div class="row"><span id="refPt" title="基準点：X・Y の位置と、W・H・角度・反転・90° 回転の基準"></span><span class="note">基準点（X・Y の位置、大きさ・角度・反転の基準）</span></div>
-        <div class="g2">
-          <label>X<input id="pX" type="number" step="1"></label><label>Y<input id="pY" type="number" step="1"></label>
-          <label>W<input id="pW" type="number" step="1" min="0"></label><label>H<input id="pH" type="number" step="1" min="0"></label>
-          <label title="縦横比を固定して大きさを変える"><input type="checkbox" id="pRatio"> 縦横比を固定</label><label>角度<input id="pRot" type="number" step="1"></label>
-        </div>
-        <div class="btns">
-          <button class="ib" data-act="flipH" title="左右反転"><i data-ic="flipH"></i></button>
-          <button class="ib" data-act="flipV" title="上下反転"><i data-ic="flipV"></i></button>
-          <button class="ib" data-act="rotL" title="左に 90° 回転"><i data-ic="rotL"></i></button>
-          <button class="ib" data-act="rotR" title="右に 90° 回転"><i data-ic="rotR"></i></button>
-        </div>
       </details>
       <details open id="secAp"><summary>アピアランス</summary>
         <div class="aprow"><span class="aplb">塗り</span><button class="pbtn" id="fBtn" title="塗り：押すとスウォッチ・色・グラデーション"><span class="chip" id="fChip"></span><span class="ptx" id="fTxt"></span>▾</button></div>
@@ -513,7 +595,62 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
       <details open id="secQa"><summary>クイック操作</summary>
         <div class="btns" id="qaBtns"></div>
       </details>
-      <details open id="secPf"><summary>パスファインダー</summary>
+        <div class="note" id="noSelNote" style="margin-top:8px">オブジェクトを選ぶと、クイック操作が出ます。位置や大きさは「変形」、揃えるのは「整列」のパネル</div>
+      </div>
+      <div id="tab-layers" class="tabc" hidden>
+      <div class="ltool"><button class="tb" id="lNew" title="新規レイヤー（Ctrl+L）：今のレイヤーの上に作る">＋ 新規レイヤー</button><button class="tb" id="lMove" title="選んでいるものを、今のレイヤー（左に線の付いたレイヤー）へ移す">選択を移動</button><button class="tb" id="lDel" title="今のレイヤーを、中身ごと削除">削除</button></div>
+      <div id="layerList"></div>
+      <div class="note" style="margin-top:8px">上にあるものほど前面。レイヤーを押すと「今のレイヤー」（左に線）になり、新しく描くものはそこに入ります。▸ でレイヤー・グループの中を開く、○ でそのレイヤーのものをすべて選ぶ、■ は選んでいるものがあるレイヤー。ドラッグで重ね順やレイヤーを変え、名前はダブルクリックで変更</div>
+      </div>
+      <div id="tab-board" class="tabc" hidden>
+      <div id="secBd" class="pnl">
+        <div class="row"><select id="dSel" title="今のアートボード（アートボードの道具 Shift+O で押しても選べる）" style="flex:1;min-width:0"></select><button class="tb" id="dAdd" title="アートボードを追加（今のと同じ大きさで右に）">＋</button><button class="tb" id="dDel" title="今のアートボードを削除（中のものは残る）">削除</button></div>
+        <div class="row"><label style="flex:1">名前<input id="dName" type="text" style="flex:1;min-width:0;width:100%"></label></div>
+        <div class="g2"><label>X<input id="dX" type="number" step="1"></label><label>Y<input id="dY" type="number" step="1"></label></div>
+        <div class="row"><label title="アートボードを動かすとき（道具でのドラッグ・X・Y の入力）に、中のもの（外枠の中心がアートボードの中にあるもの）も一緒に動かす。ドラッグ中に Alt を押すと逆になる"><input type="checkbox" id="dMoveArt"> 中のものも一緒に動かす</label></div>
+        <div class="g2"><label>幅<input id="dW" type="number" min="1" step="1"></label><label>高さ<input id="dH" type="number" min="1" step="1"></label></div>
+        <div class="row"><label>背景<input type="color" id="dBg"></label><label><input type="checkbox" id="dTrans"> 透明</label></div>
+        <div class="row"><button class="tb" data-act="fitBoard" title="今のアートボードを、描いたもの（選んでいればそのもの）がちょうど入る大きさにする">内容に合わせる</button><button class="tb" id="dAll" title="すべてのアートボードを表示（Ctrl+Alt+0）">すべて表示</button></div>
+      </div>
+      </div>
+    </div>
+    <div class="pg" id="pg2">
+      <div class="tabs pgh"><button data-tab="xf" class="on">変形</button><button data-tab="al">整列</button><button data-tab="pf">パスファインダー</button><span class="sp"></span><button class="pgc" title="このパネルをたたむ・広げる（タブのダブルクリックでも）">▾</button></div>
+      <div id="tab-xf" class="tabc">
+      <div id="secXf" class="pnl">
+        <div class="row"><span id="refPt" title="基準点：X・Y の位置と、W・H・角度・反転・90° 回転の基準"></span><span class="note">基準点（X・Y の位置、大きさ・角度・反転の基準）</span></div>
+        <div class="g2">
+          <label>X<input id="pX" type="number" step="1"></label><label>Y<input id="pY" type="number" step="1"></label>
+          <label>W<input id="pW" type="number" step="1" min="0"></label><label>H<input id="pH" type="number" step="1" min="0"></label>
+          <label title="縦横比を固定して大きさを変える"><input type="checkbox" id="pRatio"> 縦横比を固定</label><label>角度<input id="pRot" type="number" step="1"></label>
+        </div>
+        <div class="btns">
+          <button class="ib" data-act="flipH" title="左右反転"><i data-ic="flipH"></i></button>
+          <button class="ib" data-act="flipV" title="上下反転"><i data-ic="flipV"></i></button>
+          <button class="ib" data-act="rotL" title="左に 90° 回転"><i data-ic="rotL"></i></button>
+          <button class="ib" data-act="rotR" title="右に 90° 回転"><i data-ic="rotR"></i></button>
+        </div>
+      </div>
+        <div class="note" id="xfPNote">オブジェクトを選ぶと使えます</div>
+      </div>
+      <div id="tab-al" class="tabc" hidden>
+      <div id="secAl" class="pnl">
+        <div class="btns">
+          <button class="ib" data-act="alL" title="左揃え"><i data-ic="alL"></i></button>
+          <button class="ib" data-act="alC" title="左右中央揃え"><i data-ic="alC"></i></button>
+          <button class="ib" data-act="alR" title="右揃え"><i data-ic="alR"></i></button>
+          <button class="ib" data-act="alT" title="上揃え"><i data-ic="alT"></i></button>
+          <button class="ib" data-act="alM" title="上下中央揃え"><i data-ic="alM"></i></button>
+          <button class="ib" data-act="alB" title="下揃え"><i data-ic="alB"></i></button>
+          <button class="ib" data-act="dsH" id="bDsH" title="左右に等間隔（3つ以上）"><i data-ic="dsH"></i></button>
+          <button class="ib" data-act="dsV" id="bDsV" title="上下に等間隔（3つ以上）"><i data-ic="dsV"></i></button>
+        </div>
+        <div class="row"><label>基準<select id="alTo"><option value="auto">選択範囲・キーオブジェクト</option><option value="board">アートボード</option></select></label></div>
+        <div class="note">2つ以上選んでから、基準にしたいものをもう一度押すとキーオブジェクト（太い枠）。1つだけのときはアートボードに揃えます</div>
+      </div>
+      </div>
+      <div id="tab-pf" class="tabc" hidden>
+      <div id="secPf" class="pnl">
         <div class="qah">形状モード</div>
         <div class="btns">
           <button class="ib pfb" data-act="pfUnite" title="合体：重なりをまとめて1つの形に（一番前の色）"><i data-ic="pfUnite"></i></button>
@@ -527,48 +664,28 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
           <button class="ib pfb" data-act="pfTrim" title="刈り込み：前の形に隠れている部分を削る（線はなしに。グループになる）"><i data-ic="pfTrim"></i></button>
           <button class="ib pfb" data-act="pfMinusBack" title="背面オブジェクトで型抜き：一番前の形から、後ろの形を切り抜く"><i data-ic="pfMinusBack"></i></button>
         </div>
-      </details>
-      <details open id="secAl"><summary>整列・分布</summary>
-        <div class="btns">
-          <button class="ib" data-act="alL" title="左揃え"><i data-ic="alL"></i></button>
-          <button class="ib" data-act="alC" title="左右中央揃え"><i data-ic="alC"></i></button>
-          <button class="ib" data-act="alR" title="右揃え"><i data-ic="alR"></i></button>
-          <button class="ib" data-act="alT" title="上揃え"><i data-ic="alT"></i></button>
-          <button class="ib" data-act="alM" title="上下中央揃え"><i data-ic="alM"></i></button>
-          <button class="ib" data-act="alB" title="下揃え"><i data-ic="alB"></i></button>
-          <button class="ib" data-act="dsH" id="bDsH" title="左右に等間隔（3つ以上）"><i data-ic="dsH"></i></button>
-          <button class="ib" data-act="dsV" id="bDsV" title="上下に等間隔（3つ以上）"><i data-ic="dsV"></i></button>
-        </div>
-        <div class="row"><label>基準<select id="alTo"><option value="auto">選択範囲・キーオブジェクト</option><option value="board">アートボード</option></select></label></div>
-        <div class="note">2つ以上選んでから、基準にしたいものをもう一度押すとキーオブジェクト（太い枠）。1つだけのときはアートボードに揃えます</div>
-      </details>
-      <details open id="secBd"><summary>アートボード</summary>
-        <div class="row"><select id="dSel" title="今のアートボード（アートボードの道具 Shift+O で押しても選べる）" style="flex:1;min-width:0"></select><button class="tb" id="dAdd" title="アートボードを追加（今のと同じ大きさで右に）">＋</button><button class="tb" id="dDel" title="今のアートボードを削除（中のものは残る）">削除</button></div>
-        <div class="row"><label style="flex:1">名前<input id="dName" type="text" style="flex:1;min-width:0;width:100%"></label></div>
-        <div class="g2"><label>X<input id="dX" type="number" step="1"></label><label>Y<input id="dY" type="number" step="1"></label></div>
-        <div class="row"><label title="アートボードを動かすとき（道具でのドラッグ・X・Y の入力）に、中のもの（外枠の中心がアートボードの中にあるもの）も一緒に動かす。ドラッグ中に Alt を押すと逆になる"><input type="checkbox" id="dMoveArt"> 中のものも一緒に動かす</label></div>
-        <div class="g2"><label>幅<input id="dW" type="number" min="1" step="1"></label><label>高さ<input id="dH" type="number" min="1" step="1"></label></div>
-        <div class="row"><label>背景<input type="color" id="dBg"></label><label><input type="checkbox" id="dTrans"> 透明</label></div>
-        <div class="row"><button class="tb" data-act="fitBoard" title="今のアートボードを、描いたもの（選んでいればそのもの）がちょうど入る大きさにする">内容に合わせる</button><button class="tb" id="dAll" title="すべてのアートボードを表示（Ctrl+Alt+0）">すべて表示</button></div>
-      </details>
-      <div class="note" id="noSelNote" style="margin-top:8px">オブジェクトを選ぶと、変形・クイック操作・整列などが出ます</div>
+      </div>
+        <div class="note" id="pfNote">2つ以上選ぶと使えます</div>
+      </div>
     </div>
-    <div id="tab-layers" class="tabc" hidden>
-      <div class="ltool"><button class="tb" id="lNew" title="新規レイヤー（Ctrl+L）：今のレイヤーの上に作る">＋ 新規レイヤー</button><button class="tb" id="lMove" title="選んでいるものを、今のレイヤー（左に線の付いたレイヤー）へ移す">選択を移動</button><button class="tb" id="lDel" title="今のレイヤーを、中身ごと削除">削除</button></div>
-      <div id="layerList"></div>
-      <div class="note" style="margin-top:8px">上にあるものほど前面。レイヤーを押すと「今のレイヤー」（左に線）になり、新しく描くものはそこに入ります。▸ でレイヤー・グループの中を開く、○ でそのレイヤーのものをすべて選ぶ、■ は選んでいるものがあるレイヤー。ドラッグで重ね順やレイヤーを変え、名前はダブルクリックで変更</div>
+    <div id="dockIcons">
+      <button data-tab="prop" title="プロパティ"><i data-ic="dkProp"></i></button><button data-tab="layers" title="レイヤー"><i data-ic="dkLayers"></i></button><button data-tab="board" title="アートボード"><i data-ic="artboard"></i></button>
+      <hr><button data-tab="xf" title="変形"><i data-ic="dkXf"></i></button><button data-tab="al" title="整列"><i data-ic="alL"></i></button><button data-tab="pf" title="パスファインダー"><i data-ic="pfUnite"></i></button>
     </div>
   </aside>
 </div>
 
 <footer>
+  <span class="stz"><button id="zOut" title="縮小（Ctrl+-）">−</button><span id="zoomPct"></span><button id="zIn" title="拡大（Ctrl++）">＋</button> <button id="zFit" title="アートボード全体を表示（Ctrl+0）">全体</button> <button id="z100" title="100%（Ctrl+1）">100%</button></span>
+  <span class="stb"><button id="bdPrev" title="前のアートボード">◀</button><select id="stBoard" title="今のアートボード"></select><button id="bdNext" title="次のアートボード">▶</button></span>
+  <span id="stTool"></span>
   <span id="msg"></span><span class="sp"></span>
   <button id="asResumeBar" hidden title="ブラウザを開き直したため、設定の自動保存の許可が切れています">設定の自動保存を再開</button>
   <span id="selInfo"></span><span id="pos"></span>
   <span><button class="tg" id="tgSmart" title="スマートガイド（Ctrl+U）：移動・拡大縮小・描くときに、ほかのオブジェクトやアートボードの端・中央に吸着してガイドを出す">スマートガイド</button> <button class="tg" id="tgPoint" title="ポイントにスナップ：アンカーを動かす・ペンで打つ・図形を描くときに、ほかのアンカーポイントに吸着">ポイント</button> <button class="tg" id="tgGrid" title="グリッドにスナップ">グリッド</button></span>
   <span><button class="tg" id="tgRuler" title="定規（Ctrl+R）：上と左の目盛り。定規からドラッグでガイドを引く">定規</button> <button class="tg" id="tgGuide" title="ガイドの表示（右クリックでロック・すべて消去）。表示している間はガイドに吸着">ガイド</button></span>
-  <span><button id="zOut" title="縮小（Ctrl+-）">−</button><span id="zoomPct"></span><button id="zIn" title="拡大（Ctrl++）">＋</button> <button id="zFit" title="アートボード全体を表示（Ctrl+0）">全体</button> <button id="z100" title="100%（Ctrl+1）">100%</button></span>
 </footer>
+<div id="mbMenu" hidden></div>
 
 <div id="ctx" hidden></div>
 <!-- 塗り・線のポップアップ -->
@@ -702,17 +819,20 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <tr><td>多角形・スター・スパイラル・円弧</td><td>多角形・スター・スパイラルは中心からドラッグ（ドラッグの向きで回転、Shift で正立、ドラッグ中の ↑↓ で辺の数・角の数・巻き数）。円弧は始点から終点へドラッグ。辺の数・内側の比率・巻き数・減衰はプロパティの「道具の設定」で</td></tr>
     <tr><td>回転（R）・リフレクト（O）・拡大縮小（S）</td><td>先にオブジェクトを選ぶ。クリックで基準点（十字）を置き、ドラッグで回転・反転・拡大縮小（基準点を置かなければ選んだものの中央。Shift で 45° ごと・縦横比を保つ、Alt を押しながら離すとコピー）。Alt+クリックで基準点を置いて数値のダイアログ、道具ボタンのダブルクリックでも数値</td></tr>
     <tr><td>文字（T）</td><td>クリックした所に文字を書く（ポイント文字。改行もできる）。ドラッグで枠を作るとエリア内文字（枠の幅で自動で折り返す。枠は選択ツールで大きさを変えられ、文字の大きさは変わらない。入りきらないときは枠の右下に赤い＋）。文字を押すと編集。Esc か外側を押して確定。クイック操作の「エリア内文字に」「ポイント文字に」で変換</td></tr>
-    <tr><td>アートボード（Shift+O）</td><td>何もない所をドラッグで新しいアートボード。アートボードを押すと今のアートボードになり、ドラッグで移動（中のものも一緒に動く。Alt を押すとアートボードだけ）。四隅・辺のつまみで大きさ。Delete で削除（中のものは残る）。名前・位置・大きさ・追加・削除は、何も選んでいないときのパネルの「アートボード」でも。Ctrl+0 で今のアートボード、Ctrl+Alt+0 ですべてを表示。書き出しは「今のアートボード」か「すべてのアートボード（別々のファイル）」</td></tr>
+    <tr><td>アートボード（Shift+O）</td><td>何もない所をドラッグで新しいアートボード。アートボードを押すと今のアートボードになり、ドラッグで移動（中のものも一緒に動く。Alt を押すとアートボードだけ）。四隅・辺のつまみで大きさ。Delete で削除（中のものは残る）。名前・位置・大きさ・追加・削除は、パネルの「アートボード」タブでも。下のバーの ◀ ▶ と一覧で今のアートボードを切り替え。Ctrl+0 で今のアートボード、Ctrl+Alt+0 ですべてを表示。書き出しは「今のアートボード」か「すべてのアートボード（別々のファイル）」</td></tr>
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
   <h4>パネル</h4>
   <table>
-    <tr><td>プロパティ</td><td>選んでいるものに関係する項目だけが出ます（何も選んでいないときはアートボードと次に描く色）。項目の見出しを押すと開く・閉じる（覚えておきます）</td></tr>
+    <tr><td>画面の配置</td><td>上から、メニュー（ファイル・編集・オブジェクト・書式・選択・表示・ウィンドウ・ヘルプ）、コントロール（選んでいるものの種類・塗り・線・不透明度・X・Y・W・H・文字・整列）、左に道具、右にパネル、下に表示倍率・アートボードの切り替え・今の道具・吸着の切り替え。メニューは押すと開き、開いている間はほかのメニューへマウスを動かすだけで切り替わります。コントロール・道具・パネルの表示は「ウィンドウ」メニューで</td></tr>
+    <tr><td>道具のグループ</td><td>右下に小さな三角がある道具は、似た道具をまとめています（ペン・アンカーポイント／直線・円弧・スパイラル／長方形・楕円・多角形・スター／回転・リフレクト）。長押しか右クリックで一覧を出して選びます（Alt+クリックで順に切り替え）。最後に使った道具がボタンに出ます</td></tr>
+    <tr><td>パネルのドック</td><td>右のパネルは2つのグループ（プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）。タブのダブルクリックか右端の ▾ で畳む、上の » でアイコンだけにする（アイコンを押すとそのパネルだけ横に出ます）。並びは覚えておきます</td></tr>
+    <tr><td>プロパティ</td><td>選んでいるものに関係する項目だけが出ます（何も選んでいないときは次に描く色）。項目の見出しを押すと開く・閉じる（覚えておきます）</td></tr>
     <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角・矢印（始点・終点の種類、大きさ、入れ替え。開いたパス・直線に付き、線の色で描く）</td></tr>
     <tr><td>クイック操作</td><td>選んでいるものに使える操作のボタン（グループ解除・パスに変換・複合パス・連結・重ね順・移動などのダイアログ・変形の繰り返し など）</td></tr>
     <tr><td>パスファインダー</td><td>2つ以上選ぶと出ます。合体・前面オブジェクトで型抜き（一番後ろから前を切り抜く）・交差・中マド、分割（重なりで区切ってばらばらに）・刈り込み（隠れている部分を削る）・背面オブジェクトで型抜き。曲線は曲線のまま。グループは1つの形として扱います</td></tr>
-    <tr><td>iPhone・iPad</td><td>タッチ向けの画面になります（設定の「画面」で切り替え）。指 2 本で拡大縮小・移動、指 2 本で軽く叩くと元に戻す（3 本でやり直し）、長押しで右クリックのメニュー、2 回叩くとダブルクリック。キーボードが無いときは、右下の Shift・Alt を押してオンにしてから操作します（もう一度押すとオフ）。ペンは「確定」で終わり。iPhone ではパネルを上の「パネル」ボタンで出します。ホーム画面に追加して使えます</td></tr>
+    <tr><td>iPhone・iPad</td><td>タッチ向けの画面になります（設定の「画面」で切り替え）。指 2 本で拡大縮小・移動、指 2 本で軽く叩くと元に戻す（3 本でやり直し）、長押しで右クリックのメニュー、2 回叩くとダブルクリック。キーボードが無いときは、右下の Shift・Alt を押してオンにしてから操作します（もう一度押すとオフ）。ペンは「確定」で終わり。iPhone ではパネルを上の「パネル」ボタンで出します。メニュー・コントロールは横にスクロールできます。ホーム画面に追加して使えます</td></tr>
     <tr><td>定規とガイド</td><td>定規は Ctrl+R（下のバーの「定規」）で表示・非表示。上の定規から下へドラッグすると横のガイド、左の定規から右へドラッグすると縦のガイドを引けます。ガイドはドラッグで動かし、定規へ戻すと消えます（押して選んで Delete でも）。ダブルクリックで位置を数値で入れられます。定規の目盛り・下の X・Y・変形パネルの X・Y は、今のアートボードの左上を 0 とした値です。表示している間は、移動・拡大縮小・描くときにガイドへ吸着します（Ctrl で一時的に吸着しない）。右クリックでガイドを隠す・ロック・すべて消去・選んだものの端にガイドを引く</td></tr>
     <tr><td>画像トレース</td><td>画像を選んで右クリック・クイック操作の「画像トレース」（クリップボードの画像なら右クリックの「トレースして貼り付け」）。カラー（色の数）か白黒を選び、細かさ・なめらかさ・ノイズを調べながらプレビューを見て「トレース」。色ごとに1つのパスになり、すき間ができないよう大きい色から重ねて置きます。ロゴ・アイコン・図・線画向き</td></tr>
     <tr><td>レイヤー</td><td>右のパネルの「レイヤー」タブ。新規（Ctrl+L）・削除・名前の変更（ダブルクリック）・表示/ロック・ドラッグで重ね順。押したレイヤーが「今のレイヤー」になり、新しく描くもの・貼り付けたものはそこに入ります。「選択を移動」で選んだものを今のレイヤーへ移す。▸ でグループの中も開け、中のものを押すとグループ編集モードで選びます。選択の枠はレイヤーの色</td></tr>
@@ -788,7 +908,7 @@ const VERSION_HISTORY=JSON.parse($('versionHistory').textContent);
 const VERSION=VERSION_HISTORY[0].version;
 const LS='vectorEditor.v1.';
 // 設定の書き出し・自動保存の対象
-const SETTING_KEYS=['uiMode','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
+const SETTING_KEYS=['uiMode','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
 function lsGet(k){ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -802,6 +922,9 @@ function msg(t,err){ const m=$('msg'); m.textContent=t; m.title=t; m.classList.t
 const ICONS={
   artboard:'<path d="M7 3v18 M17 3v18 M3 7h18 M3 17h18"/><rect x="7" y="7" width="10" height="10" fill="currentColor" fill-opacity=".12"/>',
   panel:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16 M17.5 8h1.5 M17.5 11h1.5"/>',
+  dkProp:'<path d="M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+  dkLayers:'<path d="M12 4l9 4.5-9 4.5-9-4.5z M3 12.5l9 4.5 9-4.5 M3 16.5l9 4.5 9-4.5"/>',
+  dkXf:'<rect x="5" y="5" width="14" height="14" stroke-dasharray="2 2"/><rect x="3" y="3" width="4" height="4"/><rect x="17" y="3" width="4" height="4"/><rect x="3" y="17" width="4" height="4"/><rect x="17" y="17" width="4" height="4"/>',
   new:'<path d="M6 3h8l4 4v14H6z M14 3v4h4 M12 11v6M9 14h6"/>',
   open:'<path d="M3 6h6l2 2h10v11H3z"/>',
   save:'<path d="M5 3h12l3 3v15H5z M8 3v5h8V3 M8 21v-7h8v7"/>',
@@ -1690,7 +1813,7 @@ function togglePanels(which){
   if(which==='button'){ if(phone){ b.classList.toggle('panelOpen'); } else { const h=b.classList.contains('hidePanel')||b.classList.contains('hideAll'); b.classList.remove('hideAll'); b.classList.toggle('hidePanel',!h); } }
   else if(which==='all'){ const on=!b.classList.contains('hideAll'); b.classList.remove('hidePanel','panelOpen'); b.classList.toggle('hideAll',on); }
   else { const on=!b.classList.contains('hidePanel'); b.classList.remove('hideAll'); if(phone) b.classList.toggle('panelOpen'); else b.classList.toggle('hidePanel',on); }
-  requestAnimationFrame(()=>{ drawUI(); drawRulers(); });
+  requestAnimationFrame(()=>{ drawUI(); drawRulers(); renderLayers(); });
 }
 $('bPanel').onclick=()=>togglePanels('button');
 function applyUiMode(){ const m=lsGet('uiMode')||'auto', dev=/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -2275,8 +2398,30 @@ function setTool(t){
   if(t==='artboard'){ sel=[]; dsel=new Map(); keyId=null; }
   tool=t; hover=null; toolOrigin=null; hoverGuides=[]; hoverPt=null;
   document.querySelectorAll('#tools .tl').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
-  toolCursor(); selChanged();
+  setGrpCur(t); toolCursor(); selChanged();
 }
+// 道具のまとまり：まとまりの中で最後に使った道具をボタンに出す（toolGrp に覚える）
+const toolGrp=(()=>{ try{ return JSON.parse(lsGet('toolGrp')||'{}')||{}; }catch(e){ return {}; } })();
+function setGrpCur(t){ const b=document.querySelector(`#tools .tl[data-tool="${t}"]`), g=b&&b.closest('.tgrp'); if(!g) return;
+  g.querySelectorAll('.tl').forEach(x=>x.classList.toggle('cur',x===b)); if(g.classList.contains('multi')&&toolGrp[g.dataset.g]!==t){ toolGrp[g.dataset.g]=t; lsSet('toolGrp',JSON.stringify(toolGrp)); } }
+document.querySelectorAll('#tools .tgrp').forEach(g=>{ const t=toolGrp[g.dataset.g], b=(t&&g.querySelector(`.tl[data-tool="${t}"]`))||g.querySelector('.tl'); b.classList.add('cur'); });
+// 長押し（約 0.35 秒）・右クリックで、まとまりの道具を横に並べて選ぶ。Alt を押しながら押すと、まとまりの中で次の道具へ
+let tlHold=0, tlLong=false;
+function openToolFly(g){ const f=$('toolFly'), r=g.getBoundingClientRect(), keyOfTool=t=>{ const k=Object.keys(TOOL_KEYS).find(x=>TOOL_KEYS[x]===t&&x!=='¥'); return t==='anchor'?'Shift+C':t==='artboard'?'Shift+O':k?k.toUpperCase():''; };
+  f.innerHTML=[...g.querySelectorAll('.tl')].map(b=>`<button class="tfi${b.dataset.tool===tool?' on':''}" data-tool="${b.dataset.tool}">${b.innerHTML}<span>${esc(b.title.split(/[（：]/)[0])}</span><kbd>${keyOfTool(b.dataset.tool)}</kbd></button>`).join('');
+  f.hidden=false; const fr=f.getBoundingClientRect(); let x=r.right+2, y=r.top;
+  if(x+fr.width>innerWidth-4){ x=Math.max(4,r.left); y=r.top-fr.height-2; } if(y+fr.height>innerHeight-4) y=Math.max(4,innerHeight-fr.height-4); if(y<4) y=4;
+  f.style.left=x+'px'; f.style.top=y+'px'; }
+function closeToolFly(){ $('toolFly').hidden=true; }
+$('toolFly').addEventListener('click',e=>{ const b=e.target.closest('.tfi'); if(!b) return; closeToolFly(); setTool(b.dataset.tool); });
+document.addEventListener('pointerdown',e=>{ if(!$('toolFly').hidden&&!e.target.closest('#toolFly')&&!e.target.closest('.tgrp.multi')) closeToolFly(); },true);
+document.querySelectorAll('#tools .tgrp.multi').forEach(g=>{
+  g.addEventListener('pointerdown',e=>{ if(e.button!==0) return; tlLong=false; clearTimeout(tlHold); tlHold=setTimeout(()=>{ tlLong=true; openToolFly(g); },350); });
+  ['pointerup','pointerleave','pointercancel'].forEach(t=>g.addEventListener(t,()=>clearTimeout(tlHold)));
+  g.addEventListener('contextmenu',e=>{ e.preventDefault(); openToolFly(g); });
+  g.addEventListener('click',e=>{ if(tlLong){ tlLong=false; e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if(e.altKey){ e.stopImmediatePropagation(); const bs=[...g.querySelectorAll('.tl')], i=bs.findIndex(b=>b.classList.contains('cur')); setTool(bs[(i+1)%bs.length].dataset.tool); } },true);
+});
 document.querySelectorAll('#tools .tl').forEach(b=>{ b.onclick=()=>setTool(b.dataset.tool); b.ondblclick=()=>{ if(XF_TOOLS.includes(b.dataset.tool)) xfDialog(b.dataset.tool,null); }; });
 function selChanged(){ if(keyId&&(!sel.includes(keyId)||sel.length<2||isD())) keyId=null;
   const k=sel.join(','); if(k!==lastSelKey){ lastSelKey=k; toolOrigin=null; const L=selTops().length&&topLayerOf(selTops()[0]); if(L) curL=L.id; }
@@ -3005,6 +3150,66 @@ function showCtx(x,y){
     ['名前を変更','rename',tops.length===1,''],['ロック','lock',has,''],['隠す','hide',has,''],['すべてのロックを解除','unlockAll',true,''],['すべて表示','showAll',true,''],null,['すべて選択','selAll',true,'Ctrl+A']].filter((it,i,a)=>it!==null||a[i-1]!==null);
   showMenu(x,y,items);
 }
+/* ---------- メニューバー ---------- */
+// 項目：[名前, 実行する関数, ショートカットの表示, 使えるか, チェック] か null（区切り）か [名前, null, '', 使えるか, false, 下の項目]
+function menuDefs(name){
+  const ts=targets(), tops=selTops(), has=ts.length>0, one=tops.length===1&&get(tops[0]), img=one&&one.type==='image', grp=one&&one.type==='group';
+  const txt=ts.some(o=>leaves(o).some(l=>l.type==='text')), clip=tops.some(id=>clipOf(get(id))), cmp=ts.some(o=>o.type==='path'&&o.subs&&o.subs.length>1);
+  const on=k=>k==='showRulers'?rulersOn():k==='showGuides'?guidesOn():k==='lockGuides'?guidesLocked():k==='showGrid'?lsGet('showGrid')==='1':snapIsOn(k);
+  const pnl=t=>[{prop:'プロパティ',layers:'レイヤー',board:'アートボード',xf:'変形',al:'整列',pf:'パスファインダー'}[t],()=>showPanel(t),{layers:'F7',xf:'Shift+F8',al:'Shift+F7',pf:'Shift+Ctrl+F9'}[t]||'',true,!!(pgOf(t)&&!pgOf(t).classList.contains('col')&&!$('tab-'+t).hidden&&!document.body.classList.contains('hidePanel')&&!document.body.classList.contains('hideAll'))];
+  const M={
+    file:[['新規…',newDialog,'Ctrl+Alt+N',true],['開く…',openFile,'Ctrl+O',true],null,['保存',save,'Ctrl+S',true],['別名で保存…',saveAs,'Ctrl+Shift+S',true],null,
+      ['配置…',()=>$('bPlace').click(),'',true],['書き出し…',exportDialog,'Ctrl+E',true],null,['画像トレース…',ACT.trace,'',!!img],['クリップボードの画像をトレースして貼り付け',ACT.tracePaste,'',true],null,['環境設定…',openSettings,'Ctrl+K',true]],
+    edit:[['元に戻す',undo,'Ctrl+Z',hpos>0],['やり直し',redo,'Ctrl+Shift+Z',hpos<hist.length-1],null,['カット',ACT.cut,'Ctrl+X',has],['コピー',ACT.copy,'Ctrl+C',has],['ペースト',ACT.paste,'Ctrl+V',true],
+      ['前面へペースト',()=>pasteSpecial('front'),'Ctrl+F',true],['背面へペースト',()=>pasteSpecial('back'),'Ctrl+B',true],['同じ位置にペースト',()=>pasteSpecial('place'),'Ctrl+Shift+V',true],null,
+      ['SVG の文字としてコピー',ACT.copySvg,'',has],['消去',del,'Delete',has],['複製',duplicate,'',has],null,['環境設定…',openSettings,'Ctrl+K',true]],
+    object:[['変形',null,'',has,false,[['変形の繰り返し',again,'Ctrl+D',has],null,['移動…',ACT.xfMove,'Ctrl+Shift+M',has],['回転…',ACT.xfRot,'',has],['リフレクト…',ACT.xfRef,'',has],['拡大・縮小…',ACT.xfScale,'',has],null,
+        ['左右反転',ACT.flipH,'',has],['上下反転',ACT.flipV,'',has],['左に 90° 回転',ACT.rotL,'',has],['右に 90° 回転',ACT.rotR,'',has]]],
+      ['重ね順',null,'',has,false,[['最前面へ',ACT.front,'Ctrl+Shift+]',has],['前面へ',ACT.fwd,'Ctrl+]',has],['背面へ',ACT.bwd,'Ctrl+[',has],['最背面へ',ACT.back,'Ctrl+Shift+[',has]]],
+      ['整列',null,'',has,false,[['左揃え',ACT.alL,'',has],['左右中央揃え',ACT.alC,'',has],['右揃え',ACT.alR,'',has],['上揃え',ACT.alT,'',has],['上下中央揃え',ACT.alM,'',has],['下揃え',ACT.alB,'',has],null,['左右に等間隔',ACT.dsH,'',tops.length>=3],['上下に等間隔',ACT.dsV,'',tops.length>=3]]],
+      null,['グループ',group,'Ctrl+G',tops.length>=1],['グループ解除',ungroup,'Ctrl+Shift+G',!!grp||tops.some(id=>get(id)&&get(id).type==='group')],['グループの中を編集',ACT.isoEnter,'',!!grp],null,
+      ['ロック',ACT.lock,'Ctrl+2',has],['すべてをロック解除',ACT.unlockAll,'Ctrl+Alt+2',true],['隠す',ACT.hide,'Ctrl+3',has],['すべてを表示',ACT.showAll,'Ctrl+Alt+3',true],null,
+      ['パス',null,'',has,false,[['連結',joinCmd,'Ctrl+J',has],['パスに変換',ACT.toPath,'',has]]],
+      ['複合パス',null,'',has,false,[['作成',makeCompound,'Ctrl+8',tops.length>=2],['解除',releaseCompound,'Ctrl+Alt+Shift+8',cmp]]],
+      ['クリッピングマスク',null,'',has,false,[['作成',makeClip,'Ctrl+7',tops.length>=2],['解除',releaseClip,'Ctrl+Alt+7',clip],['マスクを編集',ACT.clipEditMask,'',clip],['内容を編集',ACT.clipEditIn,'',clip]]],
+      ['パスファインダー',null,'',tops.length>=2,false,[['合体',ACT.pfUnite,'',true],['前面オブジェクトで型抜き',ACT.pfMinus,'',true],['交差',ACT.pfInter,'',true],['中マド',ACT.pfExcl,'',true],null,['分割',ACT.pfDivide,'',true],['刈り込み',ACT.pfTrim,'',true],['背面オブジェクトで型抜き',ACT.pfMinusBack,'',true]]],
+      null,['画像トレース…',ACT.trace,'',!!img],['アートボードを内容に合わせる',fitBoard,'',true]],
+    type:[['エリア内文字に変換',ACT.toArea,'',txt],['ポイント文字に変換',ACT.toPoint,'',txt],null,['アウトラインを作成',ACT.outline,'Ctrl+Shift+O',txt]],
+    select:[['すべてを選択',selectAll,'Ctrl+A',true],['選択を解除',deselect,'Ctrl+Shift+A',has],['選択範囲を反転',selectInverse,'',true],null,
+      ['共通',null,'',has,false,[['塗りと線',ACT.sameFS,'',has],['塗りの色',ACT.sameF,'',has],['線の色',ACT.sameS,'',has],['線幅',ACT.sameW,'',has],['不透明度',ACT.sameO,'',has]]]],
+    view:[['ズームイン',()=>$('zIn').click(),'Ctrl++',true],['ズームアウト',()=>$('zOut').click(),'Ctrl+-',true],['アートボードを全体表示',fitView,'Ctrl+0',true],['すべてのアートボードを全体表示',fitAll,'Ctrl+Alt+0',true],['100% 表示',()=>$('z100').click(),'Ctrl+1',true],null,
+      ['定規を表示',toggleRulers,'Ctrl+R',true,on('showRulers')],['ガイド',null,'',true,false,[['ガイドを表示',()=>toggleGuides('showGuides'),'Ctrl+;',true,on('showGuides')],['ガイドをロック',()=>toggleGuides('lockGuides'),'Ctrl+Alt+;',true,on('lockGuides')],['ガイドを作成',guidesFromSel,'Ctrl+5',has],['ガイドを消去',clearGuides,'',true]]],
+      ['グリッドを表示',()=>{ lsSet('showGrid',lsGet('showGrid')==='1'?'0':'1'); applyGrid(); syncSettingsUI(); },"Ctrl+'",true,on('showGrid')],null,
+      ['スマートガイド',()=>toggleSnap('snapObj'),'Ctrl+U',true,on('snapObj')],['ポイントにスナップ',()=>toggleSnap('snapPt'),'',true,on('snapPt')],['グリッドにスナップ',()=>toggleSnap('snapGrid'),'',true,on('snapGrid')]],
+    window:[['コントロール',()=>toggleBar('showCtrl'),'',true,lsGet('showCtrl')!=='0'],['ツール',()=>toggleBar('showTools'),'',true,lsGet('showTools')!=='0'],null,
+      pnl('prop'),pnl('layers'),pnl('board'),null,pnl('xf'),pnl('al'),pnl('pf'),null,
+      [dockSt.icon?'パネルを広げる':'パネルをアイコンにする',()=>$('dockMin').click(),'',true],['パネルをすべて隠す・出す',()=>togglePanels('all'),'Tab',true]],
+    help:[['使い方',()=>{ $('helpDlg').hidden=false; },'',true],['更新を確認・バージョン情報',openSettings,'',true]],
+  };
+  return M[name]||[];
+}
+let mbOpen=null, mbItems=[];
+function mbHtml(items){ return items.map((it,i)=>it?`<div class="it${it[3]?'':' dis'}${it[4]?' chk':''}" data-i="${i}"><span>${esc(it[0])}</span><kbd>${it[5]?'▸':esc(it[2]||'')}</kbd></div>`:'<div class="sep"></div>').join(''); }
+function openMenu(name){ const b=document.querySelector(`#menubar .mb[data-menu="${name}"]`); if(!b) return; closeSub(); hideCtx(); closePop(); closeToolFly();
+  document.querySelectorAll('#menubar .mb').forEach(x=>x.classList.toggle('on',x===b)); mbOpen=name; mbItems=menuDefs(name);
+  const m=$('mbMenu'); m.innerHTML=mbHtml(mbItems); m.hidden=false; const r=b.getBoundingClientRect(), mr=m.getBoundingClientRect();
+  m.style.left=Math.max(0,Math.min(r.left,innerWidth-mr.width-4))+'px'; m.style.top=r.bottom+'px'; }
+function closeMenu(){ $('mbMenu').hidden=true; closeSub(); mbOpen=null; document.querySelectorAll('#menubar .mb').forEach(x=>x.classList.remove('on')); }
+function closeSub(){ const s2=$('mbSub'); if(s2) s2.remove(); document.querySelectorAll('#mbMenu .it.open').forEach(x=>x.classList.remove('open')); }
+function openSub(row,items){ closeSub(); row.classList.add('open'); const d=document.createElement('div'); d.id='mbSub'; d.innerHTML=mbHtml(items); document.body.appendChild(d);
+  const r=row.getBoundingClientRect(), dr=d.getBoundingClientRect(); let x=r.right-2; if(x+dr.width>innerWidth-4) x=Math.max(4,r.left-dr.width+2);
+  d.style.left=x+'px'; d.style.top=Math.max(4,Math.min(r.top-4,innerHeight-dr.height-4))+'px';
+  d.addEventListener('click',e=>{ const it=e.target.closest('.it'); if(!it) return; const a=items[+it.dataset.i]; if(!a||!a[3]) return; closeMenu(); a[1]&&a[1](); }); }
+document.querySelectorAll('#menubar .mb').forEach(b=>{
+  b.addEventListener('click',()=>{ if(mbOpen===b.dataset.menu) closeMenu(); else openMenu(b.dataset.menu); });
+  b.addEventListener('pointerenter',e=>{ if(mbOpen&&mbOpen!==b.dataset.menu&&e.pointerType==='mouse') openMenu(b.dataset.menu); });
+});
+$('mbMenu').addEventListener('click',e=>{ const it=e.target.closest('.it'); if(!it) return; const a=mbItems[+it.dataset.i]; if(!a||!a[3]) return;
+  if(a[5]){ if(it.classList.contains('open')) closeSub(); else openSub(it,a[5]); return; } closeMenu(); a[1]&&a[1](); });
+$('mbMenu').addEventListener('pointerover',e=>{ const it=e.target.closest('.it'); if(!it||e.pointerType!=='mouse') return; const a=mbItems[+it.dataset.i];
+  if(a&&a[5]&&a[3]){ if(!it.classList.contains('open')) openSub(it,a[5]); } else if(!it.classList.contains('open')) closeSub(); });
+document.addEventListener('pointerdown',e=>{ if(mbOpen&&!e.target.closest('#mbMenu')&&!e.target.closest('#mbSub')&&!e.target.closest('#menubar')) closeMenu(); },true);
+
 function showMenu(x,y,items){
   const c=$('ctx');
   c.innerHTML=items.map(it=>it?`<div class="it${it[2]?'':' dis'}" data-a="${it[1]}"><span>${it[0]}</span><kbd>${it[3]}</kbd></div>`:'<div class="sep"></div>').join('');
@@ -3022,7 +3227,8 @@ const CODE_KEYS={Backslash:'\\',IntlYen:'\\',IntlRo:'\\',Minus:'-',Equal:'=',Sem
 function keyOf(e){ if(e.key!=='Process'&&e.key!=='Unidentified') return e.key; const c=e.code||'';
   if(/^Key[A-Z]$/.test(c)) return e.shiftKey?c[3]:c[3].toLowerCase(); if(/^Digit\d$/.test(c)) return c[5]; return CODE_KEYS[c]||e.key; }
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!$('pop').hidden){ e.preventDefault(); closePop(); return; }   // ポップアップが開いていたら、Esc はまずそれを閉じる
+  if(e.key==='Escape'&&!$('pop').hidden){ e.preventDefault(); closePop(); return; }
+  if(e.key==='Escape'&&(mbOpen||!$('toolFly').hidden)){ e.preventDefault(); closeMenu(); closeToolFly(); return; }   // ポップアップが開いていたら、Esc はまずそれを閉じる
   if(inField(e.target)) return;
   if(dlgOpen()){ if(e.key==='Escape') document.querySelectorAll('.dlg').forEach(d=>d.hidden=true); return; }
   const c=e.ctrlKey||e.metaKey, k=keyOf(e), K=k.length===1?k.toLowerCase():k;
@@ -3182,8 +3388,11 @@ function syncPanel(){
   const ts=targets(), s=firstLeaf(ts)||defStyle;
   // 選んでいるものに関係する項目だけを出す
   const tops=selTops(), has=ts.length>0;
-  $('secXf').hidden=$('secQa').hidden=$('secAl').hidden=!has; $('secBd').hidden=has; $('noSelNote').hidden=has;
-  $('secPf').hidden=tops.length<2; $('bDsH').hidden=$('bDsV').hidden=(isD()?ts.length:tops.length)<3;
+  // 変形・整列・パスファインダーは自分のパネルにいつも出し、使えないときはボタンを押せなくする
+  $('secQa').hidden=!has; $('noSelNote').hidden=has; $('xfPNote').hidden=has;
+  $('secXf').querySelectorAll('button').forEach(b=>b.disabled=!has); $('secAl').querySelectorAll('button').forEach(b=>b.disabled=!has);
+  $('secPf').querySelectorAll('button').forEach(b=>b.disabled=tops.length<2); $('pfNote').hidden=tops.length>=2;
+  $('bDsH').hidden=$('bDsV').hidden=(isD()?ts.length:tops.length)<3;
   if(has) renderQA(ts,tops);
   $('propHead').textContent=ts.length?(ts.length===1?(TYPE_NAME[ts[0].type]||'')+(ts[0].name?`「${ts[0].name}」`:''):`${ts.length} 個を選択`)+'の設定':'何も選んでいません（次に描くものの設定）';
   setV('fK',s.fill.k); setV('fC',s.fill.c); setV('fC2',s.fill.c2||'#000000'); setV('fA',s.fill.a||0);
@@ -3224,7 +3433,33 @@ function syncPanel(){
   // 下の帯
   if(!drag){ if(isD()){ let n=0; dsel.forEach(k=>n+=k.size); $('selInfo').textContent=dsel.size?`${dsel.size} 個${n?`・アンカー ${n} 個`:''}`:''; }
     else $('selInfo').textContent=sel.length?`${sel.length} 個を選択`:''; }
+  syncCtrl(ts,tops,txt);
 }
+// コントロールパネル（上の2段目）と下の帯：パネルの欄の値を写す。入力はパネルの欄に入れて change を送る（処理はパネルと同じ）
+const CTRL_PROXY={cX:'pX',cY:'pY',cW:'pW',cH:'pH',cSW:'sW',cFont:'tFont',cSize:'tSize'};
+function syncCtrl(ts,tops,txt){
+  const has=ts.length>0;
+  $('cKind').textContent=tool==='artboard'?'アートボード':has?(ts.length===1?(label(ts[0])||''):`${ts.length} 個`):'選択なし';
+  for(const c in CTRL_PROXY){ const src=$(CTRL_PROXY[c]); if(c==='cFont'&&$('cFont').dataset.n!==String(src.options.length)){ $('cFont').innerHTML=src.innerHTML; $('cFont').dataset.n=String(src.options.length); } setV(c,src.value); $(c).disabled=src.disabled; }
+  setV('cOp',$('pOp').value);
+  $('cFChip').className=$('fChip').className; $('cFChip').style.background=$('fChip').style.background;
+  $('cSChip').className=$('sChip').className; $('cSChip').style.background=$('sChip').style.background;
+  $('cTextG').hidden=!txt&&tool!=='text'; $('cXfG').hidden=!has; $('cAlG').hidden=!has||tool==='artboard'; $('cBdG').hidden=has&&tool!=='artboard';
+  $('cAlG').querySelectorAll('button').forEach(b=>b.disabled=!has);
+  // 下の帯：アートボードの切り替えと道具の名前
+  const h=$('dSel').innerHTML; if($('stBoard').dataset.h!==h){ $('stBoard').innerHTML=h; $('stBoard').dataset.h=h; } $('stBoard').value=String(curB);
+  $('bdPrev').disabled=curB<=0; $('bdNext').disabled=curB>=doc.boards.length-1;
+  const tb=document.querySelector(`#tools .tl[data-tool="${tool}"]`); $('stTool').textContent=tb?tb.title.split(/[（：]/)[0]:'';
+}
+for(const c in CTRL_PROXY) $(c).addEventListener('change',()=>{ const src=$(CTRL_PROXY[c]); src.value=$(c).value; src.dispatchEvent(new Event('change')); setV(c,src.value); });
+$('cOp').addEventListener('change',()=>{ const v=numIn('cOp'); if(v==null){ setV('cOp',$('pOp').value); return; } $('pOp').value=String(clamp(Math.round(v),0,100)); $('pOp').dispatchEvent(new Event('input')); $('pOp').dispatchEvent(new Event('change')); syncPanel(); });
+$('cF').onclick=()=>openPop('fill',$('cF')); $('cS').onclick=()=>openPop('stroke',$('cS')); $('cSDet').onclick=()=>openPop('line',$('cSDet'));
+$('cBoard').onclick=()=>{ setTool('artboard'); showPanel('board'); }; $('cDocSet').onclick=()=>openSettings();
+$('stBoard').onchange=()=>{ selBoard(+$('stBoard').value); fitView(); };
+$('bdPrev').onclick=()=>{ if(curB>0){ selBoard(curB-1); fitView(); } }; $('bdNext').onclick=()=>{ if(curB<doc.boards.length-1){ selBoard(curB+1); fitView(); } };
+// コントロールパネル・道具の表示（ウィンドウのメニュー）
+function applyBars(){ document.body.classList.toggle('noCtrl',lsGet('showCtrl')==='0'); document.body.classList.toggle('noTools',lsGet('showTools')==='0'); requestAnimationFrame(()=>{ if(doc){ drawUI(); drawRulers(); } }); }
+function toggleBar(k){ lsSet(k,lsGet(k)==='0'?'1':'0'); applyBars(); }
 // 塗り・線などを、選んでいるもの（なければ次に描くもの）にかける
 function applyStyle(fn,doCommit){
   const ts=targets();
@@ -3336,7 +3571,36 @@ $('isoExit').onclick=exitIso;
 $('indF').onclick=()=>openPop('fill',$('indF')); $('indS').onclick=()=>openPop('stroke',$('indS'));
 $('bSwap').onclick=swapColors; $('bDefC').onclick=defColors;
 // タブ
-function showTab(t){ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t)); $('tab-prop').hidden=t!=='prop'; $('tab-layers').hidden=t!=='layers'; lsSet('panelTab',t); renderLayers(); }
+// パネル：2つのまとまり（#pg1：プロパティ・レイヤー・アートボード、#pg2：変形・整列・パスファインダー）をタブで切り替える
+// 状態（たたんだまとまり・アイコンだけ）は localStorage の dock、選んだタブは panelTab・panelTab2 に覚える
+const dockSt=(()=>{ try{ return Object.assign({c1:false,c2:false,icon:false},JSON.parse(lsGet('dock')||'{}')); }catch(e){ return {c1:false,c2:false,icon:false}; } })();
+function saveDock(){ lsSet('dock',JSON.stringify(dockSt)); }
+function pgOf(t){ const b=document.querySelector(`.pgh button[data-tab="${t}"]`); return b&&b.closest('.pg'); }
+function showTab(t,opt){ const g=pgOf(t); if(!g) return; opt=opt||{};
+  g.querySelectorAll('.pgh button[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  g.querySelectorAll(':scope>.tabc').forEach(c=>c.hidden=c.id!=='tab-'+t);
+  lsSet(g.id==='pg1'?'panelTab':'panelTab2',t);
+  if(!opt.keep){ const k=g.id==='pg1'?'c1':'c2'; if(dockSt[k]){ dockSt[k]=false; saveDock(); } applyDock(); }
+  // アイコンだけのときは、そのまとまりを横に出す
+  if($('panel').classList.contains('iconic')&&!opt.keep) flyGroup(g,t);
+  document.querySelectorAll('#dockIcons button').forEach(b=>b.classList.toggle('on',!!document.querySelector('.pg.fly')&&b.dataset.tab===t));
+  renderLayers(); }
+function applyDock(){ $('pg1').classList.toggle('col',!!dockSt.c1); $('pg2').classList.toggle('col',!!dockSt.c2);
+  const ic=!!dockSt.icon; $('panel').classList.toggle('iconic',ic); $('dockMin').textContent=ic?'«':'»'; $('dockMin').title=ic?'パネルを広げる':'パネルをアイコンにする';
+  if(!ic) document.querySelectorAll('.pg.fly').forEach(g=>g.classList.remove('fly'));
+  requestAnimationFrame(()=>{ if(doc){ drawUI(); drawRulers(); renderLayers(); } }); }
+function flyGroup(g,t){ document.querySelectorAll('.pg.fly').forEach(x=>{ if(x!==g) x.classList.remove('fly'); });
+  const ib=document.querySelector(`#dockIcons button[data-tab="${t}"]`), pr=$('panel').getBoundingClientRect();
+  if(ib) $('panel').style.setProperty('--flyTop',Math.max(14,ib.getBoundingClientRect().top-pr.top)+'px'); g.classList.add('fly'); }
+function toggleGroup(g){ const k=g.id==='pg1'?'c1':'c2'; dockSt[k]=!dockSt[k]; saveDock(); applyDock(); }
+document.querySelectorAll('.pgh button[data-tab]').forEach(b=>{ b.onclick=()=>showTab(b.dataset.tab); b.ondblclick=()=>toggleGroup(b.closest('.pg')); });
+document.querySelectorAll('.pgh .pgc').forEach(b=>b.onclick=()=>toggleGroup(b.closest('.pg')));
+document.querySelectorAll('#dockIcons button[data-tab]').forEach(b=>b.onclick=()=>{ const g=pgOf(b.dataset.tab); if(g&&g.classList.contains('fly')&&g.querySelector(`.pgh button.on[data-tab="${b.dataset.tab}"]`)){ g.classList.remove('fly'); b.classList.remove('on'); return; } showTab(b.dataset.tab); });
+$('dockMin').onclick=()=>{ dockSt.icon=!dockSt.icon; saveDock(); applyDock(); };
+// アイコンだけのときに横に出したパネルは、ほかの所を押すとしまう
+document.addEventListener('pointerdown',e=>{ const f=document.querySelector('.pg.fly'); if(f&&!f.contains(e.target)&&!e.target.closest('#dockIcons')&&!e.target.closest('#pop')&&!e.target.closest('#ctx')&&!e.target.closest('.dlg')){ f.classList.remove('fly'); document.querySelectorAll('#dockIcons button').forEach(b=>b.classList.remove('on')); } },true);
+// 「ウィンドウ」メニューなどから：パネルを出してそのタブを開く
+function showPanel(t){ const b=document.body; b.classList.remove('hideAll','hidePanel'); if(touchUI()&&matchMedia('(max-width:760px)').matches) b.classList.add('panelOpen'); showTab(t); }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---------- レイヤー ---------- */
@@ -3356,7 +3620,7 @@ function layerRows(){
   return rows.join('');
 }
 function renderLayers(){
-  if(!doc||$('tab-layers').hidden||renaming) return;
+  if(!doc||$('tab-layers').hidden||!$('tab-layers').offsetParent||renaming) return;   // 見えていないとき（たたんだ・隠した）は作らない
   const h=layerRows(); if(h!==layersKey||!$('layerList').firstChild){ layersKey=h; $('layerList').innerHTML=h; }
   const on=new Set(isD()?[...dsel.keys()]:sel), has=new Set(selTops().map(id=>{ const L=topLayerOf(id); return L&&L.id; }));
   $('layerList').querySelectorAll('.lrow').forEach(r=>{ if(r.dataset.lid){ r.classList.toggle('cur',r.dataset.lid===curL); r.classList.toggle('has',has.has(r.dataset.lid)); } else r.classList.toggle('on',on.has(r.dataset.id)); });
@@ -3648,6 +3912,10 @@ const DB={
 };
 const HDB={ get:k=>DB.get('handles',k), set:(k,v)=>DB.set('handles',k,v) };
 let draftT=0;
+// 覚えたタブ・パネルの状態に戻す（起動時・設定の読み込み時。文書を読み込んでから）
+function restoreTabs(){ try{ Object.assign(dockSt,{c1:false,c2:false,icon:false},JSON.parse(lsGet('dock')||'{}')); }catch(e){}
+  const t1=lsGet('panelTab'), t2=lsGet('panelTab2'); showTab(['prop','layers','board'].includes(t1)?t1:'prop',{keep:true}); showTab(['xf','al','pf'].includes(t2)?t2:'xf',{keep:true});
+  applyDock(); applyBars(); renderLayers(); }
 function saveDraftSoon(){ clearTimeout(draftT); draftT=setTimeout(saveDraft,800); }
 // 一時保存はタブごと（'draft:タブの番号'）。タブの番号は sessionStorage に入れ、読み込み直しても同じタブの分を戻す。
 // 開いているタブは Web Locks の 've-tab-番号' を持ち続けるので、新しいタブはほかのタブで開いていない一番新しい分を引き継ぐ
@@ -3845,7 +4113,7 @@ window.addEventListener('resize',()=>{ drawUI(); drawRulers(); });
 const THEME_MQ=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
 function applyTheme(){ const t=lsGet('theme')||'auto', dark=t==='dark'||(t==='auto'&&!!THEME_MQ&&THEME_MQ.matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); $('theme').value=t; drawRulers();
-  const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.content=dark?'#2b2b2e':'#fafafa'; }
+  const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.content=dark?'#2a2a2a':'#e2e2e2'; }
 $('theme').addEventListener('change',()=>{ lsSet('theme',$('theme').value); applyTheme(); });
 if(THEME_MQ){ const fn=()=>{ if((lsGet('theme')||'auto')==='auto') applyTheme(); }; THEME_MQ.addEventListener?THEME_MQ.addEventListener('change',fn):THEME_MQ.addListener(fn); }
 function syncSettingsUI(){
@@ -3956,7 +4224,7 @@ function importSettings(text){
     try{ Object.assign(toolOpt,JSON.parse(lsGet('toolOpt')||'{}')); }catch(e){}
     { const v=lsGet('refPt'); refPt=v==null?4:clamp(+v|0,0,8); renderRefPt(); } renderSwatches();
     try{ Object.assign(panelOpen,JSON.parse(lsGet('panelOpen')||'{}')); applyPanelOpen(); }catch(e){}
-    showTab(lsGet('panelTab')==='layers'?'layers':'prop'); $('alTo').value=lsGet('alTo')==='board'?'board':'auto'; syncPanel();
+    restoreTabs(); $('alTo').value=lsGet('alTo')==='board'?'board':'auto'; syncPanel();
   } finally { loadingSettings=false; }
 }
 $('setExport').onclick=async()=>{
@@ -4044,7 +4312,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:') navigator.service
     curB=0; isoId=null; sel=[]; doc=newDoc(800,600); file={handle:null,name:''}; restored=false; render(); fitView();
     msg('前回の作業を表示できなかったため、新しい文書で始めました（前回の一時保存は別に残しています）',true); }
   resetHist(); setDirty(restored&&!!d.dirty);
-  safe(()=>{ if(lsGet('panelTab')==='layers') showTab('layers'); else renderLayers(); });   // レイヤーのタブは文書を読み込んでから開く（doc が無いうちに一覧を作らない）
+  safe(restoreTabs);   // レイヤーのタブは文書を読み込んでから開く（doc が無いうちに一覧を作らない）
   if(restored&&(doc.objs.length||d.name)) msg('前回の作業を復元しました'+(d.name?'：'+d.name:''));
   checkUpdate(false);
 })();
