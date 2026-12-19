@@ -21,10 +21,16 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.9.0</title>
+<title>ベクターエディタ_R0.10.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.0", "date": "2026-12-19", "changes": [
+    "エリア内文字：文字の道具でドラッグして枠を作ると、枠の幅で自動で折り返す文字に（日本語は文字ごと、英語は単語ごと。句読点などは行の頭に来ないように）",
+    "エリア内文字の枠は選択ツールで大きさを変えられる（文字の大きさは変わらず、折り返しが変わる）。入りきらない文字があるときは枠の右下に赤い＋",
+    "クイック操作の「エリア内文字に」「ポイント文字に」で変換（ポイント文字にすると、折り返しの位置が改行になる）",
+    "書き出す SVG では折り返した行ごとに書き出す（ほかのソフトで開いても同じ見た目）"
+  ] },
   { "version": "R0.9.0", "date": "2026-12-19", "changes": [
     "線の矢印：下線の「線」のポップアップで、開いたパス・直線の始点と終点に矢じりを付けられるように（三角・鋭い矢・開いた矢・丸・四角・縦線、大きさ、入れ替え）",
     "矢じりは線の色・線の幅に合わせた形で描き、線は矢じりの先から飛び出さないように短くする（SVG・PNG の書き出し、コピーでも同じ見た目）",
@@ -204,6 +210,8 @@ button.aplb{border:none;background:none;padding:0;text-align:left;text-decoratio
 .sw:hover{outline:2px solid var(--acc);outline-offset:0}
 .swh{width:100%;font-size:11px;color:var(--mut);margin-top:3px}
 .pv{fill:none;stroke:var(--acc);stroke-width:1;stroke-dasharray:4 3}
+#uiG .ovf rect{fill:#fff;stroke:#e5262b;stroke-width:1}#uiG .ovf path{stroke:#e5262b;stroke-width:1.4;fill:none}
+#textEdit.area{white-space:pre-wrap;field-sizing:fixed;word-break:break-all;line-break:strict}
 #textEdit{position:absolute;margin:0;padding:0;border:1px dashed var(--acc);background:rgba(255,255,255,.75);outline:none;resize:none;overflow:hidden;white-space:pre;field-sizing:content;min-width:1em;min-height:1em;z-index:5;user-select:text;border-radius:0;transform-origin:0 0}
 #panel{width:272px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 .tabs{display:flex;border-bottom:1px solid var(--line);flex:none}
@@ -630,7 +638,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <tr><td>直線（\）・長方形（M）・楕円（L）</td><td>ドラッグで描く（Shift で 45° ごと・正方形・正円、Alt で中心から）。長方形・楕円はクリックだけなら 100 × 100</td></tr>
     <tr><td>多角形・スター・スパイラル・円弧</td><td>多角形・スター・スパイラルは中心からドラッグ（ドラッグの向きで回転、Shift で正立、ドラッグ中の ↑↓ で辺の数・角の数・巻き数）。円弧は始点から終点へドラッグ。辺の数・内側の比率・巻き数・減衰はプロパティの「道具の設定」で</td></tr>
     <tr><td>回転（R）・リフレクト（O）・拡大縮小（S）</td><td>先にオブジェクトを選ぶ。クリックで基準点（十字）を置き、ドラッグで回転・反転・拡大縮小（基準点を置かなければ選んだものの中央。Shift で 45° ごと・縦横比を保つ、Alt を押しながら離すとコピー）。Alt+クリックで基準点を置いて数値のダイアログ、道具ボタンのダブルクリックでも数値</td></tr>
-    <tr><td>文字（T）</td><td>クリックした所に文字を書く（改行もできる）。文字を押すと編集。Esc か外側を押して確定</td></tr>
+    <tr><td>文字（T）</td><td>クリックした所に文字を書く（ポイント文字。改行もできる）。ドラッグで枠を作るとエリア内文字（枠の幅で自動で折り返す。枠は選択ツールで大きさを変えられ、文字の大きさは変わらない。入りきらないときは枠の右下に赤い＋）。文字を押すと編集。Esc か外側を押して確定。クイック操作の「エリア内文字に」「ポイント文字に」で変換</td></tr>
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
@@ -882,7 +890,7 @@ function fixObj(o){
   if(!o.stroke) o.stroke={k:'none',c:'#000000'};
   o.fill.c=hex6(o.fill.c); o.fill.c2=hex6(o.fill.c2||'#000000'); o.fill.a=+o.fill.a||0; o.stroke.c=hex6(o.stroke.c);
   if(o.sw==null) o.sw=1; if(o.dash==null) o.dash=''; if(!o.cap) o.cap='butt'; if(!o.join) o.join='miter';
-  if(o.type==='text'){ o.text=String(o.text||''); o.size=+o.size||16; o.font=o.font||'sans-serif'; o.anchor=o.anchor||'start'; o.lh=+o.lh||1.2; }
+  if(o.type==='text'){ o.text=String(o.text||''); o.size=+o.size||16; o.font=o.font||'sans-serif'; o.anchor=o.anchor||'start'; o.lh=+o.lh||1.2; if(o.aw!=null){ o.aw=+o.aw||0; o.ah=+o.ah||0; if(!(o.aw>0&&o.ah>0)){ delete o.aw; delete o.ah; } } }
   return o;
 }
 function fixDoc(d){
@@ -927,13 +935,15 @@ function toPathObj(o){
 // 行列を整える：パスは点に焼き込み、長方形・楕円は拡大縮小を寸法に焼き込む（斜めにゆがんだらパスに変える）
 function normalize(o){
   if(o.type==='path'){ if(!isI(o.m)){ o.subs.forEach(s=>s.nodes.forEach(n=>tn(n,o.m))); o.m=M.I(); } return o; }
-  if(o.type!=='rect'&&o.type!=='ellipse') return o;
+  if(o.type!=='rect'&&o.type!=='ellipse'&&!isArea(o)) return o;
   const [a,b,c,d,e,g]=o.m, sx=Math.hypot(a,b), l2=Math.hypot(c,d);
+  if(isArea(o)&&(sx<1e-12||l2<1e-12||Math.abs(a*c+b*d)/(sx*l2)>1e-7)) return o; // エリア内文字の斜めのゆがみは行列のまま
   if(sx<1e-12||l2<1e-12){ Object.assign(o,toPathObj(o)); return o; }
   const sy=(a*d-b*c)/sx;
   if(Math.abs(a*c+b*d)/(sx*l2)>1e-7){ const p=toPathObj(o); for(const k in o) delete o[k]; Object.assign(o,p); return o; }
   if(Math.abs(sx-1)>1e-9||Math.abs(sy-1)>1e-9){
-    if(o.type==='rect'){ const x0=o.x*sx,x1=(o.x+o.w)*sx,y0=o.y*sy,y1=(o.y+o.h)*sy; o.x=Math.min(x0,x1); o.w=Math.abs(x1-x0); o.y=Math.min(y0,y1); o.h=Math.abs(y1-y0); }
+    if(isArea(o)){ const x0=o.x*sx,x1=(o.x+o.aw)*sx,y0=o.y*sy,y1=(o.y+o.ah)*sy; o.x=Math.min(x0,x1); o.aw=Math.max(1,Math.abs(x1-x0)); o.y=Math.min(y0,y1); o.ah=Math.max(1,Math.abs(y1-y0)); }
+    else if(o.type==='rect'){ const x0=o.x*sx,x1=(o.x+o.w)*sx,y0=o.y*sy,y1=(o.y+o.h)*sy; o.x=Math.min(x0,x1); o.w=Math.abs(x1-x0); o.y=Math.min(y0,y1); o.h=Math.abs(y1-y0); }
     else { o.cx*=sx; o.cy*=sy; o.rx*=Math.abs(sx); o.ry*=Math.abs(sy); }
   }
   let cs=a/sx, sn=b/sx; if(Math.abs(sn)<1e-12){ sn=0; cs=Math.sign(cs); } if(Math.abs(cs)<1e-12){ cs=0; sn=Math.sign(sn); }
@@ -999,6 +1009,42 @@ function styleAttr(o,defs,ed){
   if(o.type==='path'&&o.rule==='evenodd') s+=' fill-rule="evenodd"';
   return s;
 }
+/* ---------- 文字の行（ポイント文字・エリア内文字） ----------
+   エリア内文字は aw・ah（枠の幅・高さ）を持ち、x・y は枠の左上。枠の幅で折り返し、枠に入らない行は出さない（over） */
+const isArea=o=>!!o&&o.type==='text'&&o.aw>0;
+let measCtx=null;
+function measurer(o){ if(!measCtx) measCtx=document.createElement('canvas').getContext('2d');
+  measCtx.font=`${o.italic?'italic ':''}${o.bold?'bold ':''}${o.size}px ${o.font}`; const c=new Map();
+  return ch=>{ let v=c.get(ch); if(v==null){ v=measCtx.measureText(ch).width; c.set(ch,v); } return v; }; }
+const NO_START='、。，．,.)）]］}｝」』】〉》〕・ー～…‥ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ々!?！？:;：；%％';
+// 1つの段落を幅 W で折り返す（英数字は単語の切れ目、日本語は文字ごと、行頭に来てはいけない文字は前の行にぶら下げる）
+function wrapPara(t,W,mw){
+  const out=[]; let cs=[], w=0, brk=-1;
+  const sum=a=>a.reduce((x,c)=>x+mw(c),0), trim=a=>a.join('').replace(/\s+$/,'');
+  for(const ch of t){
+    const cw=mw(ch);
+    if(cs.length&&w+cw>W&&ch!==' '){
+      if(NO_START.includes(ch)){ cs.push(ch); w+=cw; continue; }
+      if(/[A-Za-z0-9]/.test(ch)&&brk>0&&brk<cs.length){ out.push(trim(cs.slice(0,brk))); cs=cs.slice(brk); w=sum(cs); }
+      else { out.push(trim(cs)); cs=[]; w=0; }
+      brk=-1;
+    }
+    cs.push(ch); w+=cw;
+    if(!/[A-Za-z0-9'"\-]/.test(ch)) brk=cs.length;
+  }
+  out.push(trim(cs)); return out;
+}
+// 行の一覧 {t,x,y}（オブジェクトの座標）と、エリア内文字で枠に入らない行があるか。all なら枠に入らない行も返す
+function textLayout(o,all){
+  const step=o.size*o.lh, paras=String(o.text).split('\n');
+  if(!isArea(o)) return {lines:paras.map((t,i)=>({t,x:o.x,y:o.y+i*step})),over:false};
+  const mw=measurer(o), ls=paras.flatMap(p=>wrapPara(p,o.aw,mw));
+  const x=o.anchor==='middle'?o.x+o.aw/2:o.anchor==='end'?o.x+o.aw:o.x, y0=o.y+o.size*0.88;
+  const lines=[]; let over=false;
+  ls.forEach((t,i)=>{ const y=y0+i*step; if(!all&&y+o.size*0.12>o.y+o.ah+0.01){ over=true; return; } lines.push({t,x,y}); });
+  return {lines,over};
+}
+const tspans=o=>textLayout(o).lines.map(l=>`<tspan x="${f(l.x)}" y="${f(l.y)}">${esc(l.t)||' '}</tspan>`).join('');
 function fontAttr(o){ return ` font-family="${esc(o.font)}" font-size="${f(o.size)}"${o.bold?' font-weight="bold"':''}${o.italic?' font-style="italic"':''}${o.anchor&&o.anchor!=='start'?` text-anchor="${o.anchor}"`:''}`; }
 /* ---------- 線の矢印 ----------
    開いたパスの始点（arS）・終点（arE）に矢じりを付ける。種類：tri 三角、stealth 鋭い矢、open 開いた矢、circle 丸、square 四角、bar 縦線。
@@ -1066,9 +1112,10 @@ function svgOf(o,defs,ed,parent,blocked){
   if(o.type==='image') return `<image ${ed?'href':'xlink:href'}="${esc(o.href)}" x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}" preserveAspectRatio="none"${tf}${op}${a}/>`;
   const st=styleAttr(o,defs,ed);
   if(o.type==='text'){
-    const lines=String(o.text).split('\n');
-    return `<text x="${f(o.x)}" y="${f(o.y)}"${fontAttr(o)}${tf}${st}${a}${ed?' style="white-space:pre"':' xml:space="preserve"'}${ed&&!blk?' pointer-events="bounding-box"':''}>`
-      +lines.map((l,i)=>`<tspan x="${f(o.x)}"${i?` dy="${f(o.size*o.lh)}"`:''}>${esc(l)||' '}</tspan>`).join('')+'</text>';
+    const sp=ed?' style="white-space:pre"':' xml:space="preserve"';
+    if(isArea(o)) // エリア内文字：枠（大きさ・押せる範囲）と文字を1つのグループに
+      return `<g${tf}${a}>${ed?`<rect x="${f(o.x)}" y="${f(o.y)}" width="${f(o.aw)}" height="${f(o.ah)}" fill="none"${blk?'':' pointer-events="all"'}/>`:''}<text${fontAttr(o)}${st}${sp}>${tspans(o)}</text></g>`;
+    return `<text x="${f(o.x)}" y="${f(o.y)}"${fontAttr(o)}${tf}${st}${a}${sp}${ed&&!blk?' pointer-events="bounding-box"':''}>${tspans(o)}</text>`;
   }
   const [tag,g]=geom(o);
   let s;
@@ -1087,7 +1134,7 @@ function svgOf(o,defs,ed,parent,blocked){
 // クリップパスの中に入れる形（変形込み、色なし）
 function clipShape(o){
   const tf=isI(o.m)?'':` transform="matrix(${o.m.map(f).join(' ')})"`;
-  if(o.type==='text') return `<text x="${f(o.x)}" y="${f(o.y)}"${fontAttr(o)}${tf} xml:space="preserve">`+String(o.text).split('\n').map((l,i)=>`<tspan x="${f(o.x)}"${i?` dy="${f(o.size*o.lh)}"`:''}>${esc(l)||' '}</tspan>`).join('')+'</text>';
+  if(o.type==='text') return `<text${fontAttr(o)}${tf} xml:space="preserve">${tspans(o)}</text>`;
   const [tag,g]=geom(o); return `<${tag} ${g}${tf}${o.type==='path'&&o.rule==='evenodd'?' clip-rule="evenodd"':''}/>`;
 }
 const SVG_NS='xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"';
@@ -1210,6 +1257,9 @@ function drawUI(){
       ui+=`<polygon class="fr"${lc(sel[0]).replace('--acc','stroke')} points="${[0,2,4,6].map(i=>f(P[i].x)+','+f(P[i].y)).join(' ')}"/>`;
       if(tool==='select'&&!(drag&&drag.kind==='move')) P.forEach(p=>{ ui+=`<rect class="hd" x="${f(p.x-3.5*HS())}" y="${f(p.y-3.5*HS())}" width="${f(7*HS())}" height="${f(7*HS())}"/>`; }); }
   }
+  // エリア内文字で枠に入りきらない文字があるときは、枠の右下に赤い「＋」
+  for(const id of shown){ const o0=get(id); if(!o0) continue; for(const o of leaves(o0)) if(isArea(o)&&!hid(o)&&textLayout(o).over){ const q=scr(M.ap(o.m,o.x+o.aw,o.y+o.ah)), z=5*HS();
+    ui+=`<g class="ovf"><rect x="${f(q.x-z*2)}" y="${f(q.y-z*2)}" width="${f(z*2)}" height="${f(z*2)}"/><path d="M${f(q.x-z*1.6)} ${f(q.y-z)}H${f(q.x-z*0.4)}M${f(q.x-z)} ${f(q.y-z*1.6)}V${f(q.y-z*0.4)}"/></g>`; } }
   if(isD()) for(const [id,keys] of dsel){ const o=get(id); if(o&&!o.hidden) ui+=anchorsSvg(o,keys); }
   if(penId){ const o=get(penId); if(o){ const sb=o.subs[0], last=sb.nodes.length-1;
     ui+=anchorsSvg(o,null,(si,ni)=>ni===last);
@@ -1219,7 +1269,7 @@ function drawUI(){
   if(XF_TOOLS.includes(tool)&&sel.length){ const O=drag&&drag.kind==='xform'?drag.O:(toolOrigin||selCenter());
     if(O){ const q=scr(O); ui+=`<g class="org"><circle cx="${f(q.x)}" cy="${f(q.y)}" r="5"/><path d="M${f(q.x-10)} ${f(q.y)}H${f(q.x+10)}M${f(q.x)} ${f(q.y-10)}V${f(q.y+10)}"/></g>`; } }
   if(drag&&drag.kind==='lasso'&&drag.pts.length>1) ui+=`<polygon class="mq" points="${drag.pts.map(p=>{ const q=scr(p); return f(q.x)+','+f(q.y); }).join(' ')}"/>`;
-  if(drag&&drag.kind==='marquee'&&drag.cur){ const a=scr(drag.w0), b=scr(drag.cur);
+  if(drag&&(drag.kind==='marquee'||drag.kind==='textbox')&&drag.cur){ const a=scr(drag.w0), b=scr(drag.cur);
     ui+=`<rect class="mq" x="${f(Math.min(a.x,b.x))}" y="${f(Math.min(a.y,b.y))}" width="${f(Math.abs(a.x-b.x))}" height="${f(Math.abs(a.y-b.y))}"/>`; }
   const gs=drag?drag.guides:hoverGuides;
   if(gs&&gs.length){ const r=svgSize(); gs.forEach(g=>{
@@ -1560,7 +1610,7 @@ function onDown(e){
   if(DRAW_TOOLS.includes(t)){ const C=snapCands([]); drag={...base,kind:'draw',shape:t,id:null,cands:C,a:smartPt(w,C,[]),guides:[]}; return; }
   if(t==='pencil'){ drag={...base,kind:'pencil',pts:[w]}; return; }
   if(t==='pen') return downPen(e,sp,w,base);
-  if(t==='text'){ e.preventDefault(); const id=leafAt(e), o=id&&get(id); if(o&&o.type==='text') editText(o,false); else newText(snapPt(w)); return; }
+  if(t==='text'){ e.preventDefault(); const id=leafAt(e), o=id&&get(id); if(o&&o.type==='text') editText(o,false); else drag={...base,kind:'textbox',w0:snapPt(w),cur:null}; return; }
   if(t==='eyedrop'){ eyedrop(leafAt(e)); return; }
 }
 function downSelect(e,sp,w,base){
@@ -1693,6 +1743,7 @@ function onMove(e){
     case 'scale': return scaleSel(w,e);
     case 'rotate': return rotateSel(w,e);
     case 'marquee': drag.cur=w; drawUI(); return;
+    case 'textbox': drag.cur=snapPt(w); drawUI(); return;
     case 'draw': return drawShape(w,e);
     case 'pencil': drag.pts.push(w); drawUI(); return;
     case 'penHandle': { const o=get(drag.id); if(!o) return; const n=o.subs[0].nodes[drag.ni];
@@ -1864,6 +1915,10 @@ function onUp(e){
   switch(d.kind){
     case 'pan': toolCursor(); return;
     case 'marquee': if(d.cur) finishMarquee(d); selChanged(); return;
+    case 'textbox': { // 文字の道具：押しただけならポイント文字、ドラッグで枠を作るとエリア内文字
+      const a=d.w0, b=d.cur, W=b?Math.abs(b.x-a.x):0, H=b?Math.abs(b.y-a.y):0;
+      if(!b||W*view.z<6||H*view.z<6) newText(a); else newText({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},W,H);
+      drawUI(); return; }
     case 'draw':
       if(!d.id&&NEW_SHAPES.includes(d.shape)){ const a=d.a, arc=d.shape==='arc'; const o=mk('path',{subs:shapeSubsOf(d.shape,a,arc?{x:a.x+100,y:a.y+100}:{x:a.x,y:a.y-50},true),rule:''},arc||d.shape==='spiral'); cont().push(o); sel=[o.id]; }
       else if(!d.id&&d.shape!=='line'){ const a=d.a; const o=d.shape==='rect'?mk('rect',{x:a.x,y:a.y,w:100,h:100,rx:0}):mk('ellipse',{cx:a.x+50,cy:a.y+50,rx:50,ry:50}); cont().push(o); sel=[o.id]; }
@@ -2024,8 +2079,8 @@ svg.addEventListener('wheel',e=>{
 /* ---------- 文字 ---------- */
 const ta=$('textEdit');
 function textColor(){ const c=defStyle.fill; return c.k==='solid'&&c.c!=='#ffffff'?c.c:'#000000'; }
-function newText(p){
-  const o=mk('text',Object.assign({x:p.x,y:p.y,text:''},clone(textDef)));
+function newText(p,aw,ah){
+  const o=mk('text',Object.assign({x:p.x,y:p.y,text:''},clone(textDef),aw?{aw,ah}:{}));
   o.fill={k:'solid',c:textColor(),c2:'#000000',a:0}; o.stroke={k:'none',c:'#000000'}; o.sw=1;
   cont().push(o); sel=[o.id]; editText(o,true);
 }
@@ -2037,11 +2092,13 @@ function editText(o,isNew){
 }
 function posText(){
   const o=get(editingId); if(!o) return;
-  const sc=Math.hypot(o.m[0],o.m[1])*view.z, p=scr(M.ap(o.m,o.x,o.y-o.size*0.9));
+  const sc=Math.hypot(o.m[0],o.m[1])*view.z, area=isArea(o), p=scr(M.ap(o.m,o.x,area?o.y:o.y-o.size*0.9));
   const sr=svg.getBoundingClientRect(), st=$('stage').getBoundingClientRect(); // 定規があるとキャンバスがずれる
+  ta.classList.toggle('area',area);
   Object.assign(ta.style,{left:(p.x+sr.left-st.left)+'px',top:(p.y+sr.top-st.top)+'px',fontSize:(o.size*sc)+'px',lineHeight:o.lh,fontFamily:o.font,fontWeight:o.bold?'bold':'normal',fontStyle:o.italic?'italic':'normal',
     color:o.fill.k!=='none'?o.fill.c:'#000',textAlign:o.anchor==='middle'?'center':o.anchor==='end'?'right':'left',
-    transform:o.anchor==='middle'?'translateX(-50%)':o.anchor==='end'?'translateX(-100%)':''});
+    width:area?(o.aw*sc)+'px':'',height:area?(o.ah*sc)+'px':'',overflowY:area?'auto':'',
+    transform:area?'':o.anchor==='middle'?'translateX(-50%)':o.anchor==='end'?'translateX(-100%)':''});
 }
 ta.addEventListener('input',()=>{ const o=get(editingId); if(o){ o.text=ta.value; render(); } });
 ta.addEventListener('blur',()=>finishText());
@@ -2439,7 +2496,16 @@ $('bSelMenu').onclick=selMenu;
 
 function defColors(){ applyStyle(s=>{ s.fill={k:'solid',c:'#ffffff',c2:s.fill.c2||'#000000',a:s.fill.a||0}; s.stroke={k:'solid',c:'#000000'}; if(!s.sw) s.sw=1; },true); }
 function swapColors(){ applyStyle(s=>{ const fl=s.fill, st=s.stroke; s.fill={k:st.k,c:st.c,c2:fl.c2,a:fl.a}; s.stroke={k:fl.k==='none'?'none':'solid',c:fl.c}; if(!s.sw) s.sw=1; },true); }
+// エリア内文字 ⇔ ポイント文字
+function toAreaText(){ const ts=targets().flatMap(o=>leaves(o)).filter(l=>l.type==='text'&&!isArea(l)); if(!ts.length) return;
+  ts.forEach(o=>{ const b=lbox(o)||{x:o.x,y:o.y-o.size,w:o.size*4,h:o.size*o.lh}; o.x=b.x; o.y=b.y; o.aw=Math.ceil(b.w+o.size*0.5); o.ah=Math.ceil(b.h+o.size*0.2); });
+  render(); commit(); selChanged(); msg('エリア内文字に変換しました（枠の幅で折り返します）'); }
+function toPointText(){ const ts=targets().flatMap(o=>leaves(o)).filter(isArea); if(!ts.length) return;
+  let lost=false; ts.forEach(o=>{ const L=textLayout(o,true), shown=textLayout(o).lines.length; if(shown<L.lines.length) lost=true;
+    o.text=L.lines.map(l=>l.t).join('\n'); o.x=L.lines[0]?L.lines[0].x:o.x; o.y=L.lines[0]?L.lines[0].y:o.y+o.size*0.88; delete o.aw; delete o.ah; });
+  render(); commit(); selChanged(); msg('ポイント文字に変換しました（折り返した所は改行になります）'+(lost?'。枠に入りきらなかった文字も表示しました':'')); }
 const ACT={
+  toArea:toAreaText, toPoint:toPointText,
   cut:()=>{ copySel(true); }, copy:()=>{ copySel(false); }, copySvg:copySvgText, paste:()=>pasteFromMenu(), rename:()=>{ const id=selTops()[0]; if(id) startRename(id); },
   dup:duplicate, del, group, ungroup, selAll:selectAll,
   front:()=>arrange('front'), fwd:()=>arrange('fwd'), bwd:()=>arrange('bwd'), back:()=>arrange('back'),
@@ -2862,6 +2928,8 @@ function renderQA(ts,tops){
   if(objs.length===1&&clipOf(objs[0])) out.push(B('clipEditMask','マスクを編集','マスクの形を選んで、動かす・大きさや形を変える'),B('clipEditIn','内容を編集','切り抜かれている中身を動かす・編集する'));
   if(isoId) out.push(B('isoExit','編集モード終了','グループ編集モードを終わる（Esc）'));
   if(objs.length===1&&objs[0].type==='image') out.push(B('trace','画像トレース','画像の形をなぞって、パス（SVG）に変換する'));
+  if(ls.some(l=>l.type==='text'&&!isArea(l))) out.push(B('toArea','エリア内文字に','エリア内文字に変換：枠の幅で自動で折り返す文字にする（枠は選択ツールで大きさを変えられる）'));
+  if(ls.some(isArea)) out.push(B('toPoint','ポイント文字に','ポイント文字に変換：折り返しをやめ、今の折り返しの位置を改行にする'));
   if(ls.some(l=>l.type==='rect'||l.type==='ellipse')) out.push(B('toPath','パスに変換','長方形・楕円をパスに変換（アンカーを自由に動かせる）'));
   if(tops.length>1&&ls.every(l=>['path','rect','ellipse'].includes(l.type))) out.push(B('compound','複合パス','複合パスを作成（Ctrl+8）：重なった部分が穴になる1つのパスに'));
   if(paths.some(p=>p.subs.length>1)) out.push(B('uncompound','複合パス解除','複合パスを解除（Ctrl+Alt+Shift+8）'));
