@@ -21,10 +21,14 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.14.1</title>
+<title>ベクターエディタ_R0.14.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.14.2", "date": "2026-12-19", "changes": [
+    "カラーパネルの CMYK で K を 100 にすると C・M・Y が 0 に戻っていたのを、直前の値を覚えておくようにしました",
+    "色の違うものを複数選んでいるときは、カラーパネルの四角に「?」、数値と16進の欄を空欄（?）にし、説明を出すようにしました（プロパティの塗り・線も「（混在）」）"
+  ] },
   { "version": "R0.14.1", "date": "2026-12-19", "changes": [
     "変形・整列・パスファインダー（とカラー・スウォッチ）のパネルで、タブを切り替えるとパネルの高さが変わってタブの位置が上下に動いていたのを、一番高いタブに合わせた高さで固定しました"
   ] },
@@ -367,6 +371,10 @@ button.aplb{border:none;background:none;padding:0;text-align:left;text-decoratio
 #cpS{left:16px;top:16px;z-index:1}
 #cpS::after{content:"";position:absolute;inset:7px;background:var(--panel);border:1px solid var(--mut)}
 .cpSq.sAct #cpS{z-index:3}
+#cpF.mixed,#cpS.mixed{background:var(--panel)}
+#cpF.mixed::before,#cpS.mixed::before{content:"?";position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--fg);z-index:1}
+#cpS.mixed::before{width:auto;height:auto;left:auto;top:-2px;right:2px;font-size:10px}
+.cpr input[type=range].mixed::-webkit-slider-thumb{opacity:.35}
 #cpF.none-paint,#cpS.none-paint,#cpNone{background:linear-gradient(to top right,#fff calc(50% - 1px),#e5262b calc(50% - 1px),#e5262b calc(50% + 1px),#fff calc(50% + 1px))}
 #cpSwap,#cpDef{position:absolute;border:none;background:none;padding:0;width:14px;height:14px;font-size:11px;line-height:14px;color:var(--fg)}
 #cpSwap{right:0;top:0}
@@ -3526,9 +3534,9 @@ function syncPanel(){
   $('indF').className=pf.k==='none'?'none-paint':''; $('indF').style.background=fbg;
   $('indS').className=ps.k==='none'?'none-paint':''; $('indS').style.background=ps.k==='solid'?ps.c:'';
   $('fChip').className='chip'+(pf.k==='none'?' none-paint':''); $('fChip').style.background=fbg;
-  $('fTxt').textContent=pf.k==='none'?'なし':pf.k==='solid'?pf.c:pf.k==='lin'?'線形グラデーション':'円形グラデーション';
+  $('fTxt').textContent=paintMixed('fill')?'（混在）':pf.k==='none'?'なし':pf.k==='solid'?pf.c:pf.k==='lin'?'線形グラデーション':'円形グラデーション';
   $('sChip').className='chip'+(ps.k==='none'?' none-paint':''); $('sChip').style.background=ps.k==='solid'?ps.c:'';
-  $('sTxt').textContent=ps.k==='none'?'なし':ps.c;
+  $('sTxt').textContent=paintMixed('stroke')?'（混在）':ps.k==='none'?'なし':ps.c;
   // 下の帯
   if(!drag){ if(isD()){ let n=0; dsel.forEach(k=>n+=k.size); $('selInfo').textContent=dsel.size?`${dsel.size} 個${n?`・アンカー ${n} 個`:''}`:''; }
     else $('selInfo').textContent=sel.length?`${sel.length} 個を選択`:''; }
@@ -4030,6 +4038,7 @@ let draftT=0;
 // 覚えたタブ・パネルの状態に戻す（起動時・設定の読み込み時。文書を読み込んでから）
 /* ---------- カラーパネル ---------- */
 // 色の変更の対象（塗り・線）。道具の下の四角とカラーパネルの四角で手前に出す
+let cpCmyk=null;  // CMYK で K を 100（黒）にしても C・M・Y を失わないよう覚える {hex,v}
 let cpWhich='fill', cpMode='rgb', cpHsv=null;  // cpHsv：HSB で、彩度・明度が 0 のときに色相を失わないよう覚える {hex,h,s,v}
 const CP_DEF={gray:[['K',0,100,'%']],rgb:[['R',0,255,''],['G',0,255,''],['B',0,255,'']],hsb:[['H',0,360,'°'],['S',0,100,'%'],['B',0,100,'%']],cmyk:[['C',0,100,'%'],['M',0,100,'%'],['Y',0,100,'%'],['K',0,100,'%']]};
 const hexRgb=h=>{ h=hex6(h); return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]; };
@@ -4043,6 +4052,7 @@ function cpVals(hex){ const [r,g,b]=hexRgb(hex);
   if(cpMode==='rgb') return [r,g,b];
   if(cpMode==='gray') return [Math.round((1-(0.299*r+0.587*g+0.114*b)/255)*100)];
   if(cpMode==='hsb'){ let [h,sa,v]=rgbHsv(r,g,b); if(cpHsv&&cpHsv.hex===hex6(hex)){ h=cpHsv.h; sa=cpHsv.s; v=cpHsv.v; } else { if(!sa&&cpHsv) h=cpHsv.h; } return [Math.round(h),Math.round(sa),Math.round(v)]; }
+  if(cpCmyk&&cpCmyk.hex===hex6(hex)) return cpCmyk.v.slice();
   const k=1-Math.max(r,g,b)/255; if(k>=1) return [0,0,0,100];
   return [(1-r/255-k)/(1-k),(1-g/255-k)/(1-k),(1-b/255-k)/(1-k),k].map(u=>Math.round(u*100)); }
 // モードの値 → 色
@@ -4050,28 +4060,34 @@ function cpHexOf(v){
   if(cpMode==='rgb') return cpRgbHex(v[0],v[1],v[2]);
   if(cpMode==='gray'){ const g=255*(1-v[0]/100); return cpRgbHex(g,g,g); }
   if(cpMode==='hsb'){ const hex=cpRgbHex(...hsvRgb(v[0],v[1],v[2])); cpHsv={hex,h:v[0],s:v[1],v:v[2]}; return hex; }
-  const k=v[3]/100; return cpRgbHex(255*(1-v[0]/100)*(1-k),255*(1-v[1]/100)*(1-k),255*(1-v[2]/100)*(1-k)); }
+  const k=v[3]/100, hex=cpRgbHex(255*(1-v[0]/100)*(1-k),255*(1-v[1]/100)*(1-k),255*(1-v[2]/100)*(1-k)); cpCmyk={hex,v:v.slice()}; return hex; }
 function buildCpRows(){ const rows=CP_DEF[cpMode]; $('cpMode').value=cpMode;
   $('cpRows').innerHTML=rows.map((d,i)=>`<div class="cpr"><b>${d[0]}</b><input type="range" min="${d[1]}" max="${d[2]}" step="1" data-i="${i}"><input type="number" min="${d[1]}" max="${d[2]}" step="1" data-i="${i}"><i>${d[3]}</i></div>`).join('');
   if(doc) syncPanel(); }
 function cpPaint(st){ return cpWhich==='fill'?st.fill:st.stroke; }
 // スライダーの色の帯：ほかの値をそのままにして、その値だけを端から端まで変えた色
 function cpTrack(i,v){ const d=CP_DEF[cpMode][i], n=cpMode==='hsb'&&i===0?7:2, stops=[];
-  const keep=cpHsv; for(let j=0;j<n;j++){ const w=v.slice(); w[i]=d[1]+(d[2]-d[1])*j/(n-1); stops.push(cpHexOf(w)); } cpHsv=keep; return `linear-gradient(to right,${stops.join(',')})`; }
+  const keep=cpHsv, keepC=cpCmyk; for(let j=0;j<n;j++){ const w=v.slice(); w[i]=d[1]+(d[2]-d[1])*j/(n-1); stops.push(cpHexOf(w)); } cpHsv=keep; cpCmyk=keepC; return `linear-gradient(to right,${stops.join(',')})`; }
 function syncColorPanel(st){
   if(!$('tab-color')) return;
   const sq=document.querySelector('.cpSq'); sq.classList.toggle('sAct',cpWhich==='stroke'); $('fsInd').classList.toggle('sAct',cpWhich==='stroke');
   const pf=st.fill, ps=st.stroke;
   $('cpF').className=pf.k==='none'?'none-paint':''; $('cpF').style.background=pf.k==='none'?'':pf.k==='solid'?pf.c:`linear-gradient(${pf.c},${pf.c2||pf.c})`;
   $('cpS').className=ps.k==='none'?'none-paint':''; $('cpS').style.background=ps.k==='none'?'':ps.c;
-  const pt=cpPaint(st), none=pt.k==='none', hex=hex6(pt.c||'#000000');
+  const mixF=paintMixed('fill'), mixS=paintMixed('stroke'), mix=cpWhich==='fill'?mixF:mixS;
+  if(mixF){ $('cpF').className='mixed'; $('cpF').style.background=''; } if(mixS){ $('cpS').className='mixed'; $('cpS').style.background=''; }
+  const pt=cpPaint(st), none=pt.k==='none'&&!mix, hex=hex6(pt.c||'#000000');
   document.querySelector('.cpTop').classList.toggle('dis',none);
-  $('cpNote').hidden=!(pt.k==='lin'||pt.k==='rad')&&!none; $('cpNote').textContent=none?`${cpWhich==='fill'?'塗り':'線'}は「なし」です。スライダー・スペクトルで色を選ぶと単色になります`:'グラデーションの始まりの色を変えます（終わりの色・角度は塗りのポップアップで）';
-  if(document.activeElement!==$('cpHex')) $('cpHex').value=hex.slice(1);
+  $('cpNote').hidden=!(pt.k==='lin'||pt.k==='rad')&&!none&&!mix; $('cpNote').textContent=mix?`色の違うものを選んでいます（ここで色を決めると、選んでいるものすべての${cpWhich==='fill'?'塗り':'線'}がその色になります）`:none?`${cpWhich==='fill'?'塗り':'線'}は「なし」です。スライダー・スペクトルで色を選ぶと単色になります`:'グラデーションの始まりの色を変えます（終わりの色・角度は塗りのポップアップで）';
+  if(document.activeElement!==$('cpHex')) $('cpHex').value=mix?'':hex.slice(1); $('cpHex').placeholder=mix?'?':'';
   const v=cpVals(hex), act=document.activeElement;
   $('cpRows').querySelectorAll('.cpr').forEach((row,i)=>{ const rg=row.querySelector('input[type=range]'), nm=row.querySelector('input[type=number]');
-    if(act!==rg) rg.value=v[i]; if(act!==nm) nm.value=v[i]; rg.style.setProperty('--trk',cpTrack(i,v)); });
+    if(act!==rg) rg.value=v[i]; if(act!==nm) nm.value=mix?'':v[i]; nm.placeholder=mix?'?':''; rg.classList.toggle('mixed',mix); rg.style.setProperty('--trk',cpTrack(i,v)); });
 }
+// 選んでいるものの塗り（線）が1つにそろっていないか（色の違うものを複数選んでいるとき true）
+const paintKey=p=>p.k==='none'?'none':p.k+':'+hex6(p.c)+(p.k==='lin'||p.k==='rad'?':'+hex6(p.c2)+':'+(p.a||0):'');
+function paintMixed(which){ const ls=targets().flatMap(o=>pleaves(o)).filter(l=>l.type!=='image'); if(ls.length<2) return false;
+  const k0=paintKey(ls[0][which]); return ls.some(l=>paintKey(l[which])!==k0); }
 function setCpWhich(w){ cpWhich=w; if(doc) syncPanel(); }
 // 色を付ける（ドラッグ中は doCommit なし、離したら commit）
 function cpApply(hex,doCommit){ const w=cpWhich;
