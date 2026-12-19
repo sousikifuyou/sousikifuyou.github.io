@@ -21,10 +21,14 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.12.1</title>
+<title>ベクターエディタ_R0.12.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.2", "date": "2026-12-19", "changes": [
+    "変形パネルの幅・高さに 0 以下や数字でない値を入れたとき、欄がその値のまま残っていたのを、今の大きさに戻すようにしました",
+    "X・Y・角度・角丸・線幅・文字の大きさ・行送り・矢印の大きさ・アートボードの X・Y・幅・高さの欄を空にして確定したとき、0 などに変わってしまっていたのを、何もせず元の値に戻すようにしました"
+  ]},
   { "version": "R0.12.1", "date": "2026-12-19", "changes": [
     "定規の目盛り・下の X・Y・変形パネルの X・Y・ガイドの数値入力を、今のアートボードの左上を 0 にした値にしました（アートボードを選び直すと定規の 0 も移ります。アートボードのパネルの X・Y は文書全体の位置のまま）"
   ]},
@@ -3015,7 +3019,9 @@ document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closes
 /* ---------- パネル（プロパティ） ---------- */
 let panelQ=false;
 function schedulePanel(){ if(panelQ) return; panelQ=true; requestAnimationFrame(()=>{ panelQ=false; syncPanel(); }); }
-function setV(id,v){ const el=$(id); if(document.activeElement===el) return; if(el.type==='checkbox') el.checked=!!v; else el.value=v; }
+// forceV：入力が無効だったとき、入力中の欄でも今の値に戻す（resetIn）
+let forceV=null;
+function setV(id,v){ const el=$(id); if(document.activeElement===el&&forceV!==id) return; if(el.type==='checkbox') el.checked=!!v; else el.value=v; }
 function firstLeaf(ts){ for(const o of ts){ const l=pleaves(o).find(x=>x.type!=='image'); if(l) return l; } return null; }
 const TO_NOTE={polygon:'中心からドラッグ（ドラッグの向きで回転、Shift で正立、ドラッグ中の ↑↓ で辺の数）。クリックだけなら半径 50',
   star:'中心からドラッグ（Shift で正立、ドラッグ中の ↑↓ で角の数）。内側の比率は、内側の角の半径（外側に対する割合）',
@@ -3146,16 +3152,19 @@ function applyText(fn){
   ts.forEach(fn); render(); commit(); if(editingId) posText();
 }
 const onIn=(id,ev,fn)=>$(id).addEventListener(ev,fn);
+// 数値の欄：空・数字でない値は null（呼び出し側で resetIn して欄を今の値に戻す）
+function numIn(id){ const t=String($(id).value).trim(), v=t===''?NaN:+t; return isFinite(v)?v:null; }
+function resetIn(id){ forceV=id; try{ syncPanel(); } finally{ forceV=null; } }
 onIn('fK','change',()=>applyStyle(s=>{ s.fill.k=$('fK').value; },true));
 onIn('fC','input',()=>applyStyle(s=>{ s.fill.c=$('fC').value; if(s.fill.k==='none') s.fill.k='solid'; }));
 onIn('fC','change',()=>{ addRecent($('fC').value); commit(); });
 onIn('fC2','input',()=>applyStyle(s=>{ s.fill.c2=$('fC2').value; }));
 onIn('fC2','change',()=>commit());
-onIn('fA','change',()=>applyStyle(s=>{ s.fill.a=+$('fA').value||0; },true));
+onIn('fA','change',()=>{ if(numIn('fA')==null){ resetIn('fA'); return; } applyStyle(s=>{ s.fill.a=+$('fA').value||0; },true); resetIn('fA'); });
 onIn('sK','change',()=>applyStyle(s=>{ s.stroke.k=$('sK').value; if(s.stroke.k==='solid'&&!s.sw) s.sw=1; },true));
 onIn('sC','input',()=>applyStyle(s=>{ s.stroke.c=$('sC').value; if(s.stroke.k==='none'){ s.stroke.k='solid'; if(!s.sw) s.sw=1; } }));
 onIn('sC','change',()=>{ addRecent($('sC').value); commit(); });
-onIn('sW','change',()=>applyStyle(s=>{ s.sw=Math.max(0,+$('sW').value||0); },true));
+onIn('sW','change',()=>{ if(numIn('sW')==null){ resetIn('sW'); return; } applyStyle(s=>{ s.sw=Math.max(0,+$('sW').value||0); },true); resetIn('sW'); });
 onIn('sDash','change',()=>{ const v=$('sDash').value; if(v==='custom'){ $('sDashRow').hidden=false; $('sDashT').focus(); return; }
   applyStyle(s=>{ s.dash=v; if(v==='0.01 6') s.cap='round'; },true); });
 onIn('sDashT','change',()=>{ const v=$('sDashT').value.replace(/[^\d.\s,]/g,'').replace(/,/g,' ').trim(); applyStyle(s=>{ s.dash=v; },true); });
@@ -3163,14 +3172,16 @@ onIn('sCap','change',()=>applyStyle(s=>{ s.cap=$('sCap').value; },true));
 onIn('sJoin','change',()=>applyStyle(s=>{ s.join=$('sJoin').value; },true));
 ['arS','arE'].forEach(id=>{ $(id).innerHTML=ARROWS.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
   onIn(id,'change',()=>applyStyle(s=>{ s[id]=$(id).value; if(s[id]&&s.stroke.k==='none'){ s.stroke.k='solid'; if(!s.sw) s.sw=1; } },true)); });
-onIn('arSc','change',()=>applyStyle(s=>{ s.arSc=clamp(+$('arSc').value||100,10,1000); },true));
+onIn('arSc','change',()=>{ if(numIn('arSc')==null){ resetIn('arSc'); return; } applyStyle(s=>{ s.arSc=clamp(+$('arSc').value||100,10,1000); },true); resetIn('arSc'); });
 $('arSw').onclick=()=>applyStyle(s=>{ const a=s.arS||''; s.arS=s.arE||''; s.arE=a; },true);
 onIn('pOp','input',()=>{ const v=$('pOp').value/100; $('pOpV').textContent=Math.round(v*100)+'%'; const ts=targets(); if(!ts.length){ defStyle.op=v; lsSet('defStyle',JSON.stringify(defStyle)); return; } ts.forEach(o=>o.op=v); render(); });
 onIn('pOp','change',()=>{ if(targets().length) commit(); });
-onIn('pRx','change',()=>{ const v=Math.max(0,+$('pRx').value||0); targets().forEach(o=>leaves(o).forEach(l=>{ if(l.type==='rect') l.rx=v; })); render(); commit(); });
+onIn('pRx','change',()=>{ const n=numIn('pRx'), rs=targets().flatMap(o=>leaves(o)).filter(l=>l.type==='rect');
+  if(n==null||!rs.length){ resetIn('pRx'); return; } const v=Math.max(0,n); if(rs.every(l=>(l.rx||0)===v)){ resetIn('pRx'); return; }
+  rs.forEach(l=>{ l.rx=v; }); render(); commit(); resetIn('pRx'); });
 onIn('tFont','change',()=>applyText(t=>{ t.font=$('tFont').value; }));
-onIn('tSize','change',()=>applyText(t=>{ t.size=Math.max(1,+$('tSize').value||12); }));
-onIn('tLh','change',()=>applyText(t=>{ t.lh=Math.max(0.5,+$('tLh').value||1.2); }));
+onIn('tSize','change',()=>{ if(numIn('tSize')==null){ resetIn('tSize'); return; } applyText(t=>{ t.size=Math.max(1,+$('tSize').value||12); }); resetIn('tSize'); });
+onIn('tLh','change',()=>{ if(numIn('tLh')==null){ resetIn('tLh'); return; } applyText(t=>{ t.lh=Math.max(0.5,+$('tLh').value||1.2); }); resetIn('tLh'); });
 onIn('tAnchor','change',()=>applyText(t=>{ t.anchor=$('tAnchor').value; }));
 $('alTo').value=lsGet('alTo')==='board'?'board':'auto';
 onIn('alTo','change',()=>lsSet('alTo',$('alTo').value));
@@ -3179,8 +3190,8 @@ $('tItal').onclick=()=>{ const t=firstLeaf(targets()); const v=!(t&&t.type==='te
 // 変形の数値
 function moveTo(nx,ny){ const ub=union(targets().map(wboxOf)); if(!ub) return; const [u,v]=refUV(); transformTargets(M.t(nx==null?0:nx-(ub.x+u*ub.w),ny==null?0:ny-(ub.y+v*ub.h)),false); }
 // X・Y の欄は今のアートボードの左上からの値
-onIn('pX','change',()=>moveTo(+$('pX').value+ORG().x,null));
-onIn('pY','change',()=>moveTo(null,+$('pY').value+ORG().y));
+onIn('pX','change',()=>{ const v=numIn('pX'); if(v!=null) moveTo(v+ORG().x,null); resetIn('pX'); });
+onIn('pY','change',()=>{ const v=numIn('pY'); if(v!=null) moveTo(null,v+ORG().y); resetIn('pY'); });
 function setSize(nw,nh){
   const ts=targets(), F=frameObjs(ts); if(!F) return;
   const cw=F.b.w*Math.hypot(F.m[0],F.m[1]), ch=F.b.h*Math.hypot(F.m[2],F.m[3]);
@@ -3190,15 +3201,16 @@ function setSize(nw,nh){
   const [u,v]=refUV();
   transformTargets(M.mul(F.m,M.mul(M.about(M.s(sx,sy),F.b.x+u*F.b.w,F.b.y+v*F.b.h),M.inv(F.m))),lsGet('scaleStroke')==='1');
 }
-onIn('pW','change',()=>setSize(+$('pW').value,null));
-onIn('pH','change',()=>setSize(null,+$('pH').value));
-onIn('pRot','change',()=>{ const ts=targets(); if(!ts.length) return; const o=ts[0];
-  const cur=ts.length===1&&o.type!=='path'&&o.type!=='group'?Math.atan2(o.m[1],o.m[0])*180/Math.PI:0; rotateBy((+$('pRot').value||0)-cur); });
+// 0 以下・空・数字でない値は何もせず、欄を今の大きさに戻す
+onIn('pW','change',()=>{ const v=numIn('pW'); if(v!=null&&v>0) setSize(v,null); resetIn('pW'); });
+onIn('pH','change',()=>{ const v=numIn('pH'); if(v!=null&&v>0) setSize(null,v); resetIn('pH'); });
+onIn('pRot','change',()=>{ const ts=targets(), n=numIn('pRot'); if(!ts.length||n==null){ resetIn('pRot'); return; } const o=ts[0];
+  const cur=ts.length===1&&o.type!=='path'&&o.type!=='group'?Math.atan2(o.m[1],o.m[0])*180/Math.PI:0; if(Math.abs(n-cur)>1e-9) rotateBy(n-cur); resetIn('pRot'); });
 // アートボード
-onIn('dW','change',()=>{ const A=B(); A.w=Math.max(1,+$('dW').value||A.w); render(); commit(); });
-onIn('dH','change',()=>{ const A=B(); A.h=Math.max(1,+$('dH').value||A.h); render(); commit(); });
-onIn('dX','change',()=>{ const A=B(), v=+$('dX').value; if(isFinite(v)) A.x=v; render(); commit(); });
-onIn('dY','change',()=>{ const A=B(), v=+$('dY').value; if(isFinite(v)) A.y=v; render(); commit(); });
+onIn('dW','change',()=>{ const A=B(), v=numIn('dW'); if(v!=null&&v>0){ A.w=Math.max(1,v); render(); commit(); } resetIn('dW'); });
+onIn('dH','change',()=>{ const A=B(), v=numIn('dH'); if(v!=null&&v>0){ A.h=Math.max(1,v); render(); commit(); } resetIn('dH'); });
+onIn('dX','change',()=>{ const A=B(), v=numIn('dX'); if(v!=null){ A.x=v; render(); commit(); } resetIn('dX'); });
+onIn('dY','change',()=>{ const A=B(), v=numIn('dY'); if(v!=null){ A.y=v; render(); commit(); } resetIn('dY'); });
 onIn('dName','change',()=>{ const v=$('dName').value.trim(); if(v){ B().name=v; render(); commit(); } else setV('dName',B().name); });
 onIn('dSel','change',()=>{ selBoard(+$('dSel').value); fitView(); });
 $('dAdd').onclick=()=>addBoard(); $('dDel').onclick=()=>delBoard(); $('dAll').onclick=fitAll;
