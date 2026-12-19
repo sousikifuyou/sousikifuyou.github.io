@@ -21,10 +21,16 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.12.5</title>
+<title>ベクターエディタ_R0.12.6</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.6", "date": "2026-12-19", "changes": [
+    "塗り・線・線の種類のポップアップが開いているとき、Esc で選択が外れてポップアップが残っていたのを、まずポップアップを閉じるようにしました",
+    "新しいタブで引き継ぐ一時保存は、中身のあるものを空のものより先に選ぶようにしました（空のタブをうっかり開いて閉じても、作業中の内容が出る）",
+    "ほかのソフトの SVG で、dy で改行している文字（tspan の前の文字を含む）を開くと1行につながっていたのを直しました",
+    "空の行がある文字を書き出して開き直すと、空の行がスペース1つになっていたのを直しました"
+  ]},
   { "version": "R0.12.5", "date": "2026-12-19", "changes": [
     "クリックで作った多角形・スター・円弧・スパイラルも、レイヤーパネルでそれぞれの名前を出すようにしました",
     "全般の設定のグリッド間隔・矢印キーで動かす量に、0 以下や空の値を入れたとき、欄がその値のまま残っていたのを、今の値に戻すようにしました（範囲の外は範囲内の値にして表示）",
@@ -2983,6 +2989,7 @@ const CODE_KEYS={Backslash:'\\',IntlYen:'\\',IntlRo:'\\',Minus:'-',Equal:'=',Sem
 function keyOf(e){ if(e.key!=='Process'&&e.key!=='Unidentified') return e.key; const c=e.code||'';
   if(/^Key[A-Z]$/.test(c)) return e.shiftKey?c[3]:c[3].toLowerCase(); if(/^Digit\d$/.test(c)) return c[5]; return CODE_KEYS[c]||e.key; }
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!$('pop').hidden){ e.preventDefault(); closePop(); return; }   // ポップアップが開いていたら、Esc はまずそれを閉じる
   if(inField(e.target)) return;
   if(dlgOpen()){ if(e.key==='Escape') document.querySelectorAll('.dlg').forEach(d=>d.hidden=true); return; }
   const c=e.ctrlKey||e.metaKey, k=keyOf(e), K=k.length===1?k.toLowerCase():k;
@@ -3504,9 +3511,15 @@ function walkEls(list,m,out,root,depth){
       if(ns.length>=2) o={type:'path',rule:cs.fillRule==='evenodd'?'evenodd':'',subs:[{nodes:ns,closed:tag==='polygon'}]}; }
     else if(tag==='path'){ const subs=parsePathD(c.getAttribute('d')||''); if(subs.length) o={type:'path',rule:cs.fillRule==='evenodd'?'evenodd':'',subs}; }
     else if(tag==='text'){
-      const tsp=[...c.querySelectorAll('tspan')]; let lines;
-      if(tsp.length>1&&tsp.slice(1).some(t=>t.hasAttribute('y')||t.hasAttribute('dy'))){ lines=[]; tsp.forEach((t,i)=>{ if(i&&(t.hasAttribute('y')||t.hasAttribute('dy'))) lines.push(t.textContent); else if(!lines.length) lines.push(t.textContent); else lines[lines.length-1]+=t.textContent; }); }
-      else lines=[c.textContent.replace(/\s+/g,' ').trim()];
+      // 行：tspan に y か（0 でない）dy があれば新しい行。tspan の前の文字（<text>A<tspan dy="14">B</tspan>）も1行目に入れる
+      const tsp=[...c.querySelectorAll('tspan')], pre=c.getAttribute('xml:space')==='preserve'||cs.whiteSpace==='pre'||cs.whiteSpace==='pre-wrap';
+      const lines=[''], brk=t=>t.hasAttribute('y')||parseFloat((t.getAttribute('dy')||'').trim().split(/[\s,]+/)[0])>0||parseFloat((t.getAttribute('dy')||'').trim().split(/[\s,]+/)[0])<0;
+      let begun=false;
+      const walk=n=>{ for(const ch of n.childNodes){
+        if(ch.nodeType===3){ const t=pre?ch.nodeValue:ch.nodeValue.replace(/\s+/g,' '); if(t.trim()||pre&&begun) { lines[lines.length-1]+=t; begun=true; } else if(begun) lines[lines.length-1]+=t; }
+        else if(ch.nodeType===1&&ch.localName==='tspan'){ if(brk(ch)&&begun) lines.push(''); begun=true; walk(ch); } } };
+      walk(c);
+      for(let k=0;k<lines.length;k++){ if(!pre) lines[k]=lines[k].replace(/\s+/g,' ').trim(); else if(lines[k]===' ') lines[k]=''; }   // このエディタの書き出しでは空の行が「 」1つ
       let x=num(c,'x'), y=num(c,'y'); if(!c.hasAttribute('x')&&tsp[0]&&tsp[0].hasAttribute('x')){ x=num(tsp[0],'x'); y=num(tsp[0],'y'); }
       const wgt=cs.fontWeight;
       o={type:'text',x,y,text:lines.join('\n'),size:parseFloat(cs.fontSize)||16,font:cs.fontFamily||'sans-serif',bold:wgt==='bold'||+wgt>=600,italic:cs.fontStyle==='italic',anchor:['middle','end'].includes(cs.textAnchor)?cs.textAnchor:'start',lh:1.2};
@@ -3613,7 +3626,10 @@ async function loadDraft(){
   if(id){ d=await DB.get('kv','draft:'+id); if(live.has(id)) id=null; }
   const keys=(await DB.keys('kv')).filter(k=>typeof k==='string'&&(k==='draft'||k.startsWith('draft:')));
   let adopt=null;
-  if(!d){ let best=null; for(const k of keys){ if(k!=='draft'&&live.has(k.slice(6))) continue; const v=await DB.get('kv',k); if(v&&v.doc&&(!best||(v.time||0)>(best.v.time||0))) best={k,v}; } if(best){ d=best.v; adopt=best.k; } }
+  // 中身のあるもの（描いたもの・ファイル名がある）を、空のものより先に選ぶ（空のタブをうっかり開いて閉じても、作業中の内容が出るように）
+  const filled=v=>{ if(v.name) return true; try{ const o=JSON.parse(v.doc); return !!(o&&o.objs&&o.objs.length); }catch(e){ return false; } };
+  if(!d){ let best=null; for(const k of keys){ if(k!=='draft'&&live.has(k.slice(6))) continue; const v=await DB.get('kv',k); if(!v||!v.doc) continue; const fl=filled(v);
+      if(!best||fl&&!best.fl||fl===best.fl&&(v.time||0)>(best.v.time||0)) best={k,v,fl}; } if(best){ d=best.v; adopt=best.k; } }
   if(!id) id=newId(); tabId=id; draftKey='draft:'+id; try{ sessionStorage.setItem('veTab',id); }catch(e){} holdTab(id);
   if(d) await DB.set('kv',draftKey,d);
   if(adopt&&adopt!==draftKey) await DB.del('kv',adopt);   // 引き継いだ分は消す（ほかの新しいタブが同じものを開かないように）
