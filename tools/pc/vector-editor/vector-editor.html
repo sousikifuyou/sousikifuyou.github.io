@@ -9,10 +9,17 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>ベクターエディタ_R0.3.0</title>
+<title>ベクターエディタ_R0.4.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.0", "date": "2026-12-19", "changes": [
+    "パスファインダー：形状モード（合体・前面オブジェクトで型抜き・交差・中マド）と、分割・刈り込み・背面オブジェクトで型抜き。曲線は曲線のまま計算する（2つ以上選ぶとプロパティに出る。グループは1つの形として扱う）",
+    "プロパティのパネルを Illustrator のように整理：選んでいるものに関係する項目だけを出す（何も選んでいないときはアートボードと次に描く色、整列は選んだとき、パスファインダーは2つ以上のとき）",
+    "塗りと線をまとめた「アピアランス」に：色の四角を押すと、スウォッチ・色・グラデーションのポップアップを出す（左の道具の下の塗りと線の四角も同じ）。下線の「線」を押すと、線の種類・線端・角のポップアップ",
+    "「クイック操作」：選んでいるものに合わせて、使える操作（グループ解除・グループ編集・パスに変換・複合パス・連結・重ね順・移動などのダイアログ・変形の繰り返し）のボタンだけを出す",
+    "パネルの各項目の開いた・閉じたを覚えて、次に開いたときもそのままにする"
+  ] },
   { "version": "R0.3.0", "date": "2026-12-19", "changes": [
     "新しい道具：多角形・スター・円弧・スパイラル（中心からドラッグ、Shift で正立、ドラッグ中の ↑↓ で辺・角の数や巻き数）。辺の数・内側の比率・巻き数などはプロパティの「道具の設定」で",
     "回転（R）・リフレクト（O）・拡大縮小（S）の道具：クリックで基準点を置き、ドラッグで変形（Shift で 45° ごと・縦横比を保つ、Alt を押しながら離すとコピー）。Alt+クリックか道具ボタンのダブルクリックで数値を入れるダイアログ",
@@ -118,6 +125,18 @@ footer .tg.inv{border-style:dashed}
 #refPt span{width:9px;height:9px;border:1px solid var(--mut);box-sizing:border-box;cursor:pointer;border-radius:1px}
 #refPt span.on{background:var(--acc);border-color:var(--acc)}
 #swList{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}
+.aprow{display:flex;align-items:center;gap:6px;margin:6px 0}
+.aplb{width:52px;flex:none;color:var(--fg)}
+button.aplb{border:none;background:none;padding:0;text-align:left;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.pbtn{display:inline-flex;align-items:center;gap:5px;padding:2px 6px;min-width:96px}
+.chip{width:16px;height:16px;border:1px solid var(--mut);box-sizing:border-box;border-radius:2px;flex:none}
+.pbtn .ptx{flex:1;text-align:left;font-size:12px}
+#pop{position:fixed;z-index:55;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.28);padding:6px 10px 8px;width:250px;box-sizing:border-box;user-select:none}
+#pop h5{margin:2px 0 4px;font-size:12px}
+#qaBtns .tb{padding:2px 6px;font-size:12px}
+.qah{width:100%;font-size:11px;color:var(--mut);margin-top:3px}
+.pfb{width:40px!important;height:32px!important}
+.pfb svg{width:24px;height:24px}
 .sw{width:17px;height:17px;border:1px solid var(--line);box-sizing:border-box;cursor:pointer;border-radius:2px}
 .sw:hover{outline:2px solid var(--acc);outline-offset:0}
 .swh{width:100%;font-size:11px;color:var(--mut);margin-top:3px}
@@ -260,7 +279,7 @@ footer button{padding:0 6px;font-size:12px}
         <div class="row" data-to="spiral"><label>巻き数<input id="toTurns" type="number" min="0.5" max="30" step="0.5"></label><label>減衰<input id="toDecay" type="number" min="5" max="99" step="1">%</label></div>
         <div class="note" id="toNote"></div>
       </details>
-      <details open><summary>変形</summary>
+      <details open id="secXf"><summary>変形</summary>
         <div class="row"><span id="refPt" title="基準点：X・Y の位置と、W・H・角度・反転・90° 回転の基準"></span><span class="note">基準点（X・Y の位置、大きさ・角度・反転の基準）</span></div>
         <div class="g2">
           <label>X<input id="pX" type="number" step="1"></label><label>Y<input id="pY" type="number" step="1"></label>
@@ -273,39 +292,12 @@ footer button{padding:0 6px;font-size:12px}
           <button class="ib" data-act="rotL" title="左に 90° 回転"><i data-ic="rotL"></i></button>
           <button class="ib" data-act="rotR" title="右に 90° 回転"><i data-ic="rotR"></i></button>
         </div>
-        <div class="btns" style="margin-top:4px">
-          <button class="tb" data-act="xfMove" title="移動のダイアログ（Ctrl+Shift+M）">移動…</button><button class="tb" data-act="xfRot" title="回転のダイアログ">回転…</button>
-          <button class="tb" data-act="xfScale" title="拡大・縮小のダイアログ">拡大縮小…</button><button class="tb" data-act="xfRef" title="リフレクトのダイアログ">リフレクト…</button>
-          <button class="tb" data-act="again" title="変形の繰り返し（Ctrl+D）：最後の変形をもう一度">繰り返し</button>
-        </div>
       </details>
-      <details open><summary>塗り</summary>
-        <div class="row">
-          <select id="fK"><option value="none">なし</option><option value="solid">単色</option><option value="lin">線形グラデーション</option><option value="rad">円形グラデーション</option></select>
-          <input type="color" id="fC" title="色（グラデーションの始まりの色）">
-          <input type="color" id="fC2" title="グラデーションの終わりの色">
-        </div>
-        <div class="row" id="fARow"><label>グラデーションの角度<input type="number" id="fA" step="15"></label>°</div>
-      </details>
-      <details open><summary>線</summary>
-        <div class="row">
-          <select id="sK"><option value="none">なし</option><option value="solid">単色</option></select>
-          <input type="color" id="sC" title="線の色">
-          <label>幅<input type="number" id="sW" min="0" step="0.5"></label>
-        </div>
-        <div class="row"><label>種類<select id="sDash"><option value="">実線</option><option value="6 4">破線</option><option value="2 3">点線（四角）</option><option value="0.01 6">点線（丸、線端を丸型に）</option><option value="12 4 2 4">一点鎖線</option><option value="custom">その他（下に入力）</option></select></label></div>
-        <div class="row" id="sDashRow" hidden><label>線と間隔<input id="sDashT" type="text" placeholder="例：8 4" style="width:110px"></label></div>
-        <div class="row"><label>線端<select id="sCap"><option value="butt">切り落とし</option><option value="round">丸型</option><option value="square">突出</option></select></label>
-          <label>角<select id="sJoin"><option value="miter">マイター</option><option value="round">ラウンド</option><option value="bevel">ベベル</option></select></label></div>
-      </details>
-      <details open id="swSec"><summary>スウォッチ</summary>
-        <div id="swList"></div>
-        <div class="row"><button class="tb" id="swAdd" title="今の塗りの色をスウォッチに登録（Shift+クリックで線の色）">＋ 色を登録</button></div>
-        <div class="note">クリックで塗り、Shift+クリックで線に。登録した色は右クリック（Alt+クリック）で削除</div>
-      </details>
-      <details open><summary>不透明度・角丸</summary>
-        <div class="row"><input type="range" id="pOp" min="0" max="100" style="width:150px"><span id="pOpV"></span></div>
-        <div class="row" id="rxRow"><label>角丸の半径<input type="number" id="pRx" min="0" step="1"></label></div>
+      <details open id="secAp"><summary>アピアランス</summary>
+        <div class="aprow"><span class="aplb">塗り</span><button class="pbtn" id="fBtn" title="塗り：押すとスウォッチ・色・グラデーション"><span class="chip" id="fChip"></span><span class="ptx" id="fTxt"></span>▾</button></div>
+        <div class="aprow"><button class="aplb" id="sDet" title="線の種類（破線など）・線端・角">線</button><button class="pbtn" id="sBtn" title="線の色：押すとスウォッチ・色"><span class="chip" id="sChip"></span><span class="ptx" id="sTxt"></span>▾</button><label>幅<input type="number" id="sW" min="0" step="0.5" style="width:54px"></label></div>
+        <div class="aprow"><span class="aplb">不透明度</span><input type="range" id="pOp" min="0" max="100" style="width:120px"><span id="pOpV"></span></div>
+        <div class="aprow" id="rxRow"><span class="aplb">角丸</span><input type="number" id="pRx" min="0" step="1"></div>
       </details>
       <details open id="textSec"><summary>文字</summary>
         <div class="row"><select id="tFont" style="width:100%">
@@ -321,7 +313,25 @@ footer button{padding:0 6px;font-size:12px}
           <select id="tAnchor" title="揃え"><option value="start">左揃え</option><option value="middle">中央揃え</option><option value="end">右揃え</option></select>
         </div>
       </details>
-      <details open><summary>整列・分布</summary>
+      <details open id="secQa"><summary>クイック操作</summary>
+        <div class="btns" id="qaBtns"></div>
+      </details>
+      <details open id="secPf"><summary>パスファインダー</summary>
+        <div class="qah">形状モード</div>
+        <div class="btns">
+          <button class="ib pfb" data-act="pfUnite" title="合体：重なりをまとめて1つの形に（一番前の色）"><i data-ic="pfUnite"></i></button>
+          <button class="ib pfb" data-act="pfMinus" title="前面オブジェクトで型抜き：一番後ろの形から、前の形を切り抜く"><i data-ic="pfMinus"></i></button>
+          <button class="ib pfb" data-act="pfInter" title="交差：すべてが重なっている所だけを残す"><i data-ic="pfInter"></i></button>
+          <button class="ib pfb" data-act="pfExcl" title="中マド：重なっている所を抜く（重なりが偶数の所が穴）"><i data-ic="pfExcl"></i></button>
+        </div>
+        <div class="qah">パスファインダー</div>
+        <div class="btns">
+          <button class="ib pfb" data-act="pfDivide" title="分割：重なりで区切って、すべての部分をばらばらの形にする（線はなしに。グループになる）"><i data-ic="pfDivide"></i></button>
+          <button class="ib pfb" data-act="pfTrim" title="刈り込み：前の形に隠れている部分を削る（線はなしに。グループになる）"><i data-ic="pfTrim"></i></button>
+          <button class="ib pfb" data-act="pfMinusBack" title="背面オブジェクトで型抜き：一番前の形から、後ろの形を切り抜く"><i data-ic="pfMinusBack"></i></button>
+        </div>
+      </details>
+      <details open id="secAl"><summary>整列・分布</summary>
         <div class="btns">
           <button class="ib" data-act="alL" title="左揃え"><i data-ic="alL"></i></button>
           <button class="ib" data-act="alC" title="左右中央揃え"><i data-ic="alC"></i></button>
@@ -329,30 +339,18 @@ footer button{padding:0 6px;font-size:12px}
           <button class="ib" data-act="alT" title="上揃え"><i data-ic="alT"></i></button>
           <button class="ib" data-act="alM" title="上下中央揃え"><i data-ic="alM"></i></button>
           <button class="ib" data-act="alB" title="下揃え"><i data-ic="alB"></i></button>
-          <button class="ib" data-act="dsH" title="左右に等間隔（3つ以上）"><i data-ic="dsH"></i></button>
-          <button class="ib" data-act="dsV" title="上下に等間隔（3つ以上）"><i data-ic="dsV"></i></button>
+          <button class="ib" data-act="dsH" id="bDsH" title="左右に等間隔（3つ以上）"><i data-ic="dsH"></i></button>
+          <button class="ib" data-act="dsV" id="bDsV" title="上下に等間隔（3つ以上）"><i data-ic="dsV"></i></button>
         </div>
         <div class="row"><label>基準<select id="alTo"><option value="auto">選択範囲・キーオブジェクト</option><option value="board">アートボード</option></select></label></div>
-        <div class="note">2つ以上選んでから、基準にしたいものをもう一度押すとキーオブジェクト（太い枠）になり、それに揃えます。1つだけのときはアートボードに揃えます</div>
+        <div class="note">2つ以上選んでから、基準にしたいものをもう一度押すとキーオブジェクト（太い枠）。1つだけのときはアートボードに揃えます</div>
       </details>
-      <details open><summary>重ね順・グループ</summary>
-        <div class="btns">
-          <button class="tb" data-act="front" title="最前面へ（Ctrl+Shift+]）">最前面</button><button class="tb" data-act="fwd" title="前面へ（Ctrl+]）">前へ</button>
-          <button class="tb" data-act="bwd" title="背面へ（Ctrl+[）">後ろへ</button><button class="tb" data-act="back" title="最背面へ（Ctrl+Shift+[）">最背面</button>
-        </div>
-        <div class="btns" style="margin-top:4px">
-          <button class="tb" data-act="group" title="グループ（Ctrl+G）">グループ</button><button class="tb" data-act="ungroup" title="グループ解除（Ctrl+Shift+G）">解除</button>
-          <button class="tb" data-act="toPath" title="長方形・楕円をパスに変換（アンカーを自由に動かせる）">パスに変換</button>
-          <button class="tb" data-act="compound" title="複合パスを作成（Ctrl+8）：重なった部分が穴になる1つのパスに">複合パス</button><button class="tb" data-act="uncompound" title="複合パスを解除（Ctrl+Alt+Shift+8）">複合パス解除</button>
-          <button class="tb" data-act="join" title="連結（Ctrl+J）：開いたパスの端点をつなぐ・閉じる">連結</button>
-          <button class="tb" data-act="dup" title="複製（少しずらして複製。Ctrl+D は変形の繰り返し）">複製</button><button class="tb" data-act="del" title="削除（Delete）">削除</button>
-        </div>
-      </details>
-      <details><summary>アートボード</summary>
+      <details open id="secBd"><summary>アートボード</summary>
         <div class="g2"><label>幅<input id="dW" type="number" min="1" step="1"></label><label>高さ<input id="dH" type="number" min="1" step="1"></label></div>
         <div class="row"><label>背景<input type="color" id="dBg"></label><label><input type="checkbox" id="dTrans"> 透明</label></div>
         <div class="row"><button class="tb" data-act="fitBoard" title="アートボードを、描いたものがちょうど入る大きさにする">内容に合わせる</button></div>
       </details>
+      <div class="note" id="noSelNote" style="margin-top:8px">オブジェクトを選ぶと、変形・クイック操作・整列などが出ます</div>
     </div>
     <div id="tab-layers" class="tabc" hidden>
       <div id="layerList"></div>
@@ -370,6 +368,35 @@ footer button{padding:0 6px;font-size:12px}
 </footer>
 
 <div id="ctx" hidden></div>
+<!-- 塗り・線のポップアップ -->
+<div id="pop" hidden>
+  <div class="popc" id="popFill">
+    <h5>塗り</h5>
+    <div class="row">
+      <select id="fK"><option value="none">なし</option><option value="solid">単色</option><option value="lin">線形グラデーション</option><option value="rad">円形グラデーション</option></select>
+      <input type="color" id="fC" title="色（グラデーションの始まりの色）">
+      <input type="color" id="fC2" title="グラデーションの終わりの色">
+    </div>
+    <div class="row" id="fARow"><label>グラデーションの角度<input type="number" id="fA" step="15"></label>°</div>
+  </div>
+  <div class="popc" id="popStroke">
+    <h5>線の色</h5>
+    <div class="row"><select id="sK"><option value="none">なし</option><option value="solid">単色</option></select><input type="color" id="sC" title="線の色"></div>
+  </div>
+  <div class="popc" id="popLine">
+    <h5>線の種類・線端・角</h5>
+    <div class="row"><label>種類<select id="sDash"><option value="">実線</option><option value="6 4">破線</option><option value="2 3">点線（四角）</option><option value="0.01 6">点線（丸、線端を丸型に）</option><option value="12 4 2 4">一点鎖線</option><option value="custom">その他（下に入力）</option></select></label></div>
+    <div class="row" id="sDashRow" hidden><label>線と間隔<input id="sDashT" type="text" placeholder="例：8 4" style="width:110px"></label></div>
+    <div class="row"><label>線端<select id="sCap"><option value="butt">切り落とし</option><option value="round">丸型</option><option value="square">突出</option></select></label></div>
+    <div class="row"><label>角<select id="sJoin"><option value="miter">マイター</option><option value="round">ラウンド</option><option value="bevel">ベベル</option></select></label></div>
+  </div>
+  <div id="swBox">
+    <div class="qah">スウォッチ</div>
+    <div id="swList"></div>
+    <div class="row"><button class="tb" id="swAdd" title="今の色をスウォッチに登録">＋ 今の色を登録</button></div>
+    <div class="note">Shift+クリックで<span id="swOther">線</span>に。登録した色は右クリック（Alt+クリック）で削除</div>
+  </div>
+</div>
 <div id="importHost"></div>
 <input type="file" id="fileInput" accept=".svg,image/svg+xml" hidden>
 <input type="file" id="placeInput" accept="image/*,.svg" multiple hidden>
@@ -450,6 +477,13 @@ footer button{padding:0 6px;font-size:12px}
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
+  <h4>パネル</h4>
+  <table>
+    <tr><td>プロパティ</td><td>選んでいるものに関係する項目だけが出ます（何も選んでいないときはアートボードと次に描く色）。項目の見出しを押すと開く・閉じる（覚えておきます）</td></tr>
+    <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角</td></tr>
+    <tr><td>クイック操作</td><td>選んでいるものに使える操作のボタン（グループ解除・パスに変換・複合パス・連結・重ね順・移動などのダイアログ・変形の繰り返し など）</td></tr>
+    <tr><td>パスファインダー</td><td>2つ以上選ぶと出ます。合体・前面オブジェクトで型抜き（一番後ろから前を切り抜く）・交差・中マド、分割（重なりで区切ってばらばらに）・刈り込み（隠れている部分を削る）・背面オブジェクトで型抜き。曲線は曲線のまま。グループは1つの形として扱います</td></tr>
+  </table>
   <h4>キー操作</h4>
   <table>
     <tr><td>Ctrl+Z／Ctrl+Shift+Z（Ctrl+Y）</td><td>元に戻す／やり直し</td></tr>
@@ -475,6 +509,32 @@ footer button{padding:0 6px;font-size:12px}
   <div class="foot"><button data-close>閉じる</button></div>
 </div></div>
 
+<!-- polygon-clipping 0.15.7（MIT、パスファインダーの計算に使う。lib/polygon-clipping.umd.min.js をそのまま埋め込み。ライセンスは lib/LICENSES.txt） -->
+<script id="lib-polygon-clipping">
+!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define(e):(t="undefined"!=typeof globalThis?globalThis:t||self).polygonClipping=e()}(this,(function(){"use strict";
+/**
+     * splaytree v3.1.2
+     * Fast Splay tree for Node and browser
+     *
+     * @author Alexander Milevski <info@w8r.name>
+     * @license MIT
+     * @preserve
+     */
+/*! *****************************************************************************
+    Copyright (c) Microsoft Corporation. All rights reserved.
+    Licensed under the Apache License, Version 2.0 (the "License"); you may not use
+    this file except in compliance with the License. You may obtain a copy of the
+    License at http://www.apache.org/licenses/LICENSE-2.0
+
+    THIS CODE IS PROVIDED ON AN *AS IS* BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, EITHER EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION ANY IMPLIED
+    WARRANTIES OR CONDITIONS OF TITLE, FITNESS FOR A PARTICULAR PURPOSE,
+    MERCHANTABLITY OR NON-INFRINGEMENT.
+
+    See the Apache Version 2.0 License for specific language governing permissions
+    and limitations under the License.
+    ***************************************************************************** */function t(t,e){var n,r,i,o,s={label:0,sent:function(){if(1&i[0])throw i[1];return i[1]},trys:[],ops:[]};return o={next:l(0),throw:l(1),return:l(2)},"function"==typeof Symbol&&(o[Symbol.iterator]=function(){return this}),o;function l(o){return function(l){return function(o){if(n)throw new TypeError("Generator is already executing.");for(;s;)try{if(n=1,r&&(i=2&o[0]?r.return:o[0]?r.throw||((i=r.return)&&i.call(r),0):r.next)&&!(i=i.call(r,o[1])).done)return i;switch(r=0,i&&(o=[2&o[0],i.value]),o[0]){case 0:case 1:i=o;break;case 4:return s.label++,{value:o[1],done:!1};case 5:s.label++,r=o[1],o=[0];continue;case 7:o=s.ops.pop(),s.trys.pop();continue;default:if(!(i=s.trys,(i=i.length>0&&i[i.length-1])||6!==o[0]&&2!==o[0])){s=0;continue}if(3===o[0]&&(!i||o[1]>i[0]&&o[1]<i[3])){s.label=o[1];break}if(6===o[0]&&s.label<i[1]){s.label=i[1],i=o;break}if(i&&s.label<i[2]){s.label=i[2],s.ops.push(o);break}i[2]&&s.ops.pop(),s.trys.pop();continue}o=e.call(t,s)}catch(t){o=[6,t],r=0}finally{n=i=0}if(5&o[0])throw o[1];return{value:o[0]?o[1]:void 0,done:!0}}([o,l])}}}var e=function(t,e){this.next=null,this.key=t,this.data=e,this.left=null,this.right=null};function n(t,e){return t>e?1:t<e?-1:0}function r(t,n,r){for(var i=new e(null,null),o=i,s=i;;){var l=r(t,n.key);if(l<0){if(null===n.left)break;if(r(t,n.left.key)<0){var h=n.left;if(n.left=h.right,h.right=n,null===(n=h).left)break}s.left=n,s=n,n=n.left}else{if(!(l>0))break;if(null===n.right)break;if(r(t,n.right.key)>0){h=n.right;if(n.right=h.left,h.left=n,null===(n=h).right)break}o.right=n,o=n,n=n.right}}return o.right=n.left,s.left=n.right,n.left=i.right,n.right=i.left,n}function i(t,n,i,o){var s=new e(t,n);if(null===i)return s.left=s.right=null,s;var l=o(t,(i=r(t,i,o)).key);return l<0?(s.left=i.left,s.right=i,i.left=null):l>=0&&(s.right=i.right,s.left=i,i.right=null),s}function o(t,e,n){var i=null,o=null;if(e){var s=n((e=r(t,e,n)).key,t);0===s?(i=e.left,o=e.right):s<0?(o=e.right,e.right=null,i=e):(i=e.left,e.left=null,o=e)}return{left:i,right:o}}function s(t,e,n,r,i){if(t){r(e+(n?"└── ":"├── ")+i(t)+"\n");var o=e+(n?"    ":"│   ");t.left&&s(t.left,o,!1,r,i),t.right&&s(t.right,o,!0,r,i)}}var l=function(){function l(t){void 0===t&&(t=n),this._root=null,this._size=0,this._comparator=t}return l.prototype.insert=function(t,e){return this._size++,this._root=i(t,e,this._root,this._comparator)},l.prototype.add=function(t,n){var i=new e(t,n);null===this._root&&(i.left=i.right=null,this._size++,this._root=i);var o=this._comparator,s=r(t,this._root,o),l=o(t,s.key);return 0===l?this._root=s:(l<0?(i.left=s.left,i.right=s,s.left=null):l>0&&(i.right=s.right,i.left=s,s.right=null),this._size++,this._root=i),this._root},l.prototype.remove=function(t){this._root=this._remove(t,this._root,this._comparator)},l.prototype._remove=function(t,e,n){var i;return null===e?null:0===n(t,(e=r(t,e,n)).key)?(null===e.left?i=e.right:(i=r(t,e.left,n)).right=e.right,this._size--,i):e},l.prototype.pop=function(){var t=this._root;if(t){for(;t.left;)t=t.left;return this._root=r(t.key,this._root,this._comparator),this._root=this._remove(t.key,this._root,this._comparator),{key:t.key,data:t.data}}return null},l.prototype.findStatic=function(t){for(var e=this._root,n=this._comparator;e;){var r=n(t,e.key);if(0===r)return e;e=r<0?e.left:e.right}return null},l.prototype.find=function(t){return this._root&&(this._root=r(t,this._root,this._comparator),0!==this._comparator(t,this._root.key))?null:this._root},l.prototype.contains=function(t){for(var e=this._root,n=this._comparator;e;){var r=n(t,e.key);if(0===r)return!0;e=r<0?e.left:e.right}return!1},l.prototype.forEach=function(t,e){for(var n=this._root,r=[],i=!1;!i;)null!==n?(r.push(n),n=n.left):0!==r.length?(n=r.pop(),t.call(e,n),n=n.right):i=!0;return this},l.prototype.range=function(t,e,n,r){for(var i=[],o=this._comparator,s=this._root;0!==i.length||s;)if(s)i.push(s),s=s.left;else{if(o((s=i.pop()).key,e)>0)break;if(o(s.key,t)>=0&&n.call(r,s))return this;s=s.right}return this},l.prototype.keys=function(){var t=[];return this.forEach((function(e){var n=e.key;return t.push(n)})),t},l.prototype.values=function(){var t=[];return this.forEach((function(e){var n=e.data;return t.push(n)})),t},l.prototype.min=function(){return this._root?this.minNode(this._root).key:null},l.prototype.max=function(){return this._root?this.maxNode(this._root).key:null},l.prototype.minNode=function(t){if(void 0===t&&(t=this._root),t)for(;t.left;)t=t.left;return t},l.prototype.maxNode=function(t){if(void 0===t&&(t=this._root),t)for(;t.right;)t=t.right;return t},l.prototype.at=function(t){for(var e=this._root,n=!1,r=0,i=[];!n;)if(e)i.push(e),e=e.left;else if(i.length>0){if(e=i.pop(),r===t)return e;r++,e=e.right}else n=!0;return null},l.prototype.next=function(t){var e=this._root,n=null;if(t.right){for(n=t.right;n.left;)n=n.left;return n}for(var r=this._comparator;e;){var i=r(t.key,e.key);if(0===i)break;i<0?(n=e,e=e.left):e=e.right}return n},l.prototype.prev=function(t){var e=this._root,n=null;if(null!==t.left){for(n=t.left;n.right;)n=n.right;return n}for(var r=this._comparator;e;){var i=r(t.key,e.key);if(0===i)break;i<0?e=e.left:(n=e,e=e.right)}return n},l.prototype.clear=function(){return this._root=null,this._size=0,this},l.prototype.toList=function(){return function(t){var n=t,r=[],i=!1,o=new e(null,null),s=o;for(;!i;)n?(r.push(n),n=n.left):r.length>0?n=(n=s=s.next=r.pop()).right:i=!0;return s.next=null,o.next}(this._root)},l.prototype.load=function(t,n,r){void 0===n&&(n=[]),void 0===r&&(r=!1);var i=t.length,o=this._comparator;if(r&&f(t,n,0,i-1,o),null===this._root)this._root=h(t,n,0,i),this._size=i;else{var s=function(t,n,r){var i=new e(null,null),o=i,s=t,l=n;for(;null!==s&&null!==l;)r(s.key,l.key)<0?(o.next=s,s=s.next):(o.next=l,l=l.next),o=o.next;null!==s?o.next=s:null!==l&&(o.next=l);return i.next}(this.toList(),function(t,n){for(var r=new e(null,null),i=r,o=0;o<t.length;o++)i=i.next=new e(t[o],n[o]);return i.next=null,r.next}(t,n),o);i=this._size+i,this._root=u({head:s},0,i)}return this},l.prototype.isEmpty=function(){return null===this._root},Object.defineProperty(l.prototype,"size",{get:function(){return this._size},enumerable:!0,configurable:!0}),Object.defineProperty(l.prototype,"root",{get:function(){return this._root},enumerable:!0,configurable:!0}),l.prototype.toString=function(t){void 0===t&&(t=function(t){return String(t.key)});var e=[];return s(this._root,"",!0,(function(t){return e.push(t)}),t),e.join("")},l.prototype.update=function(t,e,n){var s=this._comparator,l=o(t,this._root,s),h=l.left,u=l.right;s(t,e)<0?u=i(e,n,u,s):h=i(e,n,h,s),this._root=function(t,e,n){return null===e?t:(null===t||((e=r(t.key,e,n)).left=t),e)}(h,u,s)},l.prototype.split=function(t){return o(t,this._root,this._comparator)},l.prototype[Symbol.iterator]=function(){var e,n,r;return t(this,(function(t){switch(t.label){case 0:e=this._root,n=[],r=!1,t.label=1;case 1:return r?[3,6]:null===e?[3,2]:(n.push(e),e=e.left,[3,5]);case 2:return 0===n.length?[3,4]:[4,e=n.pop()];case 3:return t.sent(),e=e.right,[3,5];case 4:r=!0,t.label=5;case 5:return[3,1];case 6:return[2]}}))},l}();function h(t,n,r,i){var o=i-r;if(o>0){var s=r+Math.floor(o/2),l=t[s],u=n[s],f=new e(l,u);return f.left=h(t,n,r,s),f.right=h(t,n,s+1,i),f}return null}function u(t,e,n){var r=n-e;if(r>0){var i=e+Math.floor(r/2),o=u(t,e,i),s=t.head;return s.left=o,t.head=t.head.next,s.right=u(t,i+1,n),s}return null}function f(t,e,n,r,i){if(!(n>=r)){for(var o=t[n+r>>1],s=n-1,l=r+1;;){do{s++}while(i(t[s],o)<0);do{l--}while(i(t[l],o)>0);if(s>=l)break;var h=t[s];t[s]=t[l],t[l]=h,h=e[s],e[s]=e[l],e[l]=h}f(t,e,n,l,i),f(t,e,l+1,r,i)}}const c=(t,e)=>t.ll.x<=e.x&&e.x<=t.ur.x&&t.ll.y<=e.y&&e.y<=t.ur.y,p=(t,e)=>{if(e.ur.x<t.ll.x||t.ur.x<e.ll.x||e.ur.y<t.ll.y||t.ur.y<e.ll.y)return null;const n=t.ll.x<e.ll.x?e.ll.x:t.ll.x,r=t.ur.x<e.ur.x?t.ur.x:e.ur.x;return{ll:{x:n,y:t.ll.y<e.ll.y?e.ll.y:t.ll.y},ur:{x:r,y:t.ur.y<e.ur.y?t.ur.y:e.ur.y}}};let g=Number.EPSILON;void 0===g&&(g=Math.pow(2,-52));const a=g*g,y=(t,e)=>{if(-g<t&&t<g&&-g<e&&e<g)return 0;const n=t-e;return n*n<a*t*e?0:t<e?-1:1};class x{constructor(){this.tree=new l,this.round(0)}round(t){const e=this.tree.add(t),n=this.tree.prev(e);if(null!==n&&0===y(e.key,n.key))return this.tree.remove(t),n.key;const r=this.tree.next(e);return null!==r&&0===y(e.key,r.key)?(this.tree.remove(t),r.key):t}}const b=new class{constructor(){this.reset()}reset(){this.xRounder=new x,this.yRounder=new x}round(t,e){return{x:this.xRounder.round(t),y:this.yRounder.round(e)}}},v=11102230246251565e-32,d=134217729,m=(3+8*v)*v;function E(t,e,n,r,i){let o,s,l,h,u=e[0],f=r[0],c=0,p=0;f>u==f>-u?(o=u,u=e[++c]):(o=f,f=r[++p]);let g=0;if(c<t&&p<n)for(f>u==f>-u?(s=u+o,l=o-(s-u),u=e[++c]):(s=f+o,l=o-(s-f),f=r[++p]),o=s,0!==l&&(i[g++]=l);c<t&&p<n;)f>u==f>-u?(s=o+u,h=s-o,l=o-(s-h)+(u-h),u=e[++c]):(s=o+f,h=s-o,l=o-(s-h)+(f-h),f=r[++p]),o=s,0!==l&&(i[g++]=l);for(;c<t;)s=o+u,h=s-o,l=o-(s-h)+(u-h),u=e[++c],o=s,0!==l&&(i[g++]=l);for(;p<n;)s=o+f,h=s-o,l=o-(s-h)+(f-h),f=r[++p],o=s,0!==l&&(i[g++]=l);return 0===o&&0!==g||(i[g++]=o),g}function S(t){return new Float64Array(t)}const _=22204460492503146e-32,w=11093356479670487e-47,k=S(4),R=S(8),I=S(12),P=S(16),N=S(4);function A(t,e,n,r,i,o){const s=(e-o)*(n-i),l=(t-i)*(r-o),h=s-l,u=Math.abs(s+l);return Math.abs(h)>=33306690738754716e-32*u?h:-function(t,e,n,r,i,o,s){let l,h,u,f,c,p,g,a,y,x,b,v,S,A,O,L,$,M;const z=t-i,B=n-i,G=e-o,T=r-o;A=z*T,p=d*z,g=p-(p-z),a=z-g,p=d*T,y=p-(p-T),x=T-y,O=a*x-(A-g*y-a*y-g*x),L=G*B,p=d*G,g=p-(p-G),a=G-g,p=d*B,y=p-(p-B),x=B-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,k[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,k[1]=S-(b+c)+(c-L),M=v+b,c=M-v,k[2]=v-(M-c)+(b-c),k[3]=M;let q=function(t,e){let n=e[0];for(let r=1;r<t;r++)n+=e[r];return n}(4,k),C=_*s;if(q>=C||-q>=C)return q;if(c=t-z,l=t-(z+c)+(c-i),c=n-B,u=n-(B+c)+(c-i),c=e-G,h=e-(G+c)+(c-o),c=r-T,f=r-(T+c)+(c-o),0===l&&0===h&&0===u&&0===f)return q;if(C=w*s+m*Math.abs(q),q+=z*f+T*l-(G*u+B*h),q>=C||-q>=C)return q;A=l*T,p=d*l,g=p-(p-l),a=l-g,p=d*T,y=p-(p-T),x=T-y,O=a*x-(A-g*y-a*y-g*x),L=h*B,p=d*h,g=p-(p-h),a=h-g,p=d*B,y=p-(p-B),x=B-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const F=E(4,k,4,N,R);A=z*f,p=d*z,g=p-(p-z),a=z-g,p=d*f,y=p-(p-f),x=f-y,O=a*x-(A-g*y-a*y-g*x),L=G*u,p=d*G,g=p-(p-G),a=G-g,p=d*u,y=p-(p-u),x=u-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const j=E(F,R,4,N,I);A=l*f,p=d*l,g=p-(p-l),a=l-g,p=d*f,y=p-(p-f),x=f-y,O=a*x-(A-g*y-a*y-g*x),L=h*u,p=d*h,g=p-(p-h),a=h-g,p=d*u,y=p-(p-u),x=u-y,$=a*x-(L-g*y-a*y-g*x),b=O-$,c=O-b,N[0]=O-(b+c)+(c-$),v=A+b,c=v-A,S=A-(v-c)+(b-c),b=S-L,c=S-b,N[1]=S-(b+c)+(c-L),M=v+b,c=M-v,N[2]=v-(M-c)+(b-c),N[3]=M;const U=E(j,I,4,N,P);return P[U-1]}(t,e,n,r,i,o,u)}const O=(t,e)=>t.x*e.y-t.y*e.x,L=(t,e)=>t.x*e.x+t.y*e.y,$=(t,e,n)=>{const r=A(t.x,t.y,e.x,e.y,n.x,n.y);return r>0?-1:r<0?1:0},M=t=>Math.sqrt(L(t,t)),z=(t,e,n)=>{const r={x:e.x-t.x,y:e.y-t.y},i={x:n.x-t.x,y:n.y-t.y};return O(i,r)/M(i)/M(r)},B=(t,e,n)=>{const r={x:e.x-t.x,y:e.y-t.y},i={x:n.x-t.x,y:n.y-t.y};return L(i,r)/M(i)/M(r)},G=(t,e,n)=>0===e.y?null:{x:t.x+e.x/e.y*(n-t.y),y:n},T=(t,e,n)=>0===e.x?null:{x:n,y:t.y+e.y/e.x*(n-t.x)};class q{static compare(t,e){const n=q.comparePoints(t.point,e.point);return 0!==n?n:(t.point!==e.point&&t.link(e),t.isLeft!==e.isLeft?t.isLeft?1:-1:F.compare(t.segment,e.segment))}static comparePoints(t,e){return t.x<e.x?-1:t.x>e.x?1:t.y<e.y?-1:t.y>e.y?1:0}constructor(t,e){void 0===t.events?t.events=[this]:t.events.push(this),this.point=t,this.isLeft=e}link(t){if(t.point===this.point)throw new Error("Tried to link already linked events");const e=t.point.events;for(let t=0,n=e.length;t<n;t++){const n=e[t];this.point.events.push(n),n.point=this.point}this.checkForConsuming()}checkForConsuming(){const t=this.point.events.length;for(let e=0;e<t;e++){const n=this.point.events[e];if(void 0===n.segment.consumedBy)for(let r=e+1;r<t;r++){const t=this.point.events[r];void 0===t.consumedBy&&(n.otherSE.point.events===t.otherSE.point.events&&n.segment.consume(t.segment))}}}getAvailableLinkedEvents(){const t=[];for(let e=0,n=this.point.events.length;e<n;e++){const n=this.point.events[e];n!==this&&!n.segment.ringOut&&n.segment.isInResult()&&t.push(n)}return t}getLeftmostComparator(t){const e=new Map,n=n=>{const r=n.otherSE;e.set(n,{sine:z(this.point,t.point,r.point),cosine:B(this.point,t.point,r.point)})};return(t,r)=>{e.has(t)||n(t),e.has(r)||n(r);const{sine:i,cosine:o}=e.get(t),{sine:s,cosine:l}=e.get(r);return i>=0&&s>=0?o<l?1:o>l?-1:0:i<0&&s<0?o<l?-1:o>l?1:0:s<i?-1:s>i?1:0}}}let C=0;class F{static compare(t,e){const n=t.leftSE.point.x,r=e.leftSE.point.x,i=t.rightSE.point.x,o=e.rightSE.point.x;if(o<n)return 1;if(i<r)return-1;const s=t.leftSE.point.y,l=e.leftSE.point.y,h=t.rightSE.point.y,u=e.rightSE.point.y;if(n<r){if(l<s&&l<h)return 1;if(l>s&&l>h)return-1;const n=t.comparePoint(e.leftSE.point);if(n<0)return 1;if(n>0)return-1;const r=e.comparePoint(t.rightSE.point);return 0!==r?r:-1}if(n>r){if(s<l&&s<u)return-1;if(s>l&&s>u)return 1;const n=e.comparePoint(t.leftSE.point);if(0!==n)return n;const r=t.comparePoint(e.rightSE.point);return r<0?1:r>0?-1:1}if(s<l)return-1;if(s>l)return 1;if(i<o){const n=e.comparePoint(t.rightSE.point);if(0!==n)return n}if(i>o){const n=t.comparePoint(e.rightSE.point);if(n<0)return 1;if(n>0)return-1}if(i!==o){const t=h-s,e=i-n,f=u-l,c=o-r;if(t>e&&f<c)return 1;if(t<e&&f>c)return-1}return i>o?1:i<o||h<u?-1:h>u?1:t.id<e.id?-1:t.id>e.id?1:0}constructor(t,e,n,r){this.id=++C,this.leftSE=t,t.segment=this,t.otherSE=e,this.rightSE=e,e.segment=this,e.otherSE=t,this.rings=n,this.windings=r}static fromRing(t,e,n){let r,i,o;const s=q.comparePoints(t,e);if(s<0)r=t,i=e,o=1;else{if(!(s>0))throw new Error(`Tried to create degenerate segment at [${t.x}, ${t.y}]`);r=e,i=t,o=-1}const l=new q(r,!0),h=new q(i,!1);return new F(l,h,[n],[o])}replaceRightSE(t){this.rightSE=t,this.rightSE.segment=this,this.rightSE.otherSE=this.leftSE,this.leftSE.otherSE=this.rightSE}bbox(){const t=this.leftSE.point.y,e=this.rightSE.point.y;return{ll:{x:this.leftSE.point.x,y:t<e?t:e},ur:{x:this.rightSE.point.x,y:t>e?t:e}}}vector(){return{x:this.rightSE.point.x-this.leftSE.point.x,y:this.rightSE.point.y-this.leftSE.point.y}}isAnEndpoint(t){return t.x===this.leftSE.point.x&&t.y===this.leftSE.point.y||t.x===this.rightSE.point.x&&t.y===this.rightSE.point.y}comparePoint(t){if(this.isAnEndpoint(t))return 0;const e=this.leftSE.point,n=this.rightSE.point,r=this.vector();if(e.x===n.x)return t.x===e.x?0:t.x<e.x?1:-1;const i=(t.y-e.y)/r.y,o=e.x+i*r.x;if(t.x===o)return 0;const s=(t.x-e.x)/r.x,l=e.y+s*r.y;return t.y===l?0:t.y<l?-1:1}getIntersection(t){const e=this.bbox(),n=t.bbox(),r=p(e,n);if(null===r)return null;const i=this.leftSE.point,o=this.rightSE.point,s=t.leftSE.point,l=t.rightSE.point,h=c(e,s)&&0===this.comparePoint(s),u=c(n,i)&&0===t.comparePoint(i),f=c(e,l)&&0===this.comparePoint(l),g=c(n,o)&&0===t.comparePoint(o);if(u&&h)return g&&!f?o:!g&&f?l:null;if(u)return f&&i.x===l.x&&i.y===l.y?null:i;if(h)return g&&o.x===s.x&&o.y===s.y?null:s;if(g&&f)return null;if(g)return o;if(f)return l;const a=((t,e,n,r)=>{if(0===e.x)return T(n,r,t.x);if(0===r.x)return T(t,e,n.x);if(0===e.y)return G(n,r,t.y);if(0===r.y)return G(t,e,n.y);const i=O(e,r);if(0==i)return null;const o={x:n.x-t.x,y:n.y-t.y},s=O(o,e)/i,l=O(o,r)/i;return{x:(t.x+l*e.x+(n.x+s*r.x))/2,y:(t.y+l*e.y+(n.y+s*r.y))/2}})(i,this.vector(),s,t.vector());return null===a?null:c(r,a)?b.round(a.x,a.y):null}split(t){const e=[],n=void 0!==t.events,r=new q(t,!0),i=new q(t,!1),o=this.rightSE;this.replaceRightSE(i),e.push(i),e.push(r);const s=new F(r,o,this.rings.slice(),this.windings.slice());return q.comparePoints(s.leftSE.point,s.rightSE.point)>0&&s.swapEvents(),q.comparePoints(this.leftSE.point,this.rightSE.point)>0&&this.swapEvents(),n&&(r.checkForConsuming(),i.checkForConsuming()),e}swapEvents(){const t=this.rightSE;this.rightSE=this.leftSE,this.leftSE=t,this.leftSE.isLeft=!0,this.rightSE.isLeft=!1;for(let t=0,e=this.windings.length;t<e;t++)this.windings[t]*=-1}consume(t){let e=this,n=t;for(;e.consumedBy;)e=e.consumedBy;for(;n.consumedBy;)n=n.consumedBy;const r=F.compare(e,n);if(0!==r){if(r>0){const t=e;e=n,n=t}if(e.prev===n){const t=e;e=n,n=t}for(let t=0,r=n.rings.length;t<r;t++){const r=n.rings[t],i=n.windings[t],o=e.rings.indexOf(r);-1===o?(e.rings.push(r),e.windings.push(i)):e.windings[o]+=i}n.rings=null,n.windings=null,n.consumedBy=e,n.leftSE.consumedBy=e.leftSE,n.rightSE.consumedBy=e.rightSE}}prevInResult(){return void 0!==this._prevInResult||(this.prev?this.prev.isInResult()?this._prevInResult=this.prev:this._prevInResult=this.prev.prevInResult():this._prevInResult=null),this._prevInResult}beforeState(){if(void 0!==this._beforeState)return this._beforeState;if(this.prev){const t=this.prev.consumedBy||this.prev;this._beforeState=t.afterState()}else this._beforeState={rings:[],windings:[],multiPolys:[]};return this._beforeState}afterState(){if(void 0!==this._afterState)return this._afterState;const t=this.beforeState();this._afterState={rings:t.rings.slice(0),windings:t.windings.slice(0),multiPolys:[]};const e=this._afterState.rings,n=this._afterState.windings,r=this._afterState.multiPolys;for(let t=0,r=this.rings.length;t<r;t++){const r=this.rings[t],i=this.windings[t],o=e.indexOf(r);-1===o?(e.push(r),n.push(i)):n[o]+=i}const i=[],o=[];for(let t=0,r=e.length;t<r;t++){if(0===n[t])continue;const r=e[t],s=r.poly;if(-1===o.indexOf(s))if(r.isExterior)i.push(s);else{-1===o.indexOf(s)&&o.push(s);const t=i.indexOf(r.poly);-1!==t&&i.splice(t,1)}}for(let t=0,e=i.length;t<e;t++){const e=i[t].multiPoly;-1===r.indexOf(e)&&r.push(e)}return this._afterState}isInResult(){if(this.consumedBy)return!1;if(void 0!==this._isInResult)return this._isInResult;const t=this.beforeState().multiPolys,e=this.afterState().multiPolys;switch(H.type){case"union":{const n=0===t.length,r=0===e.length;this._isInResult=n!==r;break}case"intersection":{let n,r;t.length<e.length?(n=t.length,r=e.length):(n=e.length,r=t.length),this._isInResult=r===H.numMultiPolys&&n<r;break}case"xor":{const n=Math.abs(t.length-e.length);this._isInResult=n%2==1;break}case"difference":{const n=t=>1===t.length&&t[0].isSubject;this._isInResult=n(t)!==n(e);break}default:throw new Error(`Unrecognized operation type found ${H.type}`)}return this._isInResult}}class j{constructor(t,e,n){if(!Array.isArray(t)||0===t.length)throw new Error("Input geometry is not a valid Polygon or MultiPolygon");if(this.poly=e,this.isExterior=n,this.segments=[],"number"!=typeof t[0][0]||"number"!=typeof t[0][1])throw new Error("Input geometry is not a valid Polygon or MultiPolygon");const r=b.round(t[0][0],t[0][1]);this.bbox={ll:{x:r.x,y:r.y},ur:{x:r.x,y:r.y}};let i=r;for(let e=1,n=t.length;e<n;e++){if("number"!=typeof t[e][0]||"number"!=typeof t[e][1])throw new Error("Input geometry is not a valid Polygon or MultiPolygon");let n=b.round(t[e][0],t[e][1]);n.x===i.x&&n.y===i.y||(this.segments.push(F.fromRing(i,n,this)),n.x<this.bbox.ll.x&&(this.bbox.ll.x=n.x),n.y<this.bbox.ll.y&&(this.bbox.ll.y=n.y),n.x>this.bbox.ur.x&&(this.bbox.ur.x=n.x),n.y>this.bbox.ur.y&&(this.bbox.ur.y=n.y),i=n)}r.x===i.x&&r.y===i.y||this.segments.push(F.fromRing(i,r,this))}getSweepEvents(){const t=[];for(let e=0,n=this.segments.length;e<n;e++){const n=this.segments[e];t.push(n.leftSE),t.push(n.rightSE)}return t}}class U{constructor(t,e){if(!Array.isArray(t))throw new Error("Input geometry is not a valid Polygon or MultiPolygon");this.exteriorRing=new j(t[0],this,!0),this.bbox={ll:{x:this.exteriorRing.bbox.ll.x,y:this.exteriorRing.bbox.ll.y},ur:{x:this.exteriorRing.bbox.ur.x,y:this.exteriorRing.bbox.ur.y}},this.interiorRings=[];for(let e=1,n=t.length;e<n;e++){const n=new j(t[e],this,!1);n.bbox.ll.x<this.bbox.ll.x&&(this.bbox.ll.x=n.bbox.ll.x),n.bbox.ll.y<this.bbox.ll.y&&(this.bbox.ll.y=n.bbox.ll.y),n.bbox.ur.x>this.bbox.ur.x&&(this.bbox.ur.x=n.bbox.ur.x),n.bbox.ur.y>this.bbox.ur.y&&(this.bbox.ur.y=n.bbox.ur.y),this.interiorRings.push(n)}this.multiPoly=e}getSweepEvents(){const t=this.exteriorRing.getSweepEvents();for(let e=0,n=this.interiorRings.length;e<n;e++){const n=this.interiorRings[e].getSweepEvents();for(let e=0,r=n.length;e<r;e++)t.push(n[e])}return t}}class Y{constructor(t,e){if(!Array.isArray(t))throw new Error("Input geometry is not a valid Polygon or MultiPolygon");try{"number"==typeof t[0][0][0]&&(t=[t])}catch(t){}this.polys=[],this.bbox={ll:{x:Number.POSITIVE_INFINITY,y:Number.POSITIVE_INFINITY},ur:{x:Number.NEGATIVE_INFINITY,y:Number.NEGATIVE_INFINITY}};for(let e=0,n=t.length;e<n;e++){const n=new U(t[e],this);n.bbox.ll.x<this.bbox.ll.x&&(this.bbox.ll.x=n.bbox.ll.x),n.bbox.ll.y<this.bbox.ll.y&&(this.bbox.ll.y=n.bbox.ll.y),n.bbox.ur.x>this.bbox.ur.x&&(this.bbox.ur.x=n.bbox.ur.x),n.bbox.ur.y>this.bbox.ur.y&&(this.bbox.ur.y=n.bbox.ur.y),this.polys.push(n)}this.isSubject=e}getSweepEvents(){const t=[];for(let e=0,n=this.polys.length;e<n;e++){const n=this.polys[e].getSweepEvents();for(let e=0,r=n.length;e<r;e++)t.push(n[e])}return t}}class V{static factory(t){const e=[];for(let n=0,r=t.length;n<r;n++){const r=t[n];if(!r.isInResult()||r.ringOut)continue;let i=null,o=r.leftSE,s=r.rightSE;const l=[o],h=o.point,u=[];for(;i=o,o=s,l.push(o),o.point!==h;)for(;;){const t=o.getAvailableLinkedEvents();if(0===t.length){const t=l[0].point,e=l[l.length-1].point;throw new Error(`Unable to complete output ring starting at [${t.x}, ${t.y}]. Last matching segment found ends at [${e.x}, ${e.y}].`)}if(1===t.length){s=t[0].otherSE;break}let n=null;for(let t=0,e=u.length;t<e;t++)if(u[t].point===o.point){n=t;break}if(null!==n){const t=u.splice(n)[0],r=l.splice(t.index);r.unshift(r[0].otherSE),e.push(new V(r.reverse()));continue}u.push({index:l.length,point:o.point});const r=o.getLeftmostComparator(i);s=t.sort(r)[0].otherSE;break}e.push(new V(l))}return e}constructor(t){this.events=t;for(let e=0,n=t.length;e<n;e++)t[e].segment.ringOut=this;this.poly=null}getGeom(){let t=this.events[0].point;const e=[t];for(let n=1,r=this.events.length-1;n<r;n++){const r=this.events[n].point,i=this.events[n+1].point;0!==$(r,t,i)&&(e.push(r),t=r)}if(1===e.length)return null;const n=e[0],r=e[1];0===$(n,t,r)&&e.shift(),e.push(e[0]);const i=this.isExteriorRing()?1:-1,o=this.isExteriorRing()?0:e.length-1,s=this.isExteriorRing()?e.length:-1,l=[];for(let t=o;t!=s;t+=i)l.push([e[t].x,e[t].y]);return l}isExteriorRing(){if(void 0===this._isExteriorRing){const t=this.enclosingRing();this._isExteriorRing=!t||!t.isExteriorRing()}return this._isExteriorRing}enclosingRing(){return void 0===this._enclosingRing&&(this._enclosingRing=this._calcEnclosingRing()),this._enclosingRing}_calcEnclosingRing(){let t=this.events[0];for(let e=1,n=this.events.length;e<n;e++){const n=this.events[e];q.compare(t,n)>0&&(t=n)}let e=t.segment.prevInResult(),n=e?e.prevInResult():null;for(;;){if(!e)return null;if(!n)return e.ringOut;if(n.ringOut!==e.ringOut)return n.ringOut.enclosingRing()!==e.ringOut?e.ringOut:e.ringOut.enclosingRing();e=n.prevInResult(),n=e?e.prevInResult():null}}}class X{constructor(t){this.exteriorRing=t,t.poly=this,this.interiorRings=[]}addInterior(t){this.interiorRings.push(t),t.poly=this}getGeom(){const t=[this.exteriorRing.getGeom()];if(null===t[0])return null;for(let e=0,n=this.interiorRings.length;e<n;e++){const n=this.interiorRings[e].getGeom();null!==n&&t.push(n)}return t}}class Q{constructor(t){this.rings=t,this.polys=this._composePolys(t)}getGeom(){const t=[];for(let e=0,n=this.polys.length;e<n;e++){const n=this.polys[e].getGeom();null!==n&&t.push(n)}return t}_composePolys(t){const e=[];for(let n=0,r=t.length;n<r;n++){const r=t[n];if(!r.poly)if(r.isExteriorRing())e.push(new X(r));else{const t=r.enclosingRing();t.poly||e.push(new X(t)),t.poly.addInterior(r)}}return e}}class W{constructor(t){let e=arguments.length>1&&void 0!==arguments[1]?arguments[1]:F.compare;this.queue=t,this.tree=new l(e),this.segments=[]}process(t){const e=t.segment,n=[];if(t.consumedBy)return t.isLeft?this.queue.remove(t.otherSE):this.tree.remove(e),n;const r=t.isLeft?this.tree.add(e):this.tree.find(e);if(!r)throw new Error(`Unable to find segment #${e.id} [${e.leftSE.point.x}, ${e.leftSE.point.y}] -> [${e.rightSE.point.x}, ${e.rightSE.point.y}] in SweepLine tree.`);let i,o,s=r,l=r;for(;void 0===i;)s=this.tree.prev(s),null===s?i=null:void 0===s.key.consumedBy&&(i=s.key);for(;void 0===o;)l=this.tree.next(l),null===l?o=null:void 0===l.key.consumedBy&&(o=l.key);if(t.isLeft){let r=null;if(i){const t=i.getIntersection(e);if(null!==t&&(e.isAnEndpoint(t)||(r=t),!i.isAnEndpoint(t))){const e=this._splitSafely(i,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}let s=null;if(o){const t=o.getIntersection(e);if(null!==t&&(e.isAnEndpoint(t)||(s=t),!o.isAnEndpoint(t))){const e=this._splitSafely(o,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}if(null!==r||null!==s){let t=null;if(null===r)t=s;else if(null===s)t=r;else{t=q.comparePoints(r,s)<=0?r:s}this.queue.remove(e.rightSE),n.push(e.rightSE);const i=e.split(t);for(let t=0,e=i.length;t<e;t++)n.push(i[t])}n.length>0?(this.tree.remove(e),n.push(t)):(this.segments.push(e),e.prev=i)}else{if(i&&o){const t=i.getIntersection(o);if(null!==t){if(!i.isAnEndpoint(t)){const e=this._splitSafely(i,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}if(!o.isAnEndpoint(t)){const e=this._splitSafely(o,t);for(let t=0,r=e.length;t<r;t++)n.push(e[t])}}}this.tree.remove(e)}return n}_splitSafely(t,e){this.tree.remove(t);const n=t.rightSE;this.queue.remove(n);const r=t.split(e);return r.push(n),void 0===t.consumedBy&&this.tree.add(t),r}}const Z="undefined"!=typeof process&&process.env.POLYGON_CLIPPING_MAX_QUEUE_SIZE||1e6,D="undefined"!=typeof process&&process.env.POLYGON_CLIPPING_MAX_SWEEPLINE_SEGMENTS||1e6;const H=new class{run(t,e,n){H.type=t,b.reset();const r=[new Y(e,!0)];for(let t=0,e=n.length;t<e;t++)r.push(new Y(n[t],!1));if(H.numMultiPolys=r.length,"difference"===H.type){const t=r[0];let e=1;for(;e<r.length;)null!==p(r[e].bbox,t.bbox)?e++:r.splice(e,1)}if("intersection"===H.type)for(let t=0,e=r.length;t<e;t++){const e=r[t];for(let n=t+1,i=r.length;n<i;n++)if(null===p(e.bbox,r[n].bbox))return[]}const i=new l(q.compare);for(let t=0,e=r.length;t<e;t++){const e=r[t].getSweepEvents();for(let t=0,n=e.length;t<n;t++)if(i.insert(e[t]),i.size>Z)throw new Error("Infinite loop when putting segment endpoints in a priority queue (queue size too big).")}const o=new W(i);let s=i.size,h=i.pop();for(;h;){const t=h.key;if(i.size===s){const e=t.segment;throw new Error(`Unable to pop() ${t.isLeft?"left":"right"} SweepEvent [${t.point.x}, ${t.point.y}] from segment #${e.id} [${e.leftSE.point.x}, ${e.leftSE.point.y}] -> [${e.rightSE.point.x}, ${e.rightSE.point.y}] from queue.`)}if(i.size>Z)throw new Error("Infinite loop when passing sweep line over endpoints (queue size too big).");if(o.segments.length>D)throw new Error("Infinite loop when passing sweep line over endpoints (too many sweep line segments).");const e=o.process(t);for(let t=0,n=e.length;t<n;t++){const n=e[t];void 0===n.consumedBy&&i.insert(n)}s=i.size,h=i.pop()}b.reset();const u=V.factory(o.segments);return new Q(u).getGeom()}};var J={union:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("union",t,n)},intersection:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("intersection",t,n)},xor:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("xor",t,n)},difference:function(t){for(var e=arguments.length,n=new Array(e>1?e-1:0),r=1;r<e;r++)n[r-1]=arguments[r];return H.run("difference",t,n)}};return J}));
+</script>
 <script>
 'use strict';
 /* ---------- 基本 ---------- */
@@ -483,7 +543,7 @@ const VERSION_HISTORY=JSON.parse($('versionHistory').textContent);
 const VERSION=VERSION_HISTORY[0].version;
 const LS='vectorEditor.v1.';
 // 設定の書き出し・自動保存の対象
-const SETTING_KEYS=['theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','defStyle','panelTab','textDef','toolOpt','refPt','swatches','recentColors'];
+const SETTING_KEYS=['theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','defStyle','panelTab','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
 function lsGet(k){ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -537,6 +597,13 @@ const ICONS={
   rotT:'<path d="M5 12a7 7 0 1012.5-4.3 M18 3v5h-5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
   reflect:'<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9.5 6L4 18h5.5z M14.5 6L20 18h-5.5z"/>',
   scaleT:'<rect x="4" y="10" width="10" height="10"/><path d="M9 4h11v11 M14 10l6-6"/>',
+  pfUnite:'<path d="M3 3h11v6h7v12H10v-7H3z" fill="currentColor" stroke="none"/>',
+  pfMinus:'<path d="M3 3h11v6h-4v5H3z" fill="currentColor" stroke="none"/><path d="M10 9h11v12H10z" stroke-dasharray="2 2"/>',
+  pfInter:'<path d="M3 3h11v11H3z M10 9h11v12H10z" stroke-dasharray="2 2"/><path d="M10 9h4v5h-4z" fill="currentColor" stroke="none"/>',
+  pfExcl:'<path d="M3 3h11v6h-4v5H3z M14 9h7v12H10v-7h4z" fill="currentColor" stroke="none"/>',
+  pfDivide:'<path d="M3 3h11v11H3z M10 9h11v12H10z"/><path d="M10 9h4v5h-4z" fill="currentColor" stroke="none"/>',
+  pfTrim:'<path d="M3 3h11v6h-4v5H3z" fill="currentColor" stroke="none" opacity=".45"/><path d="M10 9h11v12H10z" fill="currentColor" stroke="none"/>',
+  pfMinusBack:'<path d="M3 3h11v11H3z" stroke-dasharray="2 2"/><path d="M14 9h7v12H10v-7h4z" fill="currentColor" stroke="none"/>',
   eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   lock:'<rect x="5" y="11" width="14" height="10" rx="1"/><path d="M8 11V7a4 4 0 018 0v4"/>',
 };
@@ -1724,6 +1791,108 @@ function joinCmd(){
   selChanged(); commit(); msg('連結しました');
 }
 
+/* ---------- パスファインダー ----------
+  図形を細かい折れ線にして polygonClipping で計算し、結果の各辺を元のベジェ曲線（の一部）に戻す。
+  折れ線の点はそれぞれ「どの区間（segs）の t の位置か」が分かるので、結果の頂点を元の区間の t に対応させ、
+  同じ区間の続く辺をまとめて、その区間の t0〜t1 の部分の曲線にする（曲線は曲線、直線は直線のまま） */
+function pfSplit(p,t){ const l=(a,b)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}); const a=l(p[0],p[1]),b=l(p[1],p[2]),c=l(p[2],p[3]),d=l(a,b),e=l(b,c),g=l(d,e); return [[p[0],a,d,g],[g,e,c,p[3]]]; }
+function pfSub(p,t0,t1){ if(t0>t1){ const r=pfSub(p,t1,t0); return [r[3],r[2],r[1],r[0]]; } let q=t1<1-1e-12?pfSplit(p,t1)[0]:p; return t0>1e-12?pfSplit(q,t0/t1)[1]:q; }
+function pfPt(p,t){ const u=1-t; return {x:u*u*u*p[0].x+3*u*u*t*p[1].x+3*u*t*t*p[2].x+t*t*t*p[3].x, y:u*u*u*p[0].y+3*u*u*t*p[1].y+3*u*t*t*p[2].y+t*t*t*p[3].y}; }
+// 1 つの葉（パス・長方形・楕円）の形の領域
+function pfLeafRegion(o,P){
+  const p=o.type==='path'?o:toPathObj(o), rings=[];
+  p.subs.forEach(sb=>{ const ns=sb.nodes, n=ns.length; if(n<2) return; const ring=[];
+    for(let i=0;i<n;i++){ const a=ns[i], b=ns[(i+1)%n];
+      const line=a.ox===a.x&&a.oy===a.y&&b.ix===b.x&&b.iy===b.y; if(line&&a.x===b.x&&a.y===b.y) continue;
+      const cp=[{x:a.x,y:a.y},{x:a.ox,y:a.oy},{x:b.ix,y:b.iy},{x:b.x,y:b.y}];
+      const L=Math.hypot(cp[1].x-cp[0].x,cp[1].y-cp[0].y)+Math.hypot(cp[2].x-cp[1].x,cp[2].y-cp[1].y)+Math.hypot(cp[3].x-cp[2].x,cp[3].y-cp[2].y);
+      const N=line?1:clamp(Math.ceil(L/1.5),8,200), pts=[];
+      for(let j=0;j<=N;j++) pts.push(line?(j?cp[3]:cp[0]):pfPt(cp,j/N));
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; pts.forEach(q=>{ x0=Math.min(x0,q.x); y0=Math.min(y0,q.y); x1=Math.max(x1,q.x); y1=Math.max(y1,q.y); });
+      P.segs.push({cp,line,N,pts,bb:[x0,y0,x1,y1]});
+      for(let j=0;j<N;j++) ring.push([pts[j].x,pts[j].y]); }
+    if(ring.length>=3){ ring.push(ring[0].slice()); rings.push(ring); } });
+  if(!rings.length) return [];
+  const area=r=>{ let a=0; for(let i=0;i<r.length-1;i++) a+=r[i][0]*r[i+1][1]-r[i+1][0]*r[i][1]; return a/2; };
+  if(p.rule==='evenodd'||rings.length===1) return rings.length===1?polygonClipping.union([rings[0]]):polygonClipping.xor(...rings.map(r=>[r]));
+  // nonzero：一番大きい輪と同じ向きの輪を足し、逆向きの輪を引く
+  const ar=rings.map(area), big=ar.reduce((m,v,i)=>Math.abs(v)>Math.abs(ar[m])?i:m,0), sg=Math.sign(ar[big]);
+  const pos=rings.filter((r,i)=>Math.sign(ar[i])===sg).map(r=>[r]), neg=rings.filter((r,i)=>Math.sign(ar[i])!==sg).map(r=>[r]);
+  const g=polygonClipping.union(...pos); return neg.length?polygonClipping.difference(g,...neg):g;
+}
+function pfRegion(o,P){ const ls=leaves(o).filter(l=>!l.hidden); const rs=ls.map(l=>pfLeafRegion(l,P)).filter(r=>r.length); return !rs.length?[]:rs.length===1?rs[0]:polygonClipping.union(...rs); }
+// 点が乗っている元の区間と t（複数あり得る）
+function pfTags(x,y,P){
+  const out=[], eps=1e-6*(1+Math.abs(x)+Math.abs(y));
+  P.segs.forEach((sg,si)=>{ const b=sg.bb; if(x<b[0]-eps||x>b[2]+eps||y<b[1]-eps||y>b[3]+eps) return;
+    for(let j=0;j<sg.N;j++){ const a=sg.pts[j], c=sg.pts[j+1], dx=c.x-a.x, dy=c.y-a.y, L2=dx*dx+dy*dy;
+      let u=L2>0?((x-a.x)*dx+(y-a.y)*dy)/L2:0; if(u<-1e-9||u>1+1e-9) continue; u=clamp(u,0,1);
+      const px=a.x+dx*u, py=a.y+dy*u; if(Math.hypot(px-x,py-y)>eps) continue;
+      const t=(j+u)/sg.N; if(!out.some(q=>q.s===si&&Math.abs(q.t-t)<1e-9)) out.push({s:si,t}); } });
+  return out;
+}
+// 計算結果（MultiPolygon）を、元の曲線に戻したサブパスにする
+function pfBuild(mp,P){
+  const subs=[];
+  for(const poly of mp) for(const ring of poly){
+    const pts=ring.slice(); if(pts.length>1&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1]) pts.pop();
+    const n=pts.length; if(n<3) continue;
+    const tg=pts.map(p=>pfTags(p[0],p[1],P)), runs=[];
+    for(let i=0;i<n;i++){
+      const A=tg[i], B=tg[(i+1)%n], last=runs[runs.length-1]; let pick=null;
+      for(const a of A) for(const b of B){ if(a.s!==b.s||Math.abs(a.t-b.t)<1e-12) continue; if(Math.abs(a.t-b.t)>1/P.segs[a.s].N+1e-9) continue;
+        const c={s:a.s,t0:a.t,t1:b.t}, cont1=last&&last.s===c.s&&Math.abs(last.t1-c.t0)<1e-9&&Math.sign(last.t1-last.t0)===Math.sign(c.t1-c.t0);
+        if(!pick||cont1) pick=c; if(cont1) break; }
+      const r=pick?{...pick}:{s:-1,t0:0,t1:1}; r.p0=pts[i]; r.p1=pts[(i+1)%n];
+      if(last&&r.s>=0&&last.s===r.s&&Math.abs(last.t1-r.t0)<1e-9&&Math.sign(last.t1-last.t0)===Math.sign(r.t1-r.t0)){ last.t1=r.t1; last.p1=r.p1; } else runs.push(r);
+    }
+    if(runs.length>1){ const a=runs[runs.length-1], b=runs[0]; if(a.s>=0&&a.s===b.s&&Math.abs(a.t1-b.t0)<1e-9&&Math.sign(a.t1-a.t0)===Math.sign(b.t1-b.t0)){ b.t0=a.t0; b.p0=a.p0; runs.pop(); } }
+    const cs=runs.map(r=>{ const p0={x:r.p0[0],y:r.p0[1]}, p1={x:r.p1[0],y:r.p1[1]}; const sg=r.s>=0?P.segs[r.s]:null;
+      if(!sg||sg.line) return {p0,c1:p0,c2:p1};
+      const q=pfSub(sg.cp,r.t0,r.t1); return {p0,c1:{x:q[1].x+p0.x-q[0].x,y:q[1].y+p0.y-q[0].y},c2:{x:q[2].x+p1.x-q[3].x,y:q[2].y+p1.y-q[3].y}}; });
+    const nodes=cs.map((c,i)=>{ const pr=cs[(i-1+cs.length)%cs.length], nd2={x:c.p0.x,y:c.p0.y,ox:c.c1.x,oy:c.c1.y,ix:pr.c2.x,iy:pr.c2.y,s:0};
+      const ax=nd2.ix-nd2.x, ay=nd2.iy-nd2.y, bx=nd2.ox-nd2.x, by=nd2.oy-nd2.y, la=Math.hypot(ax,ay), lb=Math.hypot(bx,by);
+      if(la>1e-6&&lb>1e-6&&Math.abs(ax*by-ay*bx)/(la*lb)<1e-3&&ax*bx+ay*by<0) nd2.s=1; return nd2; });
+    if(nodes.length>=2) subs.push({nodes,closed:true});
+  }
+  return subs;
+}
+const PF_NAME={unite:'合体',minus:'前面オブジェクトで型抜き',inter:'交差',excl:'中マド',divide:'分割',trim:'刈り込み',minusBack:'背面オブジェクトで型抜き'};
+function pathfinder(mode){
+  if(penId) finishPen(); if(editingId) finishText();
+  const arr=cont(), ids=selTops(), items=arr.filter(o=>ids.includes(o.id));   // 後ろ → 前の順
+  if(items.length<2){ msg('パスファインダーは 2 つ以上選んでから使います'); return; }
+  if(items.some(o=>leaves(o).some(l=>!['path','rect','ellipse'].includes(l.type)))){ msg('パスファインダーに使えるのはパス・長方形・楕円です（文字・画像は使えません）'); return; }
+  const P={segs:[]}, styleLeaf=(o,front)=>{ const ls=leaves(o); return ls[front?ls.length-1:0]; };
+  const mkRes=(mp,st,noStroke)=>{ const subs=pfBuild(mp,P); if(!subs.length) return null; const o=mk('path',{subs,rule:'evenodd'}); Object.assign(o,styleOf(st)); o.rule='evenodd';
+    if(noStroke){ o.stroke={k:'none',c:o.stroke.c}; } return o; };
+  let out=[], asGroup=false;
+  try{
+    const rg=items.map(o=>pfRegion(o,P)), top=styleLeaf(items[items.length-1],true), bot=styleLeaf(items[0],false), pc=polygonClipping;
+    if(mode==='unite') out=[mkRes(pc.union(...rg),top)];
+    else if(mode==='minus') out=[mkRes(pc.difference(rg[0],...rg.slice(1)),bot)];
+    else if(mode==='inter') out=[mkRes(pc.intersection(...rg),top)];
+    else if(mode==='excl') out=[mkRes(pc.xor(...rg),top)];
+    else if(mode==='minusBack') out=[mkRes(pc.difference(rg[rg.length-1],...rg.slice(0,-1)),top)];
+    else if(mode==='trim'){ asGroup=true; out=items.map((o,i)=>mkRes(i<items.length-1?pc.difference(rg[i],...rg.slice(i+1)):rg[i],styleLeaf(o,true),true)); }
+    else if(mode==='divide'){ asGroup=true;
+      // 後ろから順に重ねて、重なりで区切った部分を作る（それぞれの部分の色は、そこを覆う一番前の形）
+      let faces=[];
+      rg.forEach((g,i)=>{ const st=styleLeaf(items[i],true), nf=[];
+        faces.forEach(fc=>{ const a=pc.intersection(fc.g,g), b=pc.difference(fc.g,g); if(a.length) nf.push({g:a,st}); if(b.length) nf.push({g:b,st:fc.st}); });
+        const rest=faces.length?pc.difference(g,...faces.map(fc=>fc.g)):g; if(rest.length) nf.push({g:rest,st}); faces=nf; });
+      faces.forEach(fc=>fc.g.forEach(poly=>out.push(mkRes([poly],fc.st,true)))); }
+  }catch(e){ msg('計算できませんでした：'+e.message,true); return; }
+  out=out.filter(Boolean);
+  if(!out.length){ msg(PF_NAME[mode]+'：結果が空になりました（重なりがありません）'); return; }
+  let res=out;
+  if(asGroup&&out.length>1) res=[{id:newId(),type:'group',name:'',m:M.I(),op:1,children:out}];
+  const last=Math.max(...items.map(o=>arr.indexOf(o)));
+  setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?res:[]):[o]));
+  if(isD()) setTool('select'); sel=res.map(o=>o.id); render(); commit();
+  msg(`${PF_NAME[mode]}しました`+(asGroup?`（${out.length} 個の形のグループ）`:''));
+}
+
 /* ---------- 選択の便利な機能 ---------- */
 function selectInverse(){ if(isD()) setTool('select'); const cur=new Set(sel); sel=cont().filter(o=>!o.hidden&&!o.locked&&!cur.has(o.id)).map(o=>o.id); selChanged(); }
 function selectSame(kind){
@@ -1754,6 +1923,8 @@ const ACT={
   deselect, selInv:selectInverse, sameFS:()=>selectSame('FS'), sameF:()=>selectSame('F'), sameS:()=>selectSame('S'), sameW:()=>selectSame('W'), sameO:()=>selectSame('O'),
   again, xfMove:()=>xfDialog('move'), xfRot:()=>xfDialog('rotate'), xfScale:()=>xfDialog('scale'), xfRef:()=>xfDialog('reflect'),
   compound:makeCompound, uncompound:releaseCompound, join:joinCmd,
+  pfUnite:()=>pathfinder('unite'), pfMinus:()=>pathfinder('minus'), pfInter:()=>pathfinder('inter'), pfExcl:()=>pathfinder('excl'),
+  pfDivide:()=>pathfinder('divide'), pfTrim:()=>pathfinder('trim'), pfMinusBack:()=>pathfinder('minusBack'),
   isoEnter:()=>{ const id=selTops()[0], o=id&&get(id); if(o&&o.type==='group') enterIso(id,null); }, isoExit:exitIso,
   toPath, lock:()=>setFlag('locked',true), hide:()=>setFlag('hidden',true), unlockAll:()=>clearFlag('locked'), showAll:()=>clearFlag('hidden'), fitBoard,
 };
@@ -1928,9 +2099,55 @@ function saveToolOpt(){ lsSet('toolOpt',JSON.stringify(toolOpt)); syncToolOpt();
 function renderRefPt(){ $('refPt').innerHTML=[...Array(9)].map((_,i)=>`<span data-i="${i}" class="${i===refPt?'on':''}"></span>`).join(''); }
 $('refPt').addEventListener('click',e=>{ const sp=e.target.closest('span'); if(!sp) return; refPt=+sp.dataset.i; lsSet('refPt',String(refPt)); renderRefPt(); syncPanel(); });
 renderRefPt();
+// クイック操作：選んでいるものに合わせて、使える操作のボタンだけを出す
+function renderQA(ts,tops){
+  const objs=tops.map(get).filter(Boolean), ls=ts.flatMap(o=>leaves(o)), paths=ls.filter(l=>l.type==='path');
+  const B=(act,label,title)=>`<button class="tb" data-act="${act}" title="${esc(title||label)}">${label}</button>`, out=[];
+  if(tops.length>1) out.push(B('group','グループ','グループ（Ctrl+G）'));
+  if(objs.some(o=>o.type==='group')) out.push(B('ungroup','グループ解除','グループ解除（Ctrl+Shift+G）'));
+  if(objs.length===1&&objs[0].type==='group') out.push(B('isoEnter','グループ編集','グループ編集モード（グループをダブルクリックでも）'));
+  if(isoId) out.push(B('isoExit','編集モード終了','グループ編集モードを終わる（Esc）'));
+  if(ls.some(l=>l.type==='rect'||l.type==='ellipse')) out.push(B('toPath','パスに変換','長方形・楕円をパスに変換（アンカーを自由に動かせる）'));
+  if(tops.length>1&&ls.every(l=>['path','rect','ellipse'].includes(l.type))) out.push(B('compound','複合パス','複合パスを作成（Ctrl+8）：重なった部分が穴になる1つのパスに'));
+  if(paths.some(p=>p.subs.length>1)) out.push(B('uncompound','複合パス解除','複合パスを解除（Ctrl+Alt+Shift+8）'));
+  if(paths.some(p=>p.subs.some(sb=>!sb.closed&&sb.nodes.length>1))) out.push(B('join','連結','連結（Ctrl+J）：開いたパスの端点をつなぐ・閉じる'));
+  out.push('<div class="qah">重ね順</div>',B('front','最前面','最前面へ（Ctrl+Shift+]）'),B('fwd','前へ','前面へ（Ctrl+]）'),B('bwd','後ろへ','背面へ（Ctrl+[）'),B('back','最背面','最背面へ（Ctrl+Shift+[）'));
+  out.push('<div class="qah">変形</div>',B('xfMove','移動…','移動のダイアログ（Ctrl+Shift+M）'),B('xfRot','回転…','回転のダイアログ'),B('xfScale','拡大縮小…','拡大・縮小のダイアログ'),B('xfRef','リフレクト…','リフレクトのダイアログ'));
+  if(xfRec) out.push(B('again','繰り返し','変形の繰り返し（Ctrl+D）：最後の変形をもう一度'));
+  out.push('<div class="qah">編集</div>',B('dup','複製','少しずらして複製'),B('del','削除','削除（Delete）'));
+  const h=out.join(''); if($('qaBtns').dataset.h!==h){ $('qaBtns').innerHTML=h; $('qaBtns').dataset.h=h; }
+}
+$('qaBtns').addEventListener('click',e=>{ const b=e.target.closest('[data-act]'); if(!b) return; const a=ACT[b.dataset.act]; if(a) a(); });
+// 塗り・線のポップアップ
+let popWhich=null, popClosed={w:null,t:0};
+function openPop(which,anchor){
+  if(popClosed.w===which&&performance.now()-popClosed.t<300) return;  // 開いているときに同じボタンを押したら閉じたまま
+  const p=$('pop'); popWhich=which;
+  $('popFill').hidden=which!=='fill'; $('popStroke').hidden=which!=='stroke'; $('popLine').hidden=which!=='line';
+  $('swBox').hidden=which==='line'; $('swOther').textContent=which==='fill'?'線':'塗り';
+  syncPanel(); p.hidden=false;
+  const r=anchor.getBoundingClientRect(), pr=p.getBoundingClientRect();
+  let x=r.left, y=r.bottom+4; if(x+pr.width>innerWidth-4) x=Math.max(4,r.right-pr.width); if(y+pr.height>innerHeight-4) y=Math.max(4,r.top-pr.height-4);
+  if(anchor.closest('#tools')){ x=r.right+6; y=Math.min(r.top,innerHeight-pr.height-4); }
+  p.style.left=x+'px'; p.style.top=y+'px';
+}
+function closePop(){ if($('pop').hidden) return; $('pop').hidden=true; popClosed={w:popWhich,t:performance.now()}; popWhich=null; }
+document.addEventListener('pointerdown',e=>{ if(!$('pop').hidden&&!$('pop').contains(e.target)) closePop(); },true);
+$('pop').addEventListener('keydown',e=>{ if(e.key==='Escape'){ e.stopPropagation(); closePop(); } });
+$('fBtn').onclick=()=>openPop('fill',$('fBtn')); $('sBtn').onclick=()=>openPop('stroke',$('sBtn')); $('sDet').onclick=()=>openPop('line',$('sDet'));
+// パネルの項目の開いた・閉じたを覚える
+const panelOpen=(()=>{ try{ return JSON.parse(lsGet('panelOpen')||'{}')||{}; }catch(e){ return {}; } })();
+function applyPanelOpen(){ document.querySelectorAll('#tab-prop details[id]').forEach(d=>{ if(panelOpen[d.id]!=null) d.open=!!panelOpen[d.id]; }); }
+document.querySelectorAll('#tab-prop details[id]').forEach(d=>d.addEventListener('toggle',()=>{ panelOpen[d.id]=d.open; lsSet('panelOpen',JSON.stringify(panelOpen)); }));
+applyPanelOpen();
 function syncPanel(){
   syncToolOpt();
   const ts=targets(), s=firstLeaf(ts)||defStyle;
+  // 選んでいるものに関係する項目だけを出す
+  const tops=selTops(), has=ts.length>0;
+  $('secXf').hidden=$('secQa').hidden=$('secAl').hidden=!has; $('secBd').hidden=has; $('noSelNote').hidden=has;
+  $('secPf').hidden=tops.length<2; $('bDsH').hidden=$('bDsV').hidden=(isD()?ts.length:tops.length)<3;
+  if(has) renderQA(ts,tops);
   $('propHead').textContent=ts.length?(ts.length===1?(TYPE_NAME[ts[0].type]||'')+(ts[0].name?`「${ts[0].name}」`:''):`${ts.length} 個を選択`)+'の設定':'何も選んでいません（次に描くものの設定）';
   setV('fK',s.fill.k); setV('fC',s.fill.c); setV('fC2',s.fill.c2||'#000000'); setV('fA',s.fill.a||0);
   $('fC2').hidden=$('fARow').hidden=s.fill.k!=='lin'&&s.fill.k!=='rad'; if(s.fill.k==='rad') $('fARow').hidden=true;
@@ -1957,10 +2174,14 @@ function syncPanel(){
   else ['pX','pY','pW','pH','pRot'].forEach(id=>setV(id,''));
   // アートボード
   setV('dW',doc.w); setV('dH',doc.h); setV('dBg',doc.bg||'#ffffff'); setV('dTrans',!doc.bg);
-  // 塗りと線の表示
-  const pf=s.fill, ps=s.stroke;
-  $('indF').className=pf.k==='none'?'none-paint':''; $('indF').style.background=pf.k==='solid'?pf.c:pf.k==='lin'?`linear-gradient(${90+(+pf.a||0)}deg,${pf.c},${pf.c2})`:pf.k==='rad'?`radial-gradient(${pf.c},${pf.c2})`:'';
+  // 塗りと線の表示（左の道具の下と、アピアランス）
+  const pf=s.fill, ps=s.stroke, fbg=pf.k==='solid'?pf.c:pf.k==='lin'?`linear-gradient(${90+(+pf.a||0)}deg,${pf.c},${pf.c2})`:pf.k==='rad'?`radial-gradient(${pf.c},${pf.c2})`:'';
+  $('indF').className=pf.k==='none'?'none-paint':''; $('indF').style.background=fbg;
   $('indS').className=ps.k==='none'?'none-paint':''; $('indS').style.background=ps.k==='solid'?ps.c:'';
+  $('fChip').className='chip'+(pf.k==='none'?' none-paint':''); $('fChip').style.background=fbg;
+  $('fTxt').textContent=pf.k==='none'?'なし':pf.k==='solid'?pf.c:pf.k==='lin'?'線形グラデーション':'円形グラデーション';
+  $('sChip').className='chip'+(ps.k==='none'?' none-paint':''); $('sChip').style.background=ps.k==='solid'?ps.c:'';
+  $('sTxt').textContent=ps.k==='none'?'なし':ps.c;
   // 下の帯
   if(!drag){ if(isD()){ let n=0; dsel.forEach(k=>n+=k.size); $('selInfo').textContent=dsel.size?`${dsel.size} 個${n?`・アンカー ${n} 個`:''}`:''; }
     else $('selInfo').textContent=sel.length?`${sel.length} 個を選択`:''; }
@@ -2045,13 +2266,14 @@ function setPaint(which,c){
   if(c) addRecent(c);
 }
 function delSwatch(i){ const u=lsArr('swatches'); u.splice(i,1); lsSet('swatches',JSON.stringify(u)); renderSwatches(); msg('スウォッチから削除しました'); }
-$('swList').addEventListener('click',e=>{ const el=e.target.closest('.sw'); if(!el) return; if(e.altKey&&el.dataset.u!=null){ delSwatch(+el.dataset.u); return; } setPaint(e.shiftKey?'stroke':'fill',el.dataset.c||null); });
+$('swList').addEventListener('click',e=>{ const el=e.target.closest('.sw'); if(!el) return; if(e.altKey&&el.dataset.u!=null){ delSwatch(+el.dataset.u); return; }
+  const w=popWhich==='stroke'?(e.shiftKey?'fill':'stroke'):(e.shiftKey?'stroke':'fill'); setPaint(w,el.dataset.c||null); });
 $('swList').addEventListener('contextmenu',e=>{ const el=e.target.closest('.sw'); if(!el||el.dataset.u==null) return; e.preventDefault(); delSwatch(+el.dataset.u); });
-$('swAdd').onclick=e=>{ const s=firstLeaf(targets())||defStyle, c=hex6(e.shiftKey?s.stroke.c:s.fill.c), u=lsArr('swatches');
+$('swAdd').onclick=e=>{ const s=firstLeaf(targets())||defStyle, c=hex6((popWhich==='stroke')!==e.shiftKey?s.stroke.c:s.fill.c), u=lsArr('swatches');
   if(u.includes(c)){ msg('もう登録してあります：'+c); return; } u.push(c); lsSet('swatches',JSON.stringify(u)); renderSwatches(); msg('スウォッチに登録しました：'+c); };
 renderSwatches();
 $('isoExit').onclick=exitIso;
-$('indF').onclick=()=>$('fC').click(); $('indS').onclick=()=>$('sC').click();
+$('indF').onclick=()=>openPop('fill',$('indF')); $('indS').onclick=()=>openPop('stroke',$('indS'));
 $('bSwap').onclick=swapColors; $('bDefC').onclick=defColors;
 // タブ
 function showTab(t){ document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t)); $('tab-prop').hidden=t!=='prop'; $('tab-layers').hidden=t!=='layers'; lsSet('panelTab',t); renderLayers(); }
@@ -2527,6 +2749,7 @@ function importSettings(text){
     try{ Object.assign(textDef,JSON.parse(lsGet('textDef')||'{}')); }catch(e){}
     try{ Object.assign(toolOpt,JSON.parse(lsGet('toolOpt')||'{}')); }catch(e){}
     { const v=lsGet('refPt'); refPt=v==null?4:clamp(+v|0,0,8); renderRefPt(); } renderSwatches();
+    try{ Object.assign(panelOpen,JSON.parse(lsGet('panelOpen')||'{}')); applyPanelOpen(); }catch(e){}
     showTab(lsGet('panelTab')==='layers'?'layers':'prop'); $('alTo').value=lsGet('alTo')==='board'?'board':'auto'; syncPanel();
   } finally { loadingSettings=false; }
 }
