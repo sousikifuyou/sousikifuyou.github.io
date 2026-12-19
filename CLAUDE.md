@@ -87,7 +87,7 @@
 | ベクトル検索 | `tools/pc/html-vector-search/` | ローカル資料フォルダを意味で検索（multilingual-e5、IndexedDB に保存） |
 | コードエディタ | `tools/pc/code-editor/` | VS Code 風のコードエディタ（CodeMirror 6、ブラウザ内かパソコンのフォルダに保存、HTML・Markdown のプレビュー、Python の実行とターミナル） |
 | 議事録エディタ | `tools/pc/minutes-editor/` | 議事録作成エージェントが書き出した議事録 HTML を見たまま編集して保存（目次が増えない、外部ライブラリなし） |
-| ベクターエディタ | `tools/pc/vector-editor/` | Illustrator のようなベクター描画（ペン・図形・文字・アンカー編集・パスファインダー・整列・レイヤー、SVG で保存、PNG 書き出し） |
+| ベクターエディタ | `tools/pc/vector-editor/` | Illustrator のようなベクター描画（ペン・図形・文字・アンカー編集・パスファインダー・クリッピングマスク・整列・レイヤー、SVG で保存、PNG 書き出し） |
 | FFT解析 | `tools/ios/iphone-fft/` | マイク・音声ファイルの FFT 解析 |
 | 方位・水準器 | `tools/ios/iphone-angle/` | 方位・傾きを小数点以下まで表示、CSV 記録 |
 | 原神素材 | `tools/ios/iphone-genshin-materials/` | 今日の天賦本・武器素材とキャラ・武器（データは毎日自動更新） |

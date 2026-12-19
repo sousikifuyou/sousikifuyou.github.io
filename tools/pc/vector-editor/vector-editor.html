@@ -9,10 +9,18 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>ベクターエディタ_R0.4.1</title>
+<title>ベクターエディタ_R0.5.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.5.0", "date": "2026-12-19", "changes": [
+    "クリッピングマスク（Ctrl+7）：2 つ以上選んで作ると、一番前の形（パス・長方形・楕円・文字）で後ろのものを切り抜く。マスクの形は塗り・線なしになり、全体は「クリップグループ」になる",
+    "クリップグループを選ぶと、パネルの「クイック操作」に「マスクを編集」（マスクの形を選んで動かす・形を変える）と「内容を編集」（中身を動かす）。ダブルクリックやダイレクト選択でも編集できる",
+    "クリッピングマスクの解除（Ctrl+Alt+7）：切り抜きをやめる（マスクの形は塗り・線なしで残り、全体はグループのまま）。グループ解除でも切り抜きはなくなる",
+    "クリップグループの大きさ・選択枠・整列は、マスクの形で決まる。隠れている部分は押しても選ばれない",
+    "マスクの形にも塗り・線を付けられる（塗りは中身の後ろ、線は前に描く。ダイレクト選択で選んで色を付ける）",
+    "ほかのソフトの SVG のクリップパス（clip-path）を、クリップグループとして読み込むようにした"
+  ] },
   { "version": "R0.4.1", "date": "2026-12-19", "changes": [
     "コピー（Ctrl+C・切り取り）で、選んだものを画像（PNG、背景は透明、細かさは 3 倍まで）としてクリップボードに入れるようにした。Excel・Word・PowerPoint などに図として貼り付けられる。このエディタに貼り付けると、今までどおり編集できる形で貼られる（ほかのタブのこのエディタでも）",
     "SVG の文字としてコピーしたいとき（ほかのお絵かきソフトなど向け）は、右クリックの「SVG の文字としてコピー」",
@@ -488,6 +496,7 @@ footer button{padding:0 6px;font-size:12px}
     <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角</td></tr>
     <tr><td>クイック操作</td><td>選んでいるものに使える操作のボタン（グループ解除・パスに変換・複合パス・連結・重ね順・移動などのダイアログ・変形の繰り返し など）</td></tr>
     <tr><td>パスファインダー</td><td>2つ以上選ぶと出ます。合体・前面オブジェクトで型抜き（一番後ろから前を切り抜く）・交差・中マド、分割（重なりで区切ってばらばらに）・刈り込み（隠れている部分を削る）・背面オブジェクトで型抜き。曲線は曲線のまま。グループは1つの形として扱います</td></tr>
+    <tr><td>クリッピングマスク</td><td>2つ以上選んで Ctrl+7（右クリック・クイック操作の「クリップ」でも）。一番前の形（パス・長方形・楕円・文字）の内側だけが見えるように、後ろのものを切り抜きます。マスクの形は塗り・線なしになります。中身を動かすときは「内容を編集」、マスクの形を動かす・変えるときは「マスクを編集」（ダブルクリックでグループ編集モード、ダイレクト選択でも）。解除は Ctrl+Alt+7（グループのまま残る）</td></tr>
   </table>
   <h4>キー操作</h4>
   <table>
@@ -496,6 +505,7 @@ footer button{padding:0 6px;font-size:12px}
     <tr><td>Ctrl+D</td><td>変形の繰り返し（最後の移動・回転・拡大縮小・リフレクトをもう一度。Alt でコピーしながら変形した後ならコピーを繰り返す）。まだ変形していなければ複製</td></tr>
     <tr><td>Ctrl+Shift+M・Enter</td><td>移動のダイアログ（Enter は選択ツールのとき）</td></tr>
     <tr><td>Ctrl+J</td><td>連結（端点を2つ選んでつなぐ、開いたパスを閉じる）</td></tr>
+    <tr><td>Ctrl+7／Ctrl+Alt+7</td><td>クリッピングマスクを作成／解除</td></tr>
     <tr><td>Ctrl+8／Ctrl+Alt+Shift+8</td><td>複合パスを作成／解除</td></tr>
     <tr><td>Delete・BackSpace</td><td>削除</td></tr>
     <tr><td>Ctrl+A／Ctrl+Shift+A</td><td>すべて選択／選択の解除（Esc でも。グループ編集モードのときは Esc で終わり）。上の「選択」メニューで反転・同じ色のものを選ぶ</td></tr>
@@ -671,6 +681,11 @@ function setCont(a){ const g=isoId&&get(isoId); if(g&&g.type==='group') g.childr
 function isoPath(id){ const path=[]; const find=arr=>{ for(const o of arr){ if(o.type!=='group') continue; path.push(o.id); if(o.id===id||find(o.children)) return true; path.pop(); } return false; }; return find(doc.objs)?new Set(path):null; }
 function revSub(sb){ sb.nodes.reverse(); sb.nodes.forEach(n=>{ let t=n.ix; n.ix=n.ox; n.ox=t; t=n.iy; n.iy=n.oy; n.oy=t; }); }
 function leaves(o,out=[]){ if(o.type==='group') o.children.forEach(c=>leaves(c,out)); else out.push(o); return out; }
+// クリップグループのマスクの形（クリップグループでなければ null）
+function clipOf(o){ return o&&o.type==='group'&&o.clip?o.children.find(c=>c.cm)||null:null; }
+const clipIn=o=>o.type==='group'&&(!!clipOf(o)||o.children.some(clipIn));
+// 色を付ける対象の葉（クリップグループのマスクの形は除く。マスクの形はダイレクト選択で直接選んだときだけ）
+function pleaves(o,out=[]){ if(o.type==='group'){ const cp=clipOf(o); o.children.forEach(c=>{ if(c!==cp) pleaves(c,out); }); } else out.push(o); return out; }
 function styleOf(o){ return {fill:clone(o.fill),stroke:clone(o.stroke),sw:o.sw,op:o.op,dash:o.dash,cap:o.cap,join:o.join}; }
 function mk(type,props,open){ const s=clone(defStyle); if(open) s.fill.k='none'; return Object.assign({id:newId(),type,name:'',m:M.I()},s,props); }
 const nd=(x,y)=>({x,y,ix:x,iy:y,ox:x,oy:y,s:0});
@@ -787,9 +802,10 @@ function paintOf(p,o,defs,ed){
   else defs.push(`<radialGradient id="${id}">${stops}</radialGradient>`);
   return `url(#${id})`;
 }
+let paintPart=null; // 'fill'：塗りだけ、'stroke'：線だけ（クリップグループのマスクの形を描くとき）
 function styleAttr(o,defs,ed){
-  let s=` fill="${paintOf(o.fill,o,defs,ed)}"`;
-  if(o.stroke&&o.stroke.k!=='none'&&o.sw>0){
+  let s=` fill="${paintPart==='stroke'?'none':paintOf(o.fill,o,defs,ed)}"`;
+  if(paintPart!=='fill'&&o.stroke&&o.stroke.k!=='none'&&o.sw>0){
     s+=` stroke="${o.stroke.c}" stroke-width="${f(o.sw)}"`;
     if(o.dash) s+=` stroke-dasharray="${esc(o.dash)}"`;
     if(o.cap&&o.cap!=='butt') s+=` stroke-linecap="${o.cap}"`;
@@ -809,7 +825,16 @@ function svgOf(o,defs,ed,parent,blocked){
   let a='';
   if(ed){ a=` data-id="${o.id}"`; if(o.hidden) a+=' display="none"'; if(o.locked) a+=' pointer-events="none"'; if(o.id===editingId) a+=' visibility="hidden"'; }
   const op=o.op<1?` opacity="${f(o.op)}"`:'';
-  if(o.type==='group'){ const enter=ed&&o.id===isoId; if(enter) isoIn=true; const inner=o.children.map(c=>svgOf(c,defs,ed,o,blk)).join(''); if(enter) isoIn=false; return `<g${a}${op}>${inner}</g>`; }
+  if(o.type==='group'){ const enter=ed&&o.id===isoId; if(enter) isoIn=true;
+    const cp=clipOf(o); let inner;
+    if(cp){
+      // クリップグループ：マスクの形で中身を切り抜く。マスクの形の塗りは中身の後ろ、線は前に描く
+      const cid=(ed?'ecp_':'cp_')+o.id; defs.push(`<clipPath id="${cid}" clipPathUnits="userSpaceOnUse">${clipShape(cp)}</clipPath>`);
+      let back=''; if(cp.fill&&cp.fill.k!=='none'){ paintPart='fill'; back=svgOf(cp,defs,ed,o,blk); }
+      paintPart='stroke'; const front=svgOf(cp,defs,ed,o,blk); paintPart=null;
+      inner=back+`<g clip-path="url(#${cid})">${o.children.filter(c=>c!==cp).map(c=>svgOf(c,defs,ed,o,blk)).join('')}</g>`+front;
+    } else inner=o.children.map(c=>svgOf(c,defs,ed,o,blk)).join('');
+    if(enter) isoIn=false; return `<g${a}${op}>${inner}</g>`; }
   if(o.type==='image') return `<image ${ed?'href':'xlink:href'}="${esc(o.href)}" x="${f(o.x)}" y="${f(o.y)}" width="${f(o.w)}" height="${f(o.h)}" preserveAspectRatio="none"${tf}${op}${a}/>`;
   const st=styleAttr(o,defs,ed);
   if(o.type==='text'){
@@ -820,8 +845,14 @@ function svgOf(o,defs,ed,parent,blocked){
   const [tag,g]=geom(o);
   let s=`<${tag} ${g}${tf}${st}${a}/>`;
   // 塗りのない形は線の上しか押せないので、見えない太い線を重ねて押しやすくする
-  if(ed&&!blk&&(!o.fill||o.fill.k==='none')) s+=`<${tag} ${g}${tf} fill="none" stroke="#000" stroke-opacity="0" stroke-width="10" vector-effect="non-scaling-stroke" pointer-events="stroke" data-id="${o.id}" data-hit="1"/>`;
+  if(ed&&!blk&&(!o.fill||o.fill.k==='none'||paintPart==='stroke')&&paintPart!=='fill') s+=`<${tag} ${g}${tf} fill="none" stroke="#000" stroke-opacity="0" stroke-width="10" vector-effect="non-scaling-stroke" pointer-events="stroke" data-id="${o.id}" data-hit="1"/>`;
   return s;
+}
+// クリップパスの中に入れる形（変形込み、色なし）
+function clipShape(o){
+  const tf=isI(o.m)?'':` transform="matrix(${o.m.map(f).join(' ')})"`;
+  if(o.type==='text') return `<text x="${f(o.x)}" y="${f(o.y)}"${fontAttr(o)}${tf} xml:space="preserve">`+String(o.text).split('\n').map((l,i)=>`<tspan x="${f(o.x)}"${i?` dy="${f(o.size*o.lh)}"`:''}>${esc(l)||' '}</tspan>`).join('')+'</text>';
+  const [tag,g]=geom(o); return `<${tag} ${g}${tf}${o.type==='path'&&o.rule==='evenodd'?' clip-rule="evenodd"':''}/>`;
 }
 const SVG_NS='xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"';
 function buildSVG(objs,box,bg,meta,outW,outH){
@@ -886,7 +917,9 @@ function spt(e){ const r=svg.getBoundingClientRect(); return {x:e.clientX-r.left
 function lbox(o){ const el=elMap.get(o.id); if(!el) return null; try{ const b=el.getBBox(); return {x:b.x,y:b.y,w:b.width,h:b.height}; }catch(e){ return null; } }
 function boxOfPts(ps){ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; for(const p of ps){ x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x); y1=Math.max(y1,p.y); } return {x:x0,y:y0,w:x1-x0,h:y1-y0}; }
 function wboxOf(o){
-  if(!o||o.hidden) return null; const b=lbox(o); if(!b) return null;
+  if(!o||o.hidden) return null;
+  const cp=clipOf(o); if(cp){ const b=lbox(cp); if(!b) return null; return boxOfPts([[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].map(([x,y])=>M.ap(cp.m,x,y))); }
+  const b=lbox(o); if(!b) return null;
   if(o.type==='group'&&b.w===0&&b.h===0&&b.x===0&&b.y===0) return null;
   const m=o.type==='group'?M.I():o.m;
   return boxOfPts([[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].map(([x,y])=>M.ap(m,x,y)));
@@ -906,7 +939,7 @@ function targets(){ return (isD()?[...dsel.keys()]:sel).map(get).filter(Boolean)
 /* ---------- 画面の上の表示（選択枠・アンカー・ガイド） ---------- */
 function outline(o,cls){
   if(!o||o.hidden) return '';
-  if(o.type==='group') return o.children.map(c=>outline(c,cls)).join('');
+  if(o.type==='group'){ const cp=clipOf(o); if(cp) return outline(Object.assign({},cp,{hidden:false}),cls); return o.children.map(c=>outline(c,cls)).join(''); }
   const tf=isI(o.m)?'':` transform="matrix(${o.m.map(f).join(' ')})"`;
   if(o.type==='text'||o.type==='image'){ const b=lbox(o); if(!b) return ''; return `<rect class="${cls}" x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}"${tf}/>`; }
   const [tag,g]=geom(o); return `<${tag} class="${cls}" ${g}${tf}/>`;
@@ -1565,7 +1598,7 @@ function eyedrop(leaf){
   const src=leaf&&get(leaf); if(!src||src.type==='image'||src.type==='group') return;
   const st=styleOf(src), ts=targets();
   if(!ts.length){ Object.assign(defStyle,clone(st)); lsSet('defStyle',JSON.stringify(defStyle)); syncPanel(); msg('次に描くものの色にしました'); return; }
-  ts.forEach(o=>leaves(o).forEach(l=>{ if(l.type!=='image'&&l.id!==src.id) Object.assign(l,clone(st)); }));
+  ts.forEach(o=>pleaves(o).forEach(l=>{ if(l.type!=='image'&&l.id!==src.id) Object.assign(l,clone(st)); }));
   render(); commit(); msg('塗りと線を写しました');
 }
 
@@ -1638,10 +1671,35 @@ function group(){
 }
 function ungroup(){
   const ids=selTops(); let n=[]; let any=false;
-  setCont(cont().flatMap(o=>{ if(ids.includes(o.id)&&o.type==='group'){ any=true; o.children.forEach(c=>{ if(o.op<1) c.op=(c.op==null?1:c.op)*o.op; if(o.locked) c.locked=true; }); n.push(...o.children.map(c=>c.id)); return o.children; } if(ids.includes(o.id)) n.push(o.id); return [o]; }));
+  setCont(cont().flatMap(o=>{ if(ids.includes(o.id)&&o.type==='group'){ any=true; o.children.forEach(c=>{ if(o.op<1) c.op=(c.op==null?1:c.op)*o.op; if(o.locked) c.locked=true; delete c.cm; }); n.push(...o.children.map(c=>c.id)); return o.children; } if(ids.includes(o.id)) n.push(o.id); return [o]; }));
   if(!any) return;
   if(isD()) setTool('select'); sel=n; render(); commit(); msg('グループを解除しました');
 }
+/* ---------- クリッピングマスク ---------- */
+// 一番前のもの（パス・長方形・楕円・文字）をマスクにして、残りを切り抜く
+function makeClip(){
+  if(penId) finishPen(); if(editingId) finishText();
+  const arr=cont(), ids=selTops(), items=arr.filter(o=>ids.includes(o.id));   // 後ろ → 前の順
+  if(items.length<2){ msg('クリッピングマスクは、マスクにする形（一番前）と切り抜く中身を合わせて 2 つ以上選んでから作ります'); return; }
+  const top=items[items.length-1];
+  if(!['path','rect','ellipse','text'].includes(top.type)){ msg('一番前のものがマスクの形になります。パス・長方形・楕円・文字を一番前に置いてください（グループ・画像はマスクにできません）'); return; }
+  const last=arr.indexOf(top);
+  top.cm=true; top.hidden=false; top.fill=Object.assign({},top.fill,{k:'none'}); top.stroke=Object.assign({},top.stroke,{k:'none'});
+  const g={id:newId(),type:'group',name:'',m:M.I(),op:1,clip:true,children:items};
+  setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?[g]:[]):[o]));
+  if(isD()) setTool('select'); sel=[g.id]; render(); commit();
+  msg('クリッピングマスクを作成しました（一番前の形で切り抜き。中身やマスクはパネルの「内容を編集」「マスクを編集」か、ダブルクリックで編集）');
+}
+function releaseClip(){
+  let gs=selTops().map(get).filter(o=>clipOf(o));
+  if(!gs.length&&isoId&&clipOf(get(isoId))){ gs=[get(isoId)]; isoId=null; }
+  if(!gs.length){ msg('解除できるクリップグループを選んでください'); return; }
+  gs.forEach(g=>{ g.clip=false; g.children.forEach(c=>{ delete c.cm; }); });
+  if(isD()) setTool('select'); sel=gs.map(g=>g.id); render(); commit();
+  msg('クリッピングマスクを解除しました（マスクの形は塗り・線なしで残り、全体はグループのままです。Ctrl+Shift+G でグループ解除）');
+}
+function clipEdit(mask){ const g=get(selTops()[0]), cp=clipOf(g); if(!cp) return; enterIso(g.id,mask?cp.id:null);
+  msg(mask?'マスクの形を選びました（動かす・大きさを変える。アンカーはダイレクト選択で。Esc で終わり）':'クリップグループの中を編集します（中身を動かせます。Esc で終わり）'); }
 function arrange(k){
   const ids=selTops(); if(!ids.length) return; const arr=cont(), on=o=>ids.includes(o.id);
   if(k==='front') setCont([...arr.filter(o=>!on(o)),...arr.filter(on)]);
@@ -1745,6 +1803,7 @@ $('xfDlg').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing){ 
 /* ---------- 複合パス・連結 ---------- */
 function makeCompound(){
   const arr=cont(), ids=selTops(), items=arr.filter(o=>ids.includes(o.id)), ls=items.flatMap(o=>leaves(o));
+  if(items.some(clipIn)){ msg('クリップグループは複合パスにできません（先にクリッピングマスクを解除してください）'); return; }
   if(ls.length<2||ls.some(l=>!['path','rect','ellipse'].includes(l.type))){ msg('複合パスにするには、パス・長方形・楕円を 2 つ以上選んでください'); return; }
   const ps=ls.map(l=>l.type==='path'?clone(l):toPathObj(l)), p=ps[0];
   p.subs=ps.flatMap(x=>x.subs); p.rule='evenodd'; p.id=newId(); p.name=''; p.hidden=false; p.locked=false;
@@ -1867,6 +1926,7 @@ function pathfinder(mode){
   if(penId) finishPen(); if(editingId) finishText();
   const arr=cont(), ids=selTops(), items=arr.filter(o=>ids.includes(o.id));   // 後ろ → 前の順
   if(items.length<2){ msg('パスファインダーは 2 つ以上選んでから使います'); return; }
+  if(items.some(clipIn)){ msg('クリップグループはパスファインダーに使えません（先にクリッピングマスクを解除してください）'); return; }
   if(items.some(o=>leaves(o).some(l=>!['path','rect','ellipse'].includes(l.type)))){ msg('パスファインダーに使えるのはパス・長方形・楕円です（文字・画像は使えません）'); return; }
   const P={segs:[]}, styleLeaf=(o,front)=>{ const ls=leaves(o); return ls[front?ls.length-1:0]; };
   const mkRes=(mp,st,noStroke)=>{ const subs=pfBuild(mp,P); if(!subs.length) return null; const o=mk('path',{subs,rule:'evenodd'}); Object.assign(o,styleOf(st)); o.rule='evenodd';
@@ -1928,6 +1988,7 @@ const ACT={
   deselect, selInv:selectInverse, sameFS:()=>selectSame('FS'), sameF:()=>selectSame('F'), sameS:()=>selectSame('S'), sameW:()=>selectSame('W'), sameO:()=>selectSame('O'),
   again, xfMove:()=>xfDialog('move'), xfRot:()=>xfDialog('rotate'), xfScale:()=>xfDialog('scale'), xfRef:()=>xfDialog('reflect'),
   compound:makeCompound, uncompound:releaseCompound, join:joinCmd,
+  clipMake:makeClip, clipRelease:releaseClip, clipEditMask:()=>clipEdit(true), clipEditIn:()=>clipEdit(false),
   pfUnite:()=>pathfinder('unite'), pfMinus:()=>pathfinder('minus'), pfInter:()=>pathfinder('inter'), pfExcl:()=>pathfinder('excl'),
   pfDivide:()=>pathfinder('divide'), pfTrim:()=>pathfinder('trim'), pfMinusBack:()=>pathfinder('minusBack'),
   isoEnter:()=>{ const id=selTops()[0], o=id&&get(id); if(o&&o.type==='group') enterIso(id,null); }, isoExit:exitIso,
@@ -2035,10 +2096,11 @@ svg.addEventListener('contextmenu',e=>{
 function showCtx(x,y){
   const tops=selTops(), has=tops.length>0, ts=targets(), grp=tops.some(id=>get(id)&&get(id).type==='group'), shapes=ts.some(o=>leaves(o).some(l=>l.type==='rect'||l.type==='ellipse'));
   const paths=ts.flatMap(o=>leaves(o)).filter(l=>l.type==='path'), cmp=paths.some(p=>p.subs.length>1), open=paths.some(p=>p.subs.some(sb=>!sb.closed&&sb.nodes.length>1));
-  const one=tops.length===1&&get(tops[0])&&get(tops[0]).type==='group';
+  const one=tops.length===1&&get(tops[0])&&get(tops[0]).type==='group', clipSel=tops.some(id=>clipOf(get(id)));
   const items=[['切り取り','cut',has,'Ctrl+X'],['コピー','copy',has,'Ctrl+C'],['SVG の文字としてコピー','copySvg',has,''],['貼り付け','paste',true,'Ctrl+V'],['複製','dup',has,''],['変形の繰り返し','again',has&&!!xfRec,'Ctrl+D'],['削除','del',has,'Delete'],null,
     ['グループ','group',has,'Ctrl+G'],['グループ解除','ungroup',grp,'Ctrl+Shift+G'],one?['グループ編集モード','isoEnter',true,'ダブルクリック']:null,isoId?['グループ編集モードを終了','isoExit',true,'Esc']:null,
     ['パスに変換','toPath',shapes,''],['複合パスを作成','compound',ts.length>1,'Ctrl+8'],['複合パスを解除','uncompound',cmp,'Ctrl+Alt+Shift+8'],['連結','join',open,'Ctrl+J'],null,
+    ['クリッピングマスクを作成','clipMake',tops.length>1,'Ctrl+7'],['クリッピングマスクを解除','clipRelease',clipSel,'Ctrl+Alt+7'],null,
     ['最前面へ','front',has,'Ctrl+Shift+]'],['前面へ','fwd',has,'Ctrl+]'],['背面へ','bwd',has,'Ctrl+['],['最背面へ','back',has,'Ctrl+Shift+['],null,
     ['移動…','xfMove',has,'Ctrl+Shift+M'],['回転…','xfRot',has,''],['拡大・縮小…','xfScale',has,''],['リフレクト…','xfRef',has,''],['左右反転','flipH',has,''],['上下反転','flipV',has,''],null,
     ['名前を変更','rename',tops.length===1,''],['ロック','lock',has,''],['隠す','hide',has,''],['すべてのロックを解除','unlockAll',true,''],['すべて表示','showAll',true,''],null,['すべて選択','selAll',true,'Ctrl+A']].filter((it,i,a)=>it!==null||a[i-1]!==null);
@@ -2064,6 +2126,7 @@ document.addEventListener('keydown',e=>{
   if(k===' '){ e.preventDefault(); if(!spaceDown){ spaceDown=true; if(!drag) setCursor('grab'); } return; }
   if(c){
     if(K==='c'||K==='x'||K==='v') return; // コピー・切り取り・貼り付けは copy／cut／paste のイベントで
+    if(e.code==='Digit7'){ e.preventDefault(); if(e.altKey&&!e.shiftKey) releaseClip(); else if(!e.altKey&&!e.shiftKey) makeClip(); return; }
     if(e.code==='Digit8'){ e.preventDefault(); if(e.altKey&&e.shiftKey) releaseCompound(); else if(!e.altKey&&!e.shiftKey) makeCompound(); return; }
     let done=true;
     switch(K){
@@ -2118,7 +2181,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closes
 let panelQ=false;
 function schedulePanel(){ if(panelQ) return; panelQ=true; requestAnimationFrame(()=>{ panelQ=false; syncPanel(); }); }
 function setV(id,v){ const el=$(id); if(document.activeElement===el) return; if(el.type==='checkbox') el.checked=!!v; else el.value=v; }
-function firstLeaf(ts){ for(const o of ts){ const l=leaves(o).find(x=>x.type!=='image'); if(l) return l; } return null; }
+function firstLeaf(ts){ for(const o of ts){ const l=pleaves(o).find(x=>x.type!=='image'); if(l) return l; } return null; }
 const TO_NOTE={polygon:'中心からドラッグ（ドラッグの向きで回転、Shift で正立、ドラッグ中の ↑↓ で辺の数）。クリックだけなら半径 50',
   star:'中心からドラッグ（Shift で正立、ドラッグ中の ↑↓ で角の数）。内側の比率は、内側の角の半径（外側に対する割合）',
   spiral:'中心からドラッグ（ドラッグした所から内側へ巻く、ドラッグ中の ↑↓ で巻き数）。減衰は 4 分の 1 周ごとに半径を小さくする割合',
@@ -2145,7 +2208,10 @@ function renderQA(ts,tops){
   const B=(act,label,title)=>`<button class="tb" data-act="${act}" title="${esc(title||label)}">${label}</button>`, out=[];
   if(tops.length>1) out.push(B('group','グループ','グループ（Ctrl+G）'));
   if(objs.some(o=>o.type==='group')) out.push(B('ungroup','グループ解除','グループ解除（Ctrl+Shift+G）'));
-  if(objs.length===1&&objs[0].type==='group') out.push(B('isoEnter','グループ編集','グループ編集モード（グループをダブルクリックでも）'));
+  if(objs.length===1&&objs[0].type==='group'&&!clipOf(objs[0])) out.push(B('isoEnter','グループ編集','グループ編集モード（グループをダブルクリックでも）'));
+  if(tops.length>1) out.push(B('clipMake','クリップ','クリッピングマスクを作成（Ctrl+7）：一番前の形で、後ろのものを切り抜く'));
+  if(objs.some(o=>clipOf(o))) out.push(B('clipRelease','クリップ解除','クリッピングマスクを解除（Ctrl+Alt+7）'));
+  if(objs.length===1&&clipOf(objs[0])) out.push(B('clipEditMask','マスクを編集','マスクの形を選んで、動かす・大きさや形を変える'),B('clipEditIn','内容を編集','切り抜かれている中身を動かす・編集する'));
   if(isoId) out.push(B('isoExit','編集モード終了','グループ編集モードを終わる（Esc）'));
   if(ls.some(l=>l.type==='rect'||l.type==='ellipse')) out.push(B('toPath','パスに変換','長方形・楕円をパスに変換（アンカーを自由に動かせる）'));
   if(tops.length>1&&ls.every(l=>['path','rect','ellipse'].includes(l.type))) out.push(B('compound','複合パス','複合パスを作成（Ctrl+8）：重なった部分が穴になる1つのパスに'));
@@ -2230,7 +2296,7 @@ function syncPanel(){
 function applyStyle(fn,doCommit){
   const ts=targets();
   if(!ts.length){ fn(defStyle); lsSet('defStyle',JSON.stringify(defStyle)); syncPanel(); return; }
-  ts.forEach(o=>leaves(o).forEach(l=>{ if(l.type!=='image') fn(l); }));
+  ts.forEach(o=>pleaves(o).forEach(l=>{ if(l.type!=='image') fn(l); }));
   render(); if(doCommit) commit();
 }
 function applyText(fn){
@@ -2320,7 +2386,7 @@ function showTab(t){ document.querySelectorAll('.tabs button').forEach(b=>b.clas
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---------- レイヤー ---------- */
-function label(o){ if(o.name) return o.name; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; return TYPE_NAME[o.type]||o.type; }
+function label(o){ if(o.name) return o.name; if(o.cm) return 'クリッピングパス'; if(clipOf(o)) return `クリップグループ（${o.children.length-1}）`; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; return TYPE_NAME[o.type]||o.type; }
 // 中身が変わったときだけ一覧を作り直す（選択が変わっただけなら印だけ変える。作り直すとダブルクリックが届かないため）
 let layersKey='', renaming=null;
 function renderLayers(){
@@ -2333,7 +2399,7 @@ function buildLayers(){
   $('layerList').innerHTML=doc.objs.slice().reverse().map(o=>`<div class="lrow${o.hidden?' hid':''}" data-id="${o.id}" draggable="true">`
     +`<button class="lb${o.hidden?' off':''}" data-l="eye" title="${o.hidden?'表示する':'隠す'}">${icon('eye')}</button>`
     +`<button class="lb${o.locked?'':' off'}" data-l="lock" title="${o.locked?'ロックを解除':'ロックする'}">${icon('lock')}</button>`
-    +`<span class="ltype">${TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span></div>`).join('')||'<div class="note">まだ何もありません</div>';
+    +`<span class="ltype">${clipOf(o)?'切抜':TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span></div>`).join('')||'<div class="note">まだ何もありません</div>';
 }
 $('layerList').addEventListener('click',e=>{
   const row=e.target.closest('.lrow'); if(!row) return; const id=row.dataset.id, o=get(id); if(!o) return;
@@ -2433,12 +2499,27 @@ function readStyle(cs,root){
   return { fill:fl||{k:'none',c:'#ffffff',c2:'#000000',a:0}, stroke:st?{k:'solid',c:st.c}:{k:'none',c:'#000000'},
     sw:parseFloat(cs.strokeWidth)||0, op:f(op), dash, cap:['round','square'].includes(cs.strokeLinecap)?cs.strokeLinecap:'butt', join:['round','bevel'].includes(cs.strokeLinejoin)?cs.strokeLinejoin:'miter' };
 }
+const noClipEl=new Set();
 function walkEls(list,m,out,root,depth){
   if(depth>30) return;
   for(const c of list){
     const tag=c.localName; if(SKIP.has(tag)) continue;
     const cs=getComputedStyle(c); if(cs.display==='none') continue;
     const cm=M.mul(m,elMatrix(c));
+    // clip-path：クリップグループにする（マスクの形は clipPath の中の形。いくつもあれば1つの複合パスに）
+    const cref=!noClipEl.has(c)&&/url\(\s*["']?#([^"')]+)/.exec(c.getAttribute('clip-path')||cs.clipPath||'');
+    if(cref){ const cpEl=root.querySelector('#'+CSS.escape(cref[1]));
+      if(cpEl&&cpEl.localName==='clipPath'){
+        noClipEl.add(c); const kids=[]; walkEls([c],m,kids,root,depth+1); noClipEl.delete(c);
+        if(!kids.length) continue;
+        const shp=[]; if(cpEl.getAttribute('clipPathUnits')!=='objectBoundingBox') walkEls([...cpEl.children],M.mul(cm,elMatrix(cpEl)),shp,root,depth+1);
+        const ls=shp.flatMap(o=>leaves(o)).filter(l=>l.type!=='image'); let mask=null;
+        if(ls.length===1) mask=ls[0];
+        else if(ls.length>1){ const ps=ls.filter(l=>l.type!=='text').map(l=>l.type==='path'?l:toPathObj(l)); if(ps.length){ mask=ps[0]; mask.subs=ps.flatMap(p=>p.subs); } else mask=ls[0]; }
+        if(!mask){ out.push(...kids); continue; }
+        mask.cm=true; mask.hidden=false; mask.name=''; mask.fill={k:'none',c:'#ffffff',c2:'#000000',a:0}; mask.stroke={k:'none',c:'#000000'}; mask.op=1;
+        out.push({id:'',type:'group',name:'',m:M.I(),op:1,clip:true,children:[...kids,mask]}); continue;
+      } }
     if(tag==='g'||tag==='a'||tag==='switch'){
       const kids=[]; walkEls([...c.children],cm,kids,root,depth+1); if(!kids.length) continue;
       const op=+cs.opacity;
