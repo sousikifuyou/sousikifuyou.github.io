@@ -9,10 +9,14 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>ベクターエディタ_R0.2.0</title>
+<title>ベクターエディタ_R0.2.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.1", "date": "2026-12-19", "changes": [
+    "Ctrl（Mac は ⌘）を押しながらドラッグすると、その間だけ吸着（スマートガイド・ポイント・グリッド）のオン・オフを逆にする（オンのときは吸着せず、オフのときは吸着する）。押している間は下の帯のボタンが点線になる",
+    "右上の設定ボタンを、分かりやすい歯車のアイコンと「設定」の文字にした"
+  ] },
   { "version": "R0.2.0", "date": "2026-12-19", "changes": [
     "スマートガイドを Illustrator に合わせて強化：つまみで大きさを変えるときも、ドラッグしている辺がほかのオブジェクトの端・中央・アンカーやアートボードに吸着し、ピンクのガイド線と「端」「中央」「アンカー」などのラベルを出す（Shift で縦横比を保つときも吸着。枠が傾いているときは吸着しない）",
     "ポイントにスナップ：ダイレクト選択でアンカーを動かす・ペンで点を打つ・直線や図形を描くときに、ほかのアンカーポイントに吸着する。描く道具では押す前から吸着する場所を表示",
@@ -54,6 +58,7 @@ header#top{display:flex;align-items:center;gap:6px;padding:3px 8px;border-bottom
 #docName .dot{color:var(--acc)}
 .sp{flex:1}
 #appname{border:none;background:none;font-weight:600}
+.setb{display:inline-flex;align-items:center;gap:4px;padding:3px 10px 3px 7px}
 #appname.new::after{content:" ●";color:#e53935}
 #vlabel{font-weight:400;color:var(--mut);font-size:12px}
 #main{flex:1;display:flex;min-height:0}
@@ -90,6 +95,7 @@ header#top{display:flex;align-items:center;gap:6px;padding:3px 8px;border-bottom
 .hk{fill:none;stroke:var(--acc);stroke-width:3px;vector-effect:non-scaling-stroke}
 footer .tg{color:var(--mut)}
 footer .tg.on{background:var(--on);border-color:var(--acc);color:var(--fg)}
+footer .tg.inv{border-style:dashed}
 .pv{fill:none;stroke:var(--acc);stroke-width:1;stroke-dasharray:4 3}
 #textEdit{position:absolute;margin:0;padding:0;border:1px dashed var(--acc);background:rgba(255,255,255,.75);outline:none;resize:none;overflow:hidden;white-space:pre;field-sizing:content;min-width:1em;min-height:1em;z-index:5;user-select:text;border-radius:0;transform-origin:0 0}
 #panel{width:272px;flex:none;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
@@ -167,7 +173,7 @@ footer button{padding:0 6px;font-size:12px}
   <span class="sp"></span>
   <button id="appname" title="全般の設定・更新の確認">ベクターエディタ <span id="vlabel"></span></button>
   <button class="ib" id="bHelp" title="使い方"><i data-ic="help"></i></button>
-  <button class="ib" id="bSettings" title="全般の設定"><i data-ic="gear"></i></button>
+  <button id="bSettings" class="setb" title="全般の設定（テーマ・吸着・設定の保存・更新の確認）"><i data-ic="gear"></i>設定</button>
 </header>
 
 <div id="main">
@@ -344,6 +350,7 @@ footer button{padding:0 6px;font-size:12px}
   <div class="row"><label>テーマ<select id="theme"><option value="auto">OS の設定に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label></div>
   <div class="row"><label><input type="checkbox" id="sShowGrid"> グリッドを表示（Ctrl+'）</label><label>間隔<input type="number" id="sGridSize" min="1" step="1"></label></div>
   <h4>編集</h4>
+  <div class="note">Ctrl を押しながらドラッグすると、その間だけ吸着のオン・オフが逆になります。</div>
   <div class="row"><label><input type="checkbox" id="sSnapGrid"> グリッドに吸着</label></div>
   <div class="row"><label><input type="checkbox" id="sSnapObj"> スマートガイド（移動・拡大縮小・描くときに、ほかのオブジェクトやアートボードの端・中央・アンカーに吸着）（Ctrl+U）</label></div>
   <div class="row"><label><input type="checkbox" id="sSnapPt"> ポイントにスナップ（アンカーを動かす・ペンで打つ・図形を描くときに、ほかのアンカーポイントに吸着）</label></div>
@@ -389,6 +396,7 @@ footer button{padding:0 6px;font-size:12px}
     <tr><td>Ctrl+0／Ctrl+1／Ctrl++／Ctrl+-</td><td>全体を表示／100%／拡大／縮小</td></tr>
     <tr><td>Ctrl+'</td><td>グリッドの表示・非表示</td></tr>
     <tr><td>Ctrl+U</td><td>スマートガイドのオン・オフ（下の帯のボタンでも。「ポイント」「グリッド」の吸着も下の帯で切り替え）</td></tr>
+    <tr><td>Ctrl を押しながらドラッグ</td><td>押している間だけ、吸着（スマートガイド・ポイント・グリッド）のオン・オフを逆にする。オンのときは吸着せず自由に動かせ、オフのときは吸着する（下の帯のボタンが点線になる）</td></tr>
     <tr><td>Shift+X／D</td><td>塗りと線を入れ替え／初期の色に戻す</td></tr>
     <tr><td>Ctrl+N／O／S／Shift+S／E</td><td>新規／開く／保存／名前を付けて保存／書き出し</td></tr>
   </table>
@@ -425,7 +433,7 @@ const ICONS={
   export:'<path d="M12 15V3M7 8l5-5 5 5 M4 14v6h16v-6"/>',
   undo:'<path d="M9 14L4 9l5-5 M4 9h10a6 6 0 010 12h-3"/>',
   redo:'<path d="M15 14l5-5-5-5 M20 9H10a6 6 0 000 12h3"/>',
-  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.7-2.5 2-2.5 4 M12 17h.01"/>',
   select:'<path d="M6 3l13 8-6 1.5L9.5 19z" fill="currentColor"/>',
   direct:'<path d="M6 3l13 8-6 1.5L9.5 19z"/>',
@@ -811,9 +819,12 @@ function setCursor(c){ svg.style.cursor=c; }
 function toolCursor(){ setCursor(spaceDown?'grab':TOOL_CUR[tool]||'default'); }
 
 /* ---------- 吸着 ---------- */
-function snapPt(p){ if(lsGet('snapGrid')!=='1') return p; const g=gridSize(); return {x:Math.round(p.x/g)*g,y:Math.round(p.y/g)*g}; }
+function snapPt(p){ if(!gridOn()) return p; const g=gridSize(); return {x:Math.round(p.x/g)*g,y:Math.round(p.y/g)*g}; }
 function c45(a,p){ const dx=p.x-a.x, dy=p.y-a.y, L=Math.hypot(dx,dy), ang=Math.round(Math.atan2(dy,dx)/(Math.PI/4))*(Math.PI/4); return {x:a.x+L*Math.cos(ang),y:a.y+L*Math.sin(ang)}; }
-const smartOn=()=>lsGet('snapObj')!=='0', ptOn=()=>lsGet('snapPt')!=='0', gridOn=()=>lsGet('snapGrid')==='1';
+// Ctrl（Mac は ⌘）を押している間は、吸着のオン・オフを逆にする（オンなら吸着しない、オフなら吸着する）
+let snapInv=false;
+const smartOn=()=>(lsGet('snapObj')!=='0')!==snapInv, ptOn=()=>(lsGet('snapPt')!=='0')!==snapInv, gridOn=()=>(lsGet('snapGrid')==='1')!==snapInv;
+function setSnapInv(v){ v=!!v; if(v===snapInv) return; snapInv=v; candCache=null; syncSnapBtns(); }
 // 吸着の候補：xs・ys は縦・横の線（アートボードとほかのオブジェクトの端・中央）、pts はアンカーポイント（ポイントにスナップ）
 // exTops：動かしている一番上の階層の id（候補から外す）。skip(id,si,ni)：外すアンカー（ダイレクト選択で動かしているもの。si=-1 は文字・画像の角）
 function snapCands(exTops,skip){
@@ -870,6 +881,7 @@ function onDown(e){
   hideCtx();
   if(e.button===2) return;
   if(editingId){ finishText(); }
+  setSnapInv(e.ctrlKey||e.metaKey);
   svg.focus({preventScroll:true});
   const sp=spt(e), w=w2(sp);
   try{ svg.setPointerCapture(e.pointerId); }catch(_){}
@@ -944,6 +956,7 @@ function downPen(e,sp,w,base){
 }
 
 function onMove(e){
+  setSnapInv(e.ctrlKey||e.metaKey);
   const sp=spt(e), w=w2(sp); lastSp=sp;
   $('pos').textContent=`X ${Math.round(w.x)}  Y ${Math.round(w.y)}`;
   if(!drag){
@@ -1476,6 +1489,7 @@ document.addEventListener('keydown',e=>{
   if(inField(e.target)) return;
   if(dlgOpen()){ if(e.key==='Escape') document.querySelectorAll('.dlg').forEach(d=>d.hidden=true); return; }
   const c=e.ctrlKey||e.metaKey, k=e.key, K=k.length===1?k.toLowerCase():k;
+  if(k==='Control'||k==='Meta'){ setSnapInv(true); return; }
   if(k===' '){ e.preventDefault(); if(!spaceDown){ spaceDown=true; if(!drag) setCursor('grab'); } return; }
   if(c){
     if(K==='c'||K==='x'||K==='v') return; // コピー・切り取り・貼り付けは copy／cut／paste のイベントで
@@ -1516,8 +1530,8 @@ document.addEventListener('keydown',e=>{
   if(K==='d'&&!e.shiftKey){ defColors(); return; }
   if(TOOL_KEYS[K]&&!e.shiftKey){ setTool(TOOL_KEYS[K]); return; }
 });
-document.addEventListener('keyup',e=>{ if(e.key===' '){ spaceDown=false; if(!drag) toolCursor(); if(!inField(e.target)) e.preventDefault(); } });
-window.addEventListener('blur',()=>{ spaceDown=false; toolCursor(); });
+document.addEventListener('keyup',e=>{ if(e.key==='Control'||e.key==='Meta') setSnapInv(false); if(e.key===' '){ spaceDown=false; if(!drag) toolCursor(); if(!inField(e.target)) e.preventDefault(); } });
+window.addEventListener('blur',()=>{ setSnapInv(false); spaceDown=false; toolCursor(); });
 // 押したボタンに残るフォーカスで、Space・Enter が押し直しにならないように
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('button'); if(b&&!b.closest('.dlg')&&e.detail>0) b.blur(); });
 
@@ -2006,8 +2020,8 @@ $('sScaleStroke').addEventListener('change',()=>lsSet('scaleStroke',$('sScaleStr
 $('sSnapPt').addEventListener('change',()=>{ lsSet('snapPt',$('sSnapPt').checked?'1':'0'); syncSnapBtns(); });
 // 下の帯の吸着の切り替え
 const SNAP_BTN={snapObj:'tgSmart',snapPt:'tgPoint',snapGrid:'tgGrid'};
-const snapIsOn=k=>k==='snapGrid'?gridOn():lsGet(k)!=='0';
-function syncSnapBtns(){ for(const k in SNAP_BTN) $(SNAP_BTN[k]).classList.toggle('on',snapIsOn(k)); }
+const snapIsOn=k=>k==='snapGrid'?lsGet(k)==='1':lsGet(k)!=='0';
+function syncSnapBtns(){ for(const k in SNAP_BTN){ const b=$(SNAP_BTN[k]); b.classList.toggle('on',snapIsOn(k)!==snapInv); b.classList.toggle('inv',snapInv); } }
 function toggleSnap(k){ const v=!snapIsOn(k); lsSet(k,v?'1':'0'); candCache=null; syncSnapBtns(); syncSettingsUI();
   msg({snapObj:'スマートガイド',snapPt:'ポイントにスナップ',snapGrid:'グリッドにスナップ'}[k]+(v?'：オン':'：オフ')); }
 for(const k in SNAP_BTN) $(SNAP_BTN[k]).onclick=()=>toggleSnap(k);
