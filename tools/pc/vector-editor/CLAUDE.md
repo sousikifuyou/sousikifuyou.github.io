@@ -19,11 +19,22 @@
     - Ctrl（⌘）を押している間は吸着のオン・オフを逆にする（R0.2.1、`snapInv`。`smartOn`・`ptOn`・`gridOn` が設定の値と逆を返す。ポインターのイベントの ctrlKey と Ctrl の keydown／keyup・window の blur で切り替え、下の帯のボタンは効いている状態を点線で表示）
     - ガイドはピンクの線、ラベル（端・中央・アンカー・アートボード・グリッド）はマウスの右上。下の帯の「スマートガイド」「ポイント」「グリッド」で切り替え（`toggleSnap`）
   - **キーオブジェクト**（R0.2.0、`keyId`）：選択ツールで2つ以上選んでいるとき、選んであるものを Shift なしで押して離すと（動かさなければ）キーオブジェクトになり太い枠（`.hk`）。整列（`align`）はそれを基準にし、キーオブジェクトは動かない。分布はキーオブジェクトを使わない。整列の基準の選択（`alTo`：auto／board）
+  - **R0.3.0 で足したもの**
+    - アンカーを扱う道具は `isD()`（`direct`・`anchor`・`lasso`）で `dsel` を共有。アンカーポイントツール（`downAnchorT`、drag `pull`：押しただけならコーナー、ドラッグでハンドル。ハンドルは `split` で片側だけ）、なげなわ（drag `lasso`→`finishLasso`、`inPoly`）
+    - 多角形・スター・円弧・スパイラル（`NEW_SHAPES`、`shapeSubsOf`、drag `draw`。道具の設定 `toolOpt {sides,points,ratio,turns,decay}`、ドラッグ中の ↑↓ で変える）
+    - 回転・リフレクト・拡大縮小の道具（`XF_TOOLS`、`downXform`→drag `xform`→`xformMove`。`toolOrigin`＝クリックで置いた基準点、無ければ `selCenter()`。選択が変わると戻す。Alt で `keepOrig`）
+    - 変形の繰り返し（`xfRec`：`{D}` はそのままの変形、`{L}` は選んだものの中央を基準にかける。`copy`・`sc`）。移動・拡大縮小・回転のドラッグ、道具、ダイアログ、矢印キーで記録し、Ctrl+D の `again()` が `applyXf` でかける（記録が無ければ複製）
+    - ダイアログ `xfDlg`（`xfDialog(mode,origin)`・`xfGo(copy)`。回転の角度・移動の角度は Illustrator と同じく反時計回り・上向きが＋）
+    - 変形パネルの基準点 `refPt`（0〜8、`refUV()`）：X・Y の表示、`moveTo`・`setSize`・`flip`・`rotateBy` の基準
+    - 連結 `joinCmd`／`joinEnds`（端点 {id,si,first}、`revSub` で向きを合わせ、重なれば1点に）。ペンの続き（`hitOpenEnd`、そのサブパスを `subs[0]` に移す）、描画中にほかの端点でつなぐ、最後のアンカーで `retract`・`outOnly`
+    - 複合パス `makeCompound`（パス化して `subs` を1つに、`rule:'evenodd'`、一番後ろの形のスタイル）／`releaseCompound`
+    - グループ編集モード（`isoId`）：`cont()`／`setCont()` が今の編集の場所（そのグループの `children` か `doc.objs`）。作る・全選択・複製・グループ・重ね順・囲んで選ぶ・貼り付けはこれを使う。`topOf` は編集中のグループの直下で止まる。`render` で `isoPath` を作り、外側は `svgOf` で `<g opacity=".3" pointer-events="none">` に包む。`#isoBar`、Esc で1段上へ
+    - スウォッチ（`SW_DEF`、localStorage `swatches`・`recentColors`、`setPaint`・`addRecent`）、「選択」メニュー（`showMenu` を右クリックのメニューと共用、`selectSame`・`selectInverse`）
   - **元に戻す**：`commit()` が `doc` の JSON を履歴に積む（300 回・合計約 150MB まで）
   - **ファイル**：保存は SVG に、編集用のデータ（`doc` の JSON）を `<metadata id="vector-editor-data">` に入れる（`docSVG`）。開くときにそれがあればそのまま戻し、無ければ `importSVG` で取り込む（見えない `#importHost` に入れて `getComputedStyle` で CSS のクラスも読む。rect・circle・ellipse・line・polyline・polygon・path（`parsePathD`：M L H V C S Q T A Z、円弧は `arcToCubics`）・text・image・g・use・入れ子の svg。グラデーションは最初と最後の色。script・foreignObject・on〜 属性は取り除く。clipPath・mask・filter などは無視）。File System Access API（読込・上書き・名前を付けて保存）、使えなければ input とダウンロード。前回のフォルダを開く（`pickFile`、IndexedDB の `handles`：`lastDoc`・`lastExport`・`appFile`・`settingsDir`）
   - **書き出し**：PNG・JPEG（SVG を画像にして canvas に描く `rasterize`、倍率・透明）・SVG（編集用のデータなし）。範囲はアートボードか選んでいるもの。**配置**：画像（data: URL で埋め込む、アートボードの 8 割に収まる大きさ）と SVG（取り込んでグループに）。ドラッグ＆ドロップでも（空のときの SVG 1つは開く）
   - **コピー・貼り付け**：copy／cut／paste のイベントで、選んだものを SVG の文字（`<metadata id="vector-editor-clip">` に JSON）としてクリップボードへ。貼り付けはそのデータがあればそのまま、無ければ SVG として取り込み、画像も貼れる。同じものを続けて貼ると 10 ずつずらす
   - **一時保存**：変更のたびに IndexedDB `vectorEditor` の `kv`（キー `draft`、ファイルのハンドルも）に保存し、開いたときに復元する
-  - テーマ（`vectorEditor.v1.theme`）、「更新を確認」（タイトルを押した全般の設定。ルートの `CLAUDE.md` のとおり）、「この版の HTML を保存」、設定の書き出し・読み込み・フォルダへの自動保存（`SETTING_KEYS`：theme・showGrid・gridSize・snapGrid・snapObj・scaleStroke・nudge・defStyle・panelTab・textDef、ファイル名 `vector-editor-settings.json`）
-- **今の状態**（2026-12-19 時点）：R0.2.1（Ctrl を押している間は吸着を逆にする、設定ボタンを歯車＋「設定」の文字に）。R0.2.0（大きさを変えるときのスマートガイド、ポイントにスナップ、キーオブジェクトに整列、吸着の切り替えボタン）。R0.1.0（最初の版）。こちらの Chromium で、図形・ペン・鉛筆・文字を描く、移動・拡大縮小・回転・Alt 複製、アンカーの移動・追加、グループ・元に戻す、保存した SVG を開き直す、ほかの SVG の取り込み、PNG 書き出しを確認。R0.2.0 の吸着（楕円の右辺を四角の右端に合わせる、直線の端を四角の角に、アンカーをほかのアンカーに）とキーオブジェクトの整列も確認。実際の PC（Edge）での確認はまだ
-  - 次の候補：iPhone 向けの画面（ツールを下に並べる、指2本での拡大縮小・移動、ホーム画面アプリの共通部品）、パスの合体・型抜き（パスファインダー）、複数のアートボード・定規とガイド、レイヤーのフォルダ（グループの中を一覧で開く）、文字のアウトライン化、スウォッチ（よく使う色）、矢印などの線の飾り
+  - テーマ（`vectorEditor.v1.theme`）、「更新を確認」（タイトルを押した全般の設定。ルートの `CLAUDE.md` のとおり）、「この版の HTML を保存」、設定の書き出し・読み込み・フォルダへの自動保存（`SETTING_KEYS`：theme・showGrid・gridSize・snapGrid・snapObj・snapPt・alTo・scaleStroke・nudge・defStyle・panelTab・textDef・toolOpt・refPt・swatches・recentColors、ファイル名 `vector-editor-settings.json`）
+- **今の状態**（2026-12-19 時点）：R0.3.0（多角形・スター・円弧・スパイラル、回転・リフレクト・拡大縮小の道具とダイアログ、変形の繰り返し Ctrl+D、基準点、アンカーポイントツール、なげなわ、連結 Ctrl+J とペンの続き、複合パス、グループ編集モード、スウォッチ、「選択」メニュー、道具ボタンを2列に）。R0.2.1（Ctrl を押している間は吸着を逆にする、設定ボタンを歯車＋「設定」の文字に）。R0.2.0（大きさを変えるときのスマートガイド、ポイントにスナップ、キーオブジェクトに整列、吸着の切り替えボタン）。R0.1.0（最初の版）。こちらの Chromium で、図形・ペン・鉛筆・文字を描く、移動・拡大縮小・回転・Alt 複製、アンカーの移動・追加、グループ・元に戻す、保存した SVG を開き直す、ほかの SVG の取り込み、PNG 書き出し、R0.2.0 の吸着とキーオブジェクトの整列、R0.3.0 の各機能（多角形・スター・円弧・スパイラル、複合パスの穴は押しても選ばれない、連結・ペンの続き・別のパスへのつなぎ、アンカーポイントツール・なげなわ、回転ツールの Alt コピー＋ Ctrl+D の繰り返し、各ダイアログ、基準点、スウォッチ、グループ編集モード、選択メニュー）を確認。実際の PC（Edge）での確認はまだ
+  - 次の候補（ユーザーと決めた順）：パスファインダー（合体・型抜き・交差・中マド）、クリッピングマスク、本当のレイヤー（レイヤーのフォルダ・グループの中を一覧で開く）、定規とガイド。ほかに線の矢印、エリア内文字、複数のアートボード、文字のアウトライン化、iPhone 向けの画面（ツールを下に並べる、指2本での拡大縮小・移動、ホーム画面アプリの共通部品）
