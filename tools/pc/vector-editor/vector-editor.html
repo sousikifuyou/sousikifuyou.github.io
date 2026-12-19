@@ -21,10 +21,15 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.12.7</title>
+<title>ベクターエディタ_R0.12.8</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.8", "date": "2026-12-19", "changes": [
+    "レイヤーのタブを開いたまま閉じると、次に開いたとき画面が出ずに止まっていたのを直しました（作業の内容は残っています）",
+    "開いてすぐ（前回の作業を読み込んでいる間）に操作すると、エラーになることがあったのを直しました（読み込みが終わるまで画面の操作を受け付けない）",
+    "前回の作業を表示できなかったときは、一時保存を別に残して新しい文書で始めるようにしました"
+  ]},
   { "version": "R0.12.7", "date": "2026-12-19", "changes": [
     "アートボードのパネルの X・Y で動かしたときも、中のもの（外枠の中心がアートボードの中にあるもの）を一緒に動かすようにしました。パネルの「中のものも一緒に動かす」でオフにできます（道具でのドラッグは Alt で逆）",
     "画像トレース（カラー）で、輪郭のにじみの色が細かい形として残っていたのを、近いほうの色にまとめるようにしました（少ない色のうち、ほかの2色が混ざった色だけ。小さな別の色の点は残る）",
@@ -3172,6 +3177,7 @@ function applyPanelOpen(){ document.querySelectorAll('#tab-prop details[id]').fo
 document.querySelectorAll('#tab-prop details[id]').forEach(d=>d.addEventListener('toggle',()=>{ panelOpen[d.id]=d.open; lsSet('panelOpen',JSON.stringify(panelOpen)); }));
 applyPanelOpen();
 function syncPanel(){
+  if(!doc) return;
   syncToolOpt();
   const ts=targets(), s=firstLeaf(ts)||defStyle;
   // 選んでいるものに関係する項目だけを出す
@@ -3350,7 +3356,7 @@ function layerRows(){
   return rows.join('');
 }
 function renderLayers(){
-  if($('tab-layers').hidden||renaming) return;
+  if(!doc||$('tab-layers').hidden||renaming) return;
   const h=layerRows(); if(h!==layersKey||!$('layerList').firstChild){ layersKey=h; $('layerList').innerHTML=h; }
   const on=new Set(isD()?[...dsel.keys()]:sel), has=new Set(selTops().map(id=>{ const L=topLayerOf(id); return L&&L.id; }));
   $('layerList').querySelectorAll('.lrow').forEach(r=>{ if(r.dataset.lid){ r.classList.toggle('cur',r.dataset.lid===curL); r.classList.toggle('has',has.has(r.dataset.lid)); } else r.classList.toggle('on',on.has(r.dataset.id)); });
@@ -4018,16 +4024,27 @@ $('asResume').onclick=$('asResumeBar').onclick=async()=>{ if(await asPerm(true))
 })();
 
 /* ---------- 起動 ---------- */
+// 文書（doc）を読み込むまでの間は、画面の操作（マウス・キー・ホイール・貼り付けなど）をいちばん最初の段階で止める
+// （doc を使う処理が起動前に動いて止まらないように。一時保存の読み込みは非同期なので、その間に操作されることがある）
+['pointerdown','pointerup','pointermove','click','dblclick','contextmenu','keydown','keyup','wheel','copy','cut','paste','dragover','drop'].forEach(t=>window.addEventListener(t,e=>{
+  if(doc) return; e.stopImmediatePropagation(); if(t!=='pointermove'&&t!=='pointerup'&&t!=='keyup'&&e.cancelable) e.preventDefault(); },{capture:true,passive:false}));
 if('serviceWorker' in navigator&&location.protocol==='https:') navigator.serviceWorker.register('./sw.js').catch(()=>{});
 (async()=>{
-  $('vlabel').textContent=VERSION; applyUiMode();
-  applyTheme(); syncSettingsUI();
-  if(lsGet('panelTab')==='layers') showTab('layers');
-  let restored=false;
-  const d=await loadDraft();
+  // 起動の途中で失敗しても止まらないように、ひとつずつ囲む
+  const safe=f=>{ try{ f(); }catch(e){ console.error(e); } };
+  $('vlabel').textContent=VERSION; safe(applyUiMode); safe(applyTheme); safe(syncSettingsUI);
+  let restored=false, d=null;
+  try{ d=await loadDraft(); }catch(e){ console.error(e); }
   if(d&&d.doc){ try{ doc=fixDoc(JSON.parse(d.doc)); file={handle:d.handle||null,name:d.name||''}; restored=true; }catch(e){ doc=null; } }
   if(!doc) doc=newDoc(800,600);
-  render(); fitView(); resetHist(); setDirty(restored&&!!d.dirty); renderLayers();
+  try{ render(); fitView(); }
+  catch(e){ console.error(e);
+    // 一時保存を表示できなかったときは、別の名前で残してから新しい文書で始める
+    if(restored&&d) await DB.set('kv','draftBroken:'+Date.now(),d);
+    curB=0; isoId=null; sel=[]; doc=newDoc(800,600); file={handle:null,name:''}; restored=false; render(); fitView();
+    msg('前回の作業を表示できなかったため、新しい文書で始めました（前回の一時保存は別に残しています）',true); }
+  resetHist(); setDirty(restored&&!!d.dirty);
+  safe(()=>{ if(lsGet('panelTab')==='layers') showTab('layers'); else renderLayers(); });   // レイヤーのタブは文書を読み込んでから開く（doc が無いうちに一覧を作らない）
   if(restored&&(doc.objs.length||d.name)) msg('前回の作業を復元しました'+(d.name?'：'+d.name:''));
   checkUpdate(false);
 })();
