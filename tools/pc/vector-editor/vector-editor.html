@@ -21,10 +21,17 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.11.0</title>
+<title>ベクターエディタ_R0.12.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.0", "date": "2026-12-19", "changes": [
+    "複数のアートボード：アートボードの道具（Shift+O）で、ドラッグで追加・押して選ぶ・移動（中のものも一緒に、Alt でアートボードだけ）・つまみで大きさ・Delete で削除",
+    "パネルの「アートボード」に一覧・追加・削除・名前・X・Y・幅・高さ、「すべて表示」（Ctrl+Alt+0）。Ctrl+0 は今のアートボードを表示",
+    "書き出しの範囲に「すべてのアートボード（別々のファイル）」（フォルダを選べるブラウザはそのフォルダへまとめて保存）",
+    "スマートガイドはすべてのアートボードの端・中央に吸着。整列の「アートボード」は選んだものがあるアートボード。「内容に合わせる」は今のアートボードの大きさを変える（中のものは動かさない）",
+    "保存する SVG はすべてのアートボードが入る範囲（前の版で開くと1つ目のアートボードの大きさになる）"
+  ] },
   { "version": "R0.11.0", "date": "2026-12-19", "changes": [
     "文字のアウトライン化（Ctrl+Shift+O、クイック操作・右クリックの「アウトライン」）：文字を塗りの色のままパス（複合パス）にする。ポイント文字・エリア内文字・回転した文字に対応",
     "フォントの形はブラウザから直接読めないため、画面に出ている文字を大きく描いてなぞった近似のパス（細部がわずかに丸くなることがある）"
@@ -173,7 +180,9 @@ header#top{display:flex;align-items:center;gap:6px;padding:3px 8px;border-bottom
 #rulerL{left:0;top:18px;width:18px;height:calc(100% - 18px);cursor:e-resize}
 #rulerC{left:0;top:0;width:18px;height:18px;background:var(--panel);box-sizing:border-box;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 #stage.rulers #isoBar{left:26px;top:26px}
-#board{filter:drop-shadow(0 1px 4px rgba(0,0,0,.35))}
+#boardG rect{filter:drop-shadow(0 1px 4px rgba(0,0,0,.35))}
+#uiG .bdl{font:11px system-ui,sans-serif;fill:var(--mut,#888)}#uiG .bdl.cur{fill:var(--fg,#222);font-weight:bold}
+#uiG .bdf{fill:none;stroke:var(--acc);stroke-width:1.5}#uiG .bdh{fill:#fff;stroke:var(--acc);stroke-width:1}
 #uiG,#hlG{pointer-events:none}
 .hl{fill:none;stroke:var(--acc);stroke-width:1px;vector-effect:non-scaling-stroke}
 .hv{fill:none;stroke:var(--acc);stroke-width:2px;vector-effect:non-scaling-stroke}
@@ -381,6 +390,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <button class="tl" data-tool="reflect" title="リフレクト（O）：クリックで基準点、ドラッグで軸を決めて反転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="reflect"></i></button>
     <button class="tl" data-tool="scale" title="拡大縮小（S）：クリックで基準点、ドラッグで拡大縮小（Shift で縦横比を保つ、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="scaleT"></i></button>
     <button class="tl" data-tool="eyedrop" title="スポイト（I）：押したオブジェクトの塗り・線を、選んでいるものに写す"><i data-ic="eyedrop"></i></button>
+    <button class="tl" data-tool="artboard" title="アートボード（Shift+O）：何もない所をドラッグで新しいアートボード、押して選ぶ、ドラッグで移動（中のものも一緒）、四隅・辺で大きさ。Delete で削除"><i data-ic="artboard"></i></button>
     <hr>
     <button class="tl" data-tool="hand" title="手のひら（H、Space を押しながらドラッグでも）"><i data-ic="hand"></i></button>
     <button class="tl" data-tool="zoom" title="ズーム（Z）：クリックで拡大、Alt+クリックで縮小"><i data-ic="zoom"></i></button>
@@ -399,9 +409,9 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
       </defs>
       <defs id="ddefs"></defs>
       <g id="world">
-        <rect id="board" x="0" y="0" width="800" height="600" fill="#fff"/>
+        <g id="boardG"></g>
         <g id="content"></g>
-        <rect id="gridR" x="0" y="0" width="800" height="600" fill="url(#gridPat)" pointer-events="none"/>
+        <g id="gridR" pointer-events="none"></g>
         <g id="hlG"></g>
       </g>
       <g id="uiG"></g>
@@ -488,9 +498,12 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
         <div class="note">2つ以上選んでから、基準にしたいものをもう一度押すとキーオブジェクト（太い枠）。1つだけのときはアートボードに揃えます</div>
       </details>
       <details open id="secBd"><summary>アートボード</summary>
+        <div class="row"><select id="dSel" title="今のアートボード（アートボードの道具 Shift+O で押しても選べる）" style="flex:1;min-width:0"></select><button class="tb" id="dAdd" title="アートボードを追加（今のと同じ大きさで右に）">＋</button><button class="tb" id="dDel" title="今のアートボードを削除（中のものは残る）">削除</button></div>
+        <div class="row"><label style="flex:1">名前<input id="dName" type="text" style="flex:1;min-width:0;width:100%"></label></div>
+        <div class="g2"><label>X<input id="dX" type="number" step="1"></label><label>Y<input id="dY" type="number" step="1"></label></div>
         <div class="g2"><label>幅<input id="dW" type="number" min="1" step="1"></label><label>高さ<input id="dH" type="number" min="1" step="1"></label></div>
         <div class="row"><label>背景<input type="color" id="dBg"></label><label><input type="checkbox" id="dTrans"> 透明</label></div>
-        <div class="row"><button class="tb" data-act="fitBoard" title="アートボードを、描いたものがちょうど入る大きさにする">内容に合わせる</button></div>
+        <div class="row"><button class="tb" data-act="fitBoard" title="今のアートボードを、描いたもの（選んでいればそのもの）がちょうど入る大きさにする">内容に合わせる</button><button class="tb" id="dAll" title="すべてのアートボードを表示（Ctrl+Alt+0）">すべて表示</button></div>
       </details>
       <div class="note" id="noSelNote" style="margin-top:8px">オブジェクトを選ぶと、変形・クイック操作・整列などが出ます</div>
     </div>
@@ -564,7 +577,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 <div class="dlg" id="expDlg" hidden><div class="box" style="max-width:440px">
   <h3>書き出し</h3>
   <div class="row"><label>形式<select id="exFmt"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="svg">SVG（編集用の情報なし）</option></select></label></div>
-  <div class="row"><label>範囲<select id="exRange"><option value="board">アートボード</option><option value="sel">選んでいるもの</option></select></label></div>
+  <div class="row"><label>範囲<select id="exRange"><option value="board">今のアートボード</option><option value="sel">選んでいるもの</option><option value="all">すべてのアートボード（別々のファイル）</option></select></label></div>
   <div class="row" id="exScaleRow"><label>倍率<select id="exScale"><option value="0.5">0.5 倍</option><option value="1">1 倍</option><option value="2" selected>2 倍</option><option value="3">3 倍</option><option value="4">4 倍</option></select></label><span class="note" id="exSize"></span></div>
   <div class="row" id="exTransRow"><label><input type="checkbox" id="exTrans"> 背景を透明に（PNG）</label></div>
   <div class="note">「保存」の SVG は、このエディタで開き直して編集できます。ほかのソフトに渡すだけなら、ここで書き出した形式を使ってください。</div>
@@ -643,6 +656,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <tr><td>多角形・スター・スパイラル・円弧</td><td>多角形・スター・スパイラルは中心からドラッグ（ドラッグの向きで回転、Shift で正立、ドラッグ中の ↑↓ で辺の数・角の数・巻き数）。円弧は始点から終点へドラッグ。辺の数・内側の比率・巻き数・減衰はプロパティの「道具の設定」で</td></tr>
     <tr><td>回転（R）・リフレクト（O）・拡大縮小（S）</td><td>先にオブジェクトを選ぶ。クリックで基準点（十字）を置き、ドラッグで回転・反転・拡大縮小（基準点を置かなければ選んだものの中央。Shift で 45° ごと・縦横比を保つ、Alt を押しながら離すとコピー）。Alt+クリックで基準点を置いて数値のダイアログ、道具ボタンのダブルクリックでも数値</td></tr>
     <tr><td>文字（T）</td><td>クリックした所に文字を書く（ポイント文字。改行もできる）。ドラッグで枠を作るとエリア内文字（枠の幅で自動で折り返す。枠は選択ツールで大きさを変えられ、文字の大きさは変わらない。入りきらないときは枠の右下に赤い＋）。文字を押すと編集。Esc か外側を押して確定。クイック操作の「エリア内文字に」「ポイント文字に」で変換</td></tr>
+    <tr><td>アートボード（Shift+O）</td><td>何もない所をドラッグで新しいアートボード。アートボードを押すと今のアートボードになり、ドラッグで移動（中のものも一緒に動く。Alt を押すとアートボードだけ）。四隅・辺のつまみで大きさ。Delete で削除（中のものは残る）。名前・位置・大きさ・追加・削除は、何も選んでいないときのパネルの「アートボード」でも。Ctrl+0 で今のアートボード、Ctrl+Alt+0 ですべてを表示。書き出しは「今のアートボード」か「すべてのアートボード（別々のファイル）」</td></tr>
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
@@ -740,6 +754,7 @@ function msg(t,err){ const m=$('msg'); m.textContent=t; m.title=t; m.classList.t
 
 /* ---------- アイコン（線画の SVG） ---------- */
 const ICONS={
+  artboard:'<path d="M7 3v18 M17 3v18 M3 7h18 M3 17h18"/><rect x="7" y="7" width="10" height="10" fill="currentColor" fill-opacity=".12"/>',
   panel:'<rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M15 4v16 M17.5 8h1.5 M17.5 11h1.5"/>',
   new:'<path d="M6 3h8l4 4v14H6z M14 3v4h4 M12 11v6M9 14h6"/>',
   open:'<path d="M3 6h6l2 2h10v11H3z"/>',
@@ -842,7 +857,15 @@ const TYPE_SHORT={rect:'四角',ellipse:'楕円',path:'パス',text:'文字',ima
 // レイヤーの色（Illustrator の順：ライトブルー、赤、緑、青、黄、マゼンタ、シアン、グレー、濃い緑）
 const LCOL=['#4f80ff','#ff4f4f','#3fbf4f','#3f4fff','#e0b000','#e040e0','#20b8c8','#909090','#2e8b57'];
 const mkLayer=(id,name,i)=>({id,name,color:LCOL[i%LCOL.length],hidden:false,locked:false});
-function newDoc(w,h,bg){ return {w,h,bg:bg===undefined?'#ffffff':bg,objs:[],next:1,layers:[mkLayer('L1','レイヤー 1',0)]}; }
+function newDoc(w,h,bg){ return {w,h,bg:bg===undefined?'#ffffff':bg,objs:[],next:1,layers:[mkLayer('L1','レイヤー 1',0)],boards:[{id:'B1',name:'アートボード 1',x:0,y:0,w,h}]}; }
+/* アートボード：doc.boards（{id,name,x,y,w,h}）。doc.w・doc.h は1つ目の大きさ（古い版でも開けるように合わせておく）。今のアートボードは curB（保存しない） */
+let curB=0;
+const B=()=>doc.boards[Math.max(0,Math.min(curB,doc.boards.length-1))];
+const syncWH=()=>{ doc.w=doc.boards[0].w; doc.h=doc.boards[0].h; };
+const boardsBox=()=>union(doc.boards);
+const boardAt=p=>{ for(let i=doc.boards.length-1;i>=0;i--){ const b=doc.boards[i]; if(p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h) return i; } return -1; };
+function newBoardId(){ let n=1; while(doc.boards.some(b=>b.id==='B'+n)) n++; return 'B'+n; }
+function newBoardName(){ let n=doc.boards.length+1; while(doc.boards.some(b=>b.name==='アートボード '+n)) n++; return 'アートボード '+n; }
 // レイヤー：doc.layers（後ろ → 前）。一番上の階層のものは layer にレイヤーの id を持ち、doc.objs はレイヤーの順に並べておく
 let curL='L1', LMAP=new Map();
 const lyr=o=>o&&o.layer?LMAP.get(o.layer)||null:null;
@@ -905,6 +928,8 @@ function fixDoc(d){
   if(Array.isArray(d.layers)&&d.layers.length){ const seen=new Set(); nd2.layers=d.layers.filter(L=>L&&L.id&&!seen.has(L.id)&&seen.add(L.id)).map((L,i)=>({id:String(L.id),name:String(L.name||('レイヤー '+(i+1))),color:/^#[0-9a-f]{6}$/i.test(L.color||'')?L.color:LCOL[i%LCOL.length],hidden:!!L.hidden,locked:!!L.locked})); }
   let mx=0; const scan=o=>{ const n=+String(o.id||'').replace(/^o/,''); if(n>mx) mx=n; if(o.type==='group') o.children.forEach(scan); };
   nd2.objs.forEach(scan); nd2.next=Math.max(+d.next||1,mx+1);
+  if(Array.isArray(d.boards)&&d.boards.length){ const seen=new Set(); const bs=d.boards.filter(b=>b&&+b.w>0&&+b.h>0).map((b,i)=>{ let id=String(b.id||('B'+(i+1))); while(seen.has(id)) id+='_'; seen.add(id); return {id,name:String(b.name||('アートボード '+(i+1))),x:+b.x||0,y:+b.y||0,w:+b.w,h:+b.h}; }); if(bs.length) nd2.boards=bs; }
+  nd2.w=nd2.boards[0].w; nd2.h=nd2.boards[0].h;
   return nd2;
 }
 
@@ -1143,16 +1168,17 @@ function clipShape(o){
   const [tag,g]=geom(o); return `<${tag} ${g}${tf}${o.type==='path'&&o.rule==='evenodd'?' clip-rule="evenodd"':''}/>`;
 }
 const SVG_NS='xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"';
-function buildSVG(objs,box,bg,meta,outW,outH){
+function buildSVG(objs,box,bg,meta,outW,outH,bgBoxes){
   const defs=[]; const lid=n=>(/^[A-Za-z_\u0080-\uffff]/.test(n)?n:'L_'+n).replace(/[\s"'<>&]+/g,'_');
   const body=objs===doc.objs?doc.layers.map(L=>{ const t=doc.objs.filter(o=>o.layer===L.id).map(o=>svgOf(o,defs,false)).join('\n'); return t&&!L.hidden?`<g id="${esc(lid(L.name))}">\n${t}\n</g>`:''; }).filter(Boolean).join('\n'):objs.map(o=>svgOf(o,defs,false)).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg ${SVG_NS} width="${f(outW||box.w)}" height="${f(outH||box.h)}" viewBox="${f(box.x)} ${f(box.y)} ${f(box.w)} ${f(box.h)}">\n`
     +(meta?`<metadata id="vector-editor-data">${esc(JSON.stringify({app:'vector-editor',version:VERSION,doc}))}</metadata>\n`:'')
     +(defs.length?`<defs>${defs.join('')}</defs>\n`:'')
-    +(bg?`<rect x="${f(box.x)}" y="${f(box.y)}" width="${f(box.w)}" height="${f(box.h)}" fill="${bg}"/>\n`:'')
+    +(bg?(bgBoxes||[box]).map(b=>`<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" fill="${bg}"/>\n`).join(''):'')
     +body+'\n</svg>\n';
 }
-const docSVG=()=>buildSVG(doc.objs,{x:0,y:0,w:doc.w,h:doc.h},doc.bg,true);
+// 保存する SVG：すべてのアートボードが入る範囲（背景はアートボードごと）
+const docSVG=()=>{ syncWH(); return buildSVG(doc.objs,boardsBox(),doc.bg,true,0,0,doc.boards.length>1?doc.boards:null); };
 
 /* ---------- 描画 ---------- */
 const svg=$('cv');
@@ -1171,9 +1197,10 @@ function render(){
   boardUpdate(); drawUI(); schedulePanel();
 }
 function boardUpdate(){
-  const b=$('board'), g=$('gridR');
-  b.setAttribute('width',doc.w); b.setAttribute('height',doc.h); b.setAttribute('fill',doc.bg||'url(#checker)');
-  g.setAttribute('width',doc.w); g.setAttribute('height',doc.h);
+  syncWH();
+  const R=(b,fl)=>`<rect x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}" fill="${fl}"/>`;
+  $('boardG').innerHTML=doc.boards.map(b=>R(b,doc.bg||'url(#checker)')).join('');
+  $('gridR').innerHTML=doc.boards.map(b=>R(b,'url(#gridPat)')).join('');
 }
 function gridSize(){ return Math.max(1,+lsGet('gridSize')||10); }
 function applyGrid(){
@@ -1190,9 +1217,19 @@ function applyView(){
 function svgSize(){ const r=svg.getBoundingClientRect(); return {w:r.width,h:r.height}; }
 function fitView(){
   const r=svgSize(); if(r.w<10||r.h<10) return;
-  const z=clamp(Math.min((r.w-60)/doc.w,(r.h-60)/doc.h),0.02,64);
-  view.z=z; view.x=(r.w-doc.w*z)/2; view.y=(r.h-doc.h*z)/2; applyView();
+  fitBox(B());
 }
+function fitBox(b){ const r=svgSize(); if(r.w<10||r.h<10||!b) return;
+  const z=clamp(Math.min((r.w-60)/b.w,(r.h-60)/b.h),0.02,64);
+  view.z=z; view.x=(r.w-b.w*z)/2-b.x*z; view.y=(r.h-b.h*z)/2-b.y*z; applyView();
+}
+const fitAll=()=>fitBox(boardsBox());
+function selBoard(i){ if(i<0||i>=doc.boards.length) return; curB=i; drawUI(); syncPanel(); }
+function addBoard(b){ const L=doc.boards.reduce((a,x)=>x.x+x.w>a.x+a.w?x:a,doc.boards[0]), c=B();
+  doc.boards.push(Object.assign({id:newBoardId(),name:newBoardName()},b||{x:L.x+L.w+40,y:c.y,w:c.w,h:c.h})); curB=doc.boards.length-1;
+  render(); commit(); if(!b){ const nb=B(), v=svgSize(), p=scr({x:nb.x+nb.w,y:nb.y+nb.h}); if(p.x>v.w||p.y>v.h) fitAll(); } msg(B().name+' を追加しました'); }
+function delBoard(i){ if(i==null) i=curB; if(doc.boards.length<2){ msg('アートボードは1つ以上必要です'); return; }
+  const nm=doc.boards[i].name; doc.boards.splice(i,1); curB=Math.min(curB,doc.boards.length-1); render(); commit(); msg(nm+' を削除しました（中のものは残ります）'); }
 function zoomAt(sp,z){
   z=clamp(z,0.02,64); const k=z/view.z;
   view.x=sp.x-(sp.x-view.x)*k; view.y=sp.y-(sp.y-view.y)*k; view.z=z; applyView();
@@ -1251,6 +1288,10 @@ function anchorsSvg(o,keys,allHandles){
 }
 function drawUI(){
   syncTouchBar(); let hl='', ui=guidesSvg();
+  // アートボードの名前（2つ以上か、アートボードの道具のとき）と、道具のときの今のアートボードの枠・つまみ
+  if(doc&&(doc.boards.length>1||tool==='artboard')) doc.boards.forEach((b,i)=>{ const q=scr({x:b.x,y:b.y}); ui+=`<text class="bdl${i===curB&&(doc.boards.length>1)?' cur':''}" x="${f(q.x)}" y="${f(q.y-5)}">${i+1}  ${esc(b.name)}</text>`; });
+  if(doc&&tool==='artboard'){ const A=B(), a=scr({x:A.x,y:A.y}), b=scr({x:A.x+A.w,y:A.y+A.h});
+    ui+=`<rect class="bdf" x="${f(a.x)}" y="${f(a.y)}" width="${f(b.x-a.x)}" height="${f(b.y-a.y)}"/>`+boardHandles(A).map(q=>`<rect class="bdh" x="${f(q[0]-4*HS())}" y="${f(q[1]-4*HS())}" width="${f(8*HS())}" height="${f(8*HS())}"/>`).join(''); }
   const shown=isD()?[...dsel.keys()]:sel;
   const lc=id=>{ const L=topLayerOf(id); return L?` style="--acc:${L.color}"`:''; };
   for(const id of shown) hl+=`<g${lc(id)}>${outline(get(id),id===keyId?'hk':'hl')}</g>`;
@@ -1274,6 +1315,8 @@ function drawUI(){
   if(XF_TOOLS.includes(tool)&&sel.length){ const O=drag&&drag.kind==='xform'?drag.O:(toolOrigin||selCenter());
     if(O){ const q=scr(O); ui+=`<g class="org"><circle cx="${f(q.x)}" cy="${f(q.y)}" r="5"/><path d="M${f(q.x-10)} ${f(q.y)}H${f(q.x+10)}M${f(q.x)} ${f(q.y-10)}V${f(q.y+10)}"/></g>`; } }
   if(drag&&drag.kind==='lasso'&&drag.pts.length>1) ui+=`<polygon class="mq" points="${drag.pts.map(p=>{ const q=scr(p); return f(q.x)+','+f(q.y); }).join(' ')}"/>`;
+  if(drag&&drag.kind==='bdNew'&&drag.cur){ const a=scr(drag.a), b=scr(drag.cur);
+    ui+=`<rect class="bdf" x="${f(Math.min(a.x,b.x))}" y="${f(Math.min(a.y,b.y))}" width="${f(Math.abs(a.x-b.x))}" height="${f(Math.abs(a.y-b.y))}"/>`; }
   if(drag&&(drag.kind==='marquee'||drag.kind==='textbox')&&drag.cur){ const a=scr(drag.w0), b=scr(drag.cur);
     ui+=`<rect class="mq" x="${f(Math.min(a.x,b.x))}" y="${f(Math.min(a.y,b.y))}" width="${f(Math.abs(a.x-b.x))}" height="${f(Math.abs(a.y-b.y))}"/>`; }
   const gs=drag?drag.guides:hoverGuides;
@@ -1316,7 +1359,7 @@ function resizeCursor(h){
   let a=Math.atan2(p.y-c.y,p.x-c.x)*180/Math.PI; a=((a%180)+180)%180;
   return a<22.5||a>=157.5?'ew-resize':a<67.5?'nwse-resize':a<112.5?'ns-resize':'nesw-resize';
 }
-const TOOL_CUR={select:'default',direct:'default',anchor:'default',lasso:'crosshair',polygon:'crosshair',star:'crosshair',arc:'crosshair',spiral:'crosshair',rotate:'crosshair',reflect:'crosshair',scale:'crosshair',pen:'crosshair',pencil:'crosshair',line:'crosshair',rect:'crosshair',ellipse:'crosshair',text:'text',eyedrop:'copy',hand:'grab',zoom:'zoom-in'};
+const TOOL_CUR={select:'default',direct:'default',anchor:'default',lasso:'crosshair',polygon:'crosshair',star:'crosshair',arc:'crosshair',spiral:'crosshair',rotate:'crosshair',reflect:'crosshair',scale:'crosshair',pen:'crosshair',pencil:'crosshair',line:'crosshair',rect:'crosshair',ellipse:'crosshair',text:'text',eyedrop:'copy',hand:'grab',zoom:'zoom-in',artboard:'default'};
 function setCursor(c){ svg.style.cursor=c; }
 function toolCursor(){ setCursor(spaceDown?'grab':TOOL_CUR[tool]||'default'); }
 
@@ -1330,7 +1373,8 @@ function setSnapInv(v){ v=!!v; if(v===snapInv) return; snapInv=v; candCache=null
 // 吸着の候補：xs・ys は縦・横の線（アートボードとほかのオブジェクトの端・中央）、pts はアンカーポイント（ポイントにスナップ）
 // exTops：動かしている一番上の階層の id（候補から外す）。skip(id,si,ni)：外すアンカー（ダイレクト選択で動かしているもの。si=-1 は文字・画像の角）
 function snapCands(exTops,skip){
-  const xs=[{v:0,l:'アートボード'},{v:doc.w/2,l:'アートボードの中央'},{v:doc.w,l:'アートボード'}], ys=[{v:0,l:'アートボード'},{v:doc.h/2,l:'アートボードの中央'},{v:doc.h,l:'アートボード'}], pts=[];
+  const xs=[], ys=[], pts=[];
+  for(const b of doc.boards){ xs.push({v:b.x,l:'アートボード'},{v:b.x+b.w/2,l:'アートボードの中央'},{v:b.x+b.w,l:'アートボード'}); ys.push({v:b.y,l:'アートボード'},{v:b.y+b.h/2,l:'アートボードの中央'},{v:b.y+b.h,l:'アートボード'}); }
   const addPts=o=>{ if(hid(o)) return; if(o.type==='group'){ o.children.forEach(addPts); return; }
     const subs=dnodes(o);
     if(subs) subs.forEach((sb,si)=>sb.nodes.forEach((n,ni)=>{ if(!skip||!skip(o.id,si,ni)) pts.push({x:n.x,y:n.y}); }));
@@ -1607,6 +1651,7 @@ function onDown(e){
   if(e.button===1) e.preventDefault();
   if(t==='hand'){ drag={...base,kind:'pan',v0:{...view}}; setCursor('grabbing'); return; }
   if(t==='zoom'){ zoomAt(sp,view.z*(e.altKey?0.5:2)); return; }
+  if(t==='artboard') return downBoard(e,sp,w,base);
   if(t==='select') return downSelect(e,sp,w,base);
   if(t==='direct') return downDirect(e,sp,w,base);
   if(t==='anchor') return downAnchorT(e,sp,w,base);
@@ -1618,6 +1663,29 @@ function onDown(e){
   if(t==='text'){ e.preventDefault(); const id=leafAt(e), o=id&&get(id); if(o&&o.type==='text') editText(o,false); else drag={...base,kind:'textbox',w0:snapPt(w),cur:null}; return; }
   if(t==='eyedrop'){ eyedrop(leafAt(e)); return; }
 }
+/* ---------- アートボードの道具 ---------- */
+function boardHandles(A){ const a=scr({x:A.x,y:A.y}), b=scr({x:A.x+A.w,y:A.y+A.h}), mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+  return [[a.x,a.y,-1,-1],[mx,a.y,0,-1],[b.x,a.y,1,-1],[b.x,my,1,0],[b.x,b.y,1,1],[mx,b.y,0,1],[a.x,b.y,-1,1],[a.x,my,-1,0]]; }
+function downBoard(e,sp,w,base){
+  const A=B(), th=6*HT(), h=boardHandles(A).find(q=>Math.abs(q[0]-sp.x)<=th&&Math.abs(q[1]-sp.y)<=th);
+  if(h){ drag={...base,kind:'bdSize',hx:h[2],hy:h[3],o:{...A}}; return; }
+  const i=boardAt(w);
+  if(i>=0){ curB=i; const b=doc.boards[i];
+    // 中のもの（外枠の中心がこのアートボードの中にある一番上の階層のもの）も一緒に動かす。Alt を押すとアートボードだけ
+    const ids=e.altKey?[]:doc.objs.filter(o=>!off(o)&&!hid(o)).filter(o=>{ const q=wboxOf(o); return q&&boardAt({x:q.x+q.w/2,y:q.y+q.h/2})===i; }).map(o=>o.id);
+    drag={...base,kind:'bdMove',o:{...b},ids,orig:new Map(ids.map(id=>[id,clone(get(id))]))}; drawUI(); syncPanel(); return; }
+  drag={...base,kind:'bdNew',a:snapPt(w),cur:null};
+}
+function moveBoard(w,e){ const d=drag, A=B(); let dx=w.x-d.w0.x, dy=w.y-d.w0.y;
+  if(e.shiftKey){ if(Math.abs(dx)>Math.abs(dy)) dy=0; else dx=0; }
+  if(gridOn()){ const g=gridSize(); dx=Math.round((d.o.x+dx)/g)*g-d.o.x; dy=Math.round((d.o.y+dy)/g)*g-d.o.y; } else { dx=Math.round(dx); dy=Math.round(dy); }
+  A.x=d.o.x+dx; A.y=d.o.y+dy;
+  for(const [id,o0] of d.orig) replaceObj(id,transformed(o0,M.t(dx,dy),false));
+  render(); }
+function sizeBoard(w){ const d=drag, A=B(), o=d.o, p=snapPt(w);
+  let x0=o.x, y0=o.y, x1=o.x+o.w, y1=o.y+o.h;
+  if(d.hx<0) x0=p.x; if(d.hx>0) x1=p.x; if(d.hy<0) y0=p.y; if(d.hy>0) y1=p.y;
+  const R2=v=>Math.round(v*100)/100; A.x=R2(Math.min(x0,x1)); A.y=R2(Math.min(y0,y1)); A.w=Math.max(1,R2(Math.abs(x1-x0))); A.h=Math.max(1,R2(Math.abs(y1-y0))); render(); }
 function downSelect(e,sp,w,base){
   const h=hitHandle(sp);
   if(h){ drag={...base,kind:h.k,i:h.i,F:h.F,orig:origOf(sel),cands:h.k==='scale'?snapCands(sel):null,guides:[]}; return; }
@@ -1749,6 +1817,9 @@ function onMove(e){
     case 'rotate': return rotateSel(w,e);
     case 'marquee': drag.cur=w; drawUI(); return;
     case 'textbox': drag.cur=snapPt(w); drawUI(); return;
+    case 'bdNew': drag.cur=snapPt(w); drawUI(); return;
+    case 'bdMove': return moveBoard(w,e);
+    case 'bdSize': return sizeBoard(w);
     case 'draw': return drawShape(w,e);
     case 'pencil': drag.pts.push(w); drawUI(); return;
     case 'penHandle': { const o=get(drag.id); if(!o) return; const n=o.subs[0].nodes[drag.ni];
@@ -1920,6 +1991,8 @@ function onUp(e){
   switch(d.kind){
     case 'pan': toolCursor(); return;
     case 'marquee': if(d.cur) finishMarquee(d); selChanged(); return;
+    case 'bdNew': { const a=d.a, b=d.cur; if(b&&Math.abs(b.x-a.x)*view.z>=8&&Math.abs(b.y-a.y)*view.z>=8) { const R2=v=>Math.round(v*100)/100; addBoard({x:R2(Math.min(a.x,b.x)),y:R2(Math.min(a.y,b.y)),w:R2(Math.abs(b.x-a.x)),h:R2(Math.abs(b.y-a.y))}); } else drawUI(); return; }
+    case 'bdMove': case 'bdSize': if(d.moved){ render(); commit(); } syncPanel(); return;
     case 'textbox': { // 文字の道具：押しただけならポイント文字、ドラッグで枠を作るとエリア内文字
       const a=d.w0, b=d.cur, W=b?Math.abs(b.x-a.x):0, H=b?Math.abs(b.y-a.y):0;
       if(!b||W*view.z<6||H*view.z<6) newText(a); else newText({x:Math.min(a.x,b.x),y:Math.min(a.y,b.y)},W,H);
@@ -2130,6 +2203,7 @@ function setTool(t){
   finishText(); if(penId) finishPen();
   if(isD()&&!isDT(t)) sel=[...new Set([...dsel.keys()].filter(id=>idx.has(id)).map(topOf))];
   if(isDT(t)&&!isD()){ dsel=new Map(); sel.forEach(id=>{ const o=get(id); if(o) leaves(o).forEach(l=>dsel.set(l.id,new Set())); }); }
+  if(t==='artboard'){ sel=[]; dsel=new Map(); keyId=null; }
   tool=t; hover=null; toolOrigin=null; hoverGuides=[]; hoverPt=null;
   document.querySelectorAll('#tools .tl').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
   toolCursor(); selChanged();
@@ -2237,7 +2311,8 @@ function align(k){
   let R;
   if(key){ R=wboxOf(key); ts=ts.filter(o=>o.id!==keyId); }
   const bs=ts.map(wboxOf);
-  if(!R) R=ts.length===1||toBoard?{x:0,y:0,w:doc.w,h:doc.h}:union(bs); if(!R) return;
+  if(!R&&(ts.length===1||toBoard)){ const u=union(bs), bi=u?boardAt({x:u.x+u.w/2,y:u.y+u.h/2}):-1; R=doc.boards[bi>=0?bi:curB]||B(); } // 選んだものがあるアートボード
+  if(!R) R=union(bs); if(!R) return;
   if(k==='dsH'||k==='dsV'){
     if(ts.length<3){ msg('等間隔にするには 3 つ以上選んでください'); return; }
     const H=k==='dsH', it=ts.map((o,i)=>({o,b:bs[i]})).filter(x=>x.b).sort((a,b)=>H?a.b.x-b.b.x:a.b.y-b.b.y);
@@ -2257,10 +2332,10 @@ function rotateBy(deg){ const F=frameObjs(targets()); if(!F) return; const [u,v]
 function toPath(){ let n=0; targets().forEach(o=>leaves(o).forEach(l=>{ if(l.type==='rect'||l.type==='ellipse'){ replaceObj(l.id,toPathObj(l)); n++; } })); if(n){ render(); commit(); msg(`${n} 個をパスに変換しました`); } else msg('パスに変換できる長方形・楕円がありません'); }
 function setFlag(k,v){ const ids=selTops(); if(!ids.length) return; ids.forEach(id=>{ get(id)[k]=v; }); sel=[]; dsel=new Map(); render(); commit(); msg(k==='locked'?'ロックしました（レイヤーか右クリックの「すべてのロックを解除」で戻せます）':'隠しました（レイヤーか右クリックの「すべて表示」で戻せます）'); }
 function clearFlag(k){ const walk=o=>{ if(o[k]){ o[k]=false; } if(o.type==='group') o.children.forEach(walk); }; doc.objs.forEach(walk); render(); commit(); }
+// 今のアートボードを、描いたもの（選んでいればそのもの）がちょうど入る大きさにする
 function fitBoard(){
-  const b=union(doc.objs.map(wboxOf)); if(!b||b.w<=0||b.h<=0){ msg('描いたものがありません'); return; }
-  const D=M.t(-b.x,-b.y); doc.objs=doc.objs.map(o=>transformed(o,D,false));
-  doc.w=Math.ceil(b.w); doc.h=Math.ceil(b.h); render(); fitView(); commit();
+  const ids=selTops(), b=union((ids.length?ids.map(get):doc.objs).map(wboxOf)); if(!b||b.w<=0||b.h<=0){ msg('描いたものがありません'); return; }
+  const A=B(), x0=Math.floor(b.x), y0=Math.floor(b.y); Object.assign(A,{x:x0,y:y0,w:Math.ceil(b.x+b.w)-x0,h:Math.ceil(b.y+b.h)-y0}); render(); fitView(); commit();
 }
 function nudge(dx,dy){
   if(isD()&&dsel.size){ shiftNodes(origOf([...dsel.keys()]),dx,dy); render(); commitSoon(); return; }
@@ -2564,7 +2639,7 @@ document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()
 let clipLocal=null, lastPaste={text:null,n:0};
 function clipData(){
   const os=selTops().map(get).filter(Boolean); if(!os.length) return null;
-  const b=union(os.map(wboxOf))||{x:0,y:0,w:doc.w,h:doc.h}; const defs=[];
+  const b=union(os.map(wboxOf))||B(); const defs=[];
   const body=os.map(o=>svgOf(o,defs,false)).join('');
   return `<svg ${SVG_NS} width="${f(Math.max(b.w,1))}" height="${f(Math.max(b.h,1))}" viewBox="${f(b.x)} ${f(b.y)} ${f(Math.max(b.w,1))} ${f(Math.max(b.h,1))}"><metadata id="vector-editor-clip">${esc(JSON.stringify({app:'vector-editor',objs:os}))}</metadata>${defs.length?`<defs>${defs.join('')}</defs>`:''}${body}</svg>`;
 }
@@ -2781,7 +2856,7 @@ $('trGo').onclick=()=>{
   const {w:W,h:H}=trSrc.px, t=trSrc.target&&idx.has(trSrc.target.id)?get(trSrc.target.id):null;
   let map, bw=W, bh=H;
   if(t){ const sx=t.w/W, sy=t.h/H; map=(x,y)=>M.ap(t.m,t.x+x*sx,t.y+y*sy); }
-  else { const k=Math.min(1,doc.w*0.8/W,doc.h*0.8/H); bw=W*k; bh=H*k; map=(x,y)=>({x:x*k,y:y*k}); }
+  else { const A=B(), k=Math.min(1,A.w*0.8/W,A.h*0.8/H); bw=W*k; bh=H*k; map=(x,y)=>({x:A.x+x*k,y:A.y+y*k}); }
   const paths=res.map(l=>{ const subs=l.loops.map(L=>({closed:true,nodes:L.map(n=>{ const p=map(n.x,n.y), i=map(n.ix,n.iy), q=map(n.ox,n.oy); return {x:p.x,y:p.y,ix:i.x,iy:i.y,ox:q.x,oy:q.y,s:n.s}; })}));
     const o=mk('path',{subs,rule:'evenodd'}); Object.assign(o,{fill:{k:'solid',c:l.color,c2:'#000000',a:0},stroke:{k:'none',c:'#000000'},sw:1,op:1,dash:''}); return o; });
   const obj=paths.length===1?paths[0]:{id:newId(),type:'group',name:'画像トレース',m:M.I(),op:1,children:paths};
@@ -2894,7 +2969,7 @@ document.addEventListener('keydown',e=>{
       case '}': arrange('front'); break;
       case '[': arrange('bwd'); break;
       case '{': arrange('back'); break;
-      case '0': fitView(); break;
+      case '0': if(e.altKey) fitAll(); else fitView(); break;
       case '1': zoomAt(center(),1); break;
       case '=': case '+': zoomAt(center(),view.z*1.25); break;
       case '-': zoomAt(center(),view.z/1.25); break;
@@ -2908,6 +2983,7 @@ document.addEventListener('keydown',e=>{
   }
   if(k==='Tab'){ e.preventDefault(); togglePanels(e.shiftKey?'panel':'all'); return; }
   if((k==='Delete'||k==='Backspace')&&gsel>=0&&doc.guides[gsel]){ e.preventDefault(); doc.guides.splice(gsel,1); gsel=-1; candCache=null; drawUI(); commit(); msg('ガイドを消しました'); return; }
+  if((k==='Delete'||k==='Backspace')&&tool==='artboard'){ e.preventDefault(); delBoard(); return; }
   if(k==='Delete'||k==='Backspace'){ e.preventDefault(); del(); return; }
   if(k==='Escape'){ if(penId) finishPen(); else if(drag){ /* そのまま */ } else if(isoId) exitIso(); else deselect(); return; }
   if(k==='Enter'){ if(penId) finishPen(); else if(tool==='select'&&sel.length) xfDialog('move'); return; }
@@ -2921,6 +2997,7 @@ document.addEventListener('keydown',e=>{
   if(K==='x'&&e.shiftKey){ swapColors(); return; }
   if(K==='d'&&!e.shiftKey){ defColors(); return; }
   if(K==='c'&&e.shiftKey){ setTool('anchor'); return; }
+  if(K==='o'&&e.shiftKey){ setTool('artboard'); return; }
   if(TOOL_KEYS[K]&&!e.shiftKey){ setTool(TOOL_KEYS[K]); return; }
 });
 document.addEventListener('keyup',e=>{ if(e.key==='Control'||e.key==='Meta') setSnapInv(false); if(e.key===' '){ spaceDown=false; if(!drag) toolCursor(); if(!inField(e.target)) e.preventDefault(); } });
@@ -3034,7 +3111,9 @@ function syncPanel(){
     else { setV('pW',f(ub.w)); setV('pH',f(ub.h)); setV('pRot',''); $('pRot').placeholder='0'; } }
   else ['pX','pY','pW','pH','pRot'].forEach(id=>setV(id,''));
   // アートボード
-  setV('dW',doc.w); setV('dH',doc.h); setV('dBg',doc.bg||'#ffffff'); setV('dTrans',!doc.bg);
+  { const A=B(), h=doc.boards.map((b,i)=>`<option value="${i}">${i+1}. ${esc(b.name)}</option>`).join(''); if($('dSel').dataset.h!==h){ $('dSel').innerHTML=h; $('dSel').dataset.h=h; } $('dSel').value=String(curB); $('dDel').disabled=doc.boards.length<2;
+    if(document.activeElement!==$('dName')||$('dName').dataset.b!==String(curB)){ $('dName').value=A.name; $('dName').dataset.b=String(curB); } setV('dX',f(A.x)); setV('dY',f(A.y)); setV('dW',f(A.w)); setV('dH',f(A.h)); }
+  setV('dBg',doc.bg||'#ffffff'); setV('dTrans',!doc.bg);
   // 塗りと線の表示（左の道具の下と、アピアランス）
   const pf=s.fill, ps=s.stroke, fbg=pf.k==='solid'?pf.c:pf.k==='lin'?`linear-gradient(${90+(+pf.a||0)}deg,${pf.c},${pf.c2})`:pf.k==='rad'?`radial-gradient(${pf.c},${pf.c2})`:'';
   $('indF').className=pf.k==='none'?'none-paint':''; $('indF').style.background=fbg;
@@ -3108,8 +3187,13 @@ onIn('pH','change',()=>setSize(null,+$('pH').value));
 onIn('pRot','change',()=>{ const ts=targets(); if(!ts.length) return; const o=ts[0];
   const cur=ts.length===1&&o.type!=='path'&&o.type!=='group'?Math.atan2(o.m[1],o.m[0])*180/Math.PI:0; rotateBy((+$('pRot').value||0)-cur); });
 // アートボード
-onIn('dW','change',()=>{ doc.w=Math.max(1,+$('dW').value||doc.w); render(); commit(); });
-onIn('dH','change',()=>{ doc.h=Math.max(1,+$('dH').value||doc.h); render(); commit(); });
+onIn('dW','change',()=>{ const A=B(); A.w=Math.max(1,+$('dW').value||A.w); render(); commit(); });
+onIn('dH','change',()=>{ const A=B(); A.h=Math.max(1,+$('dH').value||A.h); render(); commit(); });
+onIn('dX','change',()=>{ const A=B(), v=+$('dX').value; if(isFinite(v)) A.x=v; render(); commit(); });
+onIn('dY','change',()=>{ const A=B(), v=+$('dY').value; if(isFinite(v)) A.y=v; render(); commit(); });
+onIn('dName','change',()=>{ const v=$('dName').value.trim(); if(v){ B().name=v; render(); commit(); } else setV('dName',B().name); });
+onIn('dSel','change',()=>{ selBoard(+$('dSel').value); fitView(); });
+$('dAdd').onclick=()=>addBoard(); $('dDel').onclick=()=>delBoard(); $('dAll').onclick=fitAll;
 onIn('dBg','input',()=>{ doc.bg=$('dBg').value; boardUpdate(); setV('dTrans',false); });
 onIn('dBg','change',()=>commit());
 onIn('dTrans','change',()=>{ doc.bg=$('dTrans').checked?null:$('dBg').value; boardUpdate(); commit(); });
@@ -3476,7 +3560,7 @@ function dlLink(name,data,type){
 const baseName=()=>(file.name||'drawing.svg').replace(/\.[^.]*$/,'')||'drawing';
 function confirmDiscard(){ return !dirty||confirm('ファイルに保存していない変更があります。破棄して続けますか？'); }
 function loadDoc(d,name,handle){
-  doc=d; gsel=-1; curL=d.layers&&d.layers.length?d.layers[d.layers.length-1].id:'L1'; sel=[]; dsel=new Map(); penId=null; editingId=null; isoId=null; xfRec=null; toolOrigin=null; ta.hidden=true; file={handle:handle||null,name:name||''};
+  doc=d; curB=0; gsel=-1; curL=d.layers&&d.layers.length?d.layers[d.layers.length-1].id:'L1'; sel=[]; dsel=new Map(); penId=null; editingId=null; isoId=null; xfRec=null; toolOrigin=null; ta.hidden=true; file={handle:handle||null,name:name||''};
   render(); fitView(); resetHist(); setDirty(false); saveDraft(); renderLayers();
 }
 function openText(text,name,handle){
@@ -3537,7 +3621,7 @@ async function placeFile(fl){
 function placeImage(fl){
   const rd=new FileReader();
   rd.onload=()=>{ const img=new Image(); img.onload=()=>{
-      let w=img.naturalWidth||100, h=img.naturalHeight||100; const k=Math.min(1,doc.w*0.8/w,doc.h*0.8/h); w*=k; h*=k;
+      let w=img.naturalWidth||100, h=img.naturalHeight||100; const k=Math.min(1,B().w*0.8/w,B().h*0.8/h); w*=k; h*=k;
       const o={id:'',type:'image',name:fl.name||'',m:M.I(),op:1,x:0,y:0,w,h,href:rd.result,fill:{k:'none',c:'#ffffff',c2:'#000000',a:0},stroke:{k:'none',c:'#000000'},sw:0,dash:'',cap:'butt',join:'miter'};
       addObjs([o],{center:true}); msg('画像を配置しました'+(fl.name?'：'+fl.name:'')+'（右クリックの「画像トレース」でパスに変換できます）'); };
     img.onerror=()=>msg('画像を読み込めませんでした',true); img.src=rd.result; };
@@ -3558,8 +3642,9 @@ stage.addEventListener('drop',async e=>{
   fls.forEach(placeFile);
 });
 // 書き出し
-function exportDialog(){ if(editingId) finishText(); $('exRange').value=selTops().length?$('exRange').value:'board'; $('exRange').options[1].disabled=!selTops().length; updExp(); $('expDlg').hidden=false; }
-function expBox(){ if($('exRange').value==='sel'&&selTops().length){ const b=union(selTops().map(id=>wboxOf(get(id)))); if(b&&b.w>0&&b.h>0) return {b,objs:selTops().map(get).filter(Boolean)}; } return {b:{x:0,y:0,w:doc.w,h:doc.h},objs:doc.objs}; }
+function exportDialog(){ if(editingId) finishText(); const o=$('exRange').options; o[1].disabled=!selTops().length; o[2].disabled=o[2].hidden=doc.boards.length<2;
+  if(o[$('exRange').selectedIndex].disabled) $('exRange').value='board'; o[0].textContent=doc.boards.length>1?'今のアートボード（'+B().name+'）':'アートボード'; updExp(); $('expDlg').hidden=false; }
+function expBox(){ if($('exRange').value==='sel'&&selTops().length){ const b=union(selTops().map(id=>wboxOf(get(id)))); if(b&&b.w>0&&b.h>0) return {b,objs:selTops().map(get).filter(Boolean)}; } return {b:B(),objs:doc.objs}; }
 function updExp(){ const fm=$('exFmt').value, {b}=expBox(), sc=+$('exScale').value;
   $('exScaleRow').hidden=fm==='svg'; $('exTransRow').hidden=fm!=='png';
   $('exSize').textContent=`${Math.round(b.w*sc)} × ${Math.round(b.h*sc)} px`; }
@@ -3584,9 +3669,21 @@ async function saveBlob(blob,name,desc,mime,ext){
   }
   download(name,blob); msg('ダウンロードしました：'+name);
 }
+// すべてのアートボードを別々のファイルに（フォルダを選べるブラウザはそのフォルダへ、ほかはダウンロード）
+async function exportAll(fm){
+  const type=fm==='png'?'image/png':fm==='jpeg'?'image/jpeg':'image/svg+xml', ext=fm==='png'?'.png':fm==='jpeg'?'.jpg':'.svg';
+  let dir=null; if(window.showDirectoryPicker){ try{ dir=await window.showDirectoryPicker({mode:'readwrite'}); }catch(e){ if(e.name==='AbortError') return; } }
+  try{ msg('書き出しています…'); let n=0;
+    for(let i=0;i<doc.boards.length;i++){ const A=doc.boards[i], name=baseName()+'-'+String(i+1).padStart(2,'0')+'-'+A.name.replace(/[\\/:*?"<>|]+/g,'_')+ext;
+      const bl=fm==='svg'?new Blob([buildSVG(doc.objs,A,doc.bg,false)],{type}):await rasterize(doc.objs,A,+$('exScale').value,type,$('exTrans').checked);
+      if(dir){ const h=await dir.getFileHandle(name,{create:true}); await writeTo(h,bl); } else dlLink(name,bl); n++; }
+    msg(`${n} 個のアートボードを書き出しました`+(dir?'（'+dir.name+'）':''));
+  }catch(e){ msg('書き出せませんでした：'+e.message,true); }
+}
 $('exGo').onclick=async()=>{
-  const fm=$('exFmt').value, {b,objs}=expBox(), sel1=$('exRange').value==='sel'?'-選択':'';
+  const fm=$('exFmt').value, {b,objs}=expBox(), sel1=$('exRange').value==='sel'?'-選択':doc.boards.length>1?'-'+B().name.replace(/[\\/:*?"<>|]+/g,'_'):'';
   $('expDlg').hidden=true;
+  if($('exRange').value==='all'&&doc.boards.length>1){ exportAll(fm); return; }
   try{
     if(fm==='svg'){ await saveBlob(new Blob([buildSVG(objs,b,$('exRange').value==='sel'?null:doc.bg,false)],{type:'image/svg+xml'}),baseName()+sel1+'.svg','SVG ファイル','image/svg+xml','.svg'); return; }
     const type=fm==='png'?'image/png':'image/jpeg', ext=fm==='png'?'.png':'.jpg';
