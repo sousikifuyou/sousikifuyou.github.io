@@ -21,10 +21,20 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.12.2</title>
+<title>ベクターエディタ_R0.12.3</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.3", "date": "2026-12-19", "changes": [
+    "日本語入力がオンのときも、V・P・M などの1文字のショートカットで道具を切り替えられるようにしました",
+    "文字を入力中、変換中に Esc を押すと文字の入力が終わってしまっていたのを、変換の取り消しになるようにしました",
+    "開いた直後にマウスを動かすとエラーが出ることがあったのを直しました",
+    "一時保存をタブごとにしました（2つのタブで開いても上書きし合わない。新しいタブは、ほかのタブで開いていない一番新しい作業を引き継ぐ）",
+    "パス・グループの角度の欄も、長方形や文字と同じく今の角度を表示し、入れた角度にするようにしました（同じ値を2回入れても回り続けない）",
+    "グループ解除を元に戻したとき、中のものが別々に選ばれたままだったのを、グループを選んだ状態に戻すようにしました",
+    "書き出しの「背景を透明に」を、アートボードの背景が透明ならはじめからオンにしました",
+    "レイヤーパネルで、多角形・スター・円弧・スパイラルの名前がすべて「パス」になっていたのを、それぞれの名前にしました"
+  ]},
   { "version": "R0.12.2", "date": "2026-12-19", "changes": [
     "変形パネルの幅・高さに 0 以下や数字でない値を入れたとき、欄がその値のまま残っていたのを、今の大きさに戻すようにしました",
     "X・Y・角度・角丸・線幅・文字の大きさ・行送り・矢印の大きさ・アートボードの X・Y・幅・高さの欄を空にして確定したとき、0 などに変わってしまっていたのを、何もせず元の値に戻すようにしました"
@@ -859,6 +869,7 @@ const DEF_STYLE={fill:{k:'solid',c:'#ffffff',c2:'#000000',a:0},stroke:{k:'solid'
 let defStyle=(()=>{ try{ const s=JSON.parse(lsGet('defStyle')||'null'); if(s&&s.fill&&s.stroke) return Object.assign(clone(DEF_STYLE),s); }catch(e){} return clone(DEF_STYLE); })();
 let textDef=(()=>{ const d={font:'sans-serif',size:24,bold:false,italic:false,anchor:'start',lh:1.2}; try{ Object.assign(d,JSON.parse(lsGet('textDef')||'{}')); }catch(e){} return d; })();
 const TYPE_NAME={rect:'長方形',ellipse:'楕円',path:'パス',text:'テキスト',image:'画像',group:'グループ'};
+const KIND_NAME={polygon:'多角形',star:'スター',arc:'円弧',spiral:'スパイラル'};
 const TYPE_SHORT={rect:'四角',ellipse:'楕円',path:'パス',text:'文字',image:'画像',group:'群'};
 
 // レイヤーの色（Illustrator の順：ライトブルー、赤、緑、青、黄、マゼンタ、シアン、グレー、濃い緑）
@@ -990,7 +1001,13 @@ function normalize(o){
   return o;
 }
 // D（ワールド座標の変形）をかける。グループは中の葉にかける
+// パス・グループは回転を形に焼き込むので、角度の欄のために回した角度を rot に覚えておく
+function trackRot(o,D){ const [a,b,c,d]=D, s=Math.hypot(a,b); if(s<1e-12) return;
+  const conf=Math.abs(Math.hypot(c,d)-s)<1e-6*s&&Math.abs(a*c+b*d)<1e-6*s*s; if(!conf) return;   // 縦横の大きさが違う変形では角度を変えない
+  const t=Math.atan2(b,a)*180/Math.PI, dt=a*d-b*c, v=dt>0?(o.rot||0)+t:t-(o.rot||0);   // 反転：軸の角度の2倍から引く
+  const n=+(((v+180)%360+360)%360-180).toFixed(6); if(n===0) delete o.rot; else o.rot=n; }
 function applyD(o,D,sc){
+  if(o.type==='group'||o.type==='path') trackRot(o,D);
   if(o.type==='group'){ o.children.forEach(c=>applyD(c,D,sc)); return; }
   o.m=M.mul(D,o.m);
   if(sc&&o.type!=='text'&&o.type!=='image'&&o.sw) o.sw*=Math.sqrt(Math.abs(det(D)));
@@ -1449,7 +1466,7 @@ function guidesSvg(){
 }
 // 画面の点の近く（4px 以内）のガイドの番号（無ければ -1）
 function guideAt(sp){
-  if(!guidesOn()||guidesLocked()||!doc.guides) return -1; let bi=-1, bd=4*HT();
+  if(!doc||!guidesOn()||guidesLocked()||!doc.guides) return -1; let bi=-1, bd=4*HT();
   doc.guides.forEach((g,i)=>{ const d=g.x!=null?Math.abs(scr({x:g.x,y:0}).x-sp.x):Math.abs(scr({x:0,y:g.y}).y-sp.y); if(d<=bd){ bd=d; bi=i; } });
   return bi;
 }
@@ -1807,6 +1824,7 @@ function xformMove(w,e){
 function keepOrig(ids,orig){ const arr=cont(); ids.forEach(id=>{ const o=orig.get(id); const i=arr.findIndex(x=>x.id===id); if(!o||i<0) return; const c=clone(o); reid(c); arr.splice(i,0,c); }); }
 
 function onMove(e){
+  if(!doc) return;
   setSnapInv(e.ctrlKey||e.metaKey);
   if(gdrag){ guideMove(e); return; }
   const sp=spt(e), w=w2(sp); lastSp=sp; rulerMark(sp);
@@ -1937,7 +1955,7 @@ function drawShape(w,e){
   let b=e.shiftKey&&drag.shape==='line'?snapPt(w):smartPt(w,drag.cands,drag.guides);
   if(NEW_SHAPES.includes(drag.shape)){
     const subs=shapeSubsOf(drag.shape,a,b,e.shiftKey&&drag.shape!=='arc');
-    if(!drag.id){ const o=mk('path',{subs,rule:''},drag.shape==='arc'||drag.shape==='spiral'); cont().push(o); drag.id=o.id; sel=[o.id]; }
+    if(!drag.id){ const o=mk('path',{subs,rule:'',kind:drag.shape},drag.shape==='arc'||drag.shape==='spiral'); cont().push(o); drag.id=o.id; sel=[o.id]; }
     else { const o=get(drag.id); if(o) o.subs=subs; }
     $('selInfo').textContent=drag.shape==='arc'?`${f(Math.abs(b.x-a.x))} × ${f(Math.abs(b.y-a.y))}`:`半径 ${f(Math.hypot(b.x-a.x,b.y-a.y))}`+(drag.shape==='polygon'?`・${toolOpt.sides} 辺`:drag.shape==='star'?`・${toolOpt.points} 角`:`・${toolOpt.turns} 巻き`);
     render(); return;
@@ -2191,7 +2209,7 @@ function posText(){
 }
 ta.addEventListener('input',()=>{ const o=get(editingId); if(o){ o.text=ta.value; render(); } });
 ta.addEventListener('blur',()=>finishText());
-ta.addEventListener('keydown',e=>{ if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){ e.preventDefault(); finishText(); svg.focus(); } });
+ta.addEventListener('keydown',e=>{ if(e.isComposing||e.keyCode===229) return; if(e.key==='Escape'||(e.key==='Enter'&&(e.ctrlKey||e.metaKey))){ e.preventDefault(); finishText(); svg.focus(); } });
 function finishText(){
   if(!editingId) return; const id=editingId; editingId=null;
   const o=get(id); ta.hidden=true;
@@ -2234,7 +2252,12 @@ function commit(){
   hpos=hist.length-1; setDirty(true); saveDraftSoon(); updUndo(); renderLayers();
 }
 function resetHist(){ hist=[JSON.stringify(doc)]; hpos=0; updUndo(); }
-function restore(){ doc=JSON.parse(hist[hpos]); penId=null; editingId=null; ta.hidden=true; render(); setDirty(true); saveDraftSoon(); updUndo(); renderLayers(); }
+// 元に戻したあと、選んでいたものがグループの中に戻っていたら、そのグループ（今の階層のもの）を選び直す
+function fixSelAfterRestore(){ if(isoId&&!get(isoId)) isoId=null; if(isD()){ sel=sel.filter(id=>get(id)); return; }
+  const top=new Set(cont().map(o=>o.id)), out=[];
+  sel.forEach(id=>{ let r=idx.get(id); while(r&&!top.has(r.o.id)&&r.parent) r=idx.get(r.parent.id); if(r&&top.has(r.o.id)&&!out.includes(r.o.id)) out.push(r.o.id); });
+  sel=out; if(keyId&&!sel.includes(keyId)) keyId=null; }
+function restore(){ doc=JSON.parse(hist[hpos]); penId=null; editingId=null; ta.hidden=true; render(); fixSelAfterRestore(); render(); setDirty(true); saveDraftSoon(); updUndo(); renderLayers(); }
 function undo(){ if(editingId) finishText(); if(penId){ finishPen(); } if(hpos<=0) return; hpos--; restore(); }
 function redo(){ if(hpos>=hist.length-1) return; hpos++; restore(); }
 function updUndo(){ $('bUndo').disabled=hpos<=0; $('bRedo').disabled=hpos>=hist.length-1; }
@@ -2937,10 +2960,14 @@ document.addEventListener('pointerdown',e=>{ if(!$('ctx').hidden&&!$('ctx').cont
 
 /* ---------- キー操作 ---------- */
 const TOOL_KEYS={v:'select',a:'direct',q:'lasso',p:'pen',n:'pencil','\\':'line','¥':'line',m:'rect',l:'ellipse',t:'text',r:'rotate',o:'reflect',s:'scale',i:'eyedrop',h:'hand',z:'zoom'};
+// 日本語入力がオンのときは e.key が 'Process' になるので、キーの位置（e.code）から文字を出す
+const CODE_KEYS={Backslash:'\\',IntlYen:'\\',IntlRo:'\\',Minus:'-',Equal:'=',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Slash:'/',Backquote:'`'};
+function keyOf(e){ if(e.key!=='Process'&&e.key!=='Unidentified') return e.key; const c=e.code||'';
+  if(/^Key[A-Z]$/.test(c)) return e.shiftKey?c[3]:c[3].toLowerCase(); if(/^Digit\d$/.test(c)) return c[5]; return CODE_KEYS[c]||e.key; }
 document.addEventListener('keydown',e=>{
   if(inField(e.target)) return;
   if(dlgOpen()){ if(e.key==='Escape') document.querySelectorAll('.dlg').forEach(d=>d.hidden=true); return; }
-  const c=e.ctrlKey||e.metaKey, k=e.key, K=k.length===1?k.toLowerCase():k;
+  const c=e.ctrlKey||e.metaKey, k=keyOf(e), K=k.length===1?k.toLowerCase():k;
   if(k==='Control'||k==='Meta'){ setSnapInv(true); return; }
   if(k===' '){ e.preventDefault(); if(!spaceDown){ spaceDown=true; if(!drag) setCursor('grab'); } return; }
   if(c){
@@ -3120,8 +3147,8 @@ function syncPanel(){
   const [ru,rv]=refUV();
   if(ub){ const O=ORG(); setV('pX',f(ub.x+ru*ub.w-O.x)); setV('pY',f(ub.y+rv*ub.h-O.y));
     if(ts.length===1&&ts[0].type!=='group'){ const o=ts[0], b=lbox(o); setV('pW',f(b.w*Math.hypot(o.m[0],o.m[1]))); setV('pH',f(b.h*Math.hypot(o.m[2],o.m[3])));
-      setV('pRot',o.type==='path'?'':f(Math.atan2(o.m[1],o.m[0])*180/Math.PI)); $('pRot').placeholder='0'; }
-    else { setV('pW',f(ub.w)); setV('pH',f(ub.h)); setV('pRot',''); $('pRot').placeholder='0'; } }
+      setV('pRot',o.type==='path'?f(o.rot||0):f(Math.atan2(o.m[1],o.m[0])*180/Math.PI)); $('pRot').placeholder='0'; }
+    else { setV('pW',f(ub.w)); setV('pH',f(ub.h)); setV('pRot',ts.length===1?f(ts[0].rot||0):''); $('pRot').placeholder='0'; } }
   else ['pX','pY','pW','pH','pRot'].forEach(id=>setV(id,''));
   // アートボード
   { const A=B(), h=doc.boards.map((b,i)=>`<option value="${i}">${i+1}. ${esc(b.name)}</option>`).join(''); if($('dSel').dataset.h!==h){ $('dSel').innerHTML=h; $('dSel').dataset.h=h; } $('dSel').value=String(curB); $('dDel').disabled=doc.boards.length<2;
@@ -3205,7 +3232,7 @@ function setSize(nw,nh){
 onIn('pW','change',()=>{ const v=numIn('pW'); if(v!=null&&v>0) setSize(v,null); resetIn('pW'); });
 onIn('pH','change',()=>{ const v=numIn('pH'); if(v!=null&&v>0) setSize(null,v); resetIn('pH'); });
 onIn('pRot','change',()=>{ const ts=targets(), n=numIn('pRot'); if(!ts.length||n==null){ resetIn('pRot'); return; } const o=ts[0];
-  const cur=ts.length===1&&o.type!=='path'&&o.type!=='group'?Math.atan2(o.m[1],o.m[0])*180/Math.PI:0; if(Math.abs(n-cur)>1e-9) rotateBy(n-cur); resetIn('pRot'); });
+  const cur=ts.length>1?0:o.type==='path'||o.type==='group'?(o.rot||0):Math.atan2(o.m[1],o.m[0])*180/Math.PI; if(Math.abs(n-cur)>1e-9) rotateBy(n-cur); resetIn('pRot'); });
 // アートボード
 onIn('dW','change',()=>{ const A=B(), v=numIn('dW'); if(v!=null&&v>0){ A.w=Math.max(1,v); render(); commit(); } resetIn('dW'); });
 onIn('dH','change',()=>{ const A=B(), v=numIn('dH'); if(v!=null&&v>0){ A.h=Math.max(1,v); render(); commit(); } resetIn('dH'); });
@@ -3249,7 +3276,7 @@ function showTab(t){ document.querySelectorAll('.tabs button').forEach(b=>b.clas
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---------- レイヤー ---------- */
-function label(o){ if(o.name) return o.name; if(o.cm) return 'クリッピングパス'; if(clipOf(o)) return `クリップグループ（${o.children.length-1}）`; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; return TYPE_NAME[o.type]||o.type; }
+function label(o){ if(o.name) return o.name; if(o.cm) return 'クリッピングパス'; if(clipOf(o)) return `クリップグループ（${o.children.length-1}）`; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; if(o.type==='path'&&KIND_NAME[o.kind]) return KIND_NAME[o.kind]; return TYPE_NAME[o.type]||o.type; }
 // 中身が変わったときだけ一覧を作り直す（選択・今のレイヤーが変わっただけなら印だけ変える。作り直すとダブルクリックが届かないため）
 let layersKey='', renaming=null; const lClosed=new Set(), gOpen=new Set();
 function layerRows(){
@@ -3545,13 +3572,37 @@ const DB={
   _db:null,
   open(){ if(this._db) return Promise.resolve(this._db); return new Promise((res,rej)=>{ const r=indexedDB.open('vectorEditor',1); r.onupgradeneeded=()=>{ r.result.createObjectStore('handles'); r.result.createObjectStore('kv'); }; r.onsuccess=()=>{ this._db=r.result; res(r.result); }; r.onerror=()=>rej(r.error); }); },
   async get(st,k){ try{ const db=await this.open(); return await new Promise(res=>{ const q=db.transaction(st).objectStore(st).get(k); q.onsuccess=()=>res(q.result==null?null:q.result); q.onerror=()=>res(null); }); }catch(e){ return null; } },
+  async keys(st){ try{ const db=await this.open(); return await new Promise(res=>{ const q=db.transaction(st).objectStore(st).getAllKeys(); q.onsuccess=()=>res(q.result||[]); q.onerror=()=>res([]); }); }catch(e){ return []; } },
+  async del(st,k){ try{ const db=await this.open(); return await new Promise(res=>{ const t=db.transaction(st,'readwrite'); t.objectStore(st).delete(k); t.oncomplete=()=>res(true); t.onerror=()=>res(false); }); }catch(e){ return false; } },
   async set(st,k,v){ try{ const db=await this.open(); return await new Promise(res=>{ const t=db.transaction(st,'readwrite'); t.objectStore(st).put(v,k); t.oncomplete=()=>res(true); t.onerror=()=>res(false); t.onabort=()=>res(false); }); }catch(e){ return false; } },
 };
 const HDB={ get:k=>DB.get('handles',k), set:(k,v)=>DB.set('handles',k,v) };
 let draftT=0;
 function saveDraftSoon(){ clearTimeout(draftT); draftT=setTimeout(saveDraft,800); }
-async function saveDraft(){ const ok=await DB.set('kv','draft',{doc:JSON.stringify(doc),name:file.name,handle:file.handle||null,dirty,time:Date.now()});
-  if(!ok) await DB.set('kv','draft',{doc:JSON.stringify(doc),name:file.name,handle:null,dirty,time:Date.now()}); }
+// 一時保存はタブごと（'draft:タブの番号'）。タブの番号は sessionStorage に入れ、読み込み直しても同じタブの分を戻す。
+// 開いているタブは Web Locks の 've-tab-番号' を持ち続けるので、新しいタブはほかのタブで開いていない一番新しい分を引き継ぐ
+let tabId='', draftKey='draft';
+async function saveDraft(){ const ok=await DB.set('kv',draftKey,{doc:JSON.stringify(doc),name:file.name,handle:file.handle||null,dirty,time:Date.now()});
+  if(!ok) await DB.set('kv',draftKey,{doc:JSON.stringify(doc),name:file.name,handle:null,dirty,time:Date.now()}); }
+async function liveTabs(){ try{ const q=await navigator.locks.query(); return new Set((q.held||[]).map(l=>l.name).filter(n=>n&&n.startsWith('ve-tab-')).map(n=>n.slice(7))); }catch(e){ return new Set(); } }
+function holdTab(id){ try{ navigator.locks.request('ve-tab-'+id,()=>new Promise(()=>{})); }catch(e){} }
+async function loadDraft(){
+  const live=await liveTabs(), newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  let id=null; try{ id=sessionStorage.getItem('veTab'); }catch(e){}
+  let d=null;
+  // 読み込み直し：同じタブの分（「タブを複製」で番号が重なったときは、その中身を写して新しい番号にする）
+  if(id){ d=await DB.get('kv','draft:'+id); if(live.has(id)) id=null; }
+  const keys=(await DB.keys('kv')).filter(k=>typeof k==='string'&&(k==='draft'||k.startsWith('draft:')));
+  let adopt=null;
+  if(!d){ let best=null; for(const k of keys){ if(k!=='draft'&&live.has(k.slice(6))) continue; const v=await DB.get('kv',k); if(v&&v.doc&&(!best||(v.time||0)>(best.v.time||0))) best={k,v}; } if(best){ d=best.v; adopt=best.k; } }
+  if(!id) id=newId(); tabId=id; draftKey='draft:'+id; try{ sessionStorage.setItem('veTab',id); }catch(e){} holdTab(id);
+  if(d) await DB.set('kv',draftKey,d);
+  if(adopt&&adopt!==draftKey) await DB.del('kv',adopt);   // 引き継いだ分は消す（ほかの新しいタブが同じものを開かないように）
+  // 古い分の掃除：ほかのタブで開いていないもののうち、30 日より前のものと、新しい順に 10 個を超えるもの
+  const rest=[]; for(const k of keys){ if(k===draftKey||k===adopt||live.has(k.slice(6))) continue; const v=await DB.get('kv',k); rest.push({k,t:v&&v.time||0}); }
+  rest.sort((a,b)=>b.t-a.t).forEach((x,i)=>{ if(i>=10||Date.now()-x.t>30*864e5) DB.del('kv',x.k); });
+  return d;
+}
 // ファイルを選ぶ画面を、前に使ったファイルのあるフォルダで開く（覚えたファイルが無くなっていたら、ふつうに開く）
 async function pickFile(kind,opts,key,start){
   const fn=kind==='open'?showOpenFilePicker:showSaveFilePicker;
@@ -3663,7 +3714,7 @@ stage.addEventListener('drop',async e=>{
 });
 // 書き出し
 function exportDialog(){ if(editingId) finishText(); const o=$('exRange').options; o[1].disabled=!selTops().length; o[2].disabled=o[2].hidden=doc.boards.length<2;
-  if(o[$('exRange').selectedIndex].disabled) $('exRange').value='board'; o[0].textContent=doc.boards.length>1?'今のアートボード（'+B().name+'）':'アートボード'; updExp(); $('expDlg').hidden=false; }
+  if(o[$('exRange').selectedIndex].disabled) $('exRange').value='board'; o[0].textContent=doc.boards.length>1?'今のアートボード（'+B().name+'）':'アートボード'; $('exTrans').checked=!doc.bg; updExp(); $('expDlg').hidden=false; }
 function expBox(){ if($('exRange').value==='sel'&&selTops().length){ const b=union(selTops().map(id=>wboxOf(get(id)))); if(b&&b.w>0&&b.h>0) return {b,objs:selTops().map(get).filter(Boolean)}; } return {b:B(),objs:doc.objs}; }
 function updExp(){ const fm=$('exFmt').value, {b}=expBox(), sc=+$('exScale').value;
   $('exScaleRow').hidden=fm==='svg'; $('exTransRow').hidden=fm!=='png';
@@ -3905,7 +3956,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:') navigator.service
   applyTheme(); syncSettingsUI();
   if(lsGet('panelTab')==='layers') showTab('layers');
   let restored=false;
-  const d=await DB.get('kv','draft');
+  const d=await loadDraft();
   if(d&&d.doc){ try{ doc=fixDoc(JSON.parse(d.doc)); file={handle:d.handle||null,name:d.name||''}; restored=true; }catch(e){ doc=null; } }
   if(!doc) doc=newDoc(800,600);
   render(); fitView(); resetHist(); setDirty(restored&&!!d.dirty); renderLayers();
