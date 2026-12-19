@@ -21,10 +21,15 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.12.6</title>
+<title>ベクターエディタ_R0.12.7</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.12.7", "date": "2026-12-19", "changes": [
+    "アートボードのパネルの X・Y で動かしたときも、中のもの（外枠の中心がアートボードの中にあるもの）を一緒に動かすようにしました。パネルの「中のものも一緒に動かす」でオフにできます（道具でのドラッグは Alt で逆）",
+    "画像トレース（カラー）で、輪郭のにじみの色が細かい形として残っていたのを、近いほうの色にまとめるようにしました（少ない色のうち、ほかの2色が混ざった色だけ。小さな別の色の点は残る）",
+    "画面をタッチ向け・PC 向けに切り替えたとき、今のアートボードを表示し直すようにしました（パネルの下に隠れないように）"
+  ]},
   { "version": "R0.12.6", "date": "2026-12-19", "changes": [
     "塗り・線・線の種類のポップアップが開いているとき、Esc で選択が外れてポップアップが残っていたのを、まずポップアップを閉じるようにしました",
     "新しいタブで引き継ぐ一時保存は、中身のあるものを空のものより先に選ぶようにしました（空のタブをうっかり開いて閉じても、作業中の内容が出る）",
@@ -536,6 +541,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
         <div class="row"><select id="dSel" title="今のアートボード（アートボードの道具 Shift+O で押しても選べる）" style="flex:1;min-width:0"></select><button class="tb" id="dAdd" title="アートボードを追加（今のと同じ大きさで右に）">＋</button><button class="tb" id="dDel" title="今のアートボードを削除（中のものは残る）">削除</button></div>
         <div class="row"><label style="flex:1">名前<input id="dName" type="text" style="flex:1;min-width:0;width:100%"></label></div>
         <div class="g2"><label>X<input id="dX" type="number" step="1"></label><label>Y<input id="dY" type="number" step="1"></label></div>
+        <div class="row"><label title="アートボードを動かすとき（道具でのドラッグ・X・Y の入力）に、中のもの（外枠の中心がアートボードの中にあるもの）も一緒に動かす。ドラッグ中に Alt を押すと逆になる"><input type="checkbox" id="dMoveArt"> 中のものも一緒に動かす</label></div>
         <div class="g2"><label>幅<input id="dW" type="number" min="1" step="1"></label><label>高さ<input id="dH" type="number" min="1" step="1"></label></div>
         <div class="row"><label>背景<input type="color" id="dBg"></label><label><input type="checkbox" id="dTrans"> 透明</label></div>
         <div class="row"><button class="tb" data-act="fitBoard" title="今のアートボードを、描いたもの（選んでいればそのもの）がちょうど入る大きさにする">内容に合わせる</button><button class="tb" id="dAll" title="すべてのアートボードを表示（Ctrl+Alt+0）">すべて表示</button></div>
@@ -777,7 +783,7 @@ const VERSION_HISTORY=JSON.parse($('versionHistory').textContent);
 const VERSION=VERSION_HISTORY[0].version;
 const LS='vectorEditor.v1.';
 // 設定の書き出し・自動保存の対象
-const SETTING_KEYS=['uiMode','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','defStyle','panelTab','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
+const SETTING_KEYS=['uiMode','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
 function lsGet(k){ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1683,7 +1689,9 @@ function togglePanels(which){
 }
 $('bPanel').onclick=()=>togglePanels('button');
 function applyUiMode(){ const m=lsGet('uiMode')||'auto', dev=/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  document.documentElement.classList.toggle('touch',m==='touch'||(m==='auto'&&dev)); $('uiMode').value=m; if(doc){ render(); requestAnimationFrame(()=>{ drawUI(); drawRulers(); }); } syncTouchBar(); }
+  const was=document.documentElement.classList.contains('touch'), on=m==='touch'||(m==='auto'&&dev); document.documentElement.classList.toggle('touch',on); $('uiMode').value=m;
+  // 画面の配置が変わったら、今のアートボードを表示し直す
+  if(doc){ render(); requestAnimationFrame(()=>{ if(was!==on) fitView(); drawUI(); drawRulers(); }); } syncTouchBar(); }
 $('uiMode').addEventListener('change',()=>{ lsSet('uiMode',$('uiMode').value); applyUiMode(); });
 svg.addEventListener('pointerleave',()=>{ lastSp=null; if(!drag&&hover){ hover=null; drawUI(); } else if(penId) drawUI(); });
 const origOf=ids=>{ const m=new Map(); ids.forEach(id=>{ const o=get(id); if(o) m.set(id,clone(o)); }); return m; };
@@ -1724,10 +1732,13 @@ function downBoard(e,sp,w,base){
   const i=boardAt(w);
   if(i>=0){ curB=i; const b=doc.boards[i];
     // 中のもの（外枠の中心がこのアートボードの中にある一番上の階層のもの）も一緒に動かす。Alt を押すとアートボードだけ
-    const ids=e.altKey?[]:doc.objs.filter(o=>!off(o)&&!hid(o)).filter(o=>{ const q=wboxOf(o); return q&&boardAt({x:q.x+q.w/2,y:q.y+q.h/2})===i; }).map(o=>o.id);
+    const ids=(moveArt()!==e.altKey)?boardArt(i):[];
     drag={...base,kind:'bdMove',o:{...b},ids,orig:new Map(ids.map(id=>[id,clone(get(id))]))}; drawUI(); syncPanel(); return; }
   drag={...base,kind:'bdNew',a:snapPt(w),cur:null};
 }
+// アートボードと一緒に動かす中のもの：一番上の階層で、外枠の中心がそのアートボードの中にあるもの（設定でオフにできる、Alt で逆）
+const moveArt=()=>lsGet('boardMoveArt')!=='0';
+function boardArt(i){ return doc.objs.filter(o=>!off(o)&&!hid(o)).filter(o=>{ const q=wboxOf(o); return q&&boardAt({x:q.x+q.w/2,y:q.y+q.h/2})===i; }).map(o=>o.id); }
 function moveBoard(w,e){ const d=drag, A=B(); let dx=w.x-d.w0.x, dy=w.y-d.w0.y;
   if(e.shiftKey){ if(Math.abs(dx)>Math.abs(dy)) dy=0; else dx=0; }
   if(gridOn()){ const g=gridSize(); dx=Math.round((d.o.x+dx)/g)*g-d.o.x; dy=Math.round((d.o.y+dy)/g)*g-d.o.y; } else { dx=Math.round(dx); dy=Math.round(dy); }
@@ -2785,6 +2796,22 @@ function addObjs(objs,opt){
 /* ---------- 画像トレース（画像 → パス） ---------- */
 // px：{w,h,data（RGBA）}。opt：{mode:'bw'|'color', colors, thr, detail(1〜10), smooth(1〜10), noise, dropWhite}
 // 戻り値：[{color, loops:[[{x,y,s}...]...]}]（後ろ → 前の順。座標は画素の単位）
+// 輪郭のにじみ（アンチエイリアス）の色をまとめる：画素が少ない色（全体の 4% 未満）で、ほかの2色の間の色（混ざった色）に近いものは、
+// 画素ごとに近いほうの色へ入れ直す。白地に小さな赤い点のように、混ざった色でないものはそのまま残す
+function mergeEdgeColors(D,N,lab,cols){
+  const K=cols.length; if(K<3) return;
+  const cnt=new Array(K).fill(0); let tot=0; for(let i=0;i<N;i++) if(lab[i]>=0){ cnt[lab[i]]++; tot++; } if(!tot) return;
+  const minor=cols.map((c,k)=>cnt[k]<tot*0.04), d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+  // c を a→b の線分に当てたときの位置 t と、線分からの距離の2乗
+  const proj=(c,a,b)=>{ const v=[b[0]-a[0],b[1]-a[1],b[2]-a[2]], L=v[0]*v[0]+v[1]*v[1]+v[2]*v[2]; if(L<1) return null; const t=((c[0]-a[0])*v[0]+(c[1]-a[1])*v[1]+(c[2]-a[2])*v[2])/L; const q=[a[0]+v[0]*t,a[1]+v[1]*t,a[2]+v[2]*t]; return {t,d:d2(c,q)}; };
+  const map=new Map();
+  for(let k=0;k<K;k++){ if(!minor[k]||!cnt[k]) continue; let best=null;
+    for(let a=0;a<K;a++) for(let b=a+1;b<K;b++){ if(a===k||b===k||minor[a]||minor[b]) continue; const r=proj(cols[k],cols[a],cols[b]); if(r&&r.t>0.03&&r.t<0.97&&r.d<45*45&&(!best||r.d<best.d)) best={a,b,d:r.d}; }
+    if(best) map.set(k,best); }
+  if(!map.size) return;
+  const c=[0,0,0];
+  for(let i=0;i<N;i++){ const m=map.get(lab[i]); if(!m) continue; c[0]=D[i*4]; c[1]=D[i*4+1]; c[2]=D[i*4+2]; const r=proj(c,cols[m.a],cols[m.b]); lab[i]=r&&r.t>=0.5?m.b:m.a; }
+}
 function traceImage(px,opt){
   const W=px.w, H=px.h, D=px.data, N=W*H, lab=new Int16Array(N).fill(-1);
   let cols=[];
@@ -2809,6 +2836,7 @@ function traceImage(px,opt){
       if(mv<0.5) break;
     }
     const p=[0,0,0]; for(let i=0;i<N;i++){ if(D[i*4+3]<128) continue; p[0]=D[i*4]; p[1]=D[i*4+1]; p[2]=D[i*4+2]; lab[i]=near(p); }
+    mergeEdgeColors(D,N,lab,cols);
   }
   // 色ごとの画素数。白に近い色は（選べば）除く。多い色から後ろに重ねる
   const cnt=new Array(cols.length).fill(0); for(let i=0;i<N;i++) if(lab[i]>=0) cnt[lab[i]]++;
@@ -3177,7 +3205,7 @@ function syncPanel(){
   else ['pX','pY','pW','pH','pRot'].forEach(id=>setV(id,''));
   // アートボード
   { const A=B(), h=doc.boards.map((b,i)=>`<option value="${i}">${i+1}. ${esc(b.name)}</option>`).join(''); if($('dSel').dataset.h!==h){ $('dSel').innerHTML=h; $('dSel').dataset.h=h; } $('dSel').value=String(curB); $('dDel').disabled=doc.boards.length<2;
-    if(document.activeElement!==$('dName')||$('dName').dataset.b!==String(curB)){ $('dName').value=A.name; $('dName').dataset.b=String(curB); } setV('dX',f(A.x)); setV('dY',f(A.y)); setV('dW',f(A.w)); setV('dH',f(A.h)); }
+    if(document.activeElement!==$('dName')||$('dName').dataset.b!==String(curB)){ $('dName').value=A.name; $('dName').dataset.b=String(curB); } setV('dMoveArt',moveArt()); setV('dX',f(A.x)); setV('dY',f(A.y)); setV('dW',f(A.w)); setV('dH',f(A.h)); }
   setV('dBg',doc.bg||'#ffffff'); setV('dTrans',!doc.bg);
   // 塗りと線の表示（左の道具の下と、アピアランス）
   const pf=s.fill, ps=s.stroke, fbg=pf.k==='solid'?pf.c:pf.k==='lin'?`linear-gradient(${90+(+pf.a||0)}deg,${pf.c},${pf.c2})`:pf.k==='rad'?`radial-gradient(${pf.c},${pf.c2})`:'';
@@ -3262,8 +3290,12 @@ onIn('pRot','change',()=>{ const ts=targets(), n=numIn('pRot'); if(!ts.length||n
 // アートボード
 onIn('dW','change',()=>{ const A=B(), v=numIn('dW'); if(v!=null&&v>0){ A.w=Math.max(1,v); render(); commit(); } resetIn('dW'); });
 onIn('dH','change',()=>{ const A=B(), v=numIn('dH'); if(v!=null&&v>0){ A.h=Math.max(1,v); render(); commit(); } resetIn('dH'); });
-onIn('dX','change',()=>{ const A=B(), v=numIn('dX'); if(v!=null){ A.x=v; render(); commit(); } resetIn('dX'); });
-onIn('dY','change',()=>{ const A=B(), v=numIn('dY'); if(v!=null){ A.y=v; render(); commit(); } resetIn('dY'); });
+function setBoardXY(nx,ny){ const A=B(), dx=nx==null?0:nx-A.x, dy=ny==null?0:ny-A.y; if(!dx&&!dy) return;
+  if(moveArt()) boardArt(curB).forEach(id=>replaceObj(id,transformed(get(id),M.t(dx,dy),false)));
+  A.x+=dx; A.y+=dy; render(); commit(); }
+onIn('dX','change',()=>{ const v=numIn('dX'); if(v!=null) setBoardXY(v,null); resetIn('dX'); });
+onIn('dY','change',()=>{ const v=numIn('dY'); if(v!=null) setBoardXY(null,v); resetIn('dY'); });
+onIn('dMoveArt','change',()=>lsSet('boardMoveArt',$('dMoveArt').checked?'1':'0'));
 onIn('dName','change',()=>{ const v=$('dName').value.trim(); if(v){ B().name=v; render(); commit(); } else setV('dName',B().name); });
 onIn('dSel','change',()=>{ selBoard(+$('dSel').value); fitView(); });
 $('dAdd').onclick=()=>addBoard(); $('dDel').onclick=()=>delBoard(); $('dAll').onclick=fitAll;
