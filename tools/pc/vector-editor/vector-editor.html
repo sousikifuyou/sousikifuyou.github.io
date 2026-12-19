@@ -21,10 +21,15 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R0.8.1</title>
+<title>ベクターエディタ_R0.9.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.9.0", "date": "2026-12-19", "changes": [
+    "線の矢印：下線の「線」のポップアップで、開いたパス・直線の始点と終点に矢じりを付けられるように（三角・鋭い矢・開いた矢・丸・四角・縦線、大きさ、入れ替え）",
+    "矢じりは線の色・線の幅に合わせた形で描き、線は矢じりの先から飛び出さないように短くする（SVG・PNG の書き出し、コピーでも同じ見た目）",
+    "スポイトで矢印の設定も写す。何も選んでいないときに設定すると、次に描く線に付く"
+  ] },
   { "version": "R0.8.1", "date": "2026-12-19", "changes": [
     "Ctrl+; を Illustrator と同じ「ガイドを隠す・表示」に変更（拡大は Ctrl++、日本語キーボードでは Ctrl+Shift+;）"
   ] },
@@ -420,7 +425,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
       </details>
       <details open id="secAp"><summary>アピアランス</summary>
         <div class="aprow"><span class="aplb">塗り</span><button class="pbtn" id="fBtn" title="塗り：押すとスウォッチ・色・グラデーション"><span class="chip" id="fChip"></span><span class="ptx" id="fTxt"></span>▾</button></div>
-        <div class="aprow"><button class="aplb" id="sDet" title="線の種類（破線など）・線端・角">線</button><button class="pbtn" id="sBtn" title="線の色：押すとスウォッチ・色"><span class="chip" id="sChip"></span><span class="ptx" id="sTxt"></span>▾</button><label>幅<input type="number" id="sW" min="0" step="0.5" style="width:54px"></label></div>
+        <div class="aprow"><button class="aplb" id="sDet" title="線の種類（破線など）・線端・角・矢印">線</button><button class="pbtn" id="sBtn" title="線の色：押すとスウォッチ・色"><span class="chip" id="sChip"></span><span class="ptx" id="sTxt"></span>▾</button><label>幅<input type="number" id="sW" min="0" step="0.5" style="width:54px"></label></div>
         <div class="aprow"><span class="aplb">不透明度</span><input type="range" id="pOp" min="0" max="100" style="width:120px"><span id="pOpV"></span></div>
         <div class="aprow" id="rxRow"><span class="aplb">角丸</span><input type="number" id="pRx" min="0" step="1"></div>
       </details>
@@ -511,11 +516,13 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <div class="row"><select id="sK"><option value="none">なし</option><option value="solid">単色</option></select><input type="color" id="sC" title="線の色"></div>
   </div>
   <div class="popc" id="popLine">
-    <h5>線の種類・線端・角</h5>
+    <h5>線の種類・線端・角・矢印</h5>
     <div class="row"><label>種類<select id="sDash"><option value="">実線</option><option value="6 4">破線</option><option value="2 3">点線（四角）</option><option value="0.01 6">点線（丸、線端を丸型に）</option><option value="12 4 2 4">一点鎖線</option><option value="custom">その他（下に入力）</option></select></label></div>
     <div class="row" id="sDashRow" hidden><label>線と間隔<input id="sDashT" type="text" placeholder="例：8 4" style="width:110px"></label></div>
     <div class="row"><label>線端<select id="sCap"><option value="butt">切り落とし</option><option value="round">丸型</option><option value="square">突出</option></select></label></div>
     <div class="row"><label>角<select id="sJoin"><option value="miter">マイター</option><option value="round">ラウンド</option><option value="bevel">ベベル</option></select></label></div>
+    <div class="row"><label>矢印 始点<select id="arS"></select></label><label>終点<select id="arE"></select></label></div>
+    <div class="row"><label>大きさ<input type="number" id="arSc" min="10" max="1000" step="10" style="width:64px"></label>%<button class="tb" id="arSw" title="始点と終点の矢印を入れ替える">⇄ 入れ替え</button></div>
   </div>
   <div id="swBox">
     <div class="qah">スウォッチ</div>
@@ -630,7 +637,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   <h4>パネル</h4>
   <table>
     <tr><td>プロパティ</td><td>選んでいるものに関係する項目だけが出ます（何も選んでいないときはアートボードと次に描く色）。項目の見出しを押すと開く・閉じる（覚えておきます）</td></tr>
-    <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角</td></tr>
+    <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角・矢印（始点・終点の種類、大きさ、入れ替え。開いたパス・直線に付き、線の色で描く）</td></tr>
     <tr><td>クイック操作</td><td>選んでいるものに使える操作のボタン（グループ解除・パスに変換・複合パス・連結・重ね順・移動などのダイアログ・変形の繰り返し など）</td></tr>
     <tr><td>パスファインダー</td><td>2つ以上選ぶと出ます。合体・前面オブジェクトで型抜き（一番後ろから前を切り抜く）・交差・中マド、分割（重なりで区切ってばらばらに）・刈り込み（隠れている部分を削る）・背面オブジェクトで型抜き。曲線は曲線のまま。グループは1つの形として扱います</td></tr>
     <tr><td>iPhone・iPad</td><td>タッチ向けの画面になります（設定の「画面」で切り替え）。指 2 本で拡大縮小・移動、指 2 本で軽く叩くと元に戻す（3 本でやり直し）、長押しで右クリックのメニュー、2 回叩くとダブルクリック。キーボードが無いときは、右下の Shift・Alt を押してオンにしてから操作します（もう一度押すとオフ）。ペンは「確定」で終わり。iPhone ではパネルを上の「パネル」ボタンで出します。ホーム画面に追加して使えます</td></tr>
@@ -860,7 +867,7 @@ function clipOf(o){ return o&&o.type==='group'&&o.clip?o.children.find(c=>c.cm)|
 const clipIn=o=>o.type==='group'&&(!!clipOf(o)||o.children.some(clipIn));
 // 色を付ける対象の葉（クリップグループのマスクの形は除く。マスクの形はダイレクト選択で直接選んだときだけ）
 function pleaves(o,out=[]){ if(o.type==='group'){ const cp=clipOf(o); o.children.forEach(c=>{ if(c!==cp) pleaves(c,out); }); } else out.push(o); return out; }
-function styleOf(o){ return {fill:clone(o.fill),stroke:clone(o.stroke),sw:o.sw,op:o.op,dash:o.dash,cap:o.cap,join:o.join}; }
+function styleOf(o){ return {fill:clone(o.fill),stroke:clone(o.stroke),sw:o.sw,op:o.op,dash:o.dash,cap:o.cap,join:o.join,arS:o.arS||'',arE:o.arE||'',arSc:o.arSc||100}; }
 function mk(type,props,open){ const s=clone(defStyle); if(open) s.fill.k='none'; return Object.assign({id:newId(),type,name:'',m:M.I()},s,props); }
 const nd=(x,y)=>({x,y,ix:x,iy:y,ox:x,oy:y,s:0});
 function tn(n,m){ let p=M.ap(m,n.x,n.y); n.x=p.x; n.y=p.y; p=M.ap(m,n.ix,n.iy); n.ix=p.x; n.iy=p.y; p=M.ap(m,n.ox,n.oy); n.ox=p.x; n.oy=p.y; }
@@ -993,6 +1000,50 @@ function styleAttr(o,defs,ed){
   return s;
 }
 function fontAttr(o){ return ` font-family="${esc(o.font)}" font-size="${f(o.size)}"${o.bold?' font-weight="bold"':''}${o.italic?' font-style="italic"':''}${o.anchor&&o.anchor!=='start'?` text-anchor="${o.anchor}"`:''}`; }
+/* ---------- 線の矢印 ----------
+   開いたパスの始点（arS）・終点（arE）に矢じりを付ける。種類：tri 三角、stealth 鋭い矢、open 開いた矢、circle 丸、square 四角、bar 縦線。
+   arSc：大きさ（%）。矢じりは線の色の形として描き（書き出しても同じ見た目）、線はその分だけ短くして先が飛び出さないようにする */
+const ARROWS=[['','なし'],['tri','三角'],['stealth','鋭い矢'],['open','開いた矢'],['circle','丸'],['square','四角'],['bar','縦線']];
+const hasArrow=o=>o.type==='path'&&(o.arS||o.arE)&&o.stroke&&o.stroke.k!=='none'&&o.sw>0&&o.subs.some(sb=>!sb.closed&&sb.nodes.length>1);
+const bz=(p0,p1,p2,p3,t)=>{ const u=1-t; return {x:u*u*u*p0.x+3*u*u*t*p1.x+3*u*t*t*p2.x+t*t*t*p3.x, y:u*u*u*p0.y+3*u*u*t*p1.y+3*u*t*t*p2.y+t*t*t*p3.y}; };
+// 区間 a→b の、終点 b から距離 d の点の t（終点側から探す）
+function tAtDist(P,d){ const e=P[3]; let lo=0, hi=1;
+  if(Math.hypot(P[0].x-e.x,P[0].y-e.y)<=d) return 0;
+  for(let i=0;i<30;i++){ const m=(lo+hi)/2, q=bz(...P,m); if(Math.hypot(q.x-e.x,q.y-e.y)>d) lo=m; else hi=m; } return lo; }
+function splitAt(P,t){ const L=(a,b)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t}); const a=L(P[0],P[1]), b=L(P[1],P[2]), c=L(P[2],P[3]), d=L(a,b), e=L(b,c), g=L(d,e); return [[P[0],a,d,g],[g,e,c,P[3]]]; }
+const arLen=(o)=>(6+o.sw*3)*(o.arSc||100)/100;
+function arTrim(o,t){ const L=arLen(o), cap=o.cap&&o.cap!=='butt'?o.sw/2:0;
+  if(t==='tri'||t==='stealth') return L*0.6+cap; if(t==='open') return o.sw*0.7+cap; return cap&&t!=='bar'?cap:0; }
+// 矢じりの形（tip：先の点、dir：先へ向かう単位ベクトル）
+function arShape(o,t,tip,dir){ const L=arLen(o), nx=-dir.y, ny=dir.x, P=(a,b)=>`${f(tip.x-dir.x*a+nx*b)} ${f(tip.y-dir.y*a+ny*b)}`, c=o.stroke.c;
+  if(t==='tri'){ const W=L*0.45; return {d:`M${P(0,0)}L${P(L,W)}L${P(L,-W)}Z`,fill:c}; }
+  if(t==='stealth'){ const W=L*0.42; return {d:`M${P(0,0)}L${P(L,W)}L${P(L*0.72,0)}L${P(L,-W)}Z`,fill:c}; }
+  if(t==='open'){ const W=L*0.45; return {d:`M${P(L,W)}L${P(0,0)}L${P(L,-W)}`,stroke:c}; }
+  if(t==='circle'){ const R=L*0.36; return {d:`M${P(-R,0)}A${f(R)} ${f(R)} 0 1 0 ${P(R,0)}A${f(R)} ${f(R)} 0 1 0 ${P(-R,0)}Z`,fill:c}; }
+  if(t==='square'){ const H=L*0.32; return {d:`M${P(-H,-H)}L${P(-H,H)}L${P(H,H)}L${P(H,-H)}Z`,fill:c}; }
+  if(t==='bar'){ const H=L*0.5; return {d:`M${P(0,-H)}L${P(0,H)}`,stroke:c}; }
+  return null; }
+// 矢印を付けたパスの描画：短くした線の d と矢じりの形の一覧
+function arrowParts(o){
+  const heads=[], ds=[];
+  for(const sb of o.subs){
+    const n=sb.nodes;
+    if(sb.closed||n.length<2){ ds.push(subD(sb)); continue; }
+    const seg=i=>[{x:n[i].x,y:n[i].y},{x:n[i].ox,y:n[i].oy},{x:n[i+1].ix,y:n[i+1].iy},{x:n[i+1].x,y:n[i+1].y}];
+    const segs=[]; for(let i=0;i<n.length-1;i++) segs.push(seg(i));
+    const one=(t,atEnd)=>{ if(!t) return;
+      const k=atEnd?segs.length-1:0; let P=segs[k]; if(!atEnd) P=[P[3],P[2],P[1],P[0]];
+      const tip=P[3], L=arLen(o), q=bz(...P,tAtDist(P,Math.min(L,Math.hypot(P[0].x-tip.x,P[0].y-tip.y)*0.999||L)));
+      let dx=tip.x-q.x, dy=tip.y-q.y, h=Math.hypot(dx,dy); if(h<1e-9){ dx=tip.x-P[0].x; dy=tip.y-P[0].y; h=Math.hypot(dx,dy)||1; }
+      const sh=arShape(o,t,tip,{x:dx/h,y:dy/h}); if(sh) heads.push(sh);
+      const tr=arTrim(o,t); if(tr>0){ const tt=tAtDist(P,tr); let Q=splitAt(P,tt)[0]; if(!atEnd) Q=[Q[3],Q[2],Q[1],Q[0]]; segs[k]=Q; } };
+    one(sb.nodes.length>1&&o.arS,false); one(o.arE,true);
+    let d=`M${f(segs[0][0].x)} ${f(segs[0][0].y)}`;
+    for(const P of segs) d+=`C${f(P[1].x)} ${f(P[1].y)} ${f(P[2].x)} ${f(P[2].y)} ${f(P[3].x)} ${f(P[3].y)}`;
+    ds.push(d);
+  }
+  return {d:ds.join(''),heads};
+}
 // ed：エディタの表示用（data-id・当たり判定の線を付ける）。false は書き出し用（隠したものは出さない）
 function svgOf(o,defs,ed,parent,blocked){
   if(ed) idx.set(o.id,{o,parent}); else if(hid(o)) return '';
@@ -1020,7 +1071,15 @@ function svgOf(o,defs,ed,parent,blocked){
       +lines.map((l,i)=>`<tspan x="${f(o.x)}"${i?` dy="${f(o.size*o.lh)}"`:''}>${esc(l)||' '}</tspan>`).join('')+'</text>';
   }
   const [tag,g]=geom(o);
-  let s=`<${tag} ${g}${tf}${st}${a}/>`;
+  let s;
+  if(!paintPart&&hasArrow(o)){
+    // 矢印付きの線：塗り（大きさと選択はこの形）・短くした線・矢じりを1つのグループに
+    const A=arrowParts(o), hidA=ed?` data-id="${o.id}" data-hit="1"`:'', ga=a.replace(/ data-id="[^"]*"/,'');
+    paintPart='fill'; const fs=styleAttr(o,defs,ed).replace(/ opacity="[^"]*"/,''); paintPart='stroke'; const ss=styleAttr(o,defs,ed).replace(/ opacity="[^"]*"/,''); paintPart=null;
+    const cap=o.cap&&o.cap!=='butt'?` stroke-linecap="${o.cap}"`:'';
+    s=`<g${ga}${op}><${tag} ${g}${fs}${ed?` data-id="${o.id}"`:''}/><path d="${A.d}"${ss}${hidA}/>`
+      +A.heads.map(h=>h.fill?`<path d="${h.d}" fill="${h.fill}"${hidA}/>`:`<path d="${h.d}" fill="none" stroke="${h.stroke}" stroke-width="${f(o.sw)}"${cap}${hidA}/>`).join('')+'</g>';
+  } else s=`<${tag} ${g}${tf}${st}${a}/>`;
   // 塗りのない形は線の上しか押せないので、見えない太い線を重ねて押しやすくする
   if(ed&&!blk&&(!o.fill||o.fill.k==='none'||paintPart==='stroke')&&paintPart!=='fill') s+=`<${tag} ${g}${tf} fill="none" stroke="#000" stroke-opacity="0" stroke-width="${touchUI()?24:10}" vector-effect="non-scaling-stroke" pointer-events="stroke" data-id="${o.id}" data-hit="1"/>`;
   return s;
@@ -2850,7 +2909,7 @@ function syncPanel(){
   setV('sK',s.stroke.k); setV('sC',s.stroke.c); setV('sW',f(s.sw));
   const preset=[...$('sDash').options].some(o=>o.value===(s.dash||''));
   setV('sDash',preset?(s.dash||''):'custom'); $('sDashRow').hidden=preset; setV('sDashT',s.dash||'');
-  setV('sCap',s.cap||'butt'); setV('sJoin',s.join||'miter');
+  setV('sCap',s.cap||'butt'); setV('sJoin',s.join||'miter'); setV('arS',s.arS||''); setV('arE',s.arE||''); setV('arSc',s.arSc||100);
   const op=ts.length?ts[0].op:defStyle.op; setV('pOp',Math.round((op==null?1:op)*100)); $('pOpV').textContent=Math.round((op==null?1:op)*100)+'%';
   const rects=ts.flatMap(o=>leaves(o)).filter(l=>l.type==='rect'); $('rxRow').hidden=!rects.length; if(rects.length) setV('pRx',f(rects[0].rx||0));
   const txt=ts.flatMap(o=>leaves(o)).find(l=>l.type==='text'), T=txt||textDef;
@@ -2910,6 +2969,10 @@ onIn('sDash','change',()=>{ const v=$('sDash').value; if(v==='custom'){ $('sDash
 onIn('sDashT','change',()=>{ const v=$('sDashT').value.replace(/[^\d.\s,]/g,'').replace(/,/g,' ').trim(); applyStyle(s=>{ s.dash=v; },true); });
 onIn('sCap','change',()=>applyStyle(s=>{ s.cap=$('sCap').value; },true));
 onIn('sJoin','change',()=>applyStyle(s=>{ s.join=$('sJoin').value; },true));
+['arS','arE'].forEach(id=>{ $(id).innerHTML=ARROWS.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+  onIn(id,'change',()=>applyStyle(s=>{ s[id]=$(id).value; if(s[id]&&s.stroke.k==='none'){ s.stroke.k='solid'; if(!s.sw) s.sw=1; } },true)); });
+onIn('arSc','change',()=>applyStyle(s=>{ s.arSc=clamp(+$('arSc').value||100,10,1000); },true));
+$('arSw').onclick=()=>applyStyle(s=>{ const a=s.arS||''; s.arS=s.arE||''; s.arE=a; },true);
 onIn('pOp','input',()=>{ const v=$('pOp').value/100; $('pOpV').textContent=Math.round(v*100)+'%'; const ts=targets(); if(!ts.length){ defStyle.op=v; lsSet('defStyle',JSON.stringify(defStyle)); return; } ts.forEach(o=>o.op=v); render(); });
 onIn('pOp','change',()=>{ if(targets().length) commit(); });
 onIn('pRx','change',()=>{ const v=Math.max(0,+$('pRx').value||0); targets().forEach(o=>leaves(o).forEach(l=>{ if(l.type==='rect') l.rx=v; })); render(); commit(); });
