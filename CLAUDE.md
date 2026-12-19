@@ -23,7 +23,7 @@
     - `<meta name="apple-mobile-web-app-status-bar-style" content="default">` にする。ページはステータスバーのすぐ下から描画され、ステータスバーは `theme-color` で塗られる。`theme-color` はアプリの背景色（上部のヘッダーの色）にし、テーマを切り替えたら JS で書き換える
     - `black-translucent`（ステータスバーの裏までページを広げる）は使わない。iOS がステータスバー下端あたりをぼかして重ねるため、上部の文字がぼやける（原神素材 R0.6.10〜R0.6.12 で確認）。`black` も関数電卓で上端の約25pxがぼやけていたため使わない
     - **描画の開始位置はステータスバーのすぐ下に固定**し、上部の中身を下げる余白（`safe-area-inset-top + 30px` など）は入れない。全画面表示のときの一番上の要素（ヘッダー・上部バーなど）が上側に余白（padding）を持つ場合は 4px にする（原神素材 R0.6.14 で、ぼやけずに上まで寄せられることを確認）。高さを決めて中身を上下中央にそろえるヘッダーや、タイトルだけの表紙画面はそのままでよい
-    - 対応済み（2026-12-10）：原神素材、関数電卓、HTMLオープン、Multi Tool、生成AI 学習ノート、漢字etcゲーム、こけにわ（2026-12-15 に作った Python 学習ノートも、はじめからこの形）。FFT解析・方位・水準器はホーム画面アプリの設定（`apple-mobile-web-app-capable`）が無く、全画面表示にならないため対象外
+    - 対応済み（2026-12-10）：原神素材、関数電卓、HTMLオープン、Multi Tool、生成AI 学習ノート、漢字etcゲーム、こけにわ（2026-12-15 に作った Python 学習ノート、2026-12-19 にタッチ向けの画面を付けたベクターエディタも、はじめからこの形）。FFT解析・方位・水準器はホーム画面アプリの設定（`apple-mobile-web-app-capable`）が無く、全画面表示にならないため対象外
     - **上端の要素は「不透明で、高さのある sticky／fixed のヘッダー（上部バー）」にする**。iOS は画面上端にある sticky／fixed の要素の色でステータスバーの下を塗り、無いとステータスバーの下をぼかして重ねる（2026-12-10、テストページで実機確認。各アプリも縦向きで確認済み）
       - くっきり：ページ全体のスクロールで、上端が sticky か fixed のヘッダー（原神素材の形）。画面いっぱいの固定の箱の中でスクロールする作りでも、ヘッダーをその箱の外（body の直下など）に fixed で置けばくっきり
       - ぼやける：上端にヘッダーが無い／高さ 4px だけの fixed の帯／**画面いっぱいの `position:fixed` の箱（`.screen{position:fixed;inset:0}` など）の中にある**ヘッダー（sticky でも fixed でも）／`html` 要素に背景色を付けるだけ
@@ -87,7 +87,7 @@
 | ベクトル検索 | `tools/pc/html-vector-search/` | ローカル資料フォルダを意味で検索（multilingual-e5、IndexedDB に保存） |
 | コードエディタ | `tools/pc/code-editor/` | VS Code 風のコードエディタ（CodeMirror 6、ブラウザ内かパソコンのフォルダに保存、HTML・Markdown のプレビュー、Python の実行とターミナル） |
 | 議事録エディタ | `tools/pc/minutes-editor/` | 議事録作成エージェントが書き出した議事録 HTML を見たまま編集して保存（目次が増えない、外部ライブラリなし） |
-| ベクターエディタ | `tools/pc/vector-editor/` | Illustrator のようなベクター描画（ペン・図形・文字・アンカー編集・パスファインダー・クリッピングマスク・画像トレース・定規とガイド・整列・レイヤー、SVG で保存、PNG 書き出し） |
+| ベクターエディタ | `tools/pc/vector-editor/` | Illustrator のようなベクター描画（ペン・図形・文字・アンカー編集・パスファインダー・クリッピングマスク・画像トレース・定規とガイド・整列・レイヤー、SVG で保存、PNG 書き出し。iPhone・iPad はタッチ向けの画面） |
 | FFT解析 | `tools/ios/iphone-fft/` | マイク・音声ファイルの FFT 解析 |
 | 方位・水準器 | `tools/ios/iphone-angle/` | 方位・傾きを小数点以下まで表示、CSV 記録 |
 | 原神素材 | `tools/ios/iphone-genshin-materials/` | 今日の天賦本・武器素材とキャラ・武器（データは毎日自動更新） |
@@ -121,7 +121,7 @@
 │   │   ├── html-vector-search/ ローカル資料のベクトル検索（HTML 単体にライブラリを内蔵 + build.py + lib/）
 │   │   ├── code-editor/        VS Code 風のコードエディタ（HTML 単体に CodeMirror を内蔵 + build.py + lib/、Python の実行環境 lib/pyodide/）
 │   │   ├── minutes-editor/     議事録 HTML の編集エディタ（HTML 単体）
-│   │   └── vector-editor/      ベクター描画エディタ（Illustrator 風、HTML 単体。パスファインダーの計算ライブラリを埋め込み、元のファイルとライセンスは lib/）
+│   │   └── vector-editor/      ベクター描画エディタ（Illustrator 風、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js。パスファインダーの計算ライブラリを埋め込み、元のファイルとライセンスは lib/）
 │   └── ios/                    iPhone 向けツール
 │       ├── iphone-fft/         FFT解析
 │       ├── iphone-angle/       方位・水準器
