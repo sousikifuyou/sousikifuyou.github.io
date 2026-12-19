@@ -9,10 +9,17 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>ベクターエディタ_R0.5.0</title>
+<title>ベクターエディタ_R0.6.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.6.0", "date": "2026-12-19", "changes": [
+    "画像トレース：画像の形をなぞってパス（SVG）に変換する。画像を選んで右クリック・クイック操作の「画像トレース」、またはクリップボードの画像を右クリックの「トレースして貼り付け」。カラー（色の数 2〜16）・白黒、細かさ・なめらかさ・ノイズを選び、プレビューを見てから変換。色ごとに1つのパスになり、すき間ができないよう重ねて置く",
+    "本当のレイヤー：レイヤーを作って、ものを分けて入れられるようにした（新規 Ctrl+L・削除・名前の変更・表示/ロック・重ね順のドラッグ）。新しく描くものは今のレイヤー（左に線の付いたもの）に入る。選んだものを今のレイヤーへ移すボタン、レイヤーの右の ○ でそのレイヤーのものをすべて選ぶ",
+    "レイヤーの一覧でグループ・クリップグループの中を開いて見られるようにした（▸ を押す）。中のものを押すとグループ編集モードで選ぶ。ドラッグでグループの中へ入れる・外へ出す・ほかのレイヤーへ移す",
+    "選択の枠の色を、そのレイヤーの色にした（Illustrator と同じ）",
+    "書き出す SVG では、レイヤーごとにグループ（id はレイヤーの名前）にまとめる。隠したレイヤーは書き出さない"
+  ] },
   { "version": "R0.5.0", "date": "2026-12-19", "changes": [
     "クリッピングマスク（Ctrl+7）：2 つ以上選んで作ると、一番前の形（パス・長方形・楕円・文字）で後ろのものを切り抜く。マスクの形は塗り・線なしになり、全体は「クリップグループ」になる",
     "クリップグループを選ぶと、パネルの「クイック操作」に「マスクを編集」（マスクの形を選んで動かす・形を変える）と「内容を編集」（中身を動かす）。ダブルクリックやダイレクト選択でも編集できる",
@@ -183,6 +190,24 @@ label{display:inline-flex;align-items:center;gap:4px}
 .lb svg{width:15px;height:15px}
 .ltype{font-size:11px;color:var(--mut);width:30px;text-align:center;flex:none}
 .lname{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ltool{display:flex;gap:4px;flex-wrap:wrap}
+.ltool .tb{font-size:12px;padding:2px 6px}
+.lrow.layer{background:var(--btnh);margin-top:2px}
+.lrow.layer.on,.lrow.layer:hover{background:var(--on)}
+.lrow.cur{box-shadow:inset 3px 0 0 var(--acc)}
+.lrow.has .lname::after{content:" ■";font-size:9px;color:var(--acc)}
+.lrow.dropIn{outline:2px solid var(--acc);outline-offset:-2px}
+.ltw{width:12px;flex:none;text-align:center;font-size:10px;color:var(--mut)}
+.lchip{width:9px;height:9px;border-radius:2px;flex:none}
+.lcnt{font-size:10px;color:var(--mut);flex:none}
+.ltg{width:13px;height:13px;flex:none;border:1.5px solid var(--mut);border-radius:50%;box-sizing:border-box;margin-right:2px}
+.ltg:hover{border-color:var(--acc);background:var(--on)}
+.trWrap{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+#trPrev{flex:1 1 400px;height:58vh;min-height:260px;border:1px solid var(--line);border-radius:4px;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/16px 16px}
+.trOpt{flex:0 1 270px}
+.trOpt .row{display:flex;align-items:center;gap:6px;margin:5px 0}
+.trOpt input[type=range]{width:120px;vertical-align:middle}
+.trOpt .v{font-size:12px;color:var(--mut);min-width:26px}
 footer{height:26px;flex:none;display:flex;align-items:center;gap:10px;padding:0 8px;border-top:1px solid var(--line);background:var(--panel);font-size:12px;white-space:nowrap}
 #msg{overflow:hidden;text-overflow:ellipsis}
 #msg.err{color:var(--err)}
@@ -366,8 +391,9 @@ footer button{padding:0 6px;font-size:12px}
       <div class="note" id="noSelNote" style="margin-top:8px">オブジェクトを選ぶと、変形・クイック操作・整列などが出ます</div>
     </div>
     <div id="tab-layers" class="tabc" hidden>
+      <div class="ltool"><button class="tb" id="lNew" title="新規レイヤー（Ctrl+L）：今のレイヤーの上に作る">＋ 新規レイヤー</button><button class="tb" id="lMove" title="選んでいるものを、今のレイヤー（左に線の付いたレイヤー）へ移す">選択を移動</button><button class="tb" id="lDel" title="今のレイヤーを、中身ごと削除">削除</button></div>
       <div id="layerList"></div>
-      <div class="note" style="margin-top:8px">上にあるものほど前面。ドラッグで重ね順を変え、名前はダブルクリックで変更</div>
+      <div class="note" style="margin-top:8px">上にあるものほど前面。レイヤーを押すと「今のレイヤー」（左に線）になり、新しく描くものはそこに入ります。▸ でレイヤー・グループの中を開く、○ でそのレイヤーのものをすべて選ぶ、■ は選んでいるものがあるレイヤー。ドラッグで重ね順やレイヤーを変え、名前はダブルクリックで変更</div>
     </div>
   </aside>
 </div>
@@ -446,6 +472,28 @@ footer button{padding:0 6px;font-size:12px}
   <div class="foot"><button id="xfOk" class="pri">OK</button><button id="xfCopy" title="元を残して、変形したコピーを作る">コピー</button><button data-close>キャンセル</button></div>
 </div></div>
 
+<!-- 画像トレース -->
+<div class="dlg" id="trDlg" hidden><div class="box" style="max-width:900px">
+  <h3>画像トレース</h3>
+  <div class="trWrap">
+    <div id="trPrev"></div>
+    <div class="trOpt">
+      <div class="row"><label>方式 <select id="trMode"><option value="color">カラー</option><option value="bw">白黒</option></select></label></div>
+      <div class="row" id="trColRow"><label>色の数 <input type="range" id="trColors" min="2" max="16" value="6"></label><span class="v" id="trColorsV"></span></div>
+      <div class="row" id="trThrRow"><label>しきい値 <input type="range" id="trThr" min="1" max="254" value="128"></label><span class="v" id="trThrV"></span></div>
+      <div class="row"><label>細かさ <input type="range" id="trDetail" min="1" max="10" value="6"></label><span class="v" id="trDetailV"></span></div>
+      <div class="row"><label>なめらかさ <input type="range" id="trSmooth" min="1" max="10" value="5"></label><span class="v" id="trSmoothV"></span></div>
+      <div class="row"><label>ノイズ <input type="range" id="trNoise" min="0" max="200" value="12"></label><span class="v" id="trNoiseV"></span></div>
+      <div class="row" id="trWhiteRow"><label><input type="checkbox" id="trWhite" checked> 白い部分を除く（透明に）</label></div>
+      <div class="row" id="trKeepRow"><label><input type="checkbox" id="trKeep"> 元の画像を残す（後ろに置く）</label></div>
+      <div class="row"><label><input type="checkbox" id="trOrig"> 元の画像を重ねて見る</label></div>
+      <div class="note" id="trStat"></div>
+      <div class="note">細かさ：大きいほど元の形に近い（アンカーが増える）。なめらかさ：大きいほど曲線が増え、小さいほど角が残る。ノイズ：この面積（画素）より小さいかけらを捨てる。ロゴ・アイコン・図・線画に向いています（写真は細かい形がとても多くなります）</div>
+    </div>
+  </div>
+  <div class="foot"><button id="trGo" class="pri">トレース</button><button data-close>キャンセル</button></div>
+</div></div>
+
 <!-- 全般の設定 -->
 <div class="dlg" id="setDlg" hidden><div class="box">
   <h3>全般の設定</h3>
@@ -496,6 +544,8 @@ footer button{padding:0 6px;font-size:12px}
     <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角</td></tr>
     <tr><td>クイック操作</td><td>選んでいるものに使える操作のボタン（グループ解除・パスに変換・複合パス・連結・重ね順・移動などのダイアログ・変形の繰り返し など）</td></tr>
     <tr><td>パスファインダー</td><td>2つ以上選ぶと出ます。合体・前面オブジェクトで型抜き（一番後ろから前を切り抜く）・交差・中マド、分割（重なりで区切ってばらばらに）・刈り込み（隠れている部分を削る）・背面オブジェクトで型抜き。曲線は曲線のまま。グループは1つの形として扱います</td></tr>
+    <tr><td>画像トレース</td><td>画像を選んで右クリック・クイック操作の「画像トレース」（クリップボードの画像なら右クリックの「トレースして貼り付け」）。カラー（色の数）か白黒を選び、細かさ・なめらかさ・ノイズを調べながらプレビューを見て「トレース」。色ごとに1つのパスになり、すき間ができないよう大きい色から重ねて置きます。ロゴ・アイコン・図・線画向き</td></tr>
+    <tr><td>レイヤー</td><td>右のパネルの「レイヤー」タブ。新規（Ctrl+L）・削除・名前の変更（ダブルクリック）・表示/ロック・ドラッグで重ね順。押したレイヤーが「今のレイヤー」になり、新しく描くもの・貼り付けたものはそこに入ります。「選択を移動」で選んだものを今のレイヤーへ移す。▸ でグループの中も開け、中のものを押すとグループ編集モードで選びます。選択の枠はレイヤーの色</td></tr>
     <tr><td>クリッピングマスク</td><td>2つ以上選んで Ctrl+7（右クリック・クイック操作の「クリップ」でも）。一番前の形（パス・長方形・楕円・文字）の内側だけが見えるように、後ろのものを切り抜きます。マスクの形は塗り・線なしになります。中身を動かすときは「内容を編集」、マスクの形を動かす・変えるときは「マスクを編集」（ダブルクリックでグループ編集モード、ダイレクト選択でも）。解除は Ctrl+Alt+7（グループのまま残る）</td></tr>
   </table>
   <h4>キー操作</h4>
@@ -505,6 +555,7 @@ footer button{padding:0 6px;font-size:12px}
     <tr><td>Ctrl+D</td><td>変形の繰り返し（最後の移動・回転・拡大縮小・リフレクトをもう一度。Alt でコピーしながら変形した後ならコピーを繰り返す）。まだ変形していなければ複製</td></tr>
     <tr><td>Ctrl+Shift+M・Enter</td><td>移動のダイアログ（Enter は選択ツールのとき）</td></tr>
     <tr><td>Ctrl+J</td><td>連結（端点を2つ選んでつなぐ、開いたパスを閉じる）</td></tr>
+    <tr><td>Ctrl+L</td><td>新規レイヤー</td></tr>
     <tr><td>Ctrl+7／Ctrl+Alt+7</td><td>クリッピングマスクを作成／解除</td></tr>
     <tr><td>Ctrl+8／Ctrl+Alt+Shift+8</td><td>複合パスを作成／解除</td></tr>
     <tr><td>Delete・BackSpace</td><td>削除</td></tr>
@@ -558,7 +609,7 @@ const VERSION_HISTORY=JSON.parse($('versionHistory').textContent);
 const VERSION=VERSION_HISTORY[0].version;
 const LS='vectorEditor.v1.';
 // 設定の書き出し・自動保存の対象
-const SETTING_KEYS=['theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','defStyle','panelTab','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
+const SETTING_KEYS=['traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','defStyle','panelTab','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
 function lsGet(k){ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -668,7 +719,30 @@ let textDef=(()=>{ const d={font:'sans-serif',size:24,bold:false,italic:false,an
 const TYPE_NAME={rect:'長方形',ellipse:'楕円',path:'パス',text:'テキスト',image:'画像',group:'グループ'};
 const TYPE_SHORT={rect:'四角',ellipse:'楕円',path:'パス',text:'文字',image:'画像',group:'群'};
 
-function newDoc(w,h,bg){ return {w,h,bg:bg===undefined?'#ffffff':bg,objs:[],next:1}; }
+// レイヤーの色（Illustrator の順：ライトブルー、赤、緑、青、黄、マゼンタ、シアン、グレー、濃い緑）
+const LCOL=['#4f80ff','#ff4f4f','#3fbf4f','#3f4fff','#e0b000','#e040e0','#20b8c8','#909090','#2e8b57'];
+const mkLayer=(id,name,i)=>({id,name,color:LCOL[i%LCOL.length],hidden:false,locked:false});
+function newDoc(w,h,bg){ return {w,h,bg:bg===undefined?'#ffffff':bg,objs:[],next:1,layers:[mkLayer('L1','レイヤー 1',0)]}; }
+// レイヤー：doc.layers（後ろ → 前）。一番上の階層のものは layer にレイヤーの id を持ち、doc.objs はレイヤーの順に並べておく
+let curL='L1', LMAP=new Map();
+const lyr=o=>o&&o.layer?LMAP.get(o.layer)||null:null;
+const hid=o=>!!(o.hidden||(lyr(o)||{}).hidden);
+const off=o=>{ const L=lyr(o); return !!(o.hidden||o.locked||(L&&(L.hidden||L.locked))); };
+// その id のもの・それを含むグループ・レイヤーのどれかが隠れている・ロックされている
+function offDeep(id){ let r=idx.get(id); while(r){ if(off(r.o)) return true; r=r.parent?idx.get(r.parent.id):null; } return false; }
+function topLayerOf(id){ let r=idx.get(id); while(r&&r.parent) r=idx.get(r.parent.id); return r?lyr(r.o):null; }
+function keepLayer(src,x){ [].concat(x).forEach(o=>{ if(src&&src.layer) o.layer=src.layer; }); }
+let layerWarn='';
+function layerFix(){
+  if(!Array.isArray(doc.layers)||!doc.layers.length) doc.layers=[mkLayer('L1','レイヤー 1',0)];
+  LMAP=new Map(doc.layers.map(L=>[L.id,L]));
+  if(!LMAP.has(curL)) curL=doc.layers[doc.layers.length-1].id;
+  const strip=o=>{ if(o.type==='group') o.children.forEach(c=>{ if(c.layer) delete c.layer; strip(c); }); };
+  let added=0; doc.objs.forEach(o=>{ if(!o.layer||!LMAP.has(o.layer)){ o.layer=curL; added++; } strip(o); });
+  const C=LMAP.get(curL); if(added&&(C.hidden||C.locked)){ const w=`レイヤー「${C.name}」は${C.hidden?'隠して':'ロックして'}いるので、入れたものは${C.hidden?'見えません':'選べません'}`; if(w!==layerWarn){ layerWarn=w; setTimeout(()=>msg(w,true),0); } }
+  const li=new Map(doc.layers.map((L,i)=>[L.id,i]));
+  for(let i=1;i<doc.objs.length;i++) if(li.get(doc.objs[i-1].layer)>li.get(doc.objs[i].layer)){ doc.objs=doc.objs.map((o,j)=>[o,j]).sort((a,b)=>li.get(a[0].layer)-li.get(b[0].layer)||a[1]-b[1]).map(x=>x[0]); break; }
+}
 function newId(){ return 'o'+(doc.next++); }
 function reid(o){ o.id=newId(); if(o.type==='group') o.children.forEach(reid); }
 const get=id=>{ const r=idx.get(id); return r?r.o:null; };
@@ -707,6 +781,7 @@ function fixObj(o){
 function fixDoc(d){
   const nd2=newDoc(+d.w||800,+d.h||600,d.bg===null?null:(d.bg?hex6(d.bg):'#ffffff'));
   nd2.objs=(d.objs||[]).map(fixObj);
+  if(Array.isArray(d.layers)&&d.layers.length){ const seen=new Set(); nd2.layers=d.layers.filter(L=>L&&L.id&&!seen.has(L.id)&&seen.add(L.id)).map((L,i)=>({id:String(L.id),name:String(L.name||('レイヤー '+(i+1))),color:/^#[0-9a-f]{6}$/i.test(L.color||'')?L.color:LCOL[i%LCOL.length],hidden:!!L.hidden,locked:!!L.locked})); }
   let mx=0; const scan=o=>{ const n=+String(o.id||'').replace(/^o/,''); if(n>mx) mx=n; if(o.type==='group') o.children.forEach(scan); };
   nd2.objs.forEach(scan); nd2.next=Math.max(+d.next||1,mx+1);
   return nd2;
@@ -768,6 +843,7 @@ function transformed(o,D,sc){ const c=clone(o); applyD(c,D,sc); return c; }
 function replaceObj(id,n){
   const r=idx.get(id); if(!r) return;
   const arr=r.parent?r.parent.children:doc.objs; const i=arr.findIndex(x=>x.id===id);
+  if(!r.parent&&r.o.layer&&!n.layer) n.layer=r.o.layer;
   if(i>=0) arr[i]=n; idx.set(id,{o:n,parent:r.parent});
 }
 function removeObj(id){
@@ -818,7 +894,7 @@ function styleAttr(o,defs,ed){
 function fontAttr(o){ return ` font-family="${esc(o.font)}" font-size="${f(o.size)}"${o.bold?' font-weight="bold"':''}${o.italic?' font-style="italic"':''}${o.anchor&&o.anchor!=='start'?` text-anchor="${o.anchor}"`:''}`; }
 // ed：エディタの表示用（data-id・当たり判定の線を付ける）。false は書き出し用（隠したものは出さない）
 function svgOf(o,defs,ed,parent,blocked){
-  if(ed) idx.set(o.id,{o,parent}); else if(o.hidden) return '';
+  if(ed) idx.set(o.id,{o,parent}); else if(hid(o)) return '';
   if(ed&&isoAnc&&!isoIn&&!isoDim&&!isoAnc.has(o.id)){ isoDim=true; const s0=svgOf(o,defs,ed,parent,true); isoDim=false; return `<g opacity=".3" pointer-events="none">${s0}</g>`; }
   const tf=isI(o.m)?'':` transform="matrix(${o.m.map(f).join(' ')})"`;
   const blk=blocked||o.hidden||o.locked;
@@ -856,7 +932,8 @@ function clipShape(o){
 }
 const SVG_NS='xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"';
 function buildSVG(objs,box,bg,meta,outW,outH){
-  const defs=[]; const body=objs.map(o=>svgOf(o,defs,false)).join('\n');
+  const defs=[]; const lid=n=>(/^[A-Za-z_\u0080-\uffff]/.test(n)?n:'L_'+n).replace(/[\s"'<>&]+/g,'_');
+  const body=objs===doc.objs?doc.layers.map(L=>{ const t=doc.objs.filter(o=>o.layer===L.id).map(o=>svgOf(o,defs,false)).join('\n'); return t&&!L.hidden?`<g id="${esc(lid(L.name))}">\n${t}\n</g>`:''; }).filter(Boolean).join('\n'):objs.map(o=>svgOf(o,defs,false)).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<svg ${SVG_NS} width="${f(outW||box.w)}" height="${f(outH||box.h)}" viewBox="${f(box.x)} ${f(box.y)} ${f(box.w)} ${f(box.h)}">\n`
     +(meta?`<metadata id="vector-editor-data">${esc(JSON.stringify({app:'vector-editor',version:VERSION,doc}))}</metadata>\n`:'')
     +(defs.length?`<defs>${defs.join('')}</defs>\n`:'')
@@ -868,9 +945,9 @@ const docSVG=()=>buildSVG(doc.objs,{x:0,y:0,w:doc.w,h:doc.h},doc.bg,true);
 /* ---------- 描画 ---------- */
 const svg=$('cv');
 function render(){
-  idx=new Map(); const defs=[];
+  idx=new Map(); const defs=[]; layerFix();
   isoAnc=isoId?isoPath(isoId):null; if(!isoAnc) isoId=null; isoIn=isoDim=false;
-  $('content').innerHTML=doc.objs.map(o=>svgOf(o,defs,true,null,false)).join('');
+  $('content').innerHTML=doc.layers.map(L=>`<g data-layer="${L.id}"${L.hidden?' display="none"':''}${L.locked?' pointer-events="none"':''}>`+doc.objs.filter(o=>o.layer===L.id).map(o=>svgOf(o,defs,true,null,!!L.locked)).join('')+'</g>').join('');
   $('ddefs').innerHTML=defs.join('');
   elMap=new Map(); $('content').querySelectorAll('[data-id]:not([data-hit])').forEach(el=>elMap.set(el.dataset.id,el));
   sel=sel.filter(id=>idx.has(id));
@@ -917,7 +994,7 @@ function spt(e){ const r=svg.getBoundingClientRect(); return {x:e.clientX-r.left
 function lbox(o){ const el=elMap.get(o.id); if(!el) return null; try{ const b=el.getBBox(); return {x:b.x,y:b.y,w:b.width,h:b.height}; }catch(e){ return null; } }
 function boxOfPts(ps){ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; for(const p of ps){ x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x); y1=Math.max(y1,p.y); } return {x:x0,y:y0,w:x1-x0,h:y1-y0}; }
 function wboxOf(o){
-  if(!o||o.hidden) return null;
+  if(!o||hid(o)) return null;
   const cp=clipOf(o); if(cp){ const b=lbox(cp); if(!b) return null; return boxOfPts([[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].map(([x,y])=>M.ap(cp.m,x,y))); }
   const b=lbox(o); if(!b) return null;
   if(o.type==='group'&&b.w===0&&b.h===0&&b.x===0&&b.y===0) return null;
@@ -927,7 +1004,7 @@ function wboxOf(o){
 function union(bs){ bs=bs.filter(Boolean); if(!bs.length) return null; return boxOfPts(bs.flatMap(b=>[{x:b.x,y:b.y},{x:b.x+b.w,y:b.y+b.h}])); }
 // 選んでいるものの枠：1つなら、そのオブジェクトの向きの枠（回転していれば回転した枠）
 function frameObjs(os){
-  os=os.filter(o=>o&&!o.hidden); if(!os.length) return null;
+  os=os.filter(o=>o&&!hid(o)); if(!os.length) return null;
   if(os.length===1&&os[0].type!=='group'){ const b=lbox(os[0]); if(!b) return null; return {m:os[0].m.slice(),b}; }
   const b=union(os.map(wboxOf)); return b&&{m:M.I(),b};
 }
@@ -938,7 +1015,7 @@ function targets(){ return (isD()?[...dsel.keys()]:sel).map(get).filter(Boolean)
 
 /* ---------- 画面の上の表示（選択枠・アンカー・ガイド） ---------- */
 function outline(o,cls){
-  if(!o||o.hidden) return '';
+  if(!o||hid(o)) return '';
   if(o.type==='group'){ const cp=clipOf(o); if(cp) return outline(Object.assign({},cp,{hidden:false}),cls); return o.children.map(c=>outline(c,cls)).join(''); }
   const tf=isI(o.m)?'':` transform="matrix(${o.m.map(f).join(' ')})"`;
   if(o.type==='text'||o.type==='image'){ const b=lbox(o); if(!b) return ''; return `<rect class="${cls}" x="${f(b.x)}" y="${f(b.y)}" width="${f(b.w)}" height="${f(b.h)}"${tf}/>`; }
@@ -961,13 +1038,14 @@ function anchorsSvg(o,keys,allHandles){
 function drawUI(){
   let hl='', ui='';
   const shown=isD()?[...dsel.keys()]:sel;
-  for(const id of shown) hl+=outline(get(id),id===keyId?'hk':'hl');
+  const lc=id=>{ const L=topLayerOf(id); return L?` style="--acc:${L.color}"`:''; };
+  for(const id of shown) hl+=`<g${lc(id)}>${outline(get(id),id===keyId?'hk':'hl')}</g>`;
   if(hover&&!shown.includes(hover)&&!drag) hl+=outline(get(hover),'hv');
   $('hlG').innerHTML=hl;
   if(!isD()&&!penId&&sel.length){
     const F=frameObjs(sel.map(get));
     if(F){ const P=framePts(F);
-      ui+=`<polygon class="fr" points="${[0,2,4,6].map(i=>f(P[i].x)+','+f(P[i].y)).join(' ')}"/>`;
+      ui+=`<polygon class="fr"${lc(sel[0]).replace('--acc','stroke')} points="${[0,2,4,6].map(i=>f(P[i].x)+','+f(P[i].y)).join(' ')}"/>`;
       if(tool==='select'&&!(drag&&drag.kind==='move')) P.forEach(p=>{ ui+=`<rect class="hd" x="${f(p.x-3.5)}" y="${f(p.y-3.5)}" width="7" height="7"/>`; }); }
   }
   if(isD()) for(const [id,keys] of dsel){ const o=get(id); if(o&&!o.hidden) ui+=anchorsSvg(o,keys); }
@@ -1005,12 +1083,12 @@ function hitHandle(sp){
   return null;
 }
 function hitAnchor(sp){
-  for(const [id] of dsel){ const o=get(id); if(!o||o.hidden||o.locked) continue; const subs=dnodes(o); if(!subs) continue;
+  for(const [id] of dsel){ const o=get(id); if(!o||off(o)) continue; const subs=dnodes(o); if(!subs) continue;
     for(let si=0;si<subs.length;si++) for(let ni=0;ni<subs[si].nodes.length;ni++){ const p=scr(subs[si].nodes[ni]); if(Math.abs(p.x-sp.x)<=5&&Math.abs(p.y-sp.y)<=5) return {id,si,ni}; } }
   return null;
 }
 function hitDHandle(sp){
-  for(const [id,keys] of dsel){ const o=get(id); if(!o||o.type!=='path'||o.hidden||o.locked) continue;
+  for(const [id,keys] of dsel){ const o=get(id); if(!o||o.type!=='path'||off(o)) continue;
     for(const k of keys){ const [si,ni]=k.split(':').map(Number); const n=o.subs[si]&&o.subs[si].nodes[ni]; if(!n) continue;
       for(const w of ['i','o']){ if(Math.hypot(n[w+'x']-n.x,n[w+'y']-n.y)<1e-6) continue; const h=scr({x:n[w+'x'],y:n[w+'y']}); if(Math.hypot(h.x-sp.x,h.y-sp.y)<=5) return {id,si,ni,which:w}; } } }
   return null;
@@ -1036,13 +1114,13 @@ function setSnapInv(v){ v=!!v; if(v===snapInv) return; snapInv=v; candCache=null
 // exTops：動かしている一番上の階層の id（候補から外す）。skip(id,si,ni)：外すアンカー（ダイレクト選択で動かしているもの。si=-1 は文字・画像の角）
 function snapCands(exTops,skip){
   const xs=[{v:0,l:'アートボード'},{v:doc.w/2,l:'アートボードの中央'},{v:doc.w,l:'アートボード'}], ys=[{v:0,l:'アートボード'},{v:doc.h/2,l:'アートボードの中央'},{v:doc.h,l:'アートボード'}], pts=[];
-  const addPts=o=>{ if(o.hidden) return; if(o.type==='group'){ o.children.forEach(addPts); return; }
+  const addPts=o=>{ if(hid(o)) return; if(o.type==='group'){ o.children.forEach(addPts); return; }
     const subs=dnodes(o);
     if(subs) subs.forEach((sb,si)=>sb.nodes.forEach((n,ni)=>{ if(!skip||!skip(o.id,si,ni)) pts.push({x:n.x,y:n.y}); }));
     else if(!skip||!skip(o.id,-1,-1)){ const b=wboxOf(o); if(b) pts.push({x:b.x,y:b.y},{x:b.x+b.w,y:b.y},{x:b.x,y:b.y+b.h},{x:b.x+b.w,y:b.y+b.h}); } };
   const items=isoAnc?cont().concat(doc.objs.filter(o=>!isoAnc.has(o.id))):doc.objs;
   for(const o of items){
-    if(o.hidden) continue; const ex=exTops.includes(o.id);
+    if(hid(o)) continue; const ex=exTops.includes(o.id);
     if(!ex){ const b=wboxOf(o); if(b){ xs.push({v:b.x,l:'端'},{v:b.x+b.w/2,l:'中央'},{v:b.x+b.w,l:'端'}); ys.push({v:b.y,l:'端'},{v:b.y+b.h/2,l:'中央'},{v:b.y+b.h,l:'端'}); } }
     if(!ex||skip) addPts(o);
     if(pts.length>6000) break;
@@ -1155,7 +1233,7 @@ function downDirect(e,sp,w,base){
 // 開いたパスの端点を探す（ex：外すサブパス {id,si}）
 function hitOpenEnd(sp,ex){
   let best=null;
-  const walk=o=>{ if(o.hidden||o.locked) return; if(o.type==='group'){ o.children.forEach(walk); return; } if(o.type!=='path') return;
+  const walk=o=>{ if(off(o)) return; if(o.type==='group'){ o.children.forEach(walk); return; } if(o.type!=='path') return;
     o.subs.forEach((sb,si)=>{ if(sb.closed||!sb.nodes.length||(ex&&ex.id===o.id&&ex.si===si)) return;
       [[0,true],[sb.nodes.length-1,false]].forEach(([ni,first])=>{ const q=scr(sb.nodes[ni]), d=Math.hypot(q.x-sp.x,q.y-sp.y); if(d<=7&&(!best||d<best.d)) best={d,id:o.id,si,first}; }); }); };
   cont().forEach(walk);
@@ -1436,13 +1514,13 @@ function finishMarquee(d){
   const hit=b=>b&&b.x<=r.x+r.w&&b.x+b.w>=r.x&&b.y<=r.y+r.h&&b.y+b.h>=r.y;
   if(isD()){
     dsel=d.keepD||new Map();
-    const walk=o=>{ if(o.hidden||o.locked) return; if(o.type==='group'){ o.children.forEach(walk); return; }
+    const walk=o=>{ if(off(o)) return; if(o.type==='group'){ o.children.forEach(walk); return; }
       const subs=dnodes(o); if(!subs) return; const ks=new Set();
       subs.forEach((s,si)=>s.nodes.forEach((n,ni)=>{ if(n.x>=r.x&&n.x<=r.x+r.w&&n.y>=r.y&&n.y<=r.y+r.h) ks.add(si+':'+ni); }));
       if(ks.size){ const cur=dsel.get(o.id); if(cur) ks.forEach(k=>cur.add(k)); else dsel.set(o.id,ks); } };
     cont().forEach(walk);
   } else {
-    const ids=cont().filter(o=>!o.hidden&&!o.locked&&hit(wboxOf(o))).map(o=>o.id);
+    const ids=cont().filter(o=>!off(o)&&hit(wboxOf(o))).map(o=>o.id);
     sel=[...new Set([...(d.keep||[]),...ids])];
   }
 }
@@ -1450,7 +1528,7 @@ function finishMarquee(d){
 function finishLasso(d){
   if(!d.add&&!d.rem) dsel=new Map();
   if(d.pts.length<3) return;
-  const walk=o=>{ if(o.hidden||o.locked) return; if(o.type==='group'){ o.children.forEach(walk); return; } const subs=dnodes(o); if(!subs) return;
+  const walk=o=>{ if(off(o)) return; if(o.type==='group'){ o.children.forEach(walk); return; } const subs=dnodes(o); if(!subs) return;
     subs.forEach((sb,si)=>sb.nodes.forEach((n,ni)=>{ if(!inPoly(n,d.pts)) return; const k=si+':'+ni; let ks=dsel.get(o.id);
       if(d.rem){ if(ks) ks.delete(k); } else { if(!ks){ ks=new Set(); dsel.set(o.id,ks); } ks.add(k); } })); };
   cont().forEach(walk);
@@ -1614,7 +1692,7 @@ function setTool(t){
 }
 document.querySelectorAll('#tools .tl').forEach(b=>{ b.onclick=()=>setTool(b.dataset.tool); b.ondblclick=()=>{ if(XF_TOOLS.includes(b.dataset.tool)) xfDialog(b.dataset.tool,null); }; });
 function selChanged(){ if(keyId&&(!sel.includes(keyId)||sel.length<2||isD())) keyId=null;
-  const k=sel.join(','); if(k!==lastSelKey){ lastSelKey=k; toolOrigin=null; }
+  const k=sel.join(','); if(k!==lastSelKey){ lastSelKey=k; toolOrigin=null; const L=selTops().length&&topLayerOf(selTops()[0]); if(L) curL=L.id; }
   drawUI(); schedulePanel(); renderLayers(); }
 
 /* ---------- 元に戻す ---------- */
@@ -1654,8 +1732,8 @@ function del(){
   if(!sel.length) return;
   sel.forEach(removeObj); sel=[]; render(); commit();
 }
-function selectAll(){ if(isD()){ dsel=new Map(); const walk=o=>{ if(o.hidden||o.locked) return; if(o.type==='group') o.children.forEach(walk); else { const ks=new Set(); const s=dnodes(o); if(s) s.forEach((sb,si)=>sb.nodes.forEach((_,ni)=>ks.add(si+':'+ni))); dsel.set(o.id,ks); } }; cont().forEach(walk); }
-  else { if(tool!=='select'&&!XF_TOOLS.includes(tool)) setTool('select'); sel=cont().filter(o=>!o.hidden&&!o.locked).map(o=>o.id); } selChanged(); }
+function selectAll(){ if(isD()){ dsel=new Map(); const walk=o=>{ if(off(o)) return; if(o.type==='group') o.children.forEach(walk); else { const ks=new Set(); const s=dnodes(o); if(s) s.forEach((sb,si)=>sb.nodes.forEach((_,ni)=>ks.add(si+':'+ni))); dsel.set(o.id,ks); } }; cont().forEach(walk); }
+  else { if(tool!=='select'&&!XF_TOOLS.includes(tool)) setTool('select'); sel=cont().filter(o=>!off(o)).map(o=>o.id); } selChanged(); }
 function deselect(){ sel=[]; dsel=new Map(); selChanged(); }
 function duplicate(){
   const ids=selTops(); if(!ids.length) return; const nw=[];
@@ -1666,12 +1744,12 @@ function group(){
   const ids=selTops(); if(!ids.length) return;
   const arr=cont(), items=arr.filter(o=>ids.includes(o.id)); const last=Math.max(...items.map(o=>arr.indexOf(o)));
   const g={id:newId(),type:'group',name:'',m:M.I(),op:1,children:items};
-  setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?[g]:[]):[o]));
+  keepLayer(arr[last],g); setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?[g]:[]):[o]));
   if(isD()) setTool('select'); sel=[g.id]; render(); commit(); msg('グループにしました');
 }
 function ungroup(){
   const ids=selTops(); let n=[]; let any=false;
-  setCont(cont().flatMap(o=>{ if(ids.includes(o.id)&&o.type==='group'){ any=true; o.children.forEach(c=>{ if(o.op<1) c.op=(c.op==null?1:c.op)*o.op; if(o.locked) c.locked=true; delete c.cm; }); n.push(...o.children.map(c=>c.id)); return o.children; } if(ids.includes(o.id)) n.push(o.id); return [o]; }));
+  setCont(cont().flatMap(o=>{ if(ids.includes(o.id)&&o.type==='group'){ any=true; o.children.forEach(c=>{ if(o.op<1) c.op=(c.op==null?1:c.op)*o.op; if(o.locked) c.locked=true; delete c.cm; if(o.layer) c.layer=o.layer; }); n.push(...o.children.map(c=>c.id)); return o.children; } if(ids.includes(o.id)) n.push(o.id); return [o]; }));
   if(!any) return;
   if(isD()) setTool('select'); sel=n; render(); commit(); msg('グループを解除しました');
 }
@@ -1686,7 +1764,7 @@ function makeClip(){
   const last=arr.indexOf(top);
   top.cm=true; top.hidden=false; top.fill=Object.assign({},top.fill,{k:'none'}); top.stroke=Object.assign({},top.stroke,{k:'none'});
   const g={id:newId(),type:'group',name:'',m:M.I(),op:1,clip:true,children:items};
-  setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?[g]:[]):[o]));
+  keepLayer(arr[last],g); setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?[g]:[]):[o]));
   if(isD()) setTool('select'); sel=[g.id]; render(); commit();
   msg('クリッピングマスクを作成しました（一番前の形で切り抜き。中身やマスクはパネルの「内容を編集」「マスクを編集」か、ダブルクリックで編集）');
 }
@@ -1808,7 +1886,7 @@ function makeCompound(){
   const ps=ls.map(l=>l.type==='path'?clone(l):toPathObj(l)), p=ps[0];
   p.subs=ps.flatMap(x=>x.subs); p.rule='evenodd'; p.id=newId(); p.name=''; p.hidden=false; p.locked=false;
   const last=Math.max(...items.map(o=>arr.indexOf(o)));
-  setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?[p]:[]):[o]));
+  keepLayer(arr[last],p); setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?[p]:[]):[o]));
   if(isD()) setTool('select'); sel=[p.id]; render(); commit(); msg(`複合パスにしました（${p.subs.length} 個のパス。重なった部分は穴になります）`);
 }
 function releaseCompound(){
@@ -1953,20 +2031,20 @@ function pathfinder(mode){
   let res=out;
   if(asGroup&&out.length>1) res=[{id:newId(),type:'group',name:'',m:M.I(),op:1,children:out}];
   const last=Math.max(...items.map(o=>arr.indexOf(o)));
-  setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?res:[]):[o]));
+  keepLayer(arr[last],res); setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?res:[]):[o]));
   if(isD()) setTool('select'); sel=res.map(o=>o.id); render(); commit();
   msg(`${PF_NAME[mode]}しました`+(asGroup?`（${out.length} 個の形のグループ）`:''));
 }
 
 /* ---------- 選択の便利な機能 ---------- */
-function selectInverse(){ if(isD()) setTool('select'); const cur=new Set(sel); sel=cont().filter(o=>!o.hidden&&!o.locked&&!cur.has(o.id)).map(o=>o.id); selChanged(); }
+function selectInverse(){ if(isD()) setTool('select'); const cur=new Set(sel); sel=cont().filter(o=>!off(o)&&!cur.has(o.id)).map(o=>o.id); selChanged(); }
 function selectSame(kind){
   const ref=firstLeaf(targets()); if(!ref){ msg('先に基準にするものを選んでください'); return; }
   const pk=p=>!p||p.k==='none'?'none':p.k+'|'+p.c+(p.k==='lin'||p.k==='rad'?'|'+p.c2+'|'+(p.a||0):'');
   const sk=o=>!o.stroke||o.stroke.k==='none'||!(o.sw>0)?'none':o.stroke.c, opv=o=>o.op==null?1:o.op;
   const test={F:o=>pk(o.fill)===pk(ref.fill), S:o=>sk(o)===sk(ref), FS:o=>pk(o.fill)===pk(ref.fill)&&sk(o)===sk(ref),
     W:o=>sk(o)!=='none'&&Math.abs(o.sw-ref.sw)<1e-6, O:o=>Math.abs(opv(o)-opv(ref))<1e-6}[kind];
-  const out=new Set(); const walk=o=>{ if(o.hidden||o.locked) return; if(o.type==='group'){ o.children.forEach(walk); return; } if(o.type!=='image'&&test(o)) out.add(topOf(o.id)); };
+  const out=new Set(); const walk=o=>{ if(off(o)) return; if(o.type==='group'){ o.children.forEach(walk); return; } if(o.type!=='image'&&test(o)) out.add(topOf(o.id)); };
   cont().forEach(walk);
   if(isD()) setTool('select'); sel=[...out]; selChanged(); msg(`${sel.length} 個を選びました`);
 }
@@ -1991,6 +2069,7 @@ const ACT={
   clipMake:makeClip, clipRelease:releaseClip, clipEditMask:()=>clipEdit(true), clipEditIn:()=>clipEdit(false),
   pfUnite:()=>pathfinder('unite'), pfMinus:()=>pathfinder('minus'), pfInter:()=>pathfinder('inter'), pfExcl:()=>pathfinder('excl'),
   pfDivide:()=>pathfinder('divide'), pfTrim:()=>pathfinder('trim'), pfMinusBack:()=>pathfinder('minusBack'),
+  trace:()=>{ const o=get(selTops()[0]); if(o&&o.type==='image') traceDialog({href:o.href,target:o}); else msg('トレースする画像を1つ選んでください'); }, tracePaste,
   isoEnter:()=>{ const id=selTops()[0], o=id&&get(id); if(o&&o.type==='group') enterIso(id,null); }, isoExit:exitIso,
   toPath, lock:()=>setFlag('locked',true), hide:()=>setFlag('hidden',true), unlockAll:()=>clearFlag('locked'), showAll:()=>clearFlag('hidden'), fitBoard,
 };
@@ -2077,12 +2156,164 @@ function pasteSVG(text){
 }
 // オブジェクトを足す（center：画面の中央へ、offset：ずらす）
 function addObjs(objs,opt){
-  objs.forEach(reid); cont().push(...objs); if(penId) finishPen();
+  objs.forEach(o=>{ reid(o); delete o.layer; }); cont().push(...objs); if(penId) finishPen();
   render();
   const ids=objs.map(o=>o.id);
   if(opt&&opt.center){ const b=union(objs.map(wboxOf)); if(b){ const c=w2(center()); const D=M.t(c.x-(b.x+b.w/2),c.y-(b.y+b.h/2)); ids.forEach(id=>replaceObj(id,transformed(get(id),D,false))); } }
   else if(opt&&opt.offset){ const D=M.t(opt.offset,opt.offset); ids.forEach(id=>replaceObj(id,transformed(get(id),D,false))); }
   if(tool!=='select') setTool('select'); sel=ids; render(); commit();
+}
+
+/* ---------- 画像トレース（画像 → パス） ---------- */
+// px：{w,h,data（RGBA）}。opt：{mode:'bw'|'color', colors, thr, detail(1〜10), smooth(1〜10), noise, dropWhite}
+// 戻り値：[{color, loops:[[{x,y,s}...]...]}]（後ろ → 前の順。座標は画素の単位）
+function traceImage(px,opt){
+  const W=px.w, H=px.h, D=px.data, N=W*H, lab=new Int16Array(N).fill(-1);
+  let cols=[];
+  if(opt.mode==='bw'){
+    for(let i=0;i<N;i++){ const a=D[i*4+3]; if(a<128) continue; const l=0.299*D[i*4]+0.587*D[i*4+1]+0.114*D[i*4+2]; if(l<opt.thr) lab[i]=0; }
+    cols=[[0,0,0]];
+  } else {
+    // k 平均法で色をまとめる（見本の画素で計算し、全部の画素に割り当てる）
+    const K=Math.max(2,Math.min(32,opt.colors|0)), sm=[]; const step=Math.max(1,Math.floor(N/40000));
+    for(let i=0;i<N;i+=step){ if(D[i*4+3]>=128) sm.push([D[i*4],D[i*4+1],D[i*4+2]]); }
+    if(!sm.length) return [];
+    const d2=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+    // 初めの中心：いちばん多い明るさの近く → 今の中心から遠い色を順に
+    const mean=[0,1,2].map(k=>sm.reduce((s,p)=>s+p[k],0)/sm.length);
+    let c0=sm[0], bd=Infinity; for(const p of sm){ const d=d2(p,mean); if(d<bd){ bd=d; c0=p; } }
+    cols=[c0.slice()]; const md=sm.map(p=>d2(p,c0));
+    while(cols.length<K){ let bi=-1, bv=0; for(let i=0;i<sm.length;i++) if(md[i]>bv){ bv=md[i]; bi=i; } if(bi<0||bv<16) break; const c=sm[bi].slice(); cols.push(c); for(let i=0;i<sm.length;i++) md[i]=Math.min(md[i],d2(sm[i],c)); }
+    const near=p=>{ let bi=0, bv=Infinity; for(let k=0;k<cols.length;k++){ const d=d2(p,cols[k]); if(d<bv){ bv=d; bi=k; } } return bi; };
+    for(let it=0;it<12;it++){
+      const acc=cols.map(()=>[0,0,0,0]); for(const p of sm){ const k=near(p), a=acc[k]; a[0]+=p[0]; a[1]+=p[1]; a[2]+=p[2]; a[3]++; }
+      let mv=0; acc.forEach((a,k)=>{ if(!a[3]) return; const c=[a[0]/a[3],a[1]/a[3],a[2]/a[3]]; mv=Math.max(mv,d2(c,cols[k])); cols[k]=c; });
+      if(mv<0.5) break;
+    }
+    const p=[0,0,0]; for(let i=0;i<N;i++){ if(D[i*4+3]<128) continue; p[0]=D[i*4]; p[1]=D[i*4+1]; p[2]=D[i*4+2]; lab[i]=near(p); }
+  }
+  // 色ごとの画素数。白に近い色は（選べば）除く。多い色から後ろに重ねる
+  const cnt=new Array(cols.length).fill(0); for(let i=0;i<N;i++) if(lab[i]>=0) cnt[lab[i]]++;
+  let order=cols.map((c,k)=>k).filter(k=>cnt[k]>0&&!(opt.dropWhite&&opt.mode!=='bw'&&cols[k].every(v=>v>=230)));
+  order.sort((a,b)=>cnt[b]-cnt[a]);
+  const rank=new Int16Array(cols.length).fill(-1); order.forEach((k,r)=>rank[k]=r);
+  const tol=[2.6,2.1,1.7,1.4,1.15,0.95,0.8,0.65,0.5,0.4][Math.max(1,Math.min(10,opt.detail|0))-1];
+  const cornerA=(15+Math.max(1,Math.min(10,opt.smooth|0))*12)*Math.PI/180;
+  const out=[], mask=new Uint8Array(N);
+  order.forEach((k,r)=>{
+    // 重ねる方式：この色と、これより前に重なる色の画素をまとめて1つの形に（すき間ができない）
+    for(let i=0;i<N;i++){ const l=lab[i]; mask[i]=l>=0&&rank[l]>=r?1:0; }
+    const loops=traceMask(mask,W,H).filter(L=>Math.abs(L.area)>=Math.max(1,opt.noise)).map(L=>smoothLoop(simplifyLoop(L.pts,tol),cornerA)).filter(L=>L.length>=2);
+    if(loops.length) out.push({color:'#'+cols[k].map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''),loops});
+  });
+  return out;
+}
+// 2 値の画像の輪郭（画素の縁）をたどる。外側は時計回り、穴は反時計回り（y が下向き）。縁の中点を返す（階段の角を拾うとガタガタになるため）
+function traceMask(m,W,H){
+  const W1=W+1, inside=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&m[y*W+x]===1;
+  // 縁ごとに向き付きの辺：0 右、1 下、2 左、3 上。始点の頂点ごとに最大 2 本
+  const oA=new Int32Array(W1*(H+1)).fill(-1), oB=new Int32Array(W1*(H+1)).fill(-1); let ne=0;
+  const add=(v,d)=>{ const e=v*4+d; if(oA[v]<0) oA[v]=e; else oB[v]=e; ne++; };
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ if(m[y*W+x]!==1) continue;
+    if(!inside(x,y-1)) add(y*W1+x,0); if(!inside(x+1,y)) add(y*W1+x+1,1); if(!inside(x,y+1)) add((y+1)*W1+x+1,2); if(!inside(x-1,y)) add((y+1)*W1+x,3); }
+  const used=new Set(), loops=[], DX=[1,0,-1,0], DY=[0,1,0,-1];
+  // 続きの辺：2 本あるとき（斜めに接する画素）は右に曲がるほうを選ぶ（斜めの画素を別の形に分ける）
+  const take=(v,pref)=>{ const a=oA[v], b=oB[v]; if(b<0) return a; for(const d of pref){ if(a%4===d) return a; if(b%4===d) return b; } return a; };
+  for(let v0=0;v0<oA.length;v0++){
+    for(const e0 of [oA[v0],oB[v0]]){
+      if(e0<0||used.has(e0)) continue;
+      const pts=[]; let e=e0, area=0, guard=0;
+      while(e>=0&&!used.has(e)&&guard++<ne+4){ used.add(e); const v=(e/4)|0, d=e%4, x=v%W1, y=(v/W1)|0, nx=x+DX[d], ny=y+DY[d];
+        area+=x*ny-nx*y;
+        const nv=ny*W1+nx, ne2=take(nv,[(d+1)%4,d,(d+3)%4]);
+        pts.push({x:x+DX[d]/2,y:y+DY[d]/2});
+        e=ne2; }
+      if(pts.length>=3) loops.push({pts,area:area/2});
+    }
+  }
+  return loops;
+}
+// 点を減らす（閉じた折れ線の Douglas–Peucker）
+function simplifyLoop(P,tol){
+  const n=P.length; if(n<=4) return P.slice();
+  let far=0, fd=-1; for(let i=1;i<n;i++){ const d=(P[i].x-P[0].x)**2+(P[i].y-P[0].y)**2; if(d>fd){ fd=d; far=i; } }
+  const keep=new Uint8Array(n); keep[0]=keep[far]=1;
+  const rdp=(a,b)=>{ // a から b まで（b は a より後ろ、b は n をこえてよい）
+    const A=P[a%n], B=P[b%n], dx=B.x-A.x, dy=B.y-A.y, L=Math.hypot(dx,dy)||1e-9; let mi=-1, md=tol;
+    for(let i=a+1;i<b;i++){ const p=P[i%n], d=Math.abs((p.x-A.x)*dy-(p.y-A.y)*dx)/L; if(d>md){ md=d; mi=i; } }
+    if(mi>=0){ keep[mi%n]=1; rdp(a,mi); rdp(mi,b); } };
+  rdp(0,far); rdp(far,n);
+  const out=[]; for(let i=0;i<n;i++) if(keep[i]) out.push(P[i]); return out;
+}
+// 角はそのまま、なだらかな所は曲線にする（ハンドルを付けた節点 {x,y,ix,iy,ox,oy,s}）
+function smoothLoop(P,cornerA){
+  const n=P.length;
+  return P.map((p,i)=>{
+    const a=P[(i-1+n)%n], b=P[(i+1)%n], v1x=p.x-a.x, v1y=p.y-a.y, v2x=b.x-p.x, v2y=b.y-p.y, l1=Math.hypot(v1x,v1y), l2=Math.hypot(v2x,v2y);
+    const nd={x:p.x,y:p.y,ix:p.x,iy:p.y,ox:p.x,oy:p.y,s:0};
+    if(n<3||l1<1e-9||l2<1e-9) return nd;
+    let t=Math.acos(Math.max(-1,Math.min(1,(v1x*v2x+v1y*v2y)/(l1*l2))));
+    if(t>cornerA) return nd;
+    // 長い直線のとなりは、その直線の向きに合わせる（直線を曲げない）
+    let tx, ty; if(l1>3*l2){ tx=v1x/l1; ty=v1y/l1; } else if(l2>3*l1){ tx=v2x/l2; ty=v2y/l2; } else { tx=b.x-a.x; ty=b.y-a.y; const L=Math.hypot(tx,ty)||1; tx/=L; ty/=L; }
+    nd.ix=p.x-tx*l1/3; nd.iy=p.y-ty*l1/3; nd.ox=p.x+tx*l2/3; nd.oy=p.y+ty*l2/3; nd.s=1; return nd;
+  });
+}
+// トレースの画面
+let trSrc=null, trT=0;
+const TR_DEF={mode:'color',colors:6,thr:128,detail:6,smooth:5,noise:12,dropWhite:true};
+function loadImgEl(href){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error('画像を読み込めませんでした')); im.src=href; }); }
+// 計算用の画素：長い辺を 500〜1000 画素に（小さい画像は拡大してなめらかに、大きい画像は縮小して速く）
+function imgPixels(im){
+  const nw=im.naturalWidth||im.width, nh=im.naturalHeight||im.height; if(!nw||!nh) throw new Error('画像の大きさがわかりません');
+  const L=Math.max(nw,nh), k=Math.min(1000/L,Math.max(1,500/L)), W=Math.max(1,Math.round(nw*k)), H=Math.max(1,Math.round(nh*k));
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; g.drawImage(im,0,0,W,H);
+  let d; try{ d=g.getImageData(0,0,W,H); }catch(e){ throw new Error('ほかのサイトの画像は読み取れません'); }
+  return {w:W,h:H,data:d.data};
+}
+async function traceDialog(src){
+  if(penId) finishPen(); if(editingId) finishText();
+  try{ const im=await loadImgEl(src.href); trSrc=Object.assign({},src,{px:imgPixels(im),res:null}); }catch(e){ msg('画像トレースできません：'+e.message,true); return; }
+  let o=TR_DEF; try{ o=Object.assign({},TR_DEF,JSON.parse(lsGet('traceOpt')||'{}')); }catch(e){}
+  $('trMode').value=o.mode; $('trColors').value=o.colors; $('trThr').value=o.thr; $('trDetail').value=o.detail; $('trSmooth').value=o.smooth; $('trNoise').value=o.noise; $('trWhite').checked=o.dropWhite;
+  $('trKeepRow').hidden=!src.target; $('trKeep').checked=false; $('trDlg').hidden=false; trRun();
+}
+function trOpt(){ return {mode:$('trMode').value,colors:+$('trColors').value,thr:+$('trThr').value,detail:+$('trDetail').value,smooth:+$('trSmooth').value,noise:+$('trNoise').value,dropWhite:$('trWhite').checked}; }
+function trRun(){
+  if(!trSrc||$('trDlg').hidden) return; const o=trOpt(); lsSet('traceOpt',JSON.stringify(o));
+  $('trColorsV').textContent=o.colors; $('trThrV').textContent=o.thr; $('trDetailV').textContent=o.detail; $('trSmoothV').textContent=o.smooth; $('trNoiseV').textContent=o.noise;
+  $('trColRow').hidden=$('trWhiteRow').hidden=o.mode!=='color'; $('trThrRow').hidden=o.mode!=='bw';
+  const t0=performance.now(), res=traceImage(trSrc.px,o), ms=Math.round(performance.now()-t0); trSrc.res=res;
+  const {w:W,h:H}=trSrc.px, an=res.reduce((a,l)=>a+l.loops.reduce((b,L)=>b+L.length,0),0);
+  $('trPrev').innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block">`
+    +res.map(l=>`<path d="${l.loops.map(L=>subD({nodes:L,closed:true})).join('')}" fill="${l.color}" fill-rule="evenodd"/>`).join('')
+    +($('trOrig').checked?`<image href="${esc(trSrc.href)}" width="${W}" height="${H}" opacity=".45" preserveAspectRatio="none"/>`:'')+'</svg>';
+  $('trStat').textContent=res.length?`${res.length} 色・形 ${res.reduce((a,l)=>a+l.loops.length,0)} 個・アンカー ${an} 個（${ms} ミリ秒）`:'形が見つかりません（しきい値・色の数・白い部分を除くを変えてみてください）';
+}
+['trMode','trColors','trThr','trDetail','trSmooth','trNoise','trWhite','trOrig'].forEach(id=>$(id).addEventListener('input',()=>{ clearTimeout(trT); trT=setTimeout(trRun,120); }));
+$('trGo').onclick=()=>{
+  const res=trSrc&&trSrc.res; if(!res||!res.length){ msg('トレースできる形がありませんでした'); return; }
+  const {w:W,h:H}=trSrc.px, t=trSrc.target&&idx.has(trSrc.target.id)?get(trSrc.target.id):null;
+  let map, bw=W, bh=H;
+  if(t){ const sx=t.w/W, sy=t.h/H; map=(x,y)=>M.ap(t.m,t.x+x*sx,t.y+y*sy); }
+  else { const k=Math.min(1,doc.w*0.8/W,doc.h*0.8/H); bw=W*k; bh=H*k; map=(x,y)=>({x:x*k,y:y*k}); }
+  const paths=res.map(l=>{ const subs=l.loops.map(L=>({closed:true,nodes:L.map(n=>{ const p=map(n.x,n.y), i=map(n.ix,n.iy), q=map(n.ox,n.oy); return {x:p.x,y:p.y,ix:i.x,iy:i.y,ox:q.x,oy:q.y,s:n.s}; })}));
+    const o=mk('path',{subs,rule:'evenodd'}); Object.assign(o,{fill:{k:'solid',c:l.color,c2:'#000000',a:0},stroke:{k:'none',c:'#000000'},sw:1,op:1,dash:''}); return o; });
+  const obj=paths.length===1?paths[0]:{id:newId(),type:'group',name:'画像トレース',m:M.I(),op:1,children:paths};
+  $('trDlg').hidden=true; const n=paths.reduce((a,p)=>a+p.subs.reduce((b,sb)=>b+sb.nodes.length,0),0);
+  if(t){ const r=idx.get(t.id), arr=r.parent?r.parent.children:doc.objs, i=arr.indexOf(t); keepLayer(t,obj);
+    if($('trKeep').checked) arr.splice(i+1,0,obj); else arr.splice(i,1,obj);
+    if(tool!=='select') setTool('select'); render(); sel=idx.has(obj.id)?[topOf(obj.id)]:[]; render(); commit(); }
+  else addObjs([obj],{center:true});
+  msg(`画像をトレースしました（${paths.length} 色・アンカー ${n} 個。色ごとのパスはダイレクト選択やグループ編集で直せます）`);
+};
+async function tracePaste(){
+  try{ if(!navigator.clipboard||!navigator.clipboard.read) throw new Error('このブラウザでは読めません（Ctrl+V で貼り付けてから「画像トレース」）');
+    for(const it of await navigator.clipboard.read()){ const ty=it.types.find(x=>/^image\//.test(x)&&x!=='image/svg+xml'); if(!ty) continue;
+      const bl=await it.getType(ty); const href=await new Promise((res,rej)=>{ const rd=new FileReader(); rd.onload=()=>res(rd.result); rd.onerror=()=>rej(new Error('読めませんでした')); rd.readAsDataURL(bl); });
+      traceDialog({href,target:null}); return; }
+    msg('クリップボードに画像がありません');
+  }catch(e){ msg('クリップボードの画像を読めませんでした：'+e.message,true); }
 }
 
 /* ---------- 右クリックのメニュー ---------- */
@@ -2097,9 +2328,9 @@ function showCtx(x,y){
   const tops=selTops(), has=tops.length>0, ts=targets(), grp=tops.some(id=>get(id)&&get(id).type==='group'), shapes=ts.some(o=>leaves(o).some(l=>l.type==='rect'||l.type==='ellipse'));
   const paths=ts.flatMap(o=>leaves(o)).filter(l=>l.type==='path'), cmp=paths.some(p=>p.subs.length>1), open=paths.some(p=>p.subs.some(sb=>!sb.closed&&sb.nodes.length>1));
   const one=tops.length===1&&get(tops[0])&&get(tops[0]).type==='group', clipSel=tops.some(id=>clipOf(get(id)));
-  const items=[['切り取り','cut',has,'Ctrl+X'],['コピー','copy',has,'Ctrl+C'],['SVG の文字としてコピー','copySvg',has,''],['貼り付け','paste',true,'Ctrl+V'],['複製','dup',has,''],['変形の繰り返し','again',has&&!!xfRec,'Ctrl+D'],['削除','del',has,'Delete'],null,
+  const items=[['切り取り','cut',has,'Ctrl+X'],['コピー','copy',has,'Ctrl+C'],['SVG の文字としてコピー','copySvg',has,''],['貼り付け','paste',true,'Ctrl+V'],['トレースして貼り付け','tracePaste',true,''],['複製','dup',has,''],['変形の繰り返し','again',has&&!!xfRec,'Ctrl+D'],['削除','del',has,'Delete'],null,
     ['グループ','group',has,'Ctrl+G'],['グループ解除','ungroup',grp,'Ctrl+Shift+G'],one?['グループ編集モード','isoEnter',true,'ダブルクリック']:null,isoId?['グループ編集モードを終了','isoExit',true,'Esc']:null,
-    ['パスに変換','toPath',shapes,''],['複合パスを作成','compound',ts.length>1,'Ctrl+8'],['複合パスを解除','uncompound',cmp,'Ctrl+Alt+Shift+8'],['連結','join',open,'Ctrl+J'],null,
+    ['画像トレース…','trace',tops.length===1&&get(tops[0])&&get(tops[0]).type==='image',''],['パスに変換','toPath',shapes,''],['複合パスを作成','compound',ts.length>1,'Ctrl+8'],['複合パスを解除','uncompound',cmp,'Ctrl+Alt+Shift+8'],['連結','join',open,'Ctrl+J'],null,
     ['クリッピングマスクを作成','clipMake',tops.length>1,'Ctrl+7'],['クリッピングマスクを解除','clipRelease',clipSel,'Ctrl+Alt+7'],null,
     ['最前面へ','front',has,'Ctrl+Shift+]'],['前面へ','fwd',has,'Ctrl+]'],['背面へ','bwd',has,'Ctrl+['],['最背面へ','back',has,'Ctrl+Shift+['],null,
     ['移動…','xfMove',has,'Ctrl+Shift+M'],['回転…','xfRot',has,''],['拡大・縮小…','xfScale',has,''],['リフレクト…','xfRef',has,''],['左右反転','flipH',has,''],['上下反転','flipV',has,''],null,
@@ -2141,6 +2372,7 @@ document.addEventListener('keydown',e=>{
       case 'm': if(e.shiftKey) xfDialog('move'); else done=false; break;
       case 'a': e.shiftKey?deselect():selectAll(); break;
       case 'g': e.shiftKey?ungroup():group(); break;
+      case 'l': addLayer(); break;
       case ']': arrange('fwd'); break;
       case '}': arrange('front'); break;
       case '[': arrange('bwd'); break;
@@ -2213,6 +2445,7 @@ function renderQA(ts,tops){
   if(objs.some(o=>clipOf(o))) out.push(B('clipRelease','クリップ解除','クリッピングマスクを解除（Ctrl+Alt+7）'));
   if(objs.length===1&&clipOf(objs[0])) out.push(B('clipEditMask','マスクを編集','マスクの形を選んで、動かす・大きさや形を変える'),B('clipEditIn','内容を編集','切り抜かれている中身を動かす・編集する'));
   if(isoId) out.push(B('isoExit','編集モード終了','グループ編集モードを終わる（Esc）'));
+  if(objs.length===1&&objs[0].type==='image') out.push(B('trace','画像トレース','画像の形をなぞって、パス（SVG）に変換する'));
   if(ls.some(l=>l.type==='rect'||l.type==='ellipse')) out.push(B('toPath','パスに変換','長方形・楕円をパスに変換（アンカーを自由に動かせる）'));
   if(tops.length>1&&ls.every(l=>['path','rect','ellipse'].includes(l.type))) out.push(B('compound','複合パス','複合パスを作成（Ctrl+8）：重なった部分が穴になる1つのパスに'));
   if(paths.some(p=>p.subs.length>1)) out.push(B('uncompound','複合パス解除','複合パスを解除（Ctrl+Alt+Shift+8）'));
@@ -2387,59 +2620,113 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>showTab(b.dat
 
 /* ---------- レイヤー ---------- */
 function label(o){ if(o.name) return o.name; if(o.cm) return 'クリッピングパス'; if(clipOf(o)) return `クリップグループ（${o.children.length-1}）`; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; return TYPE_NAME[o.type]||o.type; }
-// 中身が変わったときだけ一覧を作り直す（選択が変わっただけなら印だけ変える。作り直すとダブルクリックが届かないため）
-let layersKey='', renaming=null;
+// 中身が変わったときだけ一覧を作り直す（選択・今のレイヤーが変わっただけなら印だけ変える。作り直すとダブルクリックが届かないため）
+let layersKey='', renaming=null; const lClosed=new Set(), gOpen=new Set();
+function layerRows(){
+  const rows=[], EL=(o,eyeT,lockT)=>`<button class="lb${o.hidden?' off':''}" data-l="eye" title="${o.hidden?'表示する':eyeT}">${icon('eye')}</button><button class="lb${o.locked?'':' off'}" data-l="lock" title="${o.locked?'ロックを解除':lockT}">${icon('lock')}</button>`;
+  const obj=(o,depth)=>{ const isG=o.type==='group', op=isG&&gOpen.has(o.id);
+    rows.push(`<div class="lrow${o.hidden?' hid':''}" data-id="${o.id}" draggable="true">${EL(o,'隠す','ロックする')}<span style="width:${depth*12}px;flex:none"></span>`
+      +`<span class="ltw"${isG?' data-l="tw" title="中を開く・閉じる"':''}>${isG?(op?'▾':'▸'):''}</span><span class="ltype">${clipOf(o)?'切抜':TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span></div>`);
+    if(op) o.children.slice().reverse().forEach(c=>obj(c,depth+1)); };
+  doc.layers.slice().reverse().forEach(L=>{ const op=!lClosed.has(L.id), os=doc.objs.filter(o=>o.layer===L.id);
+    rows.push(`<div class="lrow layer${L.hidden?' hid':''}" data-lid="${L.id}" draggable="true">${EL(L,'レイヤーを隠す','レイヤーをロックする')}`
+      +`<span class="ltw" data-l="tw" title="中を開く・閉じる">${op?'▾':'▸'}</span><span class="lchip" style="background:${L.color}"></span><span class="lname" title="押すと今のレイヤー。ダブルクリックで名前を変更">${esc(L.name)}</span><span class="lcnt">${os.length}</span><span class="ltg" data-l="tg" title="このレイヤーのものをすべて選ぶ"></span></div>`);
+    if(op) os.slice().reverse().forEach(o=>obj(o,1)); });
+  return rows.join('');
+}
 function renderLayers(){
-  if($('tab-layers').hidden||renaming) return; const tops=new Set(selTops());
-  const key=JSON.stringify(doc.objs.map(o=>[o.id,o.type,!!o.hidden,!!o.locked,label(o)]));
-  if(key!==layersKey||!$('layerList').firstChild){ layersKey=key; buildLayers(); }
-  $('layerList').querySelectorAll('.lrow').forEach(r=>r.classList.toggle('on',tops.has(r.dataset.id)));
+  if($('tab-layers').hidden||renaming) return;
+  const h=layerRows(); if(h!==layersKey||!$('layerList').firstChild){ layersKey=h; $('layerList').innerHTML=h; }
+  const on=new Set(isD()?[...dsel.keys()]:sel), has=new Set(selTops().map(id=>{ const L=topLayerOf(id); return L&&L.id; }));
+  $('layerList').querySelectorAll('.lrow').forEach(r=>{ if(r.dataset.lid){ r.classList.toggle('cur',r.dataset.lid===curL); r.classList.toggle('has',has.has(r.dataset.lid)); } else r.classList.toggle('on',on.has(r.dataset.id)); });
 }
-function buildLayers(){
-  $('layerList').innerHTML=doc.objs.slice().reverse().map(o=>`<div class="lrow${o.hidden?' hid':''}" data-id="${o.id}" draggable="true">`
-    +`<button class="lb${o.hidden?' off':''}" data-l="eye" title="${o.hidden?'表示する':'隠す'}">${icon('eye')}</button>`
-    +`<button class="lb${o.locked?'':' off'}" data-l="lock" title="${o.locked?'ロックを解除':'ロックする'}">${icon('lock')}</button>`
-    +`<span class="ltype">${clipOf(o)?'切抜':TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span></div>`).join('')||'<div class="note">まだ何もありません</div>';
-}
+// 隠した・ロックしたものを選択から外す
+function dropOff(){ sel=sel.filter(id=>idx.has(id)&&!offDeep(id)); for(const k of [...dsel.keys()]) if(!idx.has(k)||offDeep(k)) dsel.delete(k); if(isoId&&idx.has(isoId)&&offDeep(isoId)) isoId=null; }
 $('layerList').addEventListener('click',e=>{
-  const row=e.target.closest('.lrow'); if(!row) return; const id=row.dataset.id, o=get(id); if(!o) return;
-  const lb=e.target.closest('[data-l]');
-  if(lb){ if(lb.dataset.l==='eye'){ o.hidden=!o.hidden; if(o.hidden) sel=sel.filter(x=>x!==id); } else { o.locked=!o.locked; if(o.locked) sel=sel.filter(x=>x!==id); } render(); commit(); return; }
-  if(o.hidden||o.locked){ msg('隠している・ロックしているものは選べません'); return; }
+  const row=e.target.closest('.lrow'); if(!row||e.target.closest('input')) return; const lb=e.target.closest('[data-l]'), k=lb&&lb.dataset.l;
+  if(row.dataset.lid){ const L=LMAP.get(row.dataset.lid); if(!L) return;
+    if(k==='tw'){ lClosed.has(L.id)?lClosed.delete(L.id):lClosed.add(L.id); renderLayers(); return; }
+    if(k==='eye'||k==='lock'){ if(k==='eye') L.hidden=!L.hidden; else L.locked=!L.locked; render(); dropOff(); render(); commit(); return; }
+    curL=L.id;
+    if(k==='tg'){ if(L.hidden||L.locked){ msg('隠している・ロックしているレイヤーのものは選べません'); renderLayers(); return; }
+      if(isoId){ isoId=null; render(); } if(tool!=='select') setTool('select'); sel=doc.objs.filter(o=>o.layer===L.id&&!off(o)).map(o=>o.id); lastSelKey=null; selChanged(); curL=L.id; renderLayers(); msg(`「${L.name}」の ${sel.length} 個を選びました`); return; }
+    renderLayers(); msg(`「${L.name}」を今のレイヤーにしました（新しく描くもの・貼り付けたものはここに入ります）`); return; }
+  const id=row.dataset.id, o=get(id); if(!o) return;
+  if(k==='tw'){ gOpen.has(id)?gOpen.delete(id):gOpen.add(id); renderLayers(); return; }
+  if(k==='eye'||k==='lock'){ if(k==='eye') o.hidden=!o.hidden; else o.locked=!o.locked; dropOff(); render(); commit(); return; }
+  if(offDeep(id)){ msg('隠している・ロックしているもの（それを含むグループ・レイヤーも）は選べません'); return; }
+  const r=idx.get(id), multi=e.shiftKey||e.ctrlKey||e.metaKey;
+  if(r&&r.parent){ // グループの中のものは、グループ編集モードで選ぶ
+    if(isoId!==r.parent.id){ enterIso(r.parent.id,id); return; }
+    if(isD()) setTool('select'); sel=multi?(sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]):[id]; selChanged(); return; }
   if(isoId){ isoId=null; render(); }
   if(tool!=='select') setTool('select');
-  if(e.shiftKey||e.ctrlKey) sel=sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]; else sel=[id];
+  sel=multi?(sel.includes(id)?sel.filter(x=>x!==id):[...sel,id]):[id];
   selChanged();
 });
-$('layerList').addEventListener('dblclick',e=>{ const row=e.target.closest('.lrow'); if(!row||e.target.closest('[data-l]')||e.target.closest('input')) return; startRename(row.dataset.id); });
-// 名前を変える：一番上の階層ならレイヤーの一覧の中で入力、グループの中のものは入力の画面で
+$('layerList').addEventListener('dblclick',e=>{ const row=e.target.closest('.lrow'); if(!row||e.target.closest('[data-l]')||e.target.closest('input')) return; startRename(row.dataset.id||row.dataset.lid); });
+// 名前を変える：レイヤーの一覧の中で入力（一覧に出ていなければ入力の画面で）。id はオブジェクトかレイヤーの id
 function startRename(id){
-  const o=get(id); if(!o) return;
-  const done=v=>{ if(v==null) return; o.name=v.trim(); layersKey=''; commit(); renderLayers(); schedulePanel(); msg(o.name?'名前を「'+o.name+'」にしました':'名前を消しました（種類の名前で表示）'); };
-  if(!doc.objs.includes(o)){ done(prompt('名前（空にすると種類の名前）',o.name||'')); return; }
+  const L=LMAP.get(id), o=L?null:get(id), T=L||o; if(!T) return;
+  const done=v=>{ if(v==null) return; v=v.trim(); if(L&&!v){ msg('レイヤーの名前は空にできません'); renderLayers(); return; }
+    T.name=v; layersKey=''; commit(); renderLayers(); schedulePanel(); msg(L?'レイヤーの名前を「'+v+'」にしました':v?'名前を「'+v+'」にしました':'名前を消しました（種類の名前で表示）'); };
   if($('tab-layers').hidden) showTab('layers');
-  renderLayers();
-  const row=[...$('layerList').querySelectorAll('.lrow')].find(r=>r.dataset.id===id), nm=row&&row.querySelector('.lname'); if(!nm) return;
-  const inp=document.createElement('input'); inp.type='text'; inp.value=o.name||''; inp.placeholder=label(Object.assign({},o,{name:''})); inp.style.cssText='flex:1;min-width:0;font:inherit;padding:0 3px';
+  if(o){ let r=idx.get(id); while(r&&r.parent){ gOpen.add(r.parent.id); r=idx.get(r.parent.id); } if(r&&r.o.layer) lClosed.delete(r.o.layer); }
+  layersKey=''; renderLayers();
+  const row=[...$('layerList').querySelectorAll('.lrow')].find(r=>(r.dataset.id||r.dataset.lid)===id), nm=row&&row.querySelector('.lname');
+  if(!nm){ done(prompt(L?'レイヤーの名前':'名前（空にすると種類の名前）',T.name||'')); return; }
+  const inp=document.createElement('input'); inp.type='text'; inp.value=T.name||''; inp.placeholder=L?'':label(Object.assign({},o,{name:''})); inp.style.cssText='flex:1;min-width:0;font:inherit;padding:0 3px';
   row.draggable=false; nm.replaceWith(inp); renaming=id; inp.focus(); inp.select();
   let fin=false; const end=ok=>{ if(fin) return; fin=true; renaming=null; const v=inp.value; layersKey=''; if(ok) done(v); else renderLayers(); };
   inp.addEventListener('keydown',ev=>{ ev.stopPropagation(); if(ev.key==='Enter'&&!ev.isComposing){ ev.preventDefault(); end(true); } else if(ev.key==='Escape'){ ev.preventDefault(); end(false); } });
   inp.addEventListener('blur',()=>end(true));
   inp.addEventListener('click',ev=>ev.stopPropagation());
 }
+// レイヤーの操作
+function addLayer(){
+  if(penId) finishPen(); if(editingId) finishText();
+  const ids=new Set(doc.layers.map(L=>L.id)), names=new Set(doc.layers.map(L=>L.name)); let n=1; while(ids.has('L'+n)) n++; let k=doc.layers.length+1; while(names.has('レイヤー '+k)) k++;
+  const L=mkLayer('L'+n,'レイヤー '+k,doc.layers.length), i=doc.layers.findIndex(x=>x.id===curL);
+  doc.layers.splice(i+1,0,L); curL=L.id; render(); commit(); if($('tab-layers').hidden) showTab('layers'); else renderLayers();
+  msg(`「${L.name}」を作りました（今のレイヤー）`);
+}
+function delLayer(){
+  if(doc.layers.length<2){ msg('レイヤーが 1 つだけのときは削除できません'); return; }
+  const L=LMAP.get(curL); if(!L) return; const n=doc.objs.filter(o=>o.layer===L.id).length;
+  if(n&&!confirm(`レイヤー「${L.name}」と、その中の ${n} 個を削除しますか？`)) return;
+  doc.objs=doc.objs.filter(o=>o.layer!==L.id); const i=doc.layers.indexOf(L); doc.layers.splice(i,1); curL=(doc.layers[i-1]||doc.layers[0]).id;
+  render(); dropOff(); render(); commit(); msg(`レイヤー「${L.name}」を削除しました`);
+}
+function moveToLayer(){
+  if(isoId){ msg('グループ編集モードの中では、レイヤーを移せません（Esc で終わってから）'); return; }
+  const ids=selTops(); if(!ids.length){ msg('移すものを選んでから、移す先のレイヤーを押して「選択を移動」'); return; }
+  const L=LMAP.get(curL); ids.forEach(id=>{ const o=get(id); if(o) o.layer=curL; }); render(); commit(); msg(`${ids.length} 個を「${L.name}」へ移しました`);
+}
+$('lNew').onclick=addLayer; $('lDel').onclick=delLayer; $('lMove').onclick=moveToLayer;
+// ドラッグ：レイヤーはレイヤーの間へ。オブジェクトはほかの行の前後（グループの中へ入れる・外へ出す・ほかのレイヤーへ）か、レイヤーの行（そのレイヤーの一番前へ）
 let dragRow=null;
-$('layerList').addEventListener('dragstart',e=>{ const row=e.target.closest('.lrow'); if(!row) return; dragRow=row.dataset.id; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',dragRow); });
-$('layerList').addEventListener('dragover',e=>{ const row=e.target.closest('.lrow'); if(!row||!dragRow) return; e.preventDefault();
-  document.querySelectorAll('.lrow').forEach(r=>r.classList.remove('dropA','dropB')); const r=row.getBoundingClientRect(); row.classList.add(e.clientY<r.top+r.height/2?'dropA':'dropB'); });
-$('layerList').addEventListener('dragleave',e=>{ if(!e.relatedTarget||!$('layerList').contains(e.relatedTarget)) document.querySelectorAll('.lrow').forEach(r=>r.classList.remove('dropA','dropB')); });
-$('layerList').addEventListener('drop',e=>{ e.preventDefault(); const row=e.target.closest('.lrow'); const id=dragRow; dragRow=null;
-  document.querySelectorAll('.lrow').forEach(r=>r.classList.remove('dropA','dropB'));
-  if(!row||!id||row.dataset.id===id) return;
-  const r=row.getBoundingClientRect(), above=e.clientY<r.top+r.height/2;
-  const i0=doc.objs.findIndex(o=>o.id===id); const [o]=doc.objs.splice(i0,1);
-  const ti=doc.objs.findIndex(x=>x.id===row.dataset.id); doc.objs.splice(above?ti+1:ti,0,o);
-  render(); commit(); });
-$('layerList').addEventListener('dragend',()=>{ dragRow=null; document.querySelectorAll('.lrow').forEach(r=>r.classList.remove('dropA','dropB')); });
+const isAnc=(a,b)=>{ let r=idx.get(b); while(r&&r.parent){ if(r.parent.id===a) return true; r=idx.get(r.parent.id); } return false; };
+const clearDrop=()=>document.querySelectorAll('.lrow').forEach(r=>r.classList.remove('dropA','dropB','dropIn'));
+$('layerList').addEventListener('dragstart',e=>{ const row=e.target.closest('.lrow'); if(!row||renaming) return; dragRow=row.dataset.lid?{lid:row.dataset.lid}:{id:row.dataset.id}; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain','layer'); });
+function dropOk(row){ if(!dragRow||!row) return false;
+  if(dragRow.lid) return !!row.dataset.lid&&row.dataset.lid!==dragRow.lid;
+  if(row.dataset.lid) return true; const t=row.dataset.id; return t!==dragRow.id&&!isAnc(dragRow.id,t); }
+$('layerList').addEventListener('dragover',e=>{ const row=e.target.closest('.lrow'); if(!dropOk(row)) return; e.preventDefault(); clearDrop();
+  if(dragRow.id&&row.dataset.lid){ row.classList.add('dropIn'); return; }
+  const r=row.getBoundingClientRect(); row.classList.add(e.clientY<r.top+r.height/2?'dropA':'dropB'); });
+$('layerList').addEventListener('dragleave',e=>{ if(!e.relatedTarget||!$('layerList').contains(e.relatedTarget)) clearDrop(); });
+$('layerList').addEventListener('drop',e=>{ e.preventDefault(); const row=e.target.closest('.lrow'); const ok=dropOk(row), dr=dragRow; dragRow=null; clearDrop(); if(!ok) return;
+  const rc=row.getBoundingClientRect(), above=e.clientY<rc.top+rc.height/2;
+  if(dr.lid){ const i0=doc.layers.findIndex(L=>L.id===dr.lid); const [L]=doc.layers.splice(i0,1); const ti=doc.layers.findIndex(x=>x.id===row.dataset.lid); doc.layers.splice(above?ti+1:ti,0,L); render(); commit(); return; }
+  const o=get(dr.id), r=idx.get(dr.id); if(!o||!r) return;
+  const src=r.parent?r.parent.children:doc.objs; src.splice(src.indexOf(o),1);
+  if(row.dataset.lid){ delete o.cm; o.layer=row.dataset.lid; doc.objs.push(o); lClosed.delete(o.layer); }
+  else { const tr=idx.get(row.dataset.id), tarr=tr.parent?tr.parent.children:doc.objs, ti=tarr.findIndex(x=>x.id===row.dataset.id);
+    tarr.splice(above?ti+1:ti,0,o); if(tr.parent){ delete o.layer; gOpen.add(tr.parent.id); } else o.layer=get(row.dataset.id).layer; if(tr.parent!==r.parent) delete o.cm; }
+  // 空になったグループは消す
+  if(r.parent&&!r.parent.children.length){ const pr=idx.get(r.parent.id); if(pr){ const pa=pr.parent?pr.parent.children:doc.objs; const pi=pa.indexOf(r.parent); if(pi>=0) pa.splice(pi,1); } }
+  render(); dropOff(); render(); commit(); });
+$('layerList').addEventListener('dragend',()=>{ dragRow=null; clearDrop(); });
 
 /* ---------- SVG の取り込み（ほかのソフトで作った SVG） ---------- */
 const SKIP=new Set(['defs','style','metadata','title','desc','clipPath','mask','pattern','linearGradient','radialGradient','symbol','marker','filter','script','foreignObject','font','font-face','cursor','view']);
@@ -2657,7 +2944,7 @@ function download(name,data,type){
 const baseName=()=>(file.name||'drawing.svg').replace(/\.[^.]*$/,'')||'drawing';
 function confirmDiscard(){ return !dirty||confirm('ファイルに保存していない変更があります。破棄して続けますか？'); }
 function loadDoc(d,name,handle){
-  doc=d; sel=[]; dsel=new Map(); penId=null; editingId=null; isoId=null; xfRec=null; toolOrigin=null; ta.hidden=true; file={handle:handle||null,name:name||''};
+  doc=d; curL=d.layers&&d.layers.length?d.layers[d.layers.length-1].id:'L1'; sel=[]; dsel=new Map(); penId=null; editingId=null; isoId=null; xfRec=null; toolOrigin=null; ta.hidden=true; file={handle:handle||null,name:name||''};
   render(); fitView(); resetHist(); setDirty(false); saveDraft(); renderLayers();
 }
 function openText(text,name,handle){
@@ -2667,7 +2954,7 @@ function openText(text,name,handle){
   let foreign=false;
   if(!d){ const r=importSVG(text); const keep=doc; doc=newDoc(r.w,r.h,null); r.objs.forEach(reid); doc.objs=r.objs; d=doc; doc=keep; foreign=true; }
   loadDoc(d,name,foreign?null:handle);
-  if(foreign){ file.name=name.replace(/\.svg$/i,'')+'.svg'; msg('ほかのソフトの SVG を取り込みました。上書きせず「名前を付けて保存」で保存してください（クリップ・フィルターなどは取り込めません）'); showName(); }
+  if(foreign){ file.name=name.replace(/\.svg$/i,'')+'.svg'; msg('ほかのソフトの SVG を取り込みました。上書きせず「名前を付けて保存」で保存してください（マスク・フィルターなどは取り込めません）'); showName(); }
   else msg('開きました：'+name);
 }
 async function openFile(){
@@ -2720,7 +3007,7 @@ function placeImage(fl){
   rd.onload=()=>{ const img=new Image(); img.onload=()=>{
       let w=img.naturalWidth||100, h=img.naturalHeight||100; const k=Math.min(1,doc.w*0.8/w,doc.h*0.8/h); w*=k; h*=k;
       const o={id:'',type:'image',name:fl.name||'',m:M.I(),op:1,x:0,y:0,w,h,href:rd.result,fill:{k:'none',c:'#ffffff',c2:'#000000',a:0},stroke:{k:'none',c:'#000000'},sw:0,dash:'',cap:'butt',join:'miter'};
-      addObjs([o],{center:true}); msg('画像を配置しました'+(fl.name?'：'+fl.name:'')); };
+      addObjs([o],{center:true}); msg('画像を配置しました'+(fl.name?'：'+fl.name:'')+'（右クリックの「画像トレース」でパスに変換できます）'); };
     img.onerror=()=>msg('画像を読み込めませんでした',true); img.src=rd.result; };
   rd.readAsDataURL(fl);
 }
