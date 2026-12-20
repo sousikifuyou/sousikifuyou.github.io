@@ -18,13 +18,20 @@
   var m='auto'; try{ m=localStorage.getItem('vectorEditor.v1.uiMode')||'auto'; }catch(e){}
   var dev=/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(m==='touch'||(m==='auto'&&dev)) document.documentElement.classList.add('touch');
+  // 画面の部品（上の帯・道具・パネル・下の帯）の大きさ（%）。タッチ向けと PC 向けで別々に覚える
+  var z=100; try{ z=+localStorage.getItem('vectorEditor.v1.'+(document.documentElement.classList.contains('touch')?'uiScaleTouch':'uiScalePc'))||100; }catch(e){}
+  document.documentElement.style.setProperty('--uiz',String(Math.min(150,Math.max(50,z))/100));
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.0.2</title>
+<title>ベクターエディタ_R1.0.3</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.0.3", "date": "2026-12-20", "changes": [
+    "設定に「部品の大きさ」（60〜130%）を付けました。メニュー・コントロール・道具・パネル・下の帯の大きさを変えられます（キャンバスは変わりません。タッチ向けと PC 向けで別々に覚えます）",
+    "iPad で右側のパネルが左右にもスクロールしていたのを、縦だけにしました"
+  ] },
   { "version": "R1.0.2", "date": "2026-12-20", "changes": [
     "iPad で右側のパネルのプロパティが狭くなって隠れていたのを、パネルを中身の高さで縦に並べ、右側全体をスクロールする形にしました",
     "iPad で「»」（アイコンだけにする）を押すと、カラーと変形のパネルが残ってアイコンと重なり、パネルの幅も細くならなかったのを直しました"
@@ -523,6 +530,8 @@ html.touch{-webkit-text-size-adjust:100%}
 html.touch body{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 /* iPad で何度か長押しすると文字の選択になることがあったので、Safari 用の -webkit-user-select でも止める（入力欄は選べる） */
 body{-webkit-user-select:none}
+/* 画面の部品の大きさ（設定「部品の大きさ」）：キャンバスは変えず、まわりの帯・道具・パネルだけを zoom で拡大・縮小する */
+#top,#ctrlBar,#tools,#panel,footer{zoom:var(--uiz,1)}
 input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
 html.touch header#top{height:44px;position:sticky;top:0;z-index:10;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 html.touch #menubar .mb{padding:0 12px;font-size:14px}
@@ -546,7 +555,7 @@ html.touch #tools .tl{width:44px;height:42px}
 html.touch #tools .tl svg{width:22px;height:22px}
 html.touch #panel{width:300px}
 /* タッチ（iPad）：まとまりを中身の高さで縦に並べ、右側全体を1本でスクロールする（分け合うとプロパティが狭くなって隠れるため） */
-html.touch #panel{overflow-y:auto;overscroll-behavior:contain}
+html.touch #panel{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}  /* 横にはスクロールしない */
 html.touch #panel .pg{flex:none}
 html.touch #pg2{max-height:none}
 html.touch #pg3 .tabc,html.touch #panel .tabc{max-height:none;overflow:visible}
@@ -918,6 +927,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 <div class="dlg" id="setDlg" hidden><div class="box">
   <h3>全般の設定</h3>
   <h4>表示</h4>
+  <div class="row"><label title="メニュー・コントロール・道具・パネル・下の帯の大きさ（キャンバスは変わりません）。タッチ向けと PC 向けで別々に覚えます">部品の大きさ<select id="uiScale"><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100">100%（標準）</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option></select></label></div>
   <div class="row"><label>画面<select id="uiMode"><option value="auto">自動（iPhone・iPad はタッチ向け）</option><option value="pc">PC 向け</option><option value="touch">タッチ向け</option></select></label></div>
   <div class="row"><label>テーマ<select id="theme"><option value="auto">OS の設定に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label></div>
   <div class="row"><label><input type="checkbox" id="sShowGrid"> グリッドを表示（Ctrl+'）</label><label>間隔<input type="number" id="sGridSize" min="1" step="1"></label></div>
@@ -971,7 +981,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
     <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角・矢印（始点・終点の種類、大きさ、入れ替え。開いたパス・直線に付き、線の色で描く）</td></tr>
     <tr><td>クイック操作</td><td>選んでいるものに使える操作のボタン（グループ解除・パスに変換・複合パス・連結・重ね順・移動などのダイアログ・変形の繰り返し など）</td></tr>
     <tr><td>パスファインダー</td><td>2つ以上選ぶと出ます。合体・前面オブジェクトで型抜き（一番後ろから前を切り抜く）・交差・中マド、分割（重なりで区切ってばらばらに）・刈り込み（隠れている部分を削る）・背面オブジェクトで型抜き。曲線は曲線のまま。グループは1つの形として扱います</td></tr>
-    <tr><td>iPhone・iPad</td><td>タッチ向けの画面になります（設定の「画面」で切り替え）。指 2 本で拡大縮小・移動、指 2 本で軽く叩くと元に戻す（3 本でやり直し）、長押しで右クリックのメニュー、2 回叩くとダブルクリック。キーボードが無いときは、右下の Shift・Alt を押してオンにしてから操作します（もう一度押すとオフ）。ペンは「確定」で終わり。iPhone ではパネルを上の「パネル」ボタンで出します。メニュー・コントロールは横にスクロールできます。ホーム画面に追加して使えます</td></tr>
+    <tr><td>iPhone・iPad</td><td>タッチ向けの画面になります（設定の「画面」で切り替え）。指 2 本で拡大縮小・移動、指 2 本で軽く叩くと元に戻す（3 本でやり直し）、長押しで右クリックのメニュー、2 回叩くとダブルクリック。キーボードが無いときは、右下の Shift・Alt を押してオンにしてから操作します（もう一度押すとオフ）。ペンは「確定」で終わり。iPhone ではパネルを上の「パネル」ボタンで出します。メニュー・道具・パネルなどの大きさは、設定の「部品の大きさ」で選べます（キャンバスは変わりません。タッチ向けと PC 向けで別々に覚えます）。メニュー・コントロールは横にスクロールできます。ホーム画面に追加して使えます</td></tr>
     <tr><td>定規とガイド</td><td>定規は Ctrl+R（下のバーの「定規」）で表示・非表示。上の定規から下へドラッグすると横のガイド、左の定規から右へドラッグすると縦のガイドを引けます。ガイドはドラッグで動かし、定規へ戻すと消えます（押して選んで Delete でも）。ダブルクリックで位置を数値で入れられます。定規の目盛り・下の X・Y・変形パネルの X・Y は、今のアートボードの左上を 0 とした値です。表示している間は、移動・拡大縮小・描くときにガイドへ吸着します（Ctrl で一時的に吸着しない）。右クリックでガイドを隠す・ロック・すべて消去・選んだものの端にガイドを引く</td></tr>
     <tr><td>画像トレース</td><td>画像を選んで右クリック・クイック操作の「画像トレース」（クリップボードの画像なら右クリックの「トレースして貼り付け」）。カラー（色の数）か白黒を選び、細かさ・なめらかさ・ノイズを調べながらプレビューを見て「トレース」。色ごとに1つのパスになり、すき間ができないよう大きい色から重ねて置きます。ロゴ・アイコン・図・線画向き</td></tr>
     <tr><td>レイヤー</td><td>右のパネルの「レイヤー」タブ。新規（Ctrl+L）・削除・名前の変更（ダブルクリック）・表示/ロック・ドラッグで重ね順。押したレイヤーが「今のレイヤー」になり、新しく描くもの・貼り付けたものはそこに入ります。「選択を移動」で選んだものを今のレイヤーへ移す。▸ でグループの中も開け、中のものを押すとグループ編集モードで選びます。選択の枠はレイヤーの色</td></tr>
@@ -1047,7 +1057,7 @@ const VERSION_HISTORY=JSON.parse($('versionHistory').textContent);
 const VERSION=VERSION_HISTORY[0].version;
 const LS='vectorEditor.v1.';
 // 設定の書き出し・自動保存の対象
-const SETTING_KEYS=['uiMode','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','panelTab3','colorMode','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
+const SETTING_KEYS=['uiMode','uiScalePc','uiScaleTouch','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','panelTab3','colorMode','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
 function lsGet(k){ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1960,8 +1970,15 @@ $('bPanel').onclick=()=>togglePanels('button');
 function applyUiMode(){ const m=lsGet('uiMode')||'auto', dev=/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const was=document.documentElement.classList.contains('touch'), on=m==='touch'||(m==='auto'&&dev); document.documentElement.classList.toggle('touch',on); $('uiMode').value=m;
   // 画面の配置が変わったら、今のアートボードを表示し直す
+  if(typeof applyUiScale==='function') applyUiScale();
   if(doc){ render(); requestAnimationFrame(()=>{ if(was!==on) fitView(); drawUI(); drawRulers(); }); } syncTouchBar(); }
 $('uiMode').addEventListener('change',()=>{ lsSet('uiMode',$('uiMode').value); applyUiMode(); });
+// 部品の大きさ：今の画面（タッチ向け／PC 向け）の分を読み書きする
+const uiScaleKey=()=>document.documentElement.classList.contains('touch')?'uiScaleTouch':'uiScalePc';
+function applyUiScale(){ const z=clamp(+lsGet(uiScaleKey())||100,50,150); document.documentElement.style.setProperty('--uiz',String(z/100)); $('uiScale').value=String(z);
+  requestAnimationFrame(()=>{ if(doc){ drawUI(); drawRulers(); } fitCtrl(); }); }
+$('uiScale').addEventListener('change',()=>{ lsSet(uiScaleKey(),$('uiScale').value); applyUiScale(); });
+$('uiScale').value=String(clamp(+lsGet(uiScaleKey())||100,50,150));
 svg.addEventListener('pointerleave',()=>{ lastSp=null; if(!drag&&hover){ hover=null; drawUI(); } else if(penId) drawUI(); });
 const origOf=ids=>{ const m=new Map(); ids.forEach(id=>{ const o=get(id); if(o) m.set(id,clone(o)); }); return m; };
 
@@ -4400,6 +4417,7 @@ $('theme').addEventListener('change',()=>{ lsSet('theme',$('theme').value); appl
 if(THEME_MQ){ const fn=()=>{ if((lsGet('theme')||'auto')==='auto') applyTheme(); }; THEME_MQ.addEventListener?THEME_MQ.addEventListener('change',fn):THEME_MQ.addListener(fn); }
 function syncSettingsUI(){
   if($('uiMode').value!==(lsGet('uiMode')||'auto')) applyUiMode();
+  applyUiScale();
   syncGuideBtns(); if($('stage').classList.contains('rulers')!==rulersOn()){ $('stage').classList.toggle('rulers',rulersOn()); if(doc) applyView(); }
   $('sShowGrid').checked=lsGet('showGrid')==='1'; $('sGridSize').value=gridSize();
   $('sSnapGrid').checked=lsGet('snapGrid')==='1'; $('sSnapObj').checked=lsGet('snapObj')!=='0';
