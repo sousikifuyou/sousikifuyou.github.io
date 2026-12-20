@@ -24,10 +24,16 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.1.3</title>
+<title>ベクターエディタ_R1.1.4</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.4", "date": "2026-12-20", "changes": [
+    "iPhone の下の帯の「パネル」を押すと、出すまとまり（カラー・スウォッチ／プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）を選ぶように。シートは選んだまとまりだけを中身の高さで出す（出しているときは「しまう」も）",
+    "大きさを変えるつまみをドラッグしたとき、上下方向にグリッド・スマートガイドへ吸着しなかったのを修正",
+    "iPhone でパネルを出している間も、Shift・Alt・確定・削除のボタンをシートのすぐ上に出して押せるように",
+    "Shift・Alt・確定・削除のボタンを少し小さく"
+  ] },
   { "version": "R1.1.3", "date": "2026-12-20", "changes": [
     "iPhone のパネルを出す・しまうボタンを、上の帯のアイコンから下の帯の右端の「パネル ▴」に移した（開いているときは「パネル ▾」）"
   ] },
@@ -323,6 +329,8 @@ body.noCtrl #ctrlBar{display:none}
 #footPop button.tg{color:var(--mut)}
 #footPop button.tg.on{background:var(--on);border-color:var(--acc);color:var(--fg)}
 #footPop button.tg.inv{border-style:dashed}
+#footPop.col{flex-direction:column;align-items:stretch}
+#footPop.col button{text-align:left}
 #cMore{flex:none;margin-left:4px;font-weight:600}
 #ctrlMore{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:6px 4px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100vw - 8px);box-sizing:border-box}
 #ctrlMore .cgrp{display:inline-flex;align-items:center;gap:4px;padding:0 6px;flex-wrap:wrap}
@@ -634,8 +642,8 @@ html.touch #ctx .it{padding:11px 18px}
 html.touch footer{height:38px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 html.touch footer::-webkit-scrollbar{display:none}
 html.touch #pos{display:none}
-html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-index:5;gap:6px}
-#touchBar button{min-width:52px;height:44px;border-radius:22px;background:var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.25);font-weight:600}
+html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index:5;gap:5px}
+#touchBar button{min-width:44px;height:36px;padding:0 10px;border-radius:18px;font-size:13px;background:var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.25);font-weight:600}  /* R1.1.4 で少し小さく（以前は 52×44） */
 #touchBar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 @media (max-width:760px){
   html.touch #main{position:relative}
@@ -644,7 +652,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   html.touch #tools .tl{width:40px;height:36px}
   html.touch #tools .tl svg{width:20px;height:20px}
   html.touch #tools hr{margin:3px 0}
-  html.touch #panel{position:absolute;left:0;right:0;bottom:0;width:auto;height:min(62%,520px);z-index:20;border-left:none;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.2);display:none;overflow:auto}
+  html.touch #panel{position:absolute;left:0;right:0;bottom:0;width:auto;height:auto;max-height:min(62%,520px);z-index:20;border-left:none;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.2);display:none;overflow:auto}
   html.touch #panel .pg{flex:none}
   html.touch #pg2{max-height:none}
   html.touch #panel.iconic{width:auto}html.touch #panel.iconic .pg{display:flex}html.touch #panel.iconic #dockIcons,html.touch #dockTop{display:none}
@@ -658,6 +666,8 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   html.touch footer .stz,html.touch footer #bdPrev,html.touch footer #bdNext,html.touch footer #stTool,html.touch footer .tgs{display:none}
   html.touch footer .phOnly{display:inline-block}
   html.touch footer #stBoard{max-width:150px}
+  /* iPhone のシートは選んだまとまりだけ（下の帯の「パネル」で選ぶ。body の data-sheet） */
+  html.touch body[data-sheet="pg3"] #panel .pg:not(#pg3),html.touch body[data-sheet="pg1"] #panel .pg:not(#pg1),html.touch body[data-sheet="pg2"] #panel .pg:not(#pg2){display:none!important}
   html.touch #bPanel{display:none}  /* iPhone のパネルのボタンは下の帯の右端（#fPanel） */
   html.touch footer #msg,html.touch footer #selInfo{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
   html.touch footer #fPanel{flex:none}
@@ -667,8 +677,8 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   html.touch header#top>#docName{flex-shrink:1;min-width:0;max-width:none}
   html.touch #appname{display:none}
   html.touch .setb{font-size:0;gap:0;padding:0 6px}
-  html.touch #touchBar{bottom:10px}
-  html.touch body.panelOpen #touchBar{display:none}
+  html.touch #touchBar{bottom:8px}
+  html.touch body.panelOpen #touchBar{bottom:calc(var(--sheetH,0px) + 8px)}  /* パネルを出している間は、シートのすぐ上に */
 }
 #ctx .sep{border-top:1px solid var(--line);margin:4px 0}
 #importHost{position:absolute;left:-100000px;top:0;width:10px;height:10px;overflow:hidden;opacity:0;pointer-events:none}
@@ -1139,7 +1149,7 @@ const VERSION_HISTORY=JSON.parse($('versionHistory').textContent);
 const VERSION=VERSION_HISTORY[0].version;
 const LS='vectorEditor.v1.';
 // 設定の書き出し・自動保存の対象
-const SETTING_KEYS=['uiMode','uiScalePc','uiScaleTouch','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','panelTab3','colorMode','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen'];
+const SETTING_KEYS=['uiMode','uiScalePc','uiScaleTouch','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','panelTab3','colorMode','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen','sheetGrp'];
 function lsGet(k){ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2307,10 +2317,10 @@ function scaleSel(w,e){
   let snx=null, sny=null;
   if(flat&&(smartOn()||gridOn()||gSnapOn())){
     const th=6/view.z, C=drag.cands, g=gridSize();
-    const edge=(sv,h,a,k)=>{ const wv=F.m[k]*(a+sv*(h-a))+F.m[k+4];   // 辺の位置（ワールド座標）
+    const edge=(sv,h,a,k)=>{ const o=k?5:4, wv=F.m[k]*(a+sv*(h-a))+F.m[o];   // 辺の位置（ワールド座標）。移動の量は横が m[4]・縦が m[5]（以前は縦も k+4＝m[7] を読んで上下に吸着しなかった）
       let t=C&&snapL(C,k)?snap1(wv,snapL(C,k),th):null;
       if(!t&&gridOn()){ const gv=Math.round(wv/g)*g; if(Math.abs(gv-wv)<th) t={d:gv-wv,v:gv,l:'グリッド'}; }
-      if(!t) return null; const lv=(t.v-F.m[k+4])/F.m[k]; return {s:(lv-a)/(h-a),d:t.d,v:t.v,l:t.l}; };
+      if(!t) return null; const lv=(t.v-F.m[o])/F.m[k]; return {s:(lv-a)/(h-a),d:t.d,v:t.v,l:t.l}; };
     if(u!==.5&&Math.abs(hx-ax)>1e-9) snx=edge(sx,hx,ax,0);
     if(v!==.5&&Math.abs(hy-ay)>1e-9) sny=edge(sy,hy,ay,3);
   }
@@ -3759,19 +3769,32 @@ function fitCtrl(){ const c=$('ctrlBar'), m=$('ctrlMore'); if(!c||!c.offsetParen
 function placeCtrlMore(){ const m=$('ctrlMore'), r=$('cMore').getBoundingClientRect(); m.style.top=(r.bottom+4)+'px'; m.style.right=Math.max(4,innerWidth-r.right)+'px'; }
 // iPhone の下の帯：倍率・吸着をまとめたボタン。押すと元のボタンの代わりのボタンを並べて出す
 let footWhich=null;
-function openFootPop(which){ const f=$('footPop'); footWhich=which; const ids=which==='zoom'?['zOut','zIn','zFit','z100']:['tgSmart','tgPoint','tgGrid','tgRuler','tgGuide'];
+function openFootPop(which){ const f=$('footPop'); footWhich=which; f.classList.remove('col'); const ids=which==='zoom'?['zOut','zIn','zFit','z100']:['tgSmart','tgPoint','tgGrid','tgRuler','tgGuide'];
   f.innerHTML=ids.map(id=>{ const o=$(id); return `<button data-for="${id}" class="${o.className}" title="${esc(o.title)}">${esc(o.textContent)}</button>`; }).join(''); f.hidden=false;
   const r=$(which==='zoom'?'fZoom':'fSnap').getBoundingClientRect(), fr=f.getBoundingClientRect();
   f.style.left=Math.max(4,Math.min(r.left,innerWidth-fr.width-4))+'px'; f.style.top=Math.max(4,r.top-fr.height-6)+'px'; }
 $('fZoom').onclick=()=>{ if(!$('footPop').hidden&&footWhich==='zoom') $('footPop').hidden=true; else openFootPop('zoom'); };
 $('fSnap').onclick=()=>{ if(!$('footPop').hidden&&footWhich==='snap') $('footPop').hidden=true; else openFootPop('snap'); };
-$('footPop').addEventListener('click',e=>{ const b=e.target.closest('button[data-for]'); if(!b) return; $(b.dataset.for).click(); openFootPop(footWhich); });  // 開いたまま（続けて押せる）、状態を写し直す
+$('footPop').addEventListener('click',e=>{ const sb=e.target.closest('button[data-sheet]'); if(sb){ $('footPop').hidden=true; if(sb.dataset.sheet==='close') document.body.classList.remove('panelOpen'); else setSheet(sb.dataset.sheet,true); return; }
+  const b=e.target.closest('button[data-for]'); if(!b) return; $(b.dataset.for).click(); openFootPop(footWhich); });  // 開いたまま（続けて押せる）、状態を写し直す
 $('footPop').addEventListener('contextmenu',e=>{ const b=e.target.closest('button[data-for="tgGuide"]'); if(b){ $('footPop').hidden=true; guideMenu(e); } });
-document.addEventListener('pointerdown',e=>{ const f=$('footPop'); if(!f.hidden&&!f.contains(e.target)&&e.target!==$('fZoom')&&e.target!==$('fSnap')) f.hidden=true; },true);
+document.addEventListener('pointerdown',e=>{ const f=$('footPop'); if(!f.hidden&&!f.contains(e.target)&&e.target!==$('fZoom')&&e.target!==$('fSnap')&&e.target!==$('fPanel')) f.hidden=true; },true);
 // iPhone：下の帯の右端の「パネル」ボタン（シートが開いているときは ▾ で閉じる）
-$('fPanel').onclick=()=>togglePanels('button');
+const SHEETS=[['pg3','カラー・スウォッチ'],['pg1','プロパティ・レイヤー・アートボード'],['pg2','変形・整列・パスファインダー']];
+document.body.dataset.sheet=SHEETS.some(x=>x[0]===lsGet('sheetGrp'))?lsGet('sheetGrp'):'pg1';
+function setSheet(id,open){ document.body.dataset.sheet=id; lsSet('sheetGrp',id); if(open){ document.body.classList.remove('hideAll','hidePanel'); document.body.classList.add('panelOpen'); }
+  if(dockSt[PGK[id][0]]){ dockSt[PGK[id][0]]=false; saveDock(); applyDock(); }   // 畳んであれば広げる
+  requestAnimationFrame(()=>{ $('panel').scrollTop=0; if(doc){ drawUI(); renderLayers(); } }); }
+// iPhone：下の帯の右端の「パネル」を押すと、出すまとまりを選ぶ（出しているときは「しまう」も）
+$('fPanel').onclick=()=>{ const f=$('footPop'); if(!f.hidden&&footWhich==='panel'){ f.hidden=true; return; } footWhich='panel';
+  const open=document.body.classList.contains('panelOpen'), cur=document.body.dataset.sheet;
+  f.innerHTML=SHEETS.map(([id,l])=>`<button data-sheet="${id}" class="tg${open&&cur===id?' on':''}">${l}</button>`).join('')+(open?'<button data-sheet="close">しまう</button>':'');
+  f.classList.add('col'); f.hidden=false; const r=$('fPanel').getBoundingClientRect(), fr=f.getBoundingClientRect();
+  f.style.left=Math.max(4,Math.min(r.right-fr.width,innerWidth-fr.width-4))+'px'; f.style.top=Math.max(4,r.top-fr.height-6)+'px'; };
 function syncFPanel(){ const o=document.body.classList.contains('panelOpen'); $('fPanel').textContent=o?'パネル ▾':'パネル ▴'; $('fPanel').classList.toggle('on',o); }
 new MutationObserver(syncFPanel).observe(document.body,{attributes:true,attributeFilter:['class']}); syncFPanel();
+// シートの高さ（Shift などのボタンをその上に出すため）
+if(window.ResizeObserver) new ResizeObserver(()=>{ document.documentElement.style.setProperty('--sheetH',$('panel').getBoundingClientRect().height+'px'); }).observe($('panel'));
 $('cMore').onclick=()=>{ const m=$('ctrlMore'); m.hidden=!m.hidden; if(!m.hidden) placeCtrlMore(); };
 document.addEventListener('pointerdown',e=>{ const m=$('ctrlMore'); if(!m.hidden&&!m.contains(e.target)&&e.target!==$('cMore')&&!e.target.closest('#pop')) m.hidden=true; },true);
 $('ctrlMore').addEventListener('focusout',()=>setTimeout(fitCtrl,0)); $('ctrlBar').addEventListener('focusout',()=>setTimeout(fitCtrl,0));
@@ -3948,7 +3971,7 @@ $('dockMin').onclick=()=>{ dockSt.icon=!dockSt.icon; saveDock(); applyDock(); };
 // アイコンだけのときに横に出したパネルは、ほかの所を押すとしまう
 document.addEventListener('pointerdown',e=>{ const f=document.querySelector('.pg.fly'); if(f&&!f.contains(e.target)&&!e.target.closest('#dockIcons')&&!e.target.closest('#pop')&&!e.target.closest('#ctx')&&!e.target.closest('.dlg')){ f.classList.remove('fly'); document.querySelectorAll('#dockIcons button').forEach(b=>b.classList.remove('on')); } },true);
 // 「ウィンドウ」メニューなどから：パネルを出してそのタブを開く
-function showPanel(t){ const b=document.body; b.classList.remove('hideAll','hidePanel'); if(touchUI()&&matchMedia('(max-width:760px)').matches) b.classList.add('panelOpen'); showTab(t); }
+function showPanel(t){ const b=document.body; b.classList.remove('hideAll','hidePanel'); if(isPhone()){ const g=pgOf(t); if(g) setSheet(g.id,true); } showTab(t); }
 document.querySelectorAll('.tabs button[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---------- レイヤー ---------- */
