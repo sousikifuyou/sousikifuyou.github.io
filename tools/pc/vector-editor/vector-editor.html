@@ -24,10 +24,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.1.5</title>
+<title>ベクターエディタ_R1.1.6</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.1.6","date":"2026-12-20","changes":["レイヤーの一覧の各行の右端につかみ（≡）を付け、押したまま上下に動かして並べ替えられるように（iPhone・iPad の指でも。一覧の上端・下端では自動でスクロール）","iPhone で使い方の表を、名前の下に説明を全幅で出すように（説明の列が細くて読みにくかった）"]},
 {"version":"R1.1.5","date":"2026-12-20","changes":["ホーム画面に追加したとき、下の帯の左右の端が画面の角・ホームインジケーターで見切れていたのを、安全な範囲の内側に出すように（viewport-fit=cover と safe-area の余白）","タッチ向けの画面で、設定などのダイアログを上の帯（メニュー・コントロール）と下の帯にかからない所に出し、その帯の上を押すと閉じるように"]},
   { "version": "R1.1.4", "date": "2026-12-20", "changes": [
     "iPhone の下の帯の「パネル」を押すと、出すまとまり（カラー・スウォッチ／プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）を選ぶように。シートは選んだまとまりだけを中身の高さで出す（出しているときは「しまう」も）",
@@ -548,6 +549,11 @@ label{display:inline-flex;align-items:center;gap:4px}
 .lrow.dropIn{outline:2px solid var(--acc);outline-offset:-2px}
 .ltw{width:12px;flex:none;text-align:center;font-size:10px;color:var(--mut)}
 .lchip{width:9px;height:9px;border-radius:2px;flex:none}
+.lgrip{flex:none;width:20px;margin-left:auto;text-align:center;font-size:15px;line-height:1;color:var(--mut);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.lgrip:hover{color:var(--fg)}
+html.touch .lgrip{width:34px;font-size:20px;padding:4px 0}
+.lrow.ldrag{opacity:.45}
+body.lGrab,body.lGrab *{cursor:grabbing!important}
 .lcnt{font-size:10px;color:var(--mut);flex:none}
 .ltg{width:13px;height:13px;flex:none;border:1.5px solid var(--mut);border-radius:50%;box-sizing:border-box;margin-right:2px}
 .ltg:hover{border-color:var(--acc);background:var(--on)}
@@ -574,6 +580,15 @@ footer button{padding:0 5px;font-size:11px}
 .dlg table{border-collapse:collapse;width:100%;font-size:12.5px}
 .dlg td{border-bottom:1px solid var(--line);padding:3px 6px;vertical-align:top}
 .dlg td:first-child{white-space:nowrap;color:var(--mut)}
+/* 幅の狭い画面（iPhone）：使い方の表は「名前」の下に説明を全幅で（2列だと説明の列が細くなり読みにくい） */
+@media (max-width:760px){
+  #helpDlg table,#helpDlg tbody,#helpDlg tr,#helpDlg td{display:block;width:auto}
+  #helpDlg tr{border-bottom:1px solid var(--line);padding:6px 0}
+  #helpDlg td{border:none;padding:0 2px}
+  #helpDlg td:first-child{white-space:normal;color:var(--fg);font-weight:600;margin-bottom:2px}
+  #helpDlg td+td{color:var(--fg);line-height:1.55}
+  #helpDlg .box{padding:12px 14px 14px;width:calc(100% - 20px)}
+}
 .vnews{color:var(--mut);font-size:12px;margin-top:6px}
 .vnews h5{margin:6px 0 2px;font-size:12px}
 .vnews ul,#vhist ul{margin:2px 0 6px;padding-left:20px}
@@ -3989,11 +4004,11 @@ function layerRows(){
   const rows=[], EL=(o,eyeT,lockT)=>`<button class="lb${o.hidden?' off':''}" data-l="eye" title="${o.hidden?'表示する':eyeT}">${icon('eye')}</button><button class="lb${o.locked?'':' off'}" data-l="lock" title="${o.locked?'ロックを解除':lockT}">${icon('lock')}</button>`;
   const obj=(o,depth)=>{ const isG=o.type==='group', op=isG&&gOpen.has(o.id);
     rows.push(`<div class="lrow${o.hidden?' hid':''}" data-id="${o.id}" draggable="true">${EL(o,'隠す','ロックする')}<span style="width:${depth*12}px;flex:none"></span>`
-      +`<span class="ltw"${isG?' data-l="tw" title="中を開く・閉じる"':''}>${isG?(op?'▾':'▸'):''}</span><span class="ltype">${clipOf(o)?'切抜':TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span></div>`);
+      +`<span class="ltw"${isG?' data-l="tw" title="中を開く・閉じる"':''}>${isG?(op?'▾':'▸'):''}</span><span class="ltype">${clipOf(o)?'切抜':TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span><span class="lgrip" data-l="grip" title="ドラッグで並べ替え">≡</span></div>`);
     if(op) o.children.slice().reverse().forEach(c=>obj(c,depth+1)); };
   doc.layers.slice().reverse().forEach(L=>{ const op=!lClosed.has(L.id), os=doc.objs.filter(o=>o.layer===L.id);
     rows.push(`<div class="lrow layer${L.hidden?' hid':''}" data-lid="${L.id}" draggable="true">${EL(L,'レイヤーを隠す','レイヤーをロックする')}`
-      +`<span class="ltw" data-l="tw" title="中を開く・閉じる">${op?'▾':'▸'}</span><span class="lchip" style="background:${L.color}"></span><span class="lname" title="押すと今のレイヤー。ダブルクリックで名前を変更">${esc(L.name)}</span><span class="lcnt">${os.length}</span><span class="ltg" data-l="tg" title="このレイヤーのものをすべて選ぶ"></span></div>`);
+      +`<span class="ltw" data-l="tw" title="中を開く・閉じる">${op?'▾':'▸'}</span><span class="lchip" style="background:${L.color}"></span><span class="lname" title="押すと今のレイヤー。ダブルクリックで名前を変更">${esc(L.name)}</span><span class="lcnt">${os.length}</span><span class="ltg" data-l="tg" title="このレイヤーのものをすべて選ぶ"></span><span class="lgrip" data-l="grip" title="ドラッグで並べ替え">≡</span></div>`);
     if(op) os.slice().reverse().forEach(o=>obj(o,1)); });
   return rows.join('');
 }
@@ -4006,7 +4021,7 @@ function renderLayers(){
 // 隠した・ロックしたものを選択から外す
 function dropOff(){ sel=sel.filter(id=>idx.has(id)&&!offDeep(id)); for(const k of [...dsel.keys()]) if(!idx.has(k)||offDeep(k)) dsel.delete(k); if(isoId&&idx.has(isoId)&&offDeep(isoId)) isoId=null; }
 $('layerList').addEventListener('click',e=>{
-  const row=e.target.closest('.lrow'); if(!row||e.target.closest('input')) return; const lb=e.target.closest('[data-l]'), k=lb&&lb.dataset.l;
+  const row=e.target.closest('.lrow'); if(!row||e.target.closest('input')) return; const lb=e.target.closest('[data-l]'), k=lb&&lb.dataset.l; if(k==='grip') return;
   if(row.dataset.lid){ const L=LMAP.get(row.dataset.lid); if(!L) return;
     if(k==='tw'){ lClosed.has(L.id)?lClosed.delete(L.id):lClosed.add(L.id); renderLayers(); return; }
     if(k==='eye'||k==='lock'){ if(k==='eye') L.hidden=!L.hidden; else L.locked=!L.locked; render(); dropOff(); render(); commit(); return; }
@@ -4070,7 +4085,7 @@ $('lNew').onclick=addLayer; $('lDel').onclick=delLayer; $('lMove').onclick=moveT
 let dragRow=null;
 const isAnc=(a,b)=>{ let r=idx.get(b); while(r&&r.parent){ if(r.parent.id===a) return true; r=idx.get(r.parent.id); } return false; };
 const clearDrop=()=>document.querySelectorAll('.lrow').forEach(r=>r.classList.remove('dropA','dropB','dropIn'));
-$('layerList').addEventListener('dragstart',e=>{ const row=e.target.closest('.lrow'); if(!row||renaming) return; dragRow=row.dataset.lid?{lid:row.dataset.lid}:{id:row.dataset.id}; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain','layer'); });
+$('layerList').addEventListener('dragstart',e=>{ const row=e.target.closest('.lrow'); if(gDrag){ e.preventDefault(); return; } if(!row||renaming) return; dragRow=row.dataset.lid?{lid:row.dataset.lid}:{id:row.dataset.id}; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain','layer'); });
 function dropOk(row){ if(!dragRow||!row) return false;
   if(dragRow.lid) return !!row.dataset.lid&&row.dataset.lid!==dragRow.lid;
   if(row.dataset.lid) return true; const t=row.dataset.id; return t!==dragRow.id&&!isAnc(dragRow.id,t); }
@@ -4079,7 +4094,8 @@ $('layerList').addEventListener('dragover',e=>{ const row=e.target.closest('.lro
   const r=row.getBoundingClientRect(); row.classList.add(e.clientY<r.top+r.height/2?'dropA':'dropB'); });
 $('layerList').addEventListener('dragleave',e=>{ if(!e.relatedTarget||!$('layerList').contains(e.relatedTarget)) clearDrop(); });
 $('layerList').addEventListener('drop',e=>{ e.preventDefault(); const row=e.target.closest('.lrow'); const ok=dropOk(row), dr=dragRow; dragRow=null; clearDrop(); if(!ok) return;
-  const rc=row.getBoundingClientRect(), above=e.clientY<rc.top+rc.height/2;
+  const rc=row.getBoundingClientRect(); dropRow(dr,row,e.clientY<rc.top+rc.height/2); });
+function dropRow(dr,row,above){
   if(dr.lid){ const i0=doc.layers.findIndex(L=>L.id===dr.lid); const [L]=doc.layers.splice(i0,1); const ti=doc.layers.findIndex(x=>x.id===row.dataset.lid); doc.layers.splice(above?ti+1:ti,0,L); render(); commit(); return; }
   const o=get(dr.id), r=idx.get(dr.id); if(!o||!r) return;
   const src=r.parent?r.parent.children:doc.objs; src.splice(src.indexOf(o),1);
@@ -4088,8 +4104,32 @@ $('layerList').addEventListener('drop',e=>{ e.preventDefault(); const row=e.targ
     tarr.splice(above?ti+1:ti,0,o); if(tr.parent){ delete o.layer; gOpen.add(tr.parent.id); } else o.layer=get(row.dataset.id).layer; if(tr.parent!==r.parent) delete o.cm; }
   // 空になったグループは消す
   if(r.parent&&!r.parent.children.length){ const pr=idx.get(r.parent.id); if(pr){ const pa=pr.parent?pr.parent.children:doc.objs; const pi=pa.indexOf(r.parent); if(pi>=0) pa.splice(pi,1); } }
-  render(); dropOff(); render(); commit(); });
+  render(); dropOff(); render(); commit(); }
 $('layerList').addEventListener('dragend',()=>{ dragRow=null; clearDrop(); });
+// 右端のつかみ（≡）を押して動かす並べ替え（マウス・指・ペン。タッチでもスクロールにならない）
+let gDrag=null;
+function gripMark(x,y){
+  const el=document.elementFromPoint(x,y), row=el&&el.closest&&el.closest('#layerList .lrow'); clearDrop(); gDrag.tgt=null;
+  if(!dropOk(row)) return; const rc=row.getBoundingClientRect(), above=y<rc.top+rc.height/2; gDrag.tgt=row; gDrag.above=above;
+  row.classList.add(dragRow.id&&row.dataset.lid?'dropIn':above?'dropA':'dropB');
+}
+function gripEnd(ok){ if(!gDrag) return; const g=gDrag; gDrag=null; clearInterval(g.tm); g.row.classList.remove('ldrag'); document.body.classList.remove('lGrab');
+  const dr=dragRow; dragRow=null; clearDrop(); if(ok&&g.tgt&&g.tgt.isConnected) dropRow(dr,g.tgt,g.above); }
+$('layerList').addEventListener('pointerdown',e=>{
+  const gp=e.target.closest('.lgrip'); if(!gp||renaming||(e.pointerType==='mouse'&&e.button!==0)) return;
+  e.preventDefault(); e.stopPropagation(); const row=gp.closest('.lrow');
+  let sc=$('layerList').parentElement; while(sc&&sc!==document.body){ const oy=getComputedStyle(sc).overflowY; if((oy==='auto'||oy==='scroll')&&sc.scrollHeight>sc.clientHeight) break; sc=sc.parentElement; }
+  dragRow=row.dataset.lid?{lid:row.dataset.lid}:{id:row.dataset.id};
+  gDrag={pid:e.pointerId,row,x:e.clientX,y:e.clientY,tgt:null,sc:sc===document.body?null:sc};
+  try{ gp.setPointerCapture(e.pointerId); }catch(_){}
+  row.classList.add('ldrag'); document.body.classList.add('lGrab');
+  // 一覧の上端・下端の近くでは自動でスクロール
+  gDrag.tm=setInterval(()=>{ const g=gDrag; if(!g||!g.sc) return; const rc=g.sc.getBoundingClientRect(), m=28;
+    const d=g.y<rc.top+m?-(rc.top+m-g.y):g.y>rc.bottom-m?g.y-(rc.bottom-m):0; if(d){ g.sc.scrollTop+=Math.max(-14,Math.min(14,d/2)); gripMark(g.x,g.y); } },16);
+});
+$('layerList').addEventListener('pointermove',e=>{ if(!gDrag||e.pointerId!==gDrag.pid) return; e.preventDefault(); gDrag.x=e.clientX; gDrag.y=e.clientY; gripMark(e.clientX,e.clientY); });
+$('layerList').addEventListener('pointerup',e=>{ if(gDrag&&e.pointerId===gDrag.pid) gripEnd(true); });
+$('layerList').addEventListener('pointercancel',e=>{ if(gDrag&&e.pointerId===gDrag.pid) gripEnd(false); });
 
 /* ---------- SVG の取り込み（ほかのソフトで作った SVG） ---------- */
 const SKIP=new Set(['defs','style','metadata','title','desc','clipPath','mask','pattern','linearGradient','radialGradient','symbol','marker','filter','script','foreignObject','font','font-face','cursor','view']);
