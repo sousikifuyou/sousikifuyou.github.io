@@ -21,10 +21,14 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.0.0</title>
+<title>ベクターエディタ_R1.0.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.0.1", "date": "2026-12-20", "changes": [
+    "iPad で何度か長押しすると文字の選択になることがあったのを止めました（Safari 用の指定と、入力欄以外で選択を始めないように）",
+    "長押し（右クリック）で出したメニュー・道具の一覧・メニューバーで、離さずに項目まで動かして離すと、その項目を選べるようにしました（PC でも。メニューバーは押したときに開くように）"
+  ] },
   { "version": "R1.0.0", "date": "2026-12-19", "changes": [
     "R1.0.0 として完成版にしました（機能は R0.14.4 と同じです）",
     "主な機能：ペン・鉛筆・図形（長方形・楕円・多角形・スター・円弧・スパイラル）・文字（ポイント文字・エリア内文字・アウトライン化）、アンカーの編集、回転・リフレクト・拡大縮小と変形の繰り返し、パスファインダー、複合パス、クリッピングマスク、画像トレース、線の矢印、スマートガイド・定規とガイド・グリッド、整列、スウォッチ・カラーパネル、レイヤー、複数のアートボード、SVG の保存・読み込み、PNG・JPEG・SVG の書き出し",
@@ -242,7 +246,7 @@ header .ib{width:26px;height:26px}
 #topQuick{border-right:none;padding-right:0}
 #mbMenu,#mbSub{position:fixed;z-index:61;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.28);padding:3px 0;min-width:230px;max-height:calc(100vh - 8px);overflow:auto;box-sizing:border-box}
 #mbMenu .it,#mbSub .it{padding:4px 14px 4px 26px;cursor:default;display:flex;justify-content:space-between;gap:24px;position:relative;white-space:nowrap}
-#mbMenu .it:hover,#mbMenu .it.open,#mbSub .it:hover{background:var(--acc);color:#fff}
+#mbMenu .it:hover,#mbMenu .it.open,#mbSub .it:hover,#mbMenu .it.dsHover,#mbSub .it.dsHover{background:var(--acc);color:#fff}
 #mbMenu .it:hover kbd,#mbSub .it:hover kbd{color:#fff}
 #mbMenu .it.dis,#mbSub .it.dis{opacity:.4;pointer-events:none}
 #mbMenu .it.chk::before,#mbSub .it.chk::before{content:"✓";position:absolute;left:9px}
@@ -285,7 +289,7 @@ body.noCtrl #ctrlBar{display:none}
 .tgrp.multi::after{content:"";position:absolute;right:2px;bottom:2px;border:3px solid transparent;border-right-color:var(--mut);border-bottom-color:var(--mut);pointer-events:none}
 #toolFly{position:fixed;z-index:62;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.28);padding:3px 0;min-width:170px}
 #toolFly .tfi{display:flex;align-items:center;gap:8px;width:100%;border:none;border-radius:0;background:none;padding:4px 12px 4px 8px;text-align:left}
-#toolFly .tfi:hover{background:var(--acc);color:#fff}
+#toolFly .tfi:hover,#toolFly .tfi.dsHover{background:var(--acc);color:#fff}
 #toolFly .tfi.on{font-weight:600}
 #toolFly .tfi kbd{margin-left:auto;color:inherit;opacity:.7;font:inherit;font-size:11px}
 body.noTools #tools{display:none}
@@ -504,7 +508,7 @@ footer button{padding:0 5px;font-size:11px}
 #vhist .note{margin-left:8px}
 #ctx{position:fixed;z-index:60;max-height:calc(100vh - 8px);overflow:auto;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:4px 0;min-width:200px;font-size:13px}
 #ctx .it{padding:4px 16px;cursor:pointer;display:flex;justify-content:space-between;gap:20px}
-#ctx .it:hover{background:var(--btnh)}
+#ctx .it:hover,#ctx .it.dsHover{background:var(--btnh)}
 #ctx .it.dis{opacity:.4;pointer-events:none}
 #ctx .it kbd{color:var(--mut);font:inherit;font-size:11px}
 /* パネルを隠す（Tab：道具とパネル、Shift+Tab：パネルだけ） */
@@ -513,6 +517,9 @@ body.hideAll #tools,body.hideAll #panel,body.hidePanel #panel{display:none}
 /* ---------- タッチ向けの画面（iPhone・iPad） ---------- */
 html.touch{-webkit-text-size-adjust:100%}
 html.touch body{-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+/* iPad で何度か長押しすると文字の選択になることがあったので、Safari 用の -webkit-user-select でも止める（入力欄は選べる） */
+body{-webkit-user-select:none}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text}
 html.touch header#top{height:44px;position:sticky;top:0;z-index:10;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 html.touch #menubar .mb{padding:0 12px;font-size:14px}
 html.touch #mbMenu .it,html.touch #mbSub .it{padding:10px 18px 10px 30px;font-size:14px}
@@ -941,8 +948,8 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   </table>
   <h4>パネル</h4>
   <table>
-    <tr><td>画面の配置</td><td>上から、メニュー（ファイル・編集・オブジェクト・書式・選択・表示・ウィンドウ・ヘルプ）、コントロール（選んでいるものの種類・塗り・線・不透明度・X・Y・W・H・文字・整列）、左に道具、右にパネル、下に表示倍率・アートボードの切り替え・今の道具・吸着の切り替え。メニューは押すと開き、開いている間はほかのメニューへマウスを動かすだけで切り替わります。コントロール・道具・パネルの表示は「ウィンドウ」メニューで</td></tr>
-    <tr><td>道具のグループ</td><td>右下に小さな三角がある道具は、似た道具をまとめています（ペン・アンカーポイント／直線・円弧・スパイラル／長方形・楕円・多角形・スター／回転・リフレクト）。長押しか右クリックで一覧を出して選びます（Alt+クリックで順に切り替え）。最後に使った道具がボタンに出ます</td></tr>
+    <tr><td>画面の配置</td><td>上から、メニュー（ファイル・編集・オブジェクト・書式・選択・表示・ウィンドウ・ヘルプ）、コントロール（選んでいるものの種類・塗り・線・不透明度・X・Y・W・H・文字・整列）、左に道具、右にパネル、下に表示倍率・アートボードの切り替え・今の道具・吸着の切り替え。メニューは押すと開き、開いている間はほかのメニューへマウスを動かすだけで切り替わります。押したまま項目まで動かして離すと、その項目を選べます（長押し・右クリックのメニューも同じ）。コントロール・道具・パネルの表示は「ウィンドウ」メニューで</td></tr>
+    <tr><td>道具のグループ</td><td>右下に小さな三角がある道具は、似た道具をまとめています（ペン・アンカーポイント／直線・円弧・スパイラル／長方形・楕円・多角形・スター／回転・リフレクト）。長押しか右クリックで一覧を出して選びます（Alt+クリックで順に切り替え。長押ししたまま項目まで動かして離しても選べます）。最後に使った道具がボタンに出ます</td></tr>
     <tr><td>パネルのドック</td><td>右のパネルは3つのグループ（カラー・スウォッチ／プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）。タブのダブルクリックか右端の ▾ で畳む、上の » でアイコンだけにする（アイコンを押すとそのパネルだけ横に出ます）。並びは覚えておきます</td></tr>
     <tr><td>カラー</td><td>左の重なった四角で、色を変える対象（塗り・線）を選びます（押した方が手前。X で切り替え、手前の方をもう一度押すと色のポップアップ。⇄ で入れ替え Shift+X、小さい白黒で初期設定 D）。カラーモード（グレースケール・RGB・HSB・CMYK）を選び、スライダー・数値・16進の欄で色を決めます。スライダーの帯は、その値を変えたときの色です。下のスペクトルを押す・ドラッグしても選べます（左の小さな四角はなし・白・黒、/ でもなし）。何も選んでいないときは次に描く色。CMYK は画面の色からの簡単な換算です</td></tr>
     <tr><td>スウォッチ</td><td>色の一覧。押すとカラーパネルで手前の方（塗りか線）に付けます（Shift でもう一方）。「今の色を登録」で登録、登録した色は右クリックか Alt+クリックで削除</td></tr>
@@ -1872,7 +1879,7 @@ function tDown(e){
   e.preventDefault(); hideCtx();
   tp.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY}); tMaxN=Math.max(tMaxN,tp.size);
   if(tp.size===1){ tRest=false; tMaxN=1; tPend={e,x:e.clientX,y:e.clientY}; clearTimeout(tLP);
-    tLP=setTimeout(()=>{ if(tPend&&tp.size===1){ const p=tPend; tPend=null; tRest=true; tLPT=performance.now(); tLPUp=false; svg.dispatchEvent(new MouseEvent('contextmenu',{clientX:p.x,clientY:p.y,bubbles:true,cancelable:true})); } },550); return; }
+    tLP=setTimeout(()=>{ if(tPend&&tp.size===1){ const p=tPend; tPend=null; tRest=true; tLPT=performance.now(); tLPUp=false; svg.dispatchEvent(new MouseEvent('contextmenu',{clientX:p.x,clientY:p.y,bubbles:true,cancelable:true})); if(!$('ctx').hidden) armDragSelect(p.e); } },550); return; }
   clearTimeout(tLP);
   if(tp.size===2){ tPend=null; if(tAct!=null) tCancel(); tPinchStart(); }
 }
@@ -2536,7 +2543,7 @@ function closeToolFly(){ $('toolFly').hidden=true; }
 $('toolFly').addEventListener('click',e=>{ const b=e.target.closest('.tfi'); if(!b) return; closeToolFly(); setTool(b.dataset.tool); });
 document.addEventListener('pointerdown',e=>{ if(!$('toolFly').hidden&&!e.target.closest('#toolFly')&&!e.target.closest('.tgrp.multi')) closeToolFly(); },true);
 document.querySelectorAll('#tools .tgrp.multi').forEach(g=>{
-  g.addEventListener('pointerdown',e=>{ if(e.button!==0) return; tlLong=false; clearTimeout(tlHold); tlHold=setTimeout(()=>{ tlLong=true; openToolFly(g); },350); });
+  g.addEventListener('pointerdown',e=>{ if(e.button!==0) return; tlLong=false; clearTimeout(tlHold); tlHold=setTimeout(()=>{ tlLong=true; openToolFly(g); armDragSelect(e); },350); });
   ['pointerup','pointerleave','pointercancel'].forEach(t=>g.addEventListener(t,()=>clearTimeout(tlHold)));
   g.addEventListener('contextmenu',e=>{ e.preventDefault(); openToolFly(g); });
   g.addEventListener('click',e=>{ if(tlLong){ tlLong=false; e.stopImmediatePropagation(); e.preventDefault(); return; }
@@ -3321,7 +3328,9 @@ function openSub(row,items){ closeSub(); row.classList.add('open'); const d=docu
   d.style.left=x+'px'; d.style.top=Math.max(4,Math.min(r.top-4,innerHeight-dr.height-4))+'px';
   d.addEventListener('click',e=>{ const it=e.target.closest('.it'); if(!it) return; const a=items[+it.dataset.i]; if(!a||!a[3]) return; closeMenu(); a[1]&&a[1](); }); }
 document.querySelectorAll('#menubar .mb').forEach(b=>{
-  b.addEventListener('click',()=>{ if(mbOpen===b.dataset.menu) closeMenu(); else openMenu(b.dataset.menu); });
+  // 押したときに開く（押したまま項目へ動かして離すと選べる）。押して開いたときは、続く click で閉じない
+  b.addEventListener('pointerdown',e=>{ if(e.button!==0) return; if(mbOpen!==b.dataset.menu){ openMenu(b.dataset.menu); b._opened=true; } else b._opened=false; armDragSelect(e); });
+  b.addEventListener('click',()=>{ if(b._opened){ b._opened=false; return; } if(mbOpen===b.dataset.menu) closeMenu(); else openMenu(b.dataset.menu); });
   b.addEventListener('pointerenter',e=>{ if(mbOpen&&mbOpen!==b.dataset.menu&&e.pointerType==='mouse') openMenu(b.dataset.menu); });
 });
 $('mbMenu').addEventListener('click',e=>{ const it=e.target.closest('.it'); if(!it) return; const a=mbItems[+it.dataset.i]; if(!a||!a[3]) return;
@@ -3339,6 +3348,40 @@ function showMenu(x,y,items){
 function hideCtx(){ $('ctx').hidden=true; }
 $('ctx').addEventListener('click',e=>{ const it=e.target.closest('.it'); if(!it) return; if(!tLPUp||performance.now()-tLPT<400) return; /* 長押しで出したメニューは、指を離したときの click で選ばない */ hideCtx(); const a=ACT[it.dataset.a]; if(a) a(); });
 document.addEventListener('pointerdown',e=>{ if(!$('ctx').hidden&&!$('ctx').contains(e.target)) hideCtx(); },true);
+
+/* ---------- 押したまま動かして選ぶ ----------
+   長押し（右クリック）で出したメニュー・メニューバー・道具の一覧は、指（ボタン）を離さずに項目へ動かして離すと、その項目を選ぶ。
+   動かさずに離したときは今までどおり開いたまま（あとで押して選ぶ） */
+let dsArm=null, dsLast=-1e9;
+const DS_SEL='#ctx .it,#mbMenu .it,#mbSub .it,#toolFly .tfi,#menubar .mb';
+function armDragSelect(e){ dsArm={id:e.pointerId==null?null:e.pointerId,pt:e.pointerType||'mouse',x0:e.clientX,y0:e.clientY,moved:false}; }
+const dsMatch=e=>dsArm&&(dsArm.id==null?e.pointerType===dsArm.pt:e.pointerId===dsArm.id);
+function dsItemAt(x,y){ const el=document.elementFromPoint(x,y); return el&&el.closest(DS_SEL); }
+function dsClear(){ document.querySelectorAll('.dsHover').forEach(x=>x.classList.remove('dsHover')); }
+document.addEventListener('pointermove',e=>{ if(!dsMatch(e)) return;
+  if(!dsArm.moved&&Math.hypot(e.clientX-dsArm.x0,e.clientY-dsArm.y0)>6) dsArm.moved=true; if(!dsArm.moved) return;
+  const it=dsItemAt(e.clientX,e.clientY); dsClear(); if(!it) return;
+  if(it.matches('#menubar .mb')){ if(mbOpen&&mbOpen!==it.dataset.menu) openMenu(it.dataset.menu); return; }
+  if(!it.classList.contains('dis')) it.classList.add('dsHover');
+  if(it.closest('#mbMenu')) it.dispatchEvent(new PointerEvent('pointerover',{bubbles:true,pointerType:'mouse'}));  // サブメニューを開く・閉じる（マウスを乗せたときと同じ）
+},true);
+function dsRun(it){
+  if(it.closest('#ctx')){ hideCtx(); const a=ACT[it.dataset.a]; if(a) a(); return; }
+  if(it.closest('#toolFly')){ closeToolFly(); setTool(it.dataset.tool); return; }
+  if(it.closest('#mbSub')){ it.click(); return; }
+  if(it.closest('#mbMenu')){ const a=mbItems[+it.dataset.i]; if(!a||!a[3]||a[5]) return; closeMenu(); a[1]&&a[1](); } }
+function dsEnd(e){ if(!dsMatch(e)) return; const a=dsArm; dsArm=null; dsClear(); if(e.type!=='pointerup'||!a.moved) return;
+  const it=dsItemAt(e.clientX,e.clientY); if(!it||it.classList.contains('dis')||it.matches('#menubar .mb')) return;
+  dsRun(it); dsLast=performance.now(); }  // dsRun の中の click（サブメニュー）は通すため、あとで時刻を入れる
+document.addEventListener('pointerup',dsEnd,true); document.addEventListener('pointercancel',dsEnd,true);
+// 選んだあとに来る click（離した場所の要素への）は無視する
+document.addEventListener('click',e=>{ if(performance.now()-dsLast<350){ dsLast=-1e9; e.stopPropagation(); e.preventDefault(); } },true);  // 最初の1回だけ
+// 指で動かしている間は画面（道具の列・メニューバー）をスクロールさせない
+document.addEventListener('touchmove',e=>{ if(dsArm&&e.cancelable) e.preventDefault(); },{passive:false});
+// マウスの右ボタンを押したままメニューが出る環境（mac など）でも、そのまま動かして選べる
+document.addEventListener('contextmenu',e=>{ if((e.buttons&2)&&(!$('ctx').hidden||!$('toolFly').hidden)) armDragSelect({pointerId:null,pointerType:'mouse',clientX:e.clientX,clientY:e.clientY}); });
+// iPad で長押しが文字の選択にならないよう、入力欄・文字の編集以外では選択を始めない
+document.addEventListener('selectstart',e=>{ const t=e.target.nodeType===1?e.target:e.target.parentElement; if(t&&t.closest('input,textarea,[contenteditable]')) return; e.preventDefault(); });
 
 /* ---------- キー操作 ---------- */
 const TOOL_KEYS={v:'select',a:'direct',q:'lasso',p:'pen',n:'pencil','\\':'line','¥':'line',m:'rect',l:'ellipse',t:'text',r:'rotate',o:'reflect',s:'scale',i:'eyedrop',h:'hand',z:'zoom'};
