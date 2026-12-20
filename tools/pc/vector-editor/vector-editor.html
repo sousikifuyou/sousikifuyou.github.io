@@ -19,15 +19,20 @@
   var dev=/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(m==='touch'||(m==='auto'&&dev)) document.documentElement.classList.add('touch');
   // 画面の部品（上の帯・道具・パネル・下の帯）の大きさ（%）。タッチ向けと PC 向けで別々に覚える
-  var z=100; try{ z=+localStorage.getItem('vectorEditor.v1.'+(document.documentElement.classList.contains('touch')?'uiScaleTouch':'uiScalePc'))||100; }catch(e){}
+  var tch=document.documentElement.classList.contains('touch'), z=tch?85:100; try{ z=+localStorage.getItem('vectorEditor.v1.'+(tch?'uiScaleTouch':'uiScalePc'))||z; }catch(e){}  // タッチ向けの標準は 85%（R1.0.7）
   document.documentElement.style.setProperty('--uiz',String(Math.min(150,Math.max(50,z))/100));
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.0.6</title>
+<title>ベクターエディタ_R1.0.7</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.0.7", "date": "2026-12-20", "changes": [
+    "iPhone の道具を、下の横1列から PC と同じ左の縦の列に。縦に入りきらない高さのときは2列（iPhone の横向きは3〜4列）にして、スクロールせずに全部出す",
+    "iPhone・iPad（タッチ向けの画面）の部品の大きさの標準を 85% に（少しコンパクトに。設定の「部品の大きさ」で 85% の選択肢を追加、PC は 100% のまま）",
+    "R1.0.6 の不具合：長押しのメニューを指を動かさずに離すと、指の下の項目が実行されていたのを修正"
+  ] },
   { "version": "R1.0.6", "date": "2026-12-20", "changes": [
     "iPhone でメニューの帯（ファイル・編集…）の右側が見えなかったのを修正：帯を横に指でなぞるとスクロールして、ウィンドウ・ヘルプ・元に戻す・設定などが出る（押したまま下へ動かして項目を選ぶのは今までどおり）"
   ] },
@@ -574,6 +579,13 @@ html.touch .tb,html.touch header button,html.touch footer button{min-height:34px
 html.touch #tools{width:54px}
 html.touch #tools .tl{width:44px;height:42px}
 html.touch #tools .tl svg{width:22px;height:22px}
+/* 道具が縦に入りきらないとき（iPhone・iPhone の横向きなど）は2列に（fitTools） */
+html.touch #tools.two{display:grid;grid-template-columns:repeat(var(--tcols,2),auto);justify-content:center;align-content:start;column-gap:1px;row-gap:1px;width:auto}
+html.touch #tools.two>hr{display:none}  /* 区切りを入れずに詰める */
+html.touch #tools.two>#fsInd,html.touch #tools.two>#fsBtns{justify-self:center;align-self:center;margin:0}
+html.touch #tools.two>#fsBtns{flex-direction:column;align-items:center}
+/* iPhone の横向き（高さが低い）は、道具のボタンを iPhone の縦向きと同じ大きさに */
+@media (max-height:500px){ html.touch #tools .tl{width:40px;height:36px} html.touch #tools .tl svg{width:20px;height:20px} }
 html.touch #panel{width:300px}
 /* タッチ（iPad）：まとまりを中身の高さで縦に並べ、右側全体を1本でスクロールする（分け合うとプロパティが狭くなって隠れるため） */
 html.touch #panel{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}  /* 横にはスクロールしない */
@@ -594,16 +606,13 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 #touchBar button{min-width:52px;height:44px;border-radius:22px;background:var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.25);font-weight:600}
 #touchBar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 @media (max-width:760px){
-  html.touch #main{flex-direction:column;position:relative}
-  html.touch #stage{order:1}
-  html.touch #menubar .mb{padding:0 9px}
-  html.touch #tools{order:3;width:auto;height:56px;display:flex;flex-direction:row;align-items:center;gap:2px;padding:0 6px;border-right:none;border-top:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
-  html.touch #tools::-webkit-scrollbar{display:none}
-  html.touch #tools .tgrp{flex:none}
-  html.touch #tools hr{width:0;height:32px;border:none;border-left:1px solid var(--line);margin:0 4px;flex:none}
-  html.touch #fsInd{margin:0 4px;flex:none}
-  html.touch #fsBtns{display:flex;flex-direction:column;flex:none}
-  html.touch #panel{position:absolute;left:0;right:0;bottom:56px;width:auto;height:min(62%,520px);z-index:20;border-left:none;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.2);display:none;overflow:auto}
+  html.touch #main{position:relative}
+  /* iPhone：道具は PC と同じく左に1列（少し小さいボタン）。入りきらない高さのときは fitTools が2列に（.two） */
+  html.touch #tools{width:48px;padding:4px 0}
+  html.touch #tools .tl{width:40px;height:36px}
+  html.touch #tools .tl svg{width:20px;height:20px}
+  html.touch #tools hr{margin:3px 0}
+  html.touch #panel{position:absolute;left:0;right:0;bottom:0;width:auto;height:min(62%,520px);z-index:20;border-left:none;border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.2);display:none;overflow:auto}
   html.touch #panel .pg{flex:none}
   html.touch #pg2{max-height:none}
   html.touch #panel.iconic{width:auto}html.touch #panel.iconic .pg{display:flex}html.touch #panel.iconic #dockIcons,html.touch #dockTop{display:none}
@@ -949,7 +958,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 <div class="dlg" id="setDlg" hidden><div class="box">
   <h3>全般の設定</h3>
   <h4>表示</h4>
-  <div class="row"><label title="メニュー・コントロール・道具・パネル・下の帯の大きさ（キャンバスは変わりません）。タッチ向けと PC 向けで別々に覚えます">部品の大きさ<select id="uiScale"><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100">100%（標準）</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option></select></label></div>
+  <div class="row"><label title="メニュー・コントロール・道具・パネル・下の帯の大きさ（キャンバスは変わりません）。タッチ向けと PC 向けで別々に覚えます">部品の大きさ<select id="uiScale"><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="85">85%</option><option value="90">90%</option><option value="100">100%</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option></select></label></div>
   <div class="row"><label>画面<select id="uiMode"><option value="auto">自動（iPhone・iPad はタッチ向け）</option><option value="pc">PC 向け</option><option value="touch">タッチ向け</option></select></label></div>
   <div class="row"><label>テーマ<select id="theme"><option value="auto">OS の設定に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label></div>
   <div class="row"><label><input type="checkbox" id="sShowGrid"> グリッドを表示（Ctrl+'）</label><label>間隔<input type="number" id="sGridSize" min="1" step="1"></label></div>
@@ -1997,10 +2006,14 @@ function applyUiMode(){ const m=lsGet('uiMode')||'auto', dev=/iPhone|iPad|iPod|A
 $('uiMode').addEventListener('change',()=>{ lsSet('uiMode',$('uiMode').value); applyUiMode(); });
 // 部品の大きさ：今の画面（タッチ向け／PC 向け）の分を読み書きする
 const uiScaleKey=()=>document.documentElement.classList.contains('touch')?'uiScaleTouch':'uiScalePc';
-function applyUiScale(){ const z=clamp(+lsGet(uiScaleKey())||100,50,150); document.documentElement.style.setProperty('--uiz',String(z/100)); $('uiScale').value=String(z);
-  requestAnimationFrame(()=>{ if(doc){ drawUI(); drawRulers(); } fitCtrl(); }); }
+// 標準の大きさ：PC 向けは 100%、タッチ向け（iPhone・iPad）は少し小さい 85%
+const uiScaleDef=()=>document.documentElement.classList.contains('touch')?85:100;
+const uiScaleNow=()=>clamp(+lsGet(uiScaleKey())||uiScaleDef(),50,150);
+function uiScaleOpts(){ const d=uiScaleDef(); [...$('uiScale').options].forEach(o=>{ o.textContent=o.value+'%'+(+o.value===d?'（標準）':''); }); }
+function applyUiScale(){ const z=uiScaleNow(); uiScaleOpts(); document.documentElement.style.setProperty('--uiz',String(z/100)); $('uiScale').value=String(z);
+  requestAnimationFrame(()=>{ fitTools(); if(doc){ drawUI(); drawRulers(); } fitCtrl(); }); }
 $('uiScale').addEventListener('change',()=>{ lsSet(uiScaleKey(),$('uiScale').value); applyUiScale(); });
-$('uiScale').value=String(clamp(+lsGet(uiScaleKey())||100,50,150));
+uiScaleOpts(); $('uiScale').value=String(uiScaleNow());
 svg.addEventListener('pointerleave',()=>{ lastSp=null; if(!drag&&hover){ hover=null; drawUI(); } else if(penId) drawUI(); });
 const origOf=ids=>{ const m=new Map(); ids.forEach(id=>{ const o=get(id); if(o) m.set(id,clone(o)); }); return m; };
 
@@ -3424,7 +3437,8 @@ function dsRun(it){
   if(it.closest('#mbSub')){ it.click(); return; }
   if(it.closest('#mbMenu')){ const a=mbItems[+it.dataset.i]; if(!a||!a[3]||a[5]) return; closeMenu(); a[1]&&a[1](); } }
 function dsEnd(e){ if(!dsMatch(e)) return; const a=dsArm; dsArm=null; dsClear();
-  if(e.type==='pointercancel'&&a.mb&&e.pointerType!=='mouse') closeMenu();  // メニューの帯を横にスクロールした（押したときに開いたメニューは閉じる） if(e.type!=='pointerup'||!a.moved) return;
+  if(e.type==='pointercancel'&&a.mb&&e.pointerType!=='mouse') closeMenu();  // メニューの帯を横にスクロールした（押したときに開いたメニューは閉じる）
+  if(e.type!=='pointerup'||!a.moved) return;
   const it=dsItemAt(e.clientX,e.clientY); if(!it||it.classList.contains('dis')||it.matches('#menubar .mb')) return;
   dsRun(it); dsLast=performance.now(); }  // dsRun の中の click（サブメニュー）は通すため、あとで時刻を入れる
 document.addEventListener('pointerup',dsEnd,true); document.addEventListener('pointercancel',dsEnd,true);
@@ -3676,7 +3690,13 @@ function syncCtrl(ts,tops,txt){
   const tb=document.querySelector(`#tools .tl[data-tool="${tool}"]`); $('stTool').textContent=tb?tb.title.split(/[（：]/)[0]:'';
 }
 function fitCtrl(){ const c=$('ctrlBar'); if(!c||!c.offsetParent) return; c.classList.remove('t1','t2'); for(const k of ['t1','t2']){ if(c.scrollWidth<=c.clientWidth+1) break; c.classList.add(k); } }
-addEventListener('resize',()=>fitCtrl());
+// 道具：縦に入りきらなければ2列（それでも入らなければ3・4列）にする（タッチ向けの画面だけ）
+function fitTools(){ const t=$('tools'); if(!t) return; t.classList.remove('two');
+  if(!document.documentElement.classList.contains('touch')||getComputedStyle(t).display==='none') return;
+  if(t.scrollHeight<=t.clientHeight+1) return;
+  // 2列 → まだ入らなければ3列・4列（iPhone の横向き）
+  t.classList.add('two'); for(const n of [2,3,4]){ t.style.setProperty('--tcols',n); if(t.scrollHeight<=t.clientHeight+1) break; } }
+addEventListener('resize',()=>{ fitCtrl(); fitTools(); });
 function ctrlFmt(c,v){ if(c==='cFont'||v===''||!isFinite(+v)) return v; return String(Math.round(+v*100)/100); }
 // 確定したら（無効な値で何も変わらなかったときも）、今の値を表示し直す。入力中の欄は setV が飛ばすので直接入れる
 for(const c in CTRL_PROXY) $(c).addEventListener('change',()=>{ const src=$(CTRL_PROXY[c]); src.value=$(c).value; src.dispatchEvent(new Event('change')); syncPanel(); $(c).value=ctrlFmt(c,src.value); });
@@ -3686,7 +3706,7 @@ $('cBoard').onclick=()=>{ setTool('artboard'); showPanel('board'); }; $('cDocSet
 $('stBoard').onchange=()=>{ selBoard(+$('stBoard').value); fitView(); };
 $('bdPrev').onclick=()=>{ if(curB>0){ selBoard(curB-1); fitView(); } }; $('bdNext').onclick=()=>{ if(curB<doc.boards.length-1){ selBoard(curB+1); fitView(); } };
 // コントロールパネル・道具の表示（ウィンドウのメニュー）
-function applyBars(){ document.body.classList.toggle('noCtrl',lsGet('showCtrl')==='0'); document.body.classList.toggle('noTools',lsGet('showTools')==='0'); requestAnimationFrame(()=>{ if(doc){ drawUI(); drawRulers(); } }); }
+function applyBars(){ document.body.classList.toggle('noCtrl',lsGet('showCtrl')==='0'); document.body.classList.toggle('noTools',lsGet('showTools')==='0'); requestAnimationFrame(()=>{ fitTools(); if(doc){ drawUI(); drawRulers(); } }); }
 function toggleBar(k){ lsSet(k,lsGet(k)==='0'?'1':'0'); applyBars(); }
 // 塗り・線などを、選んでいるもの（なければ次に描くもの）にかける
 function applyStyle(fn,doCommit){
