@@ -24,10 +24,14 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.1.0</title>
+<title>ベクターエディタ_R1.1.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.1", "date": "2026-12-20", "changes": [
+    "iPhone・iPad でパネルのタブを続けて叩くと、ダブルクリックの扱いになってそのまとまりが勝手に畳まれていたのを修正（タッチ向けの画面では、畳むのは ▾ のボタンだけ）",
+    "iPhone の下から出すパネルで横にスクロールしないように"
+  ] },
   { "version": "R1.1.0", "date": "2026-12-20", "changes": [
     "iPhone のメニューを「☰」1つにまとめた（押すとファイル・編集…の一覧、選ぶとそのメニュー、先頭の「‹ メニュー」で戻る）。元に戻す・やり直し・パネル・設定はいつも見える場所に",
     "コントロールに入りきらない項目（位置と大きさ・整列・文字・不透明度など）は「…」のボタンにまとめて、押すと出すように（PC・iPad でも幅が足りないとき）",
@@ -640,6 +644,8 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   html.touch #panel.iconic{width:auto}html.touch #panel.iconic .pg{display:flex}html.touch #panel.iconic #dockIcons,html.touch #dockTop{display:none}
   html.touch #panel.iconic #pg2,html.touch #panel.iconic #pg3{display:grid}
   html.touch #panel.iconic{overflow:auto}
+  html.touch #panel,html.touch #panel.iconic{overflow-x:hidden;overflow-y:auto}  /* 下から出すシートは縦だけスクロール */
+  html.touch #panel .pg,html.touch #panel .tabc{max-width:100%;min-width:0}
   html.touch #ctrlBar .ckind{display:none}
   html.touch body.panelOpen #panel{display:flex}
   html.touch body.hideAll #tools{display:none}
@@ -3919,7 +3925,7 @@ function flyGroup(g,t){ document.querySelectorAll('.pg.fly').forEach(x=>{ if(x!=
   const ib=document.querySelector(`#dockIcons button[data-tab="${t}"]`), pr=$('panel').getBoundingClientRect();
   if(ib) $('panel').style.setProperty('--flyTop',Math.max(14,ib.getBoundingClientRect().top-pr.top)+'px'); g.classList.add('fly'); }
 function toggleGroup(g){ const k=PGK[g.id][0]; dockSt[k]=!dockSt[k]; saveDock(); applyDock(); }
-document.querySelectorAll('.pgh button[data-tab]').forEach(b=>{ b.onclick=()=>showTab(b.dataset.tab); b.ondblclick=()=>toggleGroup(b.closest('.pg')); });
+document.querySelectorAll('.pgh button[data-tab]').forEach(b=>{ b.onclick=()=>showTab(b.dataset.tab); b.ondblclick=()=>{ if(!touchUI()) toggleGroup(b.closest('.pg')); }; });  // 指では続けて叩くとダブルクリックになって勝手に畳まれるので、タッチ向けの画面では畳むのは ▾ だけ
 document.querySelectorAll('.pgh .pgc').forEach(b=>b.onclick=()=>toggleGroup(b.closest('.pg')));
 document.querySelectorAll('#dockIcons button[data-tab]').forEach(b=>b.onclick=()=>{ const g=pgOf(b.dataset.tab); if(g&&g.classList.contains('fly')&&g.querySelector(`.pgh button.on[data-tab="${b.dataset.tab}"]`)){ g.classList.remove('fly'); b.classList.remove('on'); return; } showTab(b.dataset.tab); });
 $('dockMin').onclick=()=>{ dockSt.icon=!dockSt.icon; saveDock(); applyDock(); };
