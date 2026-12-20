@@ -6,10 +6,10 @@
 - **何をするか**：原神の「今日開いている」天賦本・武器突破素材の秘境と、それを使うキャラ・武器を表示。キャラ・武器の検索（読みのあいまい検索）、必要素材とレベル指定の計算、お気に入り、素材の入手方法、日付切替までの残り時間。スマホ／PC レイアウト
 - **仕組み**
   - データ：`.github/workflows/update-genshin-data.yml` が1日1回（予定は 06:17 JST。GitHub の混雑で数時間前後する）、npm の [genshin-db](https://github.com/theBowja/genshin-db) 最新版から `scripts/build_genshin_data.py` で `genshin-data.json` を生成し、変更があればコミット（Actions タブの「原神素材データ自動更新」から手動実行も可）。genshin-db のコードは実行せず、データだけを使う
-  - 補完：genshin-db に無いキャラ・武器・素材と画像名は、同じワークフローで `scripts/amber_supplement.py` が Project Amber（gi.yatta.moe の非公開 API）から集め、`build_genshin_data.py` の4番目の引数で足す（genshin-db にあるものは genshin-db を優先）。取るのは一覧2件と、足りない分の詳細だけ。版数は Amber の実装日から推定（直前の版の開始から35日以上なら次の版）。武器には実装日が無いので、その時点の最新の版にする。未実装（ベータ・実装日前）のものも除かずに入れる（先に素材を集められるように。ユーザーの希望）。Amber が失敗しても genshin-db だけで生成を続ける。足したものは `source.supplement` に入り、情報画面の「補完データ」に表示
+  - 補完：genshin-db に無いキャラ・武器・素材と画像名は、同じワークフローで `scripts/amber_supplement.py` が Project Amber（gi.yatta.moe の非公開 API）から集め、`build_genshin_data.py` の4番目の引数で足す（genshin-db にあるものは genshin-db を優先）。取るのは一覧2件と、足りない分の詳細だけ。版数は Amber の実装日から推定（直前の版の開始から35日以上なら次の版）。武器には実装日が無いので、その時点の最新の版にする。未実装（ベータ・実装日前）のものも除かずに入れる（先に素材を集められるように。ユーザーの希望）。Amber が失敗しても genshin-db だけで生成を続ける。Amber の配信は古い応答を長くキャッシュする（2026-12-20、7.3 前の一覧が返ってダニカ・アナスターシャが一度消えた）ので、取得には日付入りの `?vh=YYYYMMDD` を付ける。前回足したキャラ・武器が今回の取得で抜けたときは、genshin-db に入るまで前回の内容を残す（`build_genshin_data.py` の `carry_over_supplement`）。足したものは `source.supplement` に入り、情報画面の「補完データ」に表示
   - アプリ：`genshin-data.json` を読み込んで localStorage に保存。画像は Project Amber / Enka.Network から読み込み、設定により `sw.js` でキャッシュ
   - 起動時に更新を確認し、新しい版があれば読み込み直す
-- **今の状態**（2026-12-18 時点）：R0.6.15、運用中。キャラの天賦本などをローカル JSON で手動上書きする機能あり
+- **今の状態**（2026-12-20 時点）：R1.0.0（完成版として区切り。以降は様子を見ながら不具合の修正・データの補完の調整）、運用中。キャラの天賦本などをローカル JSON で手動上書きする機能あり
   - genshin-db（npm）が v5.2.15（2026-11-05）から更新されていないため、R0.6.15 で Project Amber による補完を追加。7.3 のダニカ・アナスターシャ、武器の春の水・白銀の夜明け・炎烈獅牙（版数は推定で 7.3）、バレリー・ミティヤの画像が入った。genshin-db が更新されたら、補完の分が genshin-db に置き換わっているか確認する
   - ホーム画面から開いたときのヘッダーのぼやけ対策（R0.6.10〜R0.6.13）
     - `black-translucent` のままだと、iOS がステータスバー下端あたりをぼかし、ヘッダーのタイトルがぼやけた

@@ -3,9 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R0.3.5</title>
+<title>無料ゲーム_R1.0.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.0.0", "date": "2026-12-20", "changes": [
+    "完成版：機能の変更はなし（R0.4.0 と同じ内容）"
+  ] },
+  { "version": "R0.4.0", "date": "2026-12-20", "changes": [
+    "受け取り済みにしたものは「今無料」から「過去の配布」に移るように（無料期間中のものは一番上に ✓ と残り時間つきで表示。直後は「元に戻す」で取り消せる）",
+    "設定の「受け取り済みを隠す」をなくした（受け取り済みは常に「過去の配布」へ）"
+  ] },
   { "version": "R0.3.5", "date": "2026-12-14", "changes": [
     "「見送ったもの」の項目もタップで下からカードが開くように（カードの「見送りをやめる」でも戻せる）"
   ] },
@@ -48,7 +55,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.3.5';
+  const VERSION = 'R1.0.0';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -353,7 +360,6 @@
     </div>
     <div class="sec">
       <h3>表示</h3>
-      <label class="sw-row">受け取り済みを隠す<input type="checkbox" id="hide-claimed"></label>
       <label class="sw-row">DLC も表示する<input type="checkbox" id="show-dlc"></label>
       <label class="sw-row">評価（Steam のレビュー）を表示する<input type="checkbox" id="show-review"></label>
       <label class="sw-row">ゲームの概要を表示する（カード表示）<input type="checkbox" id="show-desc"></label>
@@ -556,13 +562,14 @@ function skippedRowHTML(x, now){
 function render(){
   const now = Date.now();
   const { cur, up } = splitItems(now);
-  const curF = cur.filter(passFilter).filter(x => !skipped[x.id] && !(hideClaimed && claimed[x.id]));
-  const hiddenN = cur.filter(passFilter).filter(x => !skipped[x.id]).length - curF.length;
+  // 受け取り済みは「過去の配布」へ移す
+  const curF = cur.filter(passFilter).filter(x => !skipped[x.id] && !claimed[x.id]);
+  const hiddenN = cur.filter(passFilter).filter(x => claimed[x.id]).length;
   const newN = curF.filter(x => newIds.has(x.id)).length;
-  $('n-current').textContent = data ? `${curF.length} 件${newN ? `（新着 ${newN}）` : ''}${hiddenN ? `（受け取り済み ${hiddenN} 件を非表示）` : ''}` : '';
+  $('n-current').textContent = data ? `${curF.length} 件${newN ? `（新着 ${newN}）` : ''}${hiddenN ? `（受け取り済み ${hiddenN} 件は過去の配布へ）` : ''}` : '';
   $('current').innerHTML = !data ? '<div class="empty">データを読み込めませんでした</div>'
     : curF.length ? `<div class="grid">${curF.map(x => cardHTML(x, now)).join('')}</div>`
-    : `<div class="empty">${hiddenN ? 'すべて受け取り済みです' : '今無料のゲームはありません'}</div>`;
+    : `<div class="empty">${hiddenN ? 'すべて受け取り済みです（過去の配布に移しました）' : '今無料のゲームはありません'}</div>`;
 
   const upF = up.filter(passFilter).filter(x => !skipped[x.id]);
   $('upcoming-wrap').innerHTML = upF.length ? `<h2>近日無料 <span class="n">${upF.length} 件</span></h2>
@@ -594,10 +601,14 @@ function renderHistory(cur, up, now){
     if (!isNaN(e) && e > now && !h.ended) return false;
     return !activeKeys.has(h.id + '|' + (h.start || '')) || (!isNaN(e) && e <= now);
   });
+  // 無料期間中でも受け取り済みのものは、一番上に出す
+  const got = cur.filter(passFilter).filter(x => claimed[x.id]).map(x => ({ ...x, _got: true }));
+  all.unshift(...got);
   const q = normQ($('hist-q').value);
   const hist = q ? all.filter(h => normQ(h.title).includes(q)) : all;
   $('n-history').textContent = data ? `${all.length} 件` : '';
   $('history').innerHTML = hist.length ? `${q ? `<div class="hint" style="margin:0 2px 6px">${hist.length} 件見つかりました</div>` : ''}<div class="list">${hist.map(h => {
+      if (h._got) return rowHTML(h, `受け取り済み・${isNaN(t(h.end)) ? '無料期間中' : `あと ${fmtSpan(t(h.end) - now)}`}`);
       const s = h.start || h.firstSeen;
       return rowHTML(h, `${s ? fmtDate(s).replace(/ .*/, '') : '?'} 〜 ${h.end ? fmtDate(h.end).replace(/ .*/, '') : '?'}${h.endApprox ? 'ごろ' : ''}`);
     }).join('')}</div>`
@@ -742,8 +753,11 @@ function setSkipped(id, on){
 }
 $('current').addEventListener('click', e => {
   const b = e.target.closest('[data-claim]'); if (!b) return;
-  setClaimed(b.dataset.claim, !claimed[b.dataset.claim]);
+  const id = b.dataset.claim, was = !!claimed[id];
+  const title = (findItem(id + '|') || {}).title || '';
+  setClaimed(id, !was);
   render();
+  if (!was) toast(`受け取った：${title}（過去の配布へ）`, () => { setClaimed(id, false); render(); });
 });
 $('skipped').addEventListener('click', e => {
   const b = e.target.closest('[data-unskip]'); if (!b) return;
@@ -818,19 +832,13 @@ function toast(text, undo){
       if (dir > 0) {
         const was = !!claimed[id];
         setClaimed(id, true);
-        toast(`受け取った：${title}`, () => { if (!was) setClaimed(id, false); render(); });
+        toast(`受け取った：${title}（過去の配布へ）`, () => { if (!was) setClaimed(id, false); render(); });
       } else {
         setSkipped(id, true);
         toast(`見送りました：${title}`, () => { setSkipped(id, false); render(); });
       }
       render();
     };
-    // 受け取った（隠さない設定）：カードは残して印だけ付ける
-    if (dir > 0 && !hideClaimed) {
-      cur.el.style.transform = '';
-      setTimeout(act, 200);
-      return;
-    }
     cur.sw.classList.add('leaving');
     cur.el.style.transform = `translateX(${dir * (w + 40)}px)`;
     setTimeout(() => {
@@ -862,14 +870,12 @@ function syncTabs(){
   document.body.classList.toggle('view-list', view === 'list');
 }
 $('reload').addEventListener('click', () => { loadData(); loadLastRun(true); });
-$('hide-claimed').addEventListener('change', e => { hideClaimed = e.target.checked; lsSet(LS.hideClaimed, hideClaimed); render(); });
 $('show-dlc').addEventListener('change', e => { showDlc = e.target.checked; lsSet(LS.showDlc, showDlc); render(); });
 $('show-review').addEventListener('change', e => { showReview = e.target.checked; lsSet(LS.showReview, showReview); syncDisplay(); });
 $('show-desc').addEventListener('change', e => { showDesc = e.target.checked; lsSet(LS.showDesc, showDesc); syncDisplay(); });
 function syncDisplay(){
   document.body.classList.toggle('hide-review', !showReview);
   document.body.classList.toggle('hide-desc', !showDesc);
-  $('hide-claimed').checked = hideClaimed;
   $('show-dlc').checked = showDlc;
   $('show-review').checked = showReview;
   $('show-desc').checked = showDesc;

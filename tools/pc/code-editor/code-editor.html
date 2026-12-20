@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R1.0.2</title>
+<title>コードエディタ_R1.0.3</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -84,6 +84,14 @@
   /* iPad などでダブルタップしても拡大しない（2本指での拡大・スクロールはそのまま）。
      スクロールする箱の中では親の指定が届かないため、すべての要素に付ける（R1.0.2） */
   * { box-sizing: border-box; touch-action: manipulation; }
+  /* iPad などで長押ししたときに、ボタン・バー・タブ・ツリーの文字が選択されたり、メニュー（コピーなど）が出たりしないようにする。
+     エディター・入力欄・コンソールの出力などは、今までどおり選択できる（R1.0.3） */
+  #titlebar, #activity, #sidebar, .etabs, #breadcrumbs, .paneHead, #statusbar, .menu, #palette, .scrim, button, .row, .tab, .ptab, label {
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  }
+  input, textarea, select, [contenteditable], .cm-content {
+    -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+  }
   html, body { height: 100%; margin: 0; overflow: hidden; }
   body {
     background: var(--bg); color: var(--text);
@@ -936,6 +944,14 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R1.0.3",
+    "date": "2026-12-20",
+    "changes": [
+      "iPad で左のバーや上のバーをダブルタップしたときに、まだ拡大されることがあったのを止めました",
+      "iPad でボタン・バー・タブ・ファイルの一覧などを長押ししたときに、文字が選択されたりメニューが出たりしないようにしました（エディター・入力欄の中は今までどおり選択できます）"
+    ]
+  },
   {
     "version": "R1.0.2",
     "date": "2026-12-20",
@@ -7852,6 +7868,21 @@ function initSearchView() {
  * ===================================================================== */
 // ページ全体はスクロールしない作り。iPad・iPhone では入力欄などにフォーカスしたときにページごと上にずれ、
 // 上のバー（メニュー）が隠れたままになることがあるので、ずれたら戻す。画面のキーボードが出ている間は、入力欄が隠れないようそのままにする（R1.0.1）
+// iPad の Safari では touch-action だけではダブルタップの拡大が止まらないことがあるため、
+// 同じ場所をすばやく2回タップしたときは拡大を止め、代わりに click と dblclick を送る（入力欄・エディターの中は止めない）（R1.0.3）
+let tapLast = { t: 0, x: 0, y: 0 };
+document.addEventListener('touchend', e => {
+  if (e.touches.length || e.changedTouches.length !== 1) return;
+  const t = e.changedTouches[0], now = Date.now();
+  const twice = now - tapLast.t < 350 && Math.abs(t.clientX - tapLast.x) < 30 && Math.abs(t.clientY - tapLast.y) < 30;
+  tapLast = { t: twice ? 0 : now, x: t.clientX, y: t.clientY };
+  const tg = e.target;
+  if (!twice || !(tg instanceof Element) || tg.closest('input, textarea, select, [contenteditable], .cm-editor')) return;
+  e.preventDefault();
+  const o = { bubbles: true, cancelable: true, view: window, clientX: t.clientX, clientY: t.clientY, screenX: t.screenX, screenY: t.screenY, detail: 2 };
+  tg.dispatchEvent(new MouseEvent('click', o));
+  tg.dispatchEvent(new MouseEvent('dblclick', o));
+}, { passive: false });
 function fixPageScroll() {
   const vv = window.visualViewport;
   if (vv && vv.height < window.innerHeight - 120) return;

@@ -12,5 +12,6 @@
   - `.github/workflows/update-changelog.yml`：main への push（`*.html`・スクリプト・ワークフローが変わったとき）、毎日 03:37 JST、手動実行で動き、`changelog.json` が変わればコミット（`fetch-depth: 0` で git の履歴をすべて取る）
   - `changelog.json` の形：`{ schema:1, generatedAt, tools:[{ id, name, group, url, version, lastModified, historySource(versionHistory|script|none), entries:[{ version, date, changes[], noHistory? }] }] }`
   - `index.html`：`changelog.json` を読んで表示。上に「ツールごとの最新版」（最終更新の新しい順、行を押すとそのツールだけに絞る）、下に日付ごとの一覧（同じ日のなかはツールごとにまとめる）。区分・ツールでの絞り込み、変更点の検索、30件ずつ表示して「もっと見る」。テーマは OS に合わせる／ライト／ダーク（localStorage `siteChangelog.theme`）。サイトのページなので版数は付けていない
-- **今の状態**（2026-12-13 時点）：最初の版。15 ソフト・計 220 件を集計できることを手元で確認済み
+    - 版の色：R1 以降（大きい数字が 1 以上。旧形式の HTML Code Editor R1.06.07.01 も含む）は一旦完成した版として緑＋「✓」（`.ver.done`）、R0 は開発中として黄色。表の下に凡例
+- **今の状態**（2026-12-20 時点）：版の色で完成（R1 以降）と開発中（R0）を分けた。最初の版では15 ソフト・計 220 件を集計できることを手元で確認済み
   - 残っている課題：更新履歴の無いソフトは、版数に関係ない一括の修正でも「最終更新日」が変わる

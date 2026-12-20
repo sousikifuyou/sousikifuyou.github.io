@@ -29,8 +29,14 @@ CROWN = 104319  # 知恵の冠
 NEW_VERSION_DAYS = 35
 
 
+# Amber の配信（Cloudflare）は古い応答を長く（最大16日）キャッシュしており、送り方によっては
+# 新キャラの入る前の一覧が返る（2026-12-20 に起きた）。日付入りのパラメータを付けて毎日新しく取る
+CACHE_BUST = datetime.now(timezone.utc).strftime("%Y%m%d")
+
+
 def fetch(path):
-    req = urllib.request.Request(f"{API}/{path}", headers={"User-Agent": UA, "Accept": "application/json"})
+    req = urllib.request.Request(f"{API}/{path}?vh={CACHE_BUST}",
+                                 headers={"User-Agent": UA, "Accept": "application/json"})
     for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=30) as r:
