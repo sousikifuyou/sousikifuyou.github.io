@@ -24,10 +24,13 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.1.1</title>
+<title>ベクターエディタ_R1.1.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.2", "date": "2026-12-20", "changes": [
+    "iPhone で以前に「パネルをアイコンにする」を押していると、下から出すパネルのタブを押すたびにそのまとまりが画面の外へ消えていたのを修正（iPhone ではアイコンだけの表示を使わない。iPad・PC 用の設定はそのまま）"
+  ] },
   { "version": "R1.1.1", "date": "2026-12-20", "changes": [
     "iPhone・iPad でパネルのタブを続けて叩くと、ダブルクリックの扱いになってそのまとまりが勝手に畳まれていたのを修正（タッチ向けの画面では、畳むのは ▾ のボタンだけ）",
     "iPhone の下から出すパネルで横にスクロールしないように"
@@ -3766,7 +3769,8 @@ function fitTools(){ const t=$('tools'); if(!t) return; t.classList.remove('two'
   if(t.scrollHeight<=t.clientHeight+1) return;
   // 2列 → まだ入らなければ3列・4列（iPhone の横向き）
   t.classList.add('two'); for(const n of [2,3,4]){ t.style.setProperty('--tcols',n); if(t.scrollHeight<=t.clientHeight+1) break; } }
-addEventListener('resize',()=>{ fitCtrl(); fitTools(); });
+let wasPhone=null;
+addEventListener('resize',()=>{ fitCtrl(); fitTools(); const ph=isPhone(); if(wasPhone!==null&&ph!==wasPhone&&typeof applyDock==='function') applyDock(); wasPhone=ph; });
 function ctrlFmt(c,v){ if(c==='cFont'||v===''||!isFinite(+v)) return v; return String(Math.round(+v*100)/100); }
 // 確定したら（無効な値で何も変わらなかったときも）、今の値を表示し直す。入力中の欄は setV が飛ばすので直接入れる
 for(const c in CTRL_PROXY) $(c).addEventListener('change',()=>{ const src=$(CTRL_PROXY[c]); src.value=$(c).value; src.dispatchEvent(new Event('change')); syncPanel(); $(c).value=ctrlFmt(c,src.value); });
@@ -3918,7 +3922,7 @@ function showTab(t,opt){ const g=pgOf(t); if(!g) return; opt=opt||{};
   document.querySelectorAll('#dockIcons button').forEach(b=>b.classList.toggle('on',!!document.querySelector('.pg.fly')&&b.dataset.tab===t));
   renderLayers(); }
 function applyDock(){ for(const id in PGK) $(id).classList.toggle('col',!!dockSt[PGK[id][0]]);
-  const ic=!!dockSt.icon; $('panel').classList.toggle('iconic',ic); $('dockMin').textContent=ic?'«':'»'; $('dockMin').title=ic?'パネルを広げる':'パネルをアイコンにする';
+  const ic=!!dockSt.icon&&!isPhone(); $('panel').classList.toggle('iconic',ic);  // iPhone は下から出すシートなのでアイコンだけにしない（覚えた設定は iPad・PC 用に残す） $('dockMin').textContent=ic?'«':'»'; $('dockMin').title=ic?'パネルを広げる':'パネルをアイコンにする';
   if(!ic) document.querySelectorAll('.pg.fly').forEach(g=>g.classList.remove('fly'));
   requestAnimationFrame(()=>{ if(doc){ drawUI(); drawRulers(); renderLayers(); } }); }
 function flyGroup(g,t){ document.querySelectorAll('.pg.fly').forEach(x=>{ if(x!==g) x.classList.remove('fly'); });
