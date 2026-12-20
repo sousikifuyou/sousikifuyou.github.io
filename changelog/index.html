@@ -16,13 +16,13 @@
     color-scheme: light;
     --bg: #ffffff; --fg: #222; --muted: #666; --line: #ddd; --card: #f6f7f9;
     --head: #ffffff; --link: #0b57d0; --chip: #eef1f6; --chip-on: #0b57d0; --chip-on-fg: #fff;
-    --pc: #0b57d0; --ios: #0a7f4f; --game: #a14a00; --ver: #fff3c4; --ver-fg: #5a4300;
+    --pc: #0b57d0; --ios: #0a7f4f; --game: #a14a00; --ver: #fff3c4; --ver-fg: #5a4300; --done: #d4f5e2; --done-fg: #0b5a33;
   }
   html[data-theme="dark"] {
     color-scheme: dark;
     --bg: #1e1e1e; --fg: #ddd; --muted: #aaa; --line: #3a3a3a; --card: #262729;
     --head: #1e1e1e; --link: #8ab4f8; --chip: #2e3035; --chip-on: #8ab4f8; --chip-on-fg: #111;
-    --pc: #8ab4f8; --ios: #6dd3a0; --game: #f0a868; --ver: #4a3f15; --ver-fg: #ffe28a;
+    --pc: #8ab4f8; --ios: #6dd3a0; --game: #f0a868; --ver: #4a3f15; --ver-fg: #ffe28a; --done: #173f2a; --done-fg: #8ff0bb;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.7;
@@ -62,6 +62,9 @@
   .rel .empty { font-size: 0.85rem; color: var(--muted); margin-left: 0.3rem; }
   details.summary > summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
   #more { display: block; margin: 1.2rem auto 0; font: inherit; padding: 0.4rem 1.2rem; border-radius: 6px; border: 1px solid var(--line); background: var(--chip); color: var(--fg); cursor: pointer; }
+  .ver.done { background: var(--done); color: var(--done-fg); }
+  .ver.done::before { content: "✓ "; }
+  .legend { display: flex; gap: 1em; flex-wrap: wrap; align-items: center; }
   mark { background: var(--ver); color: inherit; }
 </style>
 </head>
@@ -88,6 +91,7 @@
       <thead><tr><th>ツール</th><th>版</th><th>最終更新</th></tr></thead>
       <tbody id="latest"></tbody>
     </table>
+    <p class="note legend"><span><span class="ver done">R1.0.0</span> 完成（R1 以降）</span><span><span class="ver">R0.9.0</span> 開発中（R0）</span></p>
     <p class="note">行を押すと、そのツールの更新履歴だけを表示します。</p>
   </details>
 
@@ -145,6 +149,11 @@
     var d = new Date(date + 'T00:00:00Z');
     return date.replace(/-/g, '/') + '（' + WD[d.getUTCDay()] + '）';
   }
+  // R1 以降（大きい数字が 1 以上）は一旦完成した版として色を変える
+  function verSpan(v, inner){
+    var done = /^R([1-9]\d*)\./.test(v || '');
+    return '<span class="ver' + (done ? ' done' : '') + '"' + (done ? ' title="完成（R1 以降）"' : ' title="開発中（R0）"') + '>' + inner + '</span>';
+  }
   function toolLink(t){ return '<a href="' + esc(encodeURI(t.url)) + '" target="_blank" rel="noopener">' + esc(t.name) + '</a>'; }
   function lastDate(t){
     var d = null;
@@ -157,7 +166,7 @@
     document.getElementById('latest').innerHTML = rows.map(function(t){
       var d = lastDate(t);
       return '<tr class="pick" data-id="' + esc(t.id) + '"><td><span class="tag ' + esc(t.group) + '">' + esc(t.group) + '</span>' + toolLink(t) + '</td>'
-        + '<td>' + (t.version ? '<span class="ver">' + esc(t.version) + '</span>' : '<span class="note">版数なし</span>') + '</td>'
+        + '<td>' + (t.version ? verSpan(t.version, esc(t.version)) : '<span class="note">版数なし</span>') + '</td>'
         + '<td class="d">' + (d ? esc(d.replace(/-/g, '/')) + ' <small class="note">' + daysAgo(d) + '</small>' : '') + '</td></tr>';
     }).join('');
   }
@@ -202,7 +211,7 @@
       byTool.forEach(function(g){
         html.push('<div class="tool"><div class="name"><span class="tag ' + esc(g.t.group) + '">' + esc(g.t.group) + '</span>' + toolLink(g.t) + '</div>');
         g.items.forEach(function(e){
-          html.push('<div class="rel">' + (e.version ? '<span class="ver">' + hl(e.version) + '</span>' : '<span class="ver">版数なし</span>'));
+          html.push('<div class="rel">' + (e.version ? verSpan(e.version, hl(e.version)) : '<span class="ver">版数なし</span>'));
           if (e.noHistory) html.push('<span class="empty">このツールには更新履歴が無いため、ファイルが最後に変わった日だけを表示しています</span>');
           else if (!e.changes.length) html.push('<span class="empty">（変更点の記載なし）</span>');
           else html.push('<ul>' + e.changes.map(function(c){ return '<li>' + hl(c) + '</li>'; }).join('') + '</ul>');
