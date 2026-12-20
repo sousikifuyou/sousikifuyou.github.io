@@ -24,10 +24,18 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.0.7</title>
+<title>ベクターエディタ_R1.1.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.0", "date": "2026-12-20", "changes": [
+    "iPhone のメニューを「☰」1つにまとめた（押すとファイル・編集…の一覧、選ぶとそのメニュー、先頭の「‹ メニュー」で戻る）。元に戻す・やり直し・パネル・設定はいつも見える場所に",
+    "コントロールに入りきらない項目（位置と大きさ・整列・文字・不透明度など）は「…」のボタンにまとめて、押すと出すように（PC・iPad でも幅が足りないとき）",
+    "iPhone の下の帯を「倍率 ▾」（縮小・拡大・全体・100%）と「吸着 ▾」（スマートガイド・ポイント・グリッド・定規・ガイド）にまとめ、スクロールせずに1行に",
+    "コントロールの「環境設定」ボタンを外した（設定は右上の歯車から）",
+    "「パネルをすべて隠す」のあとにウィンドウのメニューで「ツール」を選んでも道具が出なかったのを修正（パネルは隠したまま道具を出す）",
+    "iPhone ではパネルをアイコンだけにできない（下から出すシートのため）ので、ウィンドウのメニューに「パネルをアイコンにする」を出さないように"
+  ] },
   { "version": "R1.0.7", "date": "2026-12-20", "changes": [
     "iPhone の道具を、下の横1列から PC と同じ左の縦の列に。縦に入りきらない高さのときは2列（iPhone の横向きは3〜4列）にして、スクロールせずに全部出す",
     "iPhone・iPad（タッチ向けの画面）の部品の大きさの標準を 85% に（少しコンパクトに。設定の「部品の大きさ」で 85% の選択肢を追加、PC は 100% のまま）",
@@ -268,6 +276,7 @@ header#top{display:flex;align-items:center;gap:6px;padding:0 6px;border-bottom:1
 #menubar{display:flex;align-items:stretch;height:100%}
 #menubar .mb{border:none;border-radius:0;background:none;padding:0 9px;height:100%}
 #menubar .mb:hover,#menubar .mb.on{background:var(--btnh)}
+#mbAll{display:none}  /* iPhone だけ：メニューを1つのボタンにまとめる */
 header .ib{width:26px;height:26px}
 #topQuick{border-right:none;padding-right:0}
 #mbMenu,#mbSub{position:fixed;z-index:61;background:var(--panel);border:1px solid var(--line);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.28);padding:3px 0;min-width:230px;max-height:calc(100vh - 8px);overflow:auto;box-sizing:border-box}
@@ -298,6 +307,19 @@ body.noCtrl #ctrlBar{display:none}
 #ctrlBar.t1 .ckind{max-width:90px;min-width:0}
 #ctrlBar.t1 .cgrp{padding:0 5px}
 #ctrlBar.t2 #cAlG{display:none}
+.phOnly{display:none}
+#footPop{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 -6px 20px rgba(0,0,0,.25);padding:6px;display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100vw - 8px);box-sizing:border-box}
+#footPop button{min-height:38px;min-width:44px;padding:0 10px;font-size:14px}
+#footPop button.tg{color:var(--mut)}
+#footPop button.tg.on{background:var(--on);border-color:var(--acc);color:var(--fg)}
+#footPop button.tg.inv{border-style:dashed}
+#cMore{flex:none;margin-left:4px;font-weight:600}
+#ctrlMore{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:6px 4px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100vw - 8px);box-sizing:border-box}
+#ctrlMore .cgrp{display:inline-flex;align-items:center;gap:4px;padding:0 6px;flex-wrap:wrap}
+#ctrlMore label{display:inline-flex;align-items:center;gap:2px}
+#ctrlMore input[type=number]{width:64px;-moz-appearance:textfield;appearance:textfield}
+#ctrlMore .ib{width:34px;height:34px}
+html.touch #ctrlMore input,html.touch #ctrlMore select{font-size:16px}
 .grp{display:flex;gap:1px;padding-right:6px;border-right:1px solid var(--line)}
 #docName{margin-left:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}
 #docName .dot{color:var(--acc)}
@@ -621,7 +643,12 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   html.touch #ctrlBar .ckind{display:none}
   html.touch body.panelOpen #panel{display:flex}
   html.touch body.hideAll #tools{display:none}
-  html.touch #docName{max-width:30vw}
+  html.touch footer .stz,html.touch footer #bdPrev,html.touch footer #bdNext,html.touch footer #stTool,html.touch footer .tgs{display:none}
+  html.touch footer .phOnly{display:inline-block}
+  html.touch footer #stBoard{max-width:150px}
+  html.touch #menubar .mb{display:none}
+  html.touch #menubar #mbAll{display:block;font-size:20px;padding:0 14px}
+  html.touch header#top>#docName{flex-shrink:1;min-width:0;max-width:none}
   html.touch #appname{display:none}
   html.touch .setb{font-size:0;gap:0;padding:0 6px}
   html.touch #touchBar{bottom:10px}
@@ -635,7 +662,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 <body>
 <header id="top">
   <nav id="menubar" aria-label="メニュー">
-    <button class="mb" data-menu="file">ファイル</button><button class="mb" data-menu="edit">編集</button><button class="mb" data-menu="object">オブジェクト</button><button class="mb" data-menu="type">書式</button><button class="mb" data-menu="select">選択</button><button class="mb" data-menu="view">表示</button><button class="mb" data-menu="window">ウィンドウ</button><button class="mb" data-menu="help">ヘルプ</button>
+    <button class="mb" id="mbAll" data-menu="all" title="メニュー">☰</button><button class="mb" data-menu="file">ファイル</button><button class="mb" data-menu="edit">編集</button><button class="mb" data-menu="object">オブジェクト</button><button class="mb" data-menu="type">書式</button><button class="mb" data-menu="select">選択</button><button class="mb" data-menu="view">表示</button><button class="mb" data-menu="window">ウィンドウ</button><button class="mb" data-menu="help">ヘルプ</button>
   </nav>
   <span id="docName"></span>
   <span class="sp"></span>
@@ -662,12 +689,17 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   <span id="cKind" class="ckind"></span>
   <span class="cgrp"><span class="clb">塗り</span><button class="cchip" id="cF" title="塗り：押すとスウォッチ・色・グラデーション"><span class="chip" id="cFChip"></span>▾</button></span>
   <span class="cgrp"><button class="clb clink" id="cSDet" title="線の種類（破線など）・線端・角・矢印">線</button><button class="cchip" id="cS" title="線の色：押すとスウォッチ・色"><span class="chip" id="cSChip"></span>▾</button><input id="cSW" type="number" min="0" step="0.5" title="線幅"></span>
-  <span class="cgrp"><span class="clb">不透明度</span><input id="cOp" type="number" min="0" max="100" step="1" title="不透明度（%）">%</span>
+  <span class="cgrp" id="cOpG"><span class="clb">不透明度</span><input id="cOp" type="number" min="0" max="100" step="1" title="不透明度（%）">%</span>
   <span class="cgrp" id="cTextG"><select id="cFont" title="フォント"></select><input id="cSize" type="number" min="1" step="1" title="文字の大きさ"></span>
   <span class="cgrp" id="cXfG"><label>X<input id="cX" type="number" step="1"></label><label>Y<input id="cY" type="number" step="1"></label><label>W<input id="cW" type="number" step="1" min="0"></label><label>H<input id="cH" type="number" step="1" min="0"></label></span>
   <span class="cgrp" id="cAlG"><button class="ib" data-act="alL" title="左揃え"><i data-ic="alL"></i></button><button class="ib" data-act="alC" title="左右中央揃え"><i data-ic="alC"></i></button><button class="ib" data-act="alR" title="右揃え"><i data-ic="alR"></i></button><button class="ib" data-act="alT" title="上揃え"><i data-ic="alT"></i></button><button class="ib" data-act="alM" title="上下中央揃え"><i data-ic="alM"></i></button><button class="ib" data-act="alB" title="下揃え"><i data-ic="alB"></i></button></span>
-  <span class="cgrp" id="cBdG"><button class="tb" id="cBoard" title="アートボードの道具（Shift+O）とアートボードのパネル">アートボード</button><button class="tb" id="cDocSet" title="全般の設定（Ctrl+K）">環境設定</button></span>
+  <span class="cgrp" id="cBdG"><button class="tb" id="cBoard" title="アートボードの道具（Shift+O）とアートボードのパネル">アートボード</button></span>
+  <button class="tb" id="cMore" hidden title="入りきらない項目">…</button>
 </div>
+<!-- コントロールに入りきらない項目（「…」で出す。fitCtrl が移す） -->
+<div id="ctrlMore" hidden></div>
+<!-- iPhone の下の帯：倍率・吸着のボタンで出す（中身は元のボタンを押す代わりのボタン） -->
+<div id="footPop" hidden></div>
 
 <div id="main">
   <nav id="tools">
@@ -853,14 +885,16 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 </div>
 
 <footer>
+  <button id="fZoom" class="phOnly" title="表示倍率（押すと縮小・拡大・全体・100%）"></button>
   <span class="stz"><button id="zOut" title="縮小（Ctrl+-）">−</button><span id="zoomPct"></span><button id="zIn" title="拡大（Ctrl++）">＋</button> <button id="zFit" title="アートボード全体を表示（Ctrl+0）">全体</button> <button id="z100" title="100%（Ctrl+1）">100%</button></span>
   <span class="stb"><button id="bdPrev" title="前のアートボード">◀</button><select id="stBoard" title="今のアートボード"></select><button id="bdNext" title="次のアートボード">▶</button></span>
+  <button id="fSnap" class="phOnly" title="吸着・定規・ガイドの切り替え">吸着 ▾</button>
   <span id="stTool"></span>
   <span id="msg"></span><span class="sp"></span>
   <button id="asResumeBar" hidden title="ブラウザを開き直したため、設定の自動保存の許可が切れています">設定の自動保存を再開</button>
   <span id="selInfo"></span><span id="pos"></span>
-  <span><button class="tg" id="tgSmart" title="スマートガイド（Ctrl+U）：移動・拡大縮小・描くときに、ほかのオブジェクトやアートボードの端・中央に吸着してガイドを出す">スマートガイド</button> <button class="tg" id="tgPoint" title="ポイントにスナップ：アンカーを動かす・ペンで打つ・図形を描くときに、ほかのアンカーポイントに吸着">ポイント</button> <button class="tg" id="tgGrid" title="グリッドにスナップ">グリッド</button></span>
-  <span><button class="tg" id="tgRuler" title="定規（Ctrl+R）：上と左の目盛り。定規からドラッグでガイドを引く">定規</button> <button class="tg" id="tgGuide" title="ガイドの表示（右クリックでロック・すべて消去）。表示している間はガイドに吸着">ガイド</button></span>
+  <span class="tgs"><button class="tg" id="tgSmart" title="スマートガイド（Ctrl+U）：移動・拡大縮小・描くときに、ほかのオブジェクトやアートボードの端・中央に吸着してガイドを出す">スマートガイド</button> <button class="tg" id="tgPoint" title="ポイントにスナップ：アンカーを動かす・ペンで打つ・図形を描くときに、ほかのアンカーポイントに吸着">ポイント</button> <button class="tg" id="tgGrid" title="グリッドにスナップ">グリッド</button></span>
+  <span class="tgs"><button class="tg" id="tgRuler" title="定規（Ctrl+R）：上と左の目盛り。定規からドラッグでガイドを引く">定規</button> <button class="tg" id="tgGuide" title="ガイドの表示（右クリックでロック・すべて消去）。表示している間はガイドに吸着">ガイド</button></span>
 </footer>
 <div id="mbMenu" hidden></div>
 
@@ -1572,7 +1606,7 @@ function applyGrid(){
 }
 function applyView(){
   $('world').setAttribute('transform',`translate(${f(view.x)} ${f(view.y)}) scale(${view.z})`);
-  $('zoomPct').textContent=Math.round(view.z*100)+'%';
+  $('zoomPct').textContent=Math.round(view.z*100)+'%'; $('fZoom').textContent=Math.round(view.z*100)+'% ▾';
   applyGrid(); drawUI(); drawRulers(); if(editingId) posText();
 }
 function svgSize(){ const r=svg.getBoundingClientRect(); return {w:r.width,h:r.height}; }
@@ -1601,7 +1635,7 @@ const w2=sp=>({x:(sp.x-view.x)/view.z,y:(sp.y-view.y)/view.z});
 function spt(e){ const r=svg.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; }
 
 // タッチ向けの画面か。HT：押せる範囲の倍率、HS：つまみ・アンカーの見た目の倍率
-const touchUI=()=>document.documentElement.classList.contains('touch'), HT=()=>touchUI()?2.4:1, HS=()=>touchUI()?1.6:1;
+const touchUI=()=>document.documentElement.classList.contains('touch'), isPhone=()=>touchUI()&&matchMedia('(max-width:760px)').matches, HT=()=>touchUI()?2.4:1, HS=()=>touchUI()?1.6:1;
 /* ---------- 大きさ（バウンディングボックス） ---------- */
 function lbox(o){ const el=elMap.get(o.id); if(!el) return null; try{ const b=el.getBBox(); return {x:b.x,y:b.y,w:b.width,h:b.height}; }catch(e){ return null; } }
 function boxOfPts(ps){ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity; for(const p of ps){ x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x); y1=Math.max(y1,p.y); } return {x:x0,y:y0,w:x1-x0,h:y1-y0}; }
@@ -3374,17 +3408,22 @@ function menuDefs(name){
       ['定規を表示',toggleRulers,'Ctrl+R',true,on('showRulers')],['ガイド',null,'',true,false,[['ガイドを表示',()=>toggleGuides('showGuides'),'Ctrl+;',true,on('showGuides')],['ガイドをロック',()=>toggleGuides('lockGuides'),'Ctrl+Alt+;',true,on('lockGuides')],['ガイドを作成',guidesFromSel,'Ctrl+5',has],['ガイドを消去',clearGuides,'',true]]],
       ['グリッドを表示',()=>{ lsSet('showGrid',lsGet('showGrid')==='1'?'0':'1'); applyGrid(); syncSettingsUI(); },"Ctrl+'",true,on('showGrid')],null,
       ['スマートガイド',()=>toggleSnap('snapObj'),'Ctrl+U',true,on('snapObj')],['ポイントにスナップ',()=>toggleSnap('snapPt'),'',true,on('snapPt')],['グリッドにスナップ',()=>toggleSnap('snapGrid'),'',true,on('snapGrid')]],
-    window:[['コントロール',()=>toggleBar('showCtrl'),'',true,lsGet('showCtrl')!=='0'],['ツール',()=>toggleBar('showTools'),'',true,lsGet('showTools')!=='0'],null,
+    window:[['コントロール',()=>toggleBar('showCtrl'),'',true,lsGet('showCtrl')!=='0'],['ツール',()=>toggleBar('showTools'),'',true,lsGet('showTools')!=='0'&&!document.body.classList.contains('hideAll')],null,
       pnl('color'),pnl('swatch'),null,pnl('prop'),pnl('layers'),pnl('board'),null,pnl('xf'),pnl('al'),pnl('pf'),null,
-      [dockSt.icon?'パネルを広げる':'パネルをアイコンにする',()=>$('dockMin').click(),'',true],['パネルをすべて隠す・出す',()=>togglePanels('all'),'Tab',true]],
+      ...(isPhone()?[]:[[dockSt.icon?'パネルを広げる':'パネルをアイコンにする',()=>$('dockMin').click(),'',true]]),['パネルをすべて隠す・出す',()=>togglePanels('all'),'Tab',true]],
     help:[['使い方',()=>{ $('helpDlg').hidden=false; },'',true],['更新を確認・バージョン情報',openSettings,'',true]],
   };
   return M[name]||[];
 }
 let mbOpen=null, mbItems=[];
 function mbHtml(items){ return items.map((it,i)=>it?`<div class="it${it[3]?'':' dis'}${it[4]?' chk':''}" data-i="${i}"><span>${esc(it[0])}</span><kbd>${it[5]?'▸':esc(it[2]||'')}</kbd></div>`:'<div class="sep"></div>').join(''); }
-function openMenu(name){ const b=document.querySelector(`#menubar .mb[data-menu="${name}"]`); if(!b) return; closeSub(); hideCtx(); closePop(); closeToolFly();
-  document.querySelectorAll('#menubar .mb').forEach(x=>x.classList.toggle('on',x===b)); mbOpen=name; mbItems=menuDefs(name);
+const MB_NAMES=[...document.querySelectorAll('#menubar .mb:not(#mbAll)')].map(b=>[b.dataset.menu,b.textContent]);
+function openMenu(name){ let b=document.querySelector(`#menubar .mb[data-menu="${name}"]`); if(!b) return; closeSub(); hideCtx(); closePop(); closeToolFly();
+  const all=$('mbAll').offsetParent!==null;  // iPhone：☰ から開く（メニューの名前の一覧 → 押すとそのメニュー、先頭に「‹ メニュー」）
+  if(all) b=$('mbAll');
+  document.querySelectorAll('#menubar .mb').forEach(x=>x.classList.toggle('on',x===b)); mbOpen=name;
+  mbItems=name==='all'?MB_NAMES.map(([n,l])=>[l,()=>openMenu(n),'›',true]):menuDefs(name);
+  if(all&&name!=='all') mbItems=[['‹ メニュー',()=>openMenu('all'),'',true],null,...mbItems];
   const m=$('mbMenu'); m.innerHTML=mbHtml(mbItems); m.hidden=false; const r=b.getBoundingClientRect(), mr=m.getBoundingClientRect();
   m.style.left=Math.max(0,Math.min(r.left,innerWidth-mr.width-4))+'px'; m.style.top=r.bottom+'px'; }
 function closeMenu(){ $('mbMenu').hidden=true; closeSub(); mbOpen=null; document.querySelectorAll('#menubar .mb').forEach(x=>x.classList.remove('on')); }
@@ -3689,7 +3728,32 @@ function syncCtrl(ts,tops,txt){
   $('bdPrev').disabled=curB<=0; $('bdNext').disabled=curB>=doc.boards.length-1;
   const tb=document.querySelector(`#tools .tl[data-tool="${tool}"]`); $('stTool').textContent=tb?tb.title.split(/[（：]/)[0]:'';
 }
-function fitCtrl(){ const c=$('ctrlBar'); if(!c||!c.offsetParent) return; c.classList.remove('t1','t2'); for(const k of ['t1','t2']){ if(c.scrollWidth<=c.clientWidth+1) break; c.classList.add(k); } }
+// コントロールを幅に合わせる：t1（名前と間隔を詰める）→ t2（整列を隠す）→ 入りきらない項目を「…」（#ctrlMore）へ移す（後ろの項目から）
+var CTRL_ORDER=null;   // 起動の途中でも呼ばれるので var で、初めて呼ばれたときに作る
+function fitCtrl(){ const c=$('ctrlBar'), m=$('ctrlMore'); if(!c||!c.offsetParent) return;
+  if(!CTRL_ORDER) CTRL_ORDER=[...c.children].filter(x=>x.id!=='cMore');
+  const CTRL_FOLD=['cBdG','cAlG','cXfG','cTextG','cOpG'];   // 「…」へ移す順
+  const ae=document.activeElement; if(ae&&ae!==document.body&&(c.contains(ae)||m.contains(ae))) return;   // 入力中は動かさない（移すと入力が外れる）
+  CTRL_ORDER.forEach(x=>c.insertBefore(x,$('cMore'))); $('cMore').hidden=true;
+  c.classList.remove('t1','t2'); for(const k of ['t1','t2']){ if(c.scrollWidth<=c.clientWidth+1) break; c.classList.add(k); }
+  if(c.scrollWidth>c.clientWidth+1){ c.classList.remove('t2'); $('cMore').hidden=false;
+    for(const id of CTRL_FOLD){ if(c.scrollWidth<=c.clientWidth+1) break; m.appendChild($(id)); } }
+  const any=[...m.children].some(x=>!x.hidden); $('cMore').hidden=!any; if(!any||m.hidden) m.hidden=true; else placeCtrlMore(); }
+function placeCtrlMore(){ const m=$('ctrlMore'), r=$('cMore').getBoundingClientRect(); m.style.top=(r.bottom+4)+'px'; m.style.right=Math.max(4,innerWidth-r.right)+'px'; }
+// iPhone の下の帯：倍率・吸着をまとめたボタン。押すと元のボタンの代わりのボタンを並べて出す
+let footWhich=null;
+function openFootPop(which){ const f=$('footPop'); footWhich=which; const ids=which==='zoom'?['zOut','zIn','zFit','z100']:['tgSmart','tgPoint','tgGrid','tgRuler','tgGuide'];
+  f.innerHTML=ids.map(id=>{ const o=$(id); return `<button data-for="${id}" class="${o.className}" title="${esc(o.title)}">${esc(o.textContent)}</button>`; }).join(''); f.hidden=false;
+  const r=$(which==='zoom'?'fZoom':'fSnap').getBoundingClientRect(), fr=f.getBoundingClientRect();
+  f.style.left=Math.max(4,Math.min(r.left,innerWidth-fr.width-4))+'px'; f.style.top=Math.max(4,r.top-fr.height-6)+'px'; }
+$('fZoom').onclick=()=>{ if(!$('footPop').hidden&&footWhich==='zoom') $('footPop').hidden=true; else openFootPop('zoom'); };
+$('fSnap').onclick=()=>{ if(!$('footPop').hidden&&footWhich==='snap') $('footPop').hidden=true; else openFootPop('snap'); };
+$('footPop').addEventListener('click',e=>{ const b=e.target.closest('button[data-for]'); if(!b) return; $(b.dataset.for).click(); openFootPop(footWhich); });  // 開いたまま（続けて押せる）、状態を写し直す
+$('footPop').addEventListener('contextmenu',e=>{ const b=e.target.closest('button[data-for="tgGuide"]'); if(b){ $('footPop').hidden=true; guideMenu(e); } });
+document.addEventListener('pointerdown',e=>{ const f=$('footPop'); if(!f.hidden&&!f.contains(e.target)&&e.target!==$('fZoom')&&e.target!==$('fSnap')) f.hidden=true; },true);
+$('cMore').onclick=()=>{ const m=$('ctrlMore'); m.hidden=!m.hidden; if(!m.hidden) placeCtrlMore(); };
+document.addEventListener('pointerdown',e=>{ const m=$('ctrlMore'); if(!m.hidden&&!m.contains(e.target)&&e.target!==$('cMore')&&!e.target.closest('#pop')) m.hidden=true; },true);
+$('ctrlMore').addEventListener('focusout',()=>setTimeout(fitCtrl,0)); $('ctrlBar').addEventListener('focusout',()=>setTimeout(fitCtrl,0));
 // 道具：縦に入りきらなければ2列（それでも入らなければ3・4列）にする（タッチ向けの画面だけ）
 function fitTools(){ const t=$('tools'); if(!t) return; t.classList.remove('two');
   if(!document.documentElement.classList.contains('touch')||getComputedStyle(t).display==='none') return;
@@ -3702,12 +3766,16 @@ function ctrlFmt(c,v){ if(c==='cFont'||v===''||!isFinite(+v)) return v; return S
 for(const c in CTRL_PROXY) $(c).addEventListener('change',()=>{ const src=$(CTRL_PROXY[c]); src.value=$(c).value; src.dispatchEvent(new Event('change')); syncPanel(); $(c).value=ctrlFmt(c,src.value); });
 $('cOp').addEventListener('change',()=>{ const v=numIn('cOp'); if(v!=null){ $('pOp').value=String(clamp(Math.round(v),0,100)); $('pOp').dispatchEvent(new Event('input')); $('pOp').dispatchEvent(new Event('change')); } syncPanel(); $('cOp').value=$('pOp').value; });
 $('cF').onclick=()=>openPop('fill',$('cF')); $('cS').onclick=()=>openPop('stroke',$('cS')); $('cSDet').onclick=()=>openPop('line',$('cSDet'));
-$('cBoard').onclick=()=>{ setTool('artboard'); showPanel('board'); }; $('cDocSet').onclick=()=>openSettings();
+$('cBoard').onclick=()=>{ setTool('artboard'); showPanel('board'); };
 $('stBoard').onchange=()=>{ selBoard(+$('stBoard').value); fitView(); };
 $('bdPrev').onclick=()=>{ if(curB>0){ selBoard(curB-1); fitView(); } }; $('bdNext').onclick=()=>{ if(curB<doc.boards.length-1){ selBoard(curB+1); fitView(); } };
 // コントロールパネル・道具の表示（ウィンドウのメニュー）
 function applyBars(){ document.body.classList.toggle('noCtrl',lsGet('showCtrl')==='0'); document.body.classList.toggle('noTools',lsGet('showTools')==='0'); requestAnimationFrame(()=>{ fitTools(); if(doc){ drawUI(); drawRulers(); } }); }
-function toggleBar(k){ lsSet(k,lsGet(k)==='0'?'1':'0'); applyBars(); }
+// パネルをすべて隠しているとき（Tab）に道具を出すと、隠すのをやめて道具を出す（パネルは隠したまま）
+function toggleBar(k){ const b=document.body;
+  if(k==='showTools'&&b.classList.contains('hideAll')){ b.classList.remove('hideAll'); if(!isPhone()) b.classList.add('hidePanel'); lsSet(k,'1'); }
+  else lsSet(k,lsGet(k)==='0'?'1':'0');
+  applyBars(); }
 // 塗り・線などを、選んでいるもの（なければ次に描くもの）にかける
 function applyStyle(fn,doCommit){
   const ts=targets();
