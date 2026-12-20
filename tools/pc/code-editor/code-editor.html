@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R1.0.0</title>
+<title>コードエディタ_R1.0.1</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -111,7 +111,9 @@
   [hidden] { display: none !important; }
 
   /* ===== 全体の配置 ===== */
-  #app { display: grid; grid-template-rows: 34px 1fr 24px; height: 100vh; }
+  /* iPad・iPhone の Safari では 100vh が見えている高さより大きく、ページ全体が上にずれて上のバーが隠れることがあるため、
+     見えている高さ（dvh、使えないブラウザは 100%）に合わせる（R1.0.1） */
+  #app { display: grid; grid-template-rows: 34px 1fr 24px; height: 100%; height: 100dvh; }
   #titlebar { display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--bg); border-bottom: 1px solid var(--border); min-width: 0; }
   #titlebar .brand { display: flex; align-items: center; gap: 6px; font-weight: 600; margin-right: 6px; white-space: nowrap; }
   #titlebar .brand .logo { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; display: inline-flex; align-items: center; justify-content: center; font: bold 11px var(--mono); }
@@ -465,7 +467,7 @@
   .modal h3 { font-size: 13px; color: var(--muted); margin: 16px 0 6px; font-weight: 600; }
   .modal p { line-height: 1.7; margin: 6px 0; }
   .modalFoot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
-  .modal.settings { width: min(860px, 100%); margin-top: 3vh; display: flex; flex-direction: column; max-height: calc(100vh - 6vh - 32px); }
+  .modal.settings { width: min(860px, 100%); margin-top: 3vh; display: flex; flex-direction: column; max-height: calc(100vh - 6vh - 32px); max-height: calc(100dvh - 6vh - 32px); }
   .setBody { display: flex; gap: 14px; min-height: 0; flex: 1; }
   .setNav { width: 150px; flex: none; display: flex; flex-direction: column; gap: 2px; }
   .setNav button { text-align: left; background: transparent; border-color: transparent; color: var(--muted); }
@@ -489,7 +491,7 @@
   .note { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 8px; }
   .note.warn { color: var(--warn); }
   ul.note { padding-left: 20px; margin-bottom: 0; }
-  .modal.vsdiff { width: min(860px, 100%); margin-top: 3vh; display: flex; flex-direction: column; max-height: calc(100vh - 6vh - 32px); }
+  .modal.vsdiff { width: min(860px, 100%); margin-top: 3vh; display: flex; flex-direction: column; max-height: calc(100vh - 6vh - 32px); max-height: calc(100dvh - 6vh - 32px); }
   .vsdiffBody { overflow: auto; flex: 1; min-height: 0; padding-right: 4px; }
   .vsdiff table { border-collapse: collapse; width: 100%; font-size: 12.5px; line-height: 1.6; }
   .vsdiff th, .vsdiff td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
@@ -932,6 +934,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R1.0.1",
+    "date": "2026-12-20",
+    "changes": [
+      "iPad・iPhone の Safari で、左のバーのボタンを押したあとなどに、ページ全体が上にずれて上のバー（メニュー）が見えなくなることがあったのを直しました。画面の高さを見えている高さに合わせ、ずれたときは元に戻します"
+    ]
+  },
   {
     "version": "R1.0.0",
     "date": "2026-12-20",
@@ -7832,6 +7841,16 @@ function initSearchView() {
 /* =====================================================================
  *  画面の配置（サイドバー・パネル・プレビュー・リサイズ）
  * ===================================================================== */
+// ページ全体はスクロールしない作り。iPad・iPhone では入力欄などにフォーカスしたときにページごと上にずれ、
+// 上のバー（メニュー）が隠れたままになることがあるので、ずれたら戻す。画面のキーボードが出ている間は、入力欄が隠れないようそのままにする（R1.0.1）
+function fixPageScroll() {
+  const vv = window.visualViewport;
+  if (vv && vv.height < window.innerHeight - 120) return;
+  const se = document.scrollingElement || document.documentElement;
+  if (window.scrollX || window.scrollY || se.scrollTop || se.scrollLeft) { window.scrollTo(0, 0); se.scrollTop = 0; se.scrollLeft = 0; }
+}
+window.addEventListener('scroll', fixPageScroll, { passive: true });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => setTimeout(fixPageScroll, 150));
 function showView(v, toggle) {
   if (toggle && S.ui.sidebar && S.ui.view === v) { S.ui.sidebar = false; }
   else { S.ui.view = v; S.ui.sidebar = true; }
