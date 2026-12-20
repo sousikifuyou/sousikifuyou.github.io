@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -24,10 +24,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.1.4</title>
+<title>ベクターエディタ_R1.1.5</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.1.5","date":"2026-12-20","changes":["ホーム画面に追加したとき、下の帯の左右の端が画面の角・ホームインジケーターで見切れていたのを、安全な範囲の内側に出すように（viewport-fit=cover と safe-area の余白）","タッチ向けの画面で、設定などのダイアログを上の帯（メニュー・コントロール）と下の帯にかからない所に出し、その帯の上を押すと閉じるように"]},
   { "version": "R1.1.4", "date": "2026-12-20", "changes": [
     "iPhone の下の帯の「パネル」を押すと、出すまとまり（カラー・スウォッチ／プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）を選ぶように。シートは選んだまとまりだけを中身の高さで出す（出しているときは「しまう」も）",
     "大きさを変えるつまみをドラッグしたとき、上下方向にグリッド・スマートガイドへ吸着しなかったのを修正",
@@ -641,6 +642,12 @@ html.touch .tabs button{padding:10px}
 html.touch #ctx .it{padding:11px 18px}
 html.touch footer{height:38px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
 html.touch footer::-webkit-scrollbar{display:none}
+/* ホーム画面アプリ：下の帯をホームインジケーター・角の丸みより内側に（zoom の分を戻す） */
+html.touch footer{padding-bottom:calc(env(safe-area-inset-bottom,0px) / var(--uiz,1));padding-left:calc(max(6px,env(safe-area-inset-left,0px)) / var(--uiz,1));padding-right:calc(max(6px,env(safe-area-inset-right,0px)) / var(--uiz,1))}
+html.standalone.touch footer{padding-left:calc(max(14px,env(safe-area-inset-left,0px)) / var(--uiz,1));padding-right:calc(max(14px,env(safe-area-inset-right,0px)) / var(--uiz,1))}
+/* タッチ：ダイアログは上の帯と下の帯にかからない所に出す（帯の上を押すと閉じる） */
+html.touch .dlg{padding:var(--dlgT,0px) 0 var(--dlgB,0px);box-sizing:border-box}
+html.touch .dlg .box{max-height:calc(100% - 16px)}
 html.touch #pos{display:none}
 html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index:5;gap:5px}
 #touchBar button{min-width:44px;height:36px;padding:0 10px;border-radius:18px;font-size:13px;background:var(--panel);box-shadow:0 2px 8px rgba(0,0,0,.25);font-weight:600}  /* R1.1.4 で少し小さく（以前は 52×44） */
@@ -4635,6 +4642,17 @@ function openSettings(){
   $('setDlg').hidden=false;
 }
 $('appname').onclick=$('bSettings').onclick=openSettings;
+// タッチ：ダイアログの上下の余白を、上の帯（メニュー・コントロール）と下の帯の高さに
+function dlgInsets(){
+  const st=document.documentElement.style;
+  if(!touchUI()){ st.removeProperty('--dlgT'); st.removeProperty('--dlgB'); return; }
+  let t=0; ['top','ctrlBar'].forEach(id=>{ const el=$(id); if(el&&el.offsetParent!==null) t=Math.max(t,el.getBoundingClientRect().bottom); });
+  const ft=document.querySelector('footer'), b=ft&&ft.offsetParent!==null?Math.max(0,innerHeight-ft.getBoundingClientRect().top):0;
+  st.setProperty('--dlgT',Math.round(t)+'px'); st.setProperty('--dlgB',Math.round(b)+'px');
+}
+{ const mo=new MutationObserver(ms=>{ if(ms.some(m=>!m.target.hidden)) dlgInsets(); });
+  document.querySelectorAll('.dlg').forEach(d=>mo.observe(d,{attributes:true,attributeFilter:['hidden']}));
+  addEventListener('resize',()=>{ if(dlgOpen()) dlgInsets(); }); }
 $('vcheck').onclick=()=>checkUpdate(true);
 $('vapply').onclick=async()=>{
   if(WEB){ await saveDraft(); $('vmsg').textContent=`新しい版 ${latest} を読み込みます…`; setTimeout(()=>location.reload(),300); return; }
