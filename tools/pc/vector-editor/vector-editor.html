@@ -24,10 +24,13 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.1.2</title>
+<title>ベクターエディタ_R1.1.3</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.3", "date": "2026-12-20", "changes": [
+    "iPhone のパネルを出す・しまうボタンを、上の帯のアイコンから下の帯の右端の「パネル ▴」に移した（開いているときは「パネル ▾」）"
+  ] },
   { "version": "R1.1.2", "date": "2026-12-20", "changes": [
     "iPhone で以前に「パネルをアイコンにする」を押していると、下から出すパネルのタブを押すたびにそのまとまりが画面の外へ消えていたのを修正（iPhone ではアイコンだけの表示を使わない。iPad・PC 用の設定はそのまま）"
   ] },
@@ -655,6 +658,10 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   html.touch footer .stz,html.touch footer #bdPrev,html.touch footer #bdNext,html.touch footer #stTool,html.touch footer .tgs{display:none}
   html.touch footer .phOnly{display:inline-block}
   html.touch footer #stBoard{max-width:150px}
+  html.touch #bPanel{display:none}  /* iPhone のパネルのボタンは下の帯の右端（#fPanel） */
+  html.touch footer #msg,html.touch footer #selInfo{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  html.touch footer #fPanel{flex:none}
+  html.touch footer #fPanel.on{background:var(--on);border-color:var(--acc)}
   html.touch #menubar .mb{display:none}
   html.touch #menubar #mbAll{display:block;font-size:20px;padding:0 14px}
   html.touch header#top>#docName{flex-shrink:1;min-width:0;max-width:none}
@@ -904,6 +911,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
   <span id="selInfo"></span><span id="pos"></span>
   <span class="tgs"><button class="tg" id="tgSmart" title="スマートガイド（Ctrl+U）：移動・拡大縮小・描くときに、ほかのオブジェクトやアートボードの端・中央に吸着してガイドを出す">スマートガイド</button> <button class="tg" id="tgPoint" title="ポイントにスナップ：アンカーを動かす・ペンで打つ・図形を描くときに、ほかのアンカーポイントに吸着">ポイント</button> <button class="tg" id="tgGrid" title="グリッドにスナップ">グリッド</button></span>
   <span class="tgs"><button class="tg" id="tgRuler" title="定規（Ctrl+R）：上と左の目盛り。定規からドラッグでガイドを引く">定規</button> <button class="tg" id="tgGuide" title="ガイドの表示（右クリックでロック・すべて消去）。表示している間はガイドに吸着">ガイド</button></span>
+  <button id="fPanel" class="phOnly" title="パネルを下から出す・しまう">パネル ▴</button>
 </footer>
 <div id="mbMenu" hidden></div>
 
@@ -3760,6 +3768,10 @@ $('fSnap').onclick=()=>{ if(!$('footPop').hidden&&footWhich==='snap') $('footPop
 $('footPop').addEventListener('click',e=>{ const b=e.target.closest('button[data-for]'); if(!b) return; $(b.dataset.for).click(); openFootPop(footWhich); });  // 開いたまま（続けて押せる）、状態を写し直す
 $('footPop').addEventListener('contextmenu',e=>{ const b=e.target.closest('button[data-for="tgGuide"]'); if(b){ $('footPop').hidden=true; guideMenu(e); } });
 document.addEventListener('pointerdown',e=>{ const f=$('footPop'); if(!f.hidden&&!f.contains(e.target)&&e.target!==$('fZoom')&&e.target!==$('fSnap')) f.hidden=true; },true);
+// iPhone：下の帯の右端の「パネル」ボタン（シートが開いているときは ▾ で閉じる）
+$('fPanel').onclick=()=>togglePanels('button');
+function syncFPanel(){ const o=document.body.classList.contains('panelOpen'); $('fPanel').textContent=o?'パネル ▾':'パネル ▴'; $('fPanel').classList.toggle('on',o); }
+new MutationObserver(syncFPanel).observe(document.body,{attributes:true,attributeFilter:['class']}); syncFPanel();
 $('cMore').onclick=()=>{ const m=$('ctrlMore'); m.hidden=!m.hidden; if(!m.hidden) placeCtrlMore(); };
 document.addEventListener('pointerdown',e=>{ const m=$('ctrlMore'); if(!m.hidden&&!m.contains(e.target)&&e.target!==$('cMore')&&!e.target.closest('#pop')) m.hidden=true; },true);
 $('ctrlMore').addEventListener('focusout',()=>setTimeout(fitCtrl,0)); $('ctrlBar').addEventListener('focusout',()=>setTimeout(fitCtrl,0));
