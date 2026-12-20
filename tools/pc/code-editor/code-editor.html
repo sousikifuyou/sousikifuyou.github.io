@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R0.13.5</title>
+<title>コードエディタ_R0.13.6</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -932,6 +932,13 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R0.13.6",
+    "date": "2026-12-20",
+    "changes": [
+      "CSS の色の見本から開いた色の選択の画面で、R・G・B などの数を打つと、コードのほうに入力されてしまっていたのを直しました（色の選択の画面にフォーカスを移してから開きます）"
+    ]
+  },
   {
     "version": "R0.13.5",
     "date": "2026-12-19",
@@ -4357,12 +4364,17 @@ function openColorPicker(v, sw) {
       p.to = p.from + t.length; p.text = t;
     });
     inp.addEventListener('change', () => { if (colorPick) colorPick.view.focus(); colorPick = null; });
+    const back = () => { if (colorPick) { const v2 = colorPick.view; colorPick = null; v2.focus(); } };
+    inp.addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
+    inp.addEventListener('cancel', back);   // 選ばずに閉じたとき（対応しているブラウザだけ）
   }
   const [r, g, b] = rgbaOf(c.color);
   inp.value = '#' + hex2(r) + hex2(g) + hex2(b);
   const rc = sw.getBoundingClientRect();
   inp.style.left = Math.round(rc.left) + 'px'; inp.style.top = Math.round(rc.bottom) + 'px';
   colorPick = { view: v, from: c.from, to: c.to, text: c.color, orig: c.color };
+  // 色の選択の画面（R・G・B の数の欄など）に打った文字がエディターに入らないよう、選択の欄にフォーカスを移してから開く
+  inp.focus({ preventScroll: true });
   try { if (inp.showPicker) inp.showPicker(); else inp.click(); } catch (_) { inp.click(); }
 }
 function settingEffects(lang, doc) {
