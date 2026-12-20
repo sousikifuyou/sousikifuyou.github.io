@@ -24,10 +24,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.1.6</title>
+<title>ベクターエディタ_R1.1.7</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.1.7","date":"2026-12-20","changes":["レイヤーやグループを隠す・ロックしたとき、レイヤーの一覧でその中のものの目・鍵のアイコンを薄く出すように（Illustrator と同じ。中のもの自身の設定は変えず、押すとそのものだけ切り替わる）"]},
 {"version":"R1.1.6","date":"2026-12-20","changes":["レイヤーの一覧の各行の右端につかみ（≡）を付け、押したまま上下に動かして並べ替えられるように（iPhone・iPad の指でも。一覧の上端・下端では自動でスクロール）","iPhone で使い方の表を、名前の下に説明を全幅で出すように（説明の列が細くて読みにくかった）"]},
 {"version":"R1.1.5","date":"2026-12-20","changes":["ホーム画面に追加したとき、下の帯の左右の端が画面の角・ホームインジケーターで見切れていたのを、安全な範囲の内側に出すように（viewport-fit=cover と safe-area の余白）","タッチ向けの画面で、設定などのダイアログを上の帯（メニュー・コントロール）と下の帯にかからない所に出し、その帯の上を押すと閉じるように"]},
   { "version": "R1.1.4", "date": "2026-12-20", "changes": [
@@ -537,6 +538,7 @@ label{display:inline-flex;align-items:center;gap:4px}
 .lrow.dropB{border-bottom:2px solid var(--acc)}
 .lb{border:none;background:none;padding:0;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;opacity:.85}
 .lb.off{opacity:.25}
+.lb.inh{opacity:.55}  /* 上の階層で隠れている・ロックされている */
 .lb svg{width:15px;height:15px}
 .ltype{font-size:11px;color:var(--mut);width:30px;text-align:center;flex:none}
 .lname{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -4001,15 +4003,16 @@ function label(o){ if(o.name) return o.name; if(o.cm) return 'クリッピング
 // 中身が変わったときだけ一覧を作り直す（選択・今のレイヤーが変わっただけなら印だけ変える。作り直すとダブルクリックが届かないため）
 let layersKey='', renaming=null; const lClosed=new Set(), gOpen=new Set();
 function layerRows(){
-  const rows=[], EL=(o,eyeT,lockT)=>`<button class="lb${o.hidden?' off':''}" data-l="eye" title="${o.hidden?'表示する':eyeT}">${icon('eye')}</button><button class="lb${o.locked?'':' off'}" data-l="lock" title="${o.locked?'ロックを解除':lockT}">${icon('lock')}</button>`;
-  const obj=(o,depth)=>{ const isG=o.type==='group', op=isG&&gOpen.has(o.id);
-    rows.push(`<div class="lrow${o.hidden?' hid':''}" data-id="${o.id}" draggable="true">${EL(o,'隠す','ロックする')}<span style="width:${depth*12}px;flex:none"></span>`
+  // ph・pl：上の階層（レイヤー・グループ）が隠れている・ロックしている。そのときは目・鍵を薄く出す（本家と同じ。自分の設定は変えない）
+  const rows=[], EL=(o,eyeT,lockT,ph,pl)=>`<button class="lb${o.hidden?' off':ph?' inh':''}" data-l="eye" title="${o.hidden?'表示する':ph?'上の階層が隠れているため見えません（押すとこのものだけ隠す）':eyeT}">${icon('eye')}</button><button class="lb${o.locked?'':pl?' inh':' off'}" data-l="lock" title="${o.locked?'ロックを解除':pl?'上の階層がロックされています（押すとこのものだけロック）':lockT}">${icon('lock')}</button>`;
+  const obj=(o,depth,ph,pl)=>{ const isG=o.type==='group', op=isG&&gOpen.has(o.id);
+    rows.push(`<div class="lrow${o.hidden||ph?' hid':''}" data-id="${o.id}" draggable="true">${EL(o,'隠す','ロックする',ph,pl)}<span style="width:${depth*12}px;flex:none"></span>`
       +`<span class="ltw"${isG?' data-l="tw" title="中を開く・閉じる"':''}>${isG?(op?'▾':'▸'):''}</span><span class="ltype">${clipOf(o)?'切抜':TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span><span class="lgrip" data-l="grip" title="ドラッグで並べ替え">≡</span></div>`);
-    if(op) o.children.slice().reverse().forEach(c=>obj(c,depth+1)); };
+    if(op) o.children.slice().reverse().forEach(c=>obj(c,depth+1,ph||!!o.hidden,pl||!!o.locked)); };
   doc.layers.slice().reverse().forEach(L=>{ const op=!lClosed.has(L.id), os=doc.objs.filter(o=>o.layer===L.id);
     rows.push(`<div class="lrow layer${L.hidden?' hid':''}" data-lid="${L.id}" draggable="true">${EL(L,'レイヤーを隠す','レイヤーをロックする')}`
       +`<span class="ltw" data-l="tw" title="中を開く・閉じる">${op?'▾':'▸'}</span><span class="lchip" style="background:${L.color}"></span><span class="lname" title="押すと今のレイヤー。ダブルクリックで名前を変更">${esc(L.name)}</span><span class="lcnt">${os.length}</span><span class="ltg" data-l="tg" title="このレイヤーのものをすべて選ぶ"></span><span class="lgrip" data-l="grip" title="ドラッグで並べ替え">≡</span></div>`);
-    if(op) os.slice().reverse().forEach(o=>obj(o,1)); });
+    if(op) os.slice().reverse().forEach(o=>obj(o,1,!!L.hidden,!!L.locked)); });
   return rows.join('');
 }
 function renderLayers(){
