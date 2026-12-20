@@ -24,10 +24,13 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.0.5</title>
+<title>ベクターエディタ_R1.0.6</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.0.6", "date": "2026-12-20", "changes": [
+    "iPhone でメニューの帯（ファイル・編集…）の右側が見えなかったのを修正：帯を横に指でなぞるとスクロールして、ウィンドウ・ヘルプ・元に戻す・設定などが出る（押したまま下へ動かして項目を選ぶのは今までどおり）"
+  ] },
   { "version": "R1.0.5", "date": "2026-12-20", "changes": [
     "iPad でパネルなどをダブルタップすると画面が拡大することがあったのを止めました",
     "アイコンだけのときに横に出したパネル（スウォッチなど）は、スクロールせずに中身を全部出すようにしました"
@@ -560,6 +563,9 @@ html.touch .pgh button{padding:10px 12px}
 html.touch #dockTop{height:22px}html.touch #dockTop button{line-height:22px;font-size:13px}
 html.touch header#top::-webkit-scrollbar{display:none}
 html.touch header#top>*{flex-shrink:0}
+/* iPhone などでメニューの帯が画面に入りきらないとき、横に指を動かすと帯をスクロールする（縦は押したまま項目へ動かして選ぶ） */
+html.touch header#top,html.touch header#top *{touch-action:pan-x}
+html.touch #menubar .mb:hover:not(.on){background:none}  /* 指で触れたあとに色が残らないように */
 html.touch header .tb,html.touch footer button{white-space:nowrap}
 html.standalone header#top{padding-top:4px}
 html.touch button.ib{width:40px;height:40px;flex:none}
@@ -590,6 +596,7 @@ html.touch #touchBar{display:flex;position:absolute;right:10px;bottom:10px;z-ind
 @media (max-width:760px){
   html.touch #main{flex-direction:column;position:relative}
   html.touch #stage{order:1}
+  html.touch #menubar .mb{padding:0 9px}
   html.touch #tools{order:3;width:auto;height:56px;display:flex;flex-direction:row;align-items:center;gap:2px;padding:0 6px;border-right:none;border-top:1px solid var(--line);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
   html.touch #tools::-webkit-scrollbar{display:none}
   html.touch #tools .tgrp{flex:none}
@@ -3375,7 +3382,7 @@ function openSub(row,items){ closeSub(); row.classList.add('open'); const d=docu
   d.addEventListener('click',e=>{ const it=e.target.closest('.it'); if(!it) return; const a=items[+it.dataset.i]; if(!a||!a[3]) return; closeMenu(); a[1]&&a[1](); }); }
 document.querySelectorAll('#menubar .mb').forEach(b=>{
   // 押したときに開く（押したまま項目へ動かして離すと選べる）。押して開いたときは、続く click で閉じない
-  b.addEventListener('pointerdown',e=>{ if(e.button!==0) return; if(mbOpen!==b.dataset.menu){ openMenu(b.dataset.menu); b._opened=true; } else b._opened=false; armDragSelect(e); });
+  b.addEventListener('pointerdown',e=>{ if(e.button!==0) return; if(mbOpen!==b.dataset.menu){ openMenu(b.dataset.menu); b._opened=true; } else b._opened=false; armDragSelect(e); dsArm.mb=b._opened; });
   b.addEventListener('click',()=>{ if(b._opened){ b._opened=false; return; } if(mbOpen===b.dataset.menu) closeMenu(); else openMenu(b.dataset.menu); });
   b.addEventListener('pointerenter',e=>{ if(mbOpen&&mbOpen!==b.dataset.menu&&e.pointerType==='mouse') openMenu(b.dataset.menu); });
 });
@@ -3416,14 +3423,15 @@ function dsRun(it){
   if(it.closest('#toolFly')){ closeToolFly(); setTool(it.dataset.tool); return; }
   if(it.closest('#mbSub')){ it.click(); return; }
   if(it.closest('#mbMenu')){ const a=mbItems[+it.dataset.i]; if(!a||!a[3]||a[5]) return; closeMenu(); a[1]&&a[1](); } }
-function dsEnd(e){ if(!dsMatch(e)) return; const a=dsArm; dsArm=null; dsClear(); if(e.type!=='pointerup'||!a.moved) return;
+function dsEnd(e){ if(!dsMatch(e)) return; const a=dsArm; dsArm=null; dsClear();
+  if(e.type==='pointercancel'&&a.mb&&e.pointerType!=='mouse') closeMenu();  // メニューの帯を横にスクロールした（押したときに開いたメニューは閉じる） if(e.type!=='pointerup'||!a.moved) return;
   const it=dsItemAt(e.clientX,e.clientY); if(!it||it.classList.contains('dis')||it.matches('#menubar .mb')) return;
   dsRun(it); dsLast=performance.now(); }  // dsRun の中の click（サブメニュー）は通すため、あとで時刻を入れる
 document.addEventListener('pointerup',dsEnd,true); document.addEventListener('pointercancel',dsEnd,true);
 // 選んだあとに来る click（離した場所の要素への）は無視する
 document.addEventListener('click',e=>{ if(performance.now()-dsLast<350){ dsLast=-1e9; e.stopPropagation(); e.preventDefault(); } },true);  // 最初の1回だけ
 // 指で動かしている間は画面（道具の列・メニューバー）をスクロールさせない
-document.addEventListener('touchmove',e=>{ if(dsArm&&e.cancelable) e.preventDefault(); },{passive:false});
+document.addEventListener('touchmove',e=>{ if(dsArm&&e.cancelable&&!(e.target.closest&&e.target.closest('#top'))) e.preventDefault(); },{passive:false});  // メニューの帯は横のスクロールを通す（touch-action:pan-x で縦は止まる）
 // マウスの右ボタンを押したままメニューが出る環境（mac など）でも、そのまま動かして選べる
 document.addEventListener('contextmenu',e=>{ if((e.buttons&2)&&(!$('ctx').hidden||!$('toolFly').hidden)) armDragSelect({pointerId:null,pointerType:'mouse',clientX:e.clientX,clientY:e.clientY}); });
 // iPad で長押しが文字の選択にならないよう、入力欄・文字の編集以外では選択を始めない
