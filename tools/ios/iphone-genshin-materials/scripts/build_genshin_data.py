@@ -361,6 +361,42 @@ def build(raw, source_version, supplement=None):
     }
 
 
+def carry_over_supplement(prev, out):
+    """前回 Project Amber で足したキャラ・武器が今回の取得で抜けたら（Amber の古いキャッシュ・一時的な不具合など）、
+    genshin-db に入るまでは前回の内容を残す。名前で比べる（genshin-db に入ればそちらが出力にあるので残さない）。"""
+    psup = (prev.get("source") or {}).get("supplement") or {}
+    sup = out["source"].setdefault("supplement", {"name": "Project Amber", "characters": [], "weapons": []})
+    kept = []
+    for kind, names_key in (("characters", "characters"), ("weapons", "weapons")):
+        have = {x["name"] for x in out[kind]}
+        for name in psup.get(names_key) or []:
+            if name in have:
+                continue
+            entry = next((x for x in prev.get(kind) or [] if x["name"] == name), None)
+            if not entry:
+                continue
+            out[kind].append(entry)
+            sup.setdefault(names_key, []).append(name)
+            kept.append(name)
+            # 使っている素材の画像名・入手方法も前回の分から補う
+            for rows in (entry.get("costs") or {}).values():
+                for row in rows:
+                    for item, _ in row:
+                        for k in ("itemIcons", "itemInfo"):
+                            if item not in out[k] and item in (prev.get(k) or {}):
+                                out[k][item] = prev[k][item]
+    if not kept:
+        return
+    print(f"今回の取得で抜けたため前回の補完を残す: {kept}")
+    out["characters"].sort(key=lambda c: (str(c["version"]) or "0", c["key"]))
+    out["weapons"].sort(key=lambda w: (-w["rarity"], w["key"]))
+    out["itemIcons"] = dict(sorted(out["itemIcons"].items()))
+    out["itemInfo"] = dict(sorted(out["itemInfo"].items()))
+    vs = [c["version"] for c in out["characters"] if re.match(r"^\d+\.\d+$", str(c["version"]))]
+    if vs:
+        out["source"]["gameVersion"] = max(vs, key=lambda v: tuple(map(int, v.split("."))))
+
+
 def main():
     if len(sys.argv) < 3:
         print(__doc__)
@@ -381,15 +417,18 @@ def main():
             print(f"補助データを使わずに生成します: {e!r}")
     out = build(raw, source_version, supplement)
 
-    # 内容に変化がなければ generatedAt も更新しない（無駄なコミットを防ぐ）
     try:
         with open(dst, encoding="utf-8") as f:
             prev = json.load(f)
-        if {**prev, "generatedAt": None} == {**out, "generatedAt": None}:
-            print("no changes")
-            return
     except (FileNotFoundError, json.JSONDecodeError):
-        pass
+        prev = None
+    if prev and sup_path:
+        carry_over_supplement(prev, out)
+
+    # 内容に変化がなければ generatedAt も更新しない（無駄なコミットを防ぐ）
+    if prev and {**prev, "generatedAt": None} == {**out, "generatedAt": None}:
+        print("no changes")
+        return
 
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
