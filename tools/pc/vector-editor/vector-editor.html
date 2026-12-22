@@ -24,10 +24,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.2.1</title>
+<title>ベクターエディタ_R1.2.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.2.2","date":"2026-12-22","changes":["はさみ：塗りのある閉じた形を切ると、切り口に塗りどうしの境目が細い線に見えていたのを、塗りを後ろに別の形（線なし、「〇〇の塗り」）として残し、切ったパスは線だけにするように","はさみ：iPhone・iPad では押している間に切る場所の丸を出し、離すと切る。切った場所に × の印を出す。線のある形を優先して切る"]},
 {"version":"R1.2.1","date":"2026-12-22","changes":["全般の設定に「スマートガイドの色」：吸着のガイドの線・ラベル・点と、はさみで切る場所の色を、ピンク（標準）・オレンジ・青・黄・緑・赤・黒・好きな色から選べるように（色の見分けにくい方向け）"]},
 {"version":"R1.2.0","date":"2026-12-22","changes":["はさみツール（C、鉛筆と同じまとまり）：パスの線かアンカーポイントを押すと、そこでパスを切る。閉じた形（長方形・楕円も）は開いたパスに、開いたパスは2つに分かれる（楕円の左右を切って上下で線の種類を変える、など）。押す前に切る場所をスマートガイドの色の丸で表示。矢印は端の側のパスに残す"]},
 {"version":"R1.1.7","date":"2026-12-20","changes":["レイヤーやグループを隠す・ロックしたとき、レイヤーの一覧でその中のものの目・鍵のアイコンを薄く出すように（Illustrator と同じ。中のもの自身の設定は変えず、押すとそのものだけ切り替わる）"]},
@@ -405,7 +406,8 @@ body.noTools #tools{display:none}
 .gl{fill:var(--sg,#ff2bd6);font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--stage);stroke-width:3px}
 .gp{fill:var(--sg,#ff2bd6)}
 #sgSw{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid var(--line);vertical-align:middle}
-.scp{fill:#fff;stroke:var(--sg,#ff2bd6);stroke-width:2}  /* はさみで切る場所 */
+.scp{fill:#fff;stroke:var(--sg,#ff2bd6);stroke-width:2.5}
+.scx{fill:none;stroke:var(--sg,#ff2bd6);stroke-width:3;stroke-linecap:round}  /* 切った場所の印（×） */  /* はさみで切る場所 */
 .hk{fill:none;stroke:var(--acc);stroke-width:3px;vector-effect:non-scaling-stroke}
 footer .tg{color:var(--mut)}
 footer .tg.on{background:var(--on);border-color:var(--acc);color:var(--fg)}
@@ -1088,7 +1090,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
     <tr><td>回転（R）・リフレクト（O）・拡大縮小（S）</td><td>先にオブジェクトを選ぶ。クリックで基準点（十字）を置き、ドラッグで回転・反転・拡大縮小（基準点を置かなければ選んだものの中央。Shift で 45° ごと・縦横比を保つ、Alt を押しながら離すとコピー）。Alt+クリックで基準点を置いて数値のダイアログ、道具ボタンのダブルクリックでも数値</td></tr>
     <tr><td>文字（T）</td><td>クリックした所に文字を書く（ポイント文字。改行もできる）。ドラッグで枠を作るとエリア内文字（枠の幅で自動で折り返す。枠は選択ツールで大きさを変えられ、文字の大きさは変わらない。入りきらないときは枠の右下に赤い＋）。文字を押すと編集。Esc か外側を押して確定。クイック操作の「エリア内文字に」「ポイント文字に」で変換</td></tr>
     <tr><td>アートボード（Shift+O）</td><td>何もない所をドラッグで新しいアートボード。アートボードを押すと今のアートボードになり、ドラッグで移動（中のものも一緒に動く。Alt を押すとアートボードだけ）。四隅・辺のつまみで大きさ。Delete で削除（中のものは残る）。名前・位置・大きさ・追加・削除は、パネルの「アートボード」タブでも。下のバーの ◀ ▶ と一覧で今のアートボードを切り替え。Ctrl+0 で今のアートボード、Ctrl+Alt+0 ですべてを表示。書き出しは「今のアートボード」か「すべてのアートボード（別々のファイル）」</td></tr>
-    <tr><td>はさみ（C）</td><td>パスの線かアンカーポイントを押すと、そこでパスを切る（押す前に切る場所をスマートガイドの色の丸で表示。鉛筆と同じまとまり）。閉じた形（長方形・楕円も）は1回で開いたパスに、もう一か所切ると2つに分かれる。例：楕円の左右の端を切ると上下2本になり、片方だけ点線にできる。開いたパスは押した所で2つに分かれる</td></tr>
+    <tr><td>はさみ（C）</td><td>パスの線かアンカーポイントを押すと、そこでパスを切る（押す前に切る場所をスマートガイドの色の丸で表示。指では押している間に表示し、離すと切る。切った場所には × の印。鉛筆と同じまとまり。線のある形を優先）。閉じた形（長方形・楕円も）は1回で開いたパスに、もう一か所切ると2つに分かれる。例：楕円の左右の端を切ると上下2本になり、片方だけ点線にできる。塗りのある閉じた形を切ると、塗りは後ろに「〇〇の塗り」（線なし）として残り、切ったパスは線だけになる（切り口に塗りの境目の線が出ないように）。開いたパスは押した所で2つに分かれる</td></tr>
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
@@ -1783,7 +1785,8 @@ function drawUI(){
     if(g.x!=null){ const x=scr({x:g.x,y:0}).x; ui+=`<line class="gd" x1="${f(x)}" y1="0" x2="${f(x)}" y2="${f(r.h)}"/>`; }
     else { const y=scr({x:0,y:g.y}).y; ui+=`<line class="gd" x1="0" y1="${f(y)}" x2="${f(r.w)}" y2="${f(y)}"/>`; } });
     const lb=gs.find(g=>g.l); if(lb&&lastSp) ui+=`<text class="gl" x="${f(lastSp.x+14)}" y="${f(lastSp.y-10)}">${esc(lb.l)}</text>`; }
-  if(!drag&&tool==='scissors'&&scHov){ const q=scr(scHov.p); ui+=`<circle class="scp" cx="${f(q.x)}" cy="${f(q.y)}" r="${scHov.k0!=null?5:4}"/>`; }
+  if(tool==='scissors'){ scCut.forEach(p=>{ const q=scr(p), rr=4*HS(); ui+=`<path class="scx" d="M${f(q.x-rr)} ${f(q.y-rr)}L${f(q.x+rr)} ${f(q.y+rr)}M${f(q.x+rr)} ${f(q.y-rr)}L${f(q.x-rr)} ${f(q.y+rr)}"/>`; });
+    if(!drag&&scHov){ const q=scr(scHov.p); ui+=`<circle class="scp" cx="${f(q.x)}" cy="${f(q.y)}" r="${(scHov.k0!=null?5:4)*HS()}"/>`; } }
   if(!drag&&hoverPt&&gs&&gs.length){ const q=scr(hoverPt); ui+=`<circle class="gp" cx="${f(q.x)}" cy="${f(q.y)}" r="3"/>`; }
   if(drag&&drag.kind==='pencil'&&drag.pts.length>1) ui+=`<polyline class="pv" style="stroke-dasharray:none" points="${drag.pts.map(p=>{ const s=scr(p); return f(s.x)+','+f(s.y); }).join(' ')}"/>`;
   $('uiG').innerHTML=ui;
@@ -2027,6 +2030,7 @@ function tDown(e){
   e.preventDefault(); hideCtx();
   tp.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY}); tMaxN=Math.max(tMaxN,tp.size);
   if(tp.size===1){ tRest=false; tMaxN=1; tPend={e,x:e.clientX,y:e.clientY}; clearTimeout(tLP);
+    if(tool==='scissors'&&doc){ scHov=scissorHit(w2(spt(e))); drawUI(); }   // 指では押している間に切る場所を見せる（離すと切る）
     tLP=setTimeout(()=>{ if(tPend&&tp.size===1){ const p=tPend; tPend=null; tRest=true; tLPT=performance.now(); tLPUp=false; svg.dispatchEvent(new MouseEvent('contextmenu',{clientX:p.x,clientY:p.y,bubbles:true,cancelable:true})); if(!$('ctx').hidden) armDragSelect(p.e); } },550); return; }
   clearTimeout(tLP);
   if(tp.size===2){ tPend=null; if(tAct!=null) tCancel(); tPinchStart(); }
@@ -2628,25 +2632,35 @@ function addAnchorAt(id,w){
 }
 
 /* ---------- はさみ（パスを切る） ---------- */
-let scHov=null;
+let scHov=null, scCut=[];   // scCut：最後に切った場所（はさみの間、印を出したまま）
 // 切れるもの：今の編集の場所の、見えていてロックしていないパス・長方形・楕円（グループの中も。クリッピングパスは除く）
 function scissorTargets(){ const out=[]; const walk=a=>a.forEach(o=>{ if(hid(o)||off(o)) return; if(o.type==='group') walk(o.children); else if((o.type==='path'||o.type==='rect'||o.type==='ellipse')&&!o.cm) out.push(o); }); walk(cont()); return out; }
 // 押した所に一番近い切る場所：アンカーポイントを先に、無ければ線の上（{id, si, k0（アンカーの番号）か i・t（区間と位置）, p}）
 function scissorHit(w){
   const tol=8*HT()/view.z; let bestA=null, bestS=null;
-  scissorTargets().forEach(o=>{ const subs=o.type==='path'?o.subs:toPathObj(o).subs;
+  scissorTargets().forEach(o=>{ const subs=o.type==='path'?o.subs:toPathObj(o).subs, pen=o.stroke&&o.stroke.k!=='none'?0:tol*0.6;  // 線の無い形（塗りだけ）は後回し
     subs.forEach((sb,si)=>{ const ns=sb.nodes, n=ns.length; if(n<2) return;
-      ns.forEach((a,k)=>{ if(!sb.closed&&(k===0||k===n-1)) return; const d=Math.hypot(a.x-w.x,a.y-w.y); if(d<=tol&&(!bestA||d<=bestA.d)) bestA={d,id:o.id,si,k0:k,p:{x:a.x,y:a.y}}; });
+      ns.forEach((a,k)=>{ if(!sb.closed&&(k===0||k===n-1)) return; const d0=Math.hypot(a.x-w.x,a.y-w.y), d=d0+pen; if(d0<=tol&&(!bestA||d<=bestA.d)) bestA={d,id:o.id,si,k0:k,p:{x:a.x,y:a.y}}; });
       const cnt=sb.closed?n:n-1;
       for(let i=0;i<cnt;i++){ const a=ns[i], b=ns[(i+1)%n]; let bt=0, bd=Infinity;
         for(let k=1;k<60;k++){ const t=k/60, q=bez(a,b,t), d=Math.hypot(q.x-w.x,q.y-w.y); if(d<bd){ bd=d; bt=t; } }
         for(let k=-10;k<=10;k++){ const t=bt+k/600; if(t<=0||t>=1) continue; const q=bez(a,b,t), d=Math.hypot(q.x-w.x,q.y-w.y); if(d<bd){ bd=d; bt=t; } }
-        if(bd<=tol&&(!bestS||bd<=bestS.d)&&bt>0.002&&bt<0.998) bestS={d:bd,id:o.id,si,i,t:bt,p:bez(a,b,bt)}; } }); });
+        if(bd<=tol&&(!bestS||bd+pen<=bestS.d)&&bt>0.002&&bt<0.998) bestS={d:bd+pen,id:o.id,si,i,t:bt,p:bez(a,b,bt)}; } }); });
   return bestA||bestS;
 }
 function cutAt(h){
-  let o=get(h.id); if(!o) return; if(o.type!=='path'){ o=toPathObj(o); replaceObj(h.id,o); }
+  let o=get(h.id); if(!o) return; const orig=clone(o);
+  if(o.type!=='path'){ o=toPathObj(o); replaceObj(h.id,o); }
   const sb=o.subs[h.si]; let ns=sb.nodes, k=h.k0;
+  // 塗りのある閉じた形を切るときは、塗りを後ろに別の形（線なし）として残し、切ったパスは線だけにする
+  //（切った2つにそれぞれ塗りがあると、切り口で塗りどうしの境目が細い線に見えるため）
+  let fillNote='';
+  if(sb.closed&&o.fill&&o.fill.k!=='none'&&o.stroke&&o.stroke.k!=='none'){
+    const fc=orig; fc.id=newId(); if(fc.type==='group') reid(fc); fc.stroke={k:'none',c:fc.stroke.c}; delete fc.arS; delete fc.arE; delete fc.dash;
+    fc.name=(orig.name||label(orig))+'の塗り';
+    const r0=idx.get(o.id), arr0=r0&&r0.parent?r0.parent.children:doc.objs; arr0.splice(arr0.findIndex(x=>x.id===o.id),0,fc);
+    o.fill={k:'none',c:o.fill.c,c2:o.fill.c2,a:o.fill.a}; fillNote='。塗りは後ろに「'+fc.name+'」として残しました';
+  }
   if(k==null){ // 線の上：その位置にアンカーを足してから、そこで切る
     const a=ns[h.i], b=ns[(h.i+1)%ns.length], t=h.t;
     const p0={x:a.x,y:a.y},p1={x:a.ox,y:a.oy},p2={x:b.ix,y:b.iy},p3={x:b.x,y:b.y};
@@ -2658,14 +2672,14 @@ function cutAt(h){
   if(sb.closed){ // 閉じた形：切った所から一周して切った所までの開いたパスに
     const L=ns.length, seq=[]; for(let j=0;j<L;j++) seq.push(ns[(k+j)%L]);
     seq[0]=noIn(cp(seq[0])); seq.push(noOut(cp(ns[k]))); sb.nodes=seq; sb.closed=false;
-    msg('パスを切りました（閉じた形は開いたパスに。もう一か所切ると2つに分かれます）');
+    msg('パスを切りました（閉じた形は開いたパスに。もう一か所切ると2つに分かれます）'+fillNote); scCut=[{x:seq[0].x,y:seq[0].y}];
   } else { // 開いたパス：2つに分ける
     const B=[noIn(cp(ns[k])),...ns.slice(k+1)]; noOut(ns[k]); const A=ns.slice(0,k+1);
     if(o.subs.length===1){ sb.nodes=A;
       const o2=clone(o); o2.id=newId(); o2.subs=[{nodes:clone(B),closed:false}]; delete o2.arS; if(o.arE) delete o.arE;
       const r=idx.get(o.id), arr=r&&r.parent?r.parent.children:doc.objs, i=arr.findIndex(x=>x.id===o.id); arr.splice(i+1,0,o2); ids.push(o2.id);
     } else { sb.nodes=A; o.subs.splice(h.si+1,0,{nodes:B,closed:false}); }
-    msg('パスを切りました（2つに分かれました）');
+    msg('パスを切りました（2つに分かれました）'); scCut=[{x:ns[k].x,y:ns[k].y}];
   }
   render(); sel=[...new Set(ids.map(topOf))]; dsel=new Map(); lastSelKey=null; selChanged(); commit();
 }
@@ -2727,7 +2741,7 @@ function setTool(t){
   if(isD()&&!isDT(t)) sel=[...new Set([...dsel.keys()].filter(id=>idx.has(id)).map(topOf))];
   if(isDT(t)&&!isD()){ dsel=new Map(); sel.forEach(id=>{ const o=get(id); if(o) leaves(o).forEach(l=>dsel.set(l.id,new Set())); }); }
   if(t==='artboard'){ sel=[]; dsel=new Map(); keyId=null; }
-  tool=t; hover=null; toolOrigin=null; hoverGuides=[]; hoverPt=null; scHov=null;
+  tool=t; hover=null; toolOrigin=null; hoverGuides=[]; hoverPt=null; scHov=null; scCut=[];
   document.querySelectorAll('#tools .tl').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
   setGrpCur(t); toolCursor(); selChanged();
 }
