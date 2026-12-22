@@ -24,10 +24,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.2.2</title>
+<title>ベクターエディタ_R1.2.3</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.2.3","date":"2026-12-22","changes":["はさみ：塗りのある閉じた形を切ったときの塗りを、本家と同じく切ったパスごとに分けるのを標準に戻し、道具の設定（プロパティ）で「後ろに1つの形で残す」も選べるように","はさみ：押そうとしている形の輪郭とアンカーを表示し、切る場所の横に「アンカー」「パス」を出す","はさみ：元に戻す・やり直しで切った場所の × が残っていたのを消すように"]},
 {"version":"R1.2.2","date":"2026-12-22","changes":["はさみ：塗りのある閉じた形を切ると、切り口に塗りどうしの境目が細い線に見えていたのを、塗りを後ろに別の形（線なし、「〇〇の塗り」）として残し、切ったパスは線だけにするように","はさみ：iPhone・iPad では押している間に切る場所の丸を出し、離すと切る。切った場所に × の印を出す。線のある形を優先して切る"]},
 {"version":"R1.2.1","date":"2026-12-22","changes":["全般の設定に「スマートガイドの色」：吸着のガイドの線・ラベル・点と、はさみで切る場所の色を、ピンク（標準）・オレンジ・青・黄・緑・赤・黒・好きな色から選べるように（色の見分けにくい方向け）"]},
 {"version":"R1.2.0","date":"2026-12-22","changes":["はさみツール（C、鉛筆と同じまとまり）：パスの線かアンカーポイントを押すと、そこでパスを切る。閉じた形（長方形・楕円も）は開いたパスに、開いたパスは2つに分かれる（楕円の左右を切って上下で線の種類を変える、など）。押す前に切る場所をスマートガイドの色の丸で表示。矢印は端の側のパスに残す"]},
@@ -407,6 +408,7 @@ body.noTools #tools{display:none}
 .gp{fill:var(--sg,#ff2bd6)}
 #sgSw{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid var(--line);vertical-align:middle}
 .scp{fill:#fff;stroke:var(--sg,#ff2bd6);stroke-width:2.5}
+.hl2{fill:none;stroke:var(--acc);stroke-width:1}  /* はさみで切る候補のパスの輪郭 */
 .scx{fill:none;stroke:var(--sg,#ff2bd6);stroke-width:3;stroke-linecap:round}  /* 切った場所の印（×） */  /* はさみで切る場所 */
 .hk{fill:none;stroke:var(--acc);stroke-width:3px;vector-effect:non-scaling-stroke}
 footer .tg{color:var(--mut)}
@@ -834,6 +836,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
         <div class="row" data-to="polygon"><label>辺の数<input id="toSides" type="number" min="3" max="100" step="1"></label></div>
         <div class="row" data-to="star"><label>角の数<input id="toPoints" type="number" min="3" max="100" step="1"></label><label>内側の比率<input id="toRatio" type="number" min="1" max="99" step="1">%</label></div>
         <div class="row" data-to="spiral"><label>巻き数<input id="toTurns" type="number" min="0.5" max="30" step="0.5"></label><label>減衰<input id="toDecay" type="number" min="5" max="99" step="1">%</label></div>
+        <div class="row" data-to="scissors"><label title="塗りのある閉じた形を切ったときの塗りの扱い">塗り<select id="toScFill"><option value="split">切ったパスごとに分ける（本家と同じ）</option><option value="keep">後ろに1つの形で残す</option></select></label></div>
         <div class="note" id="toNote"></div>
       </details>
       <details open id="secAp"><summary>アピアランス</summary>
@@ -1090,7 +1093,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
     <tr><td>回転（R）・リフレクト（O）・拡大縮小（S）</td><td>先にオブジェクトを選ぶ。クリックで基準点（十字）を置き、ドラッグで回転・反転・拡大縮小（基準点を置かなければ選んだものの中央。Shift で 45° ごと・縦横比を保つ、Alt を押しながら離すとコピー）。Alt+クリックで基準点を置いて数値のダイアログ、道具ボタンのダブルクリックでも数値</td></tr>
     <tr><td>文字（T）</td><td>クリックした所に文字を書く（ポイント文字。改行もできる）。ドラッグで枠を作るとエリア内文字（枠の幅で自動で折り返す。枠は選択ツールで大きさを変えられ、文字の大きさは変わらない。入りきらないときは枠の右下に赤い＋）。文字を押すと編集。Esc か外側を押して確定。クイック操作の「エリア内文字に」「ポイント文字に」で変換</td></tr>
     <tr><td>アートボード（Shift+O）</td><td>何もない所をドラッグで新しいアートボード。アートボードを押すと今のアートボードになり、ドラッグで移動（中のものも一緒に動く。Alt を押すとアートボードだけ）。四隅・辺のつまみで大きさ。Delete で削除（中のものは残る）。名前・位置・大きさ・追加・削除は、パネルの「アートボード」タブでも。下のバーの ◀ ▶ と一覧で今のアートボードを切り替え。Ctrl+0 で今のアートボード、Ctrl+Alt+0 ですべてを表示。書き出しは「今のアートボード」か「すべてのアートボード（別々のファイル）」</td></tr>
-    <tr><td>はさみ（C）</td><td>パスの線かアンカーポイントを押すと、そこでパスを切る（押す前に切る場所をスマートガイドの色の丸で表示。指では押している間に表示し、離すと切る。切った場所には × の印。鉛筆と同じまとまり。線のある形を優先）。閉じた形（長方形・楕円も）は1回で開いたパスに、もう一か所切ると2つに分かれる。例：楕円の左右の端を切ると上下2本になり、片方だけ点線にできる。塗りのある閉じた形を切ると、塗りは後ろに「〇〇の塗り」（線なし）として残り、切ったパスは線だけになる（切り口に塗りの境目の線が出ないように）。開いたパスは押した所で2つに分かれる</td></tr>
+    <tr><td>はさみ（C）</td><td>パスの線かアンカーポイントを押すと、そこでパスを切る（押す前に切る場所をスマートガイドの色の丸で表示。指では押している間に表示し、離すと切る。切った場所には × の印。鉛筆と同じまとまり。線のある形を優先）。閉じた形（長方形・楕円も）は1回で開いたパスに、もう一か所切ると2つに分かれる。例：楕円の左右の端を切ると上下2本になり、片方だけ点線にできる。塗りのある閉じた形を切ると、本家と同じく切ったパスごとに塗りが分かれる（それぞれ端と端を結んだ直線まで塗る）。道具の設定（プロパティ）で「後ろに1つの形で残す」にすると、塗りは後ろに「〇〇の塗り」（線なし）として残り、切ったパスは線だけになる（切り口に塗りの境目が見えない）。押そうとしている形の輪郭とアンカー、「アンカー」「パス」の表示が出る。開いたパスは押した所で2つに分かれる</td></tr>
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
@@ -1288,7 +1291,7 @@ let xfRec=null;                                              // 最後の変形�
 const isDT=t=>t==='direct'||t==='anchor'||t==='lasso';      // アンカーを扱う道具
 const isD=()=>isDT(tool);
 const XF_TOOLS=['rotate','reflect','scale'], DRAW_TOOLS=['rect','ellipse','line','polygon','star','arc','spiral'], NEW_SHAPES=['polygon','star','arc','spiral'];
-let toolOpt=(()=>{ const d={sides:6,points:5,ratio:50,turns:3,decay:80}; try{ Object.assign(d,JSON.parse(lsGet('toolOpt')||'{}')); }catch(e){} return d; })();
+let toolOpt=(()=>{ const d={sides:6,points:5,ratio:50,turns:3,decay:80,scFill:'split'}; try{ Object.assign(d,JSON.parse(lsGet('toolOpt')||'{}')); }catch(e){} return d; })();
 let refPt=(()=>{ const v=lsGet('refPt'); return v==null?4:clamp(+v|0,0,8); })();
 const refUV=()=>[(refPt%3)/2,Math.floor(refPt/3)/2];
 let view={x:0,y:0,z:1};
@@ -1786,7 +1789,11 @@ function drawUI(){
     else { const y=scr({x:0,y:g.y}).y; ui+=`<line class="gd" x1="0" y1="${f(y)}" x2="${f(r.w)}" y2="${f(y)}"/>`; } });
     const lb=gs.find(g=>g.l); if(lb&&lastSp) ui+=`<text class="gl" x="${f(lastSp.x+14)}" y="${f(lastSp.y-10)}">${esc(lb.l)}</text>`; }
   if(tool==='scissors'){ scCut.forEach(p=>{ const q=scr(p), rr=4*HS(); ui+=`<path class="scx" d="M${f(q.x-rr)} ${f(q.y-rr)}L${f(q.x+rr)} ${f(q.y+rr)}M${f(q.x+rr)} ${f(q.y-rr)}L${f(q.x-rr)} ${f(q.y+rr)}"/>`; });
-    if(!drag&&scHov){ const q=scr(scHov.p); ui+=`<circle class="scp" cx="${f(q.x)}" cy="${f(q.y)}" r="${(scHov.k0!=null?5:4)*HS()}"/>`; } }
+    if(!drag&&scHov){ const o=get(scHov.id);
+      if(o){ const subs=o.type==='path'?o.subs:toPathObj(o).subs; ui+=`<path class="hl2" d="${subs.map(sb=>{ const ns=sb.nodes; if(!ns.length) return ''; let d='M'+f(scr(ns[0]).x)+' '+f(scr(ns[0]).y); const cnt=sb.closed?ns.length:ns.length-1;
+          for(let i=0;i<cnt;i++){ const a=ns[i], b=ns[(i+1)%ns.length], p1=scr({x:a.ox,y:a.oy}), p2=scr({x:b.ix,y:b.iy}), p3=scr(b); d+=`C${f(p1.x)} ${f(p1.y)} ${f(p2.x)} ${f(p2.y)} ${f(p3.x)} ${f(p3.y)}`; } return d; }).join('')}"/>`;
+        subs.forEach(sb=>sb.nodes.forEach(n=>{ const q=scr(n); ui+=`<rect class="an" x="${f(q.x-3.5*HS())}" y="${f(q.y-3.5*HS())}" width="${f(7*HS())}" height="${f(7*HS())}"/>`; })); }
+      const q=scr(scHov.p); ui+=`<circle class="scp" cx="${f(q.x)}" cy="${f(q.y)}" r="${(scHov.k0!=null?5:4)*HS()}"/><text class="gl" x="${f(q.x+10)}" y="${f(q.y-10)}">${scHov.k0!=null?'アンカー':'パス'}</text>`; } }
   if(!drag&&hoverPt&&gs&&gs.length){ const q=scr(hoverPt); ui+=`<circle class="gp" cx="${f(q.x)}" cy="${f(q.y)}" r="3"/>`; }
   if(drag&&drag.kind==='pencil'&&drag.pts.length>1) ui+=`<polyline class="pv" style="stroke-dasharray:none" points="${drag.pts.map(p=>{ const s=scr(p); return f(s.x)+','+f(s.y); }).join(' ')}"/>`;
   $('uiG').innerHTML=ui;
@@ -2652,10 +2659,10 @@ function cutAt(h){
   let o=get(h.id); if(!o) return; const orig=clone(o);
   if(o.type!=='path'){ o=toPathObj(o); replaceObj(h.id,o); }
   const sb=o.subs[h.si]; let ns=sb.nodes, k=h.k0;
-  // 塗りのある閉じた形を切るときは、塗りを後ろに別の形（線なし）として残し、切ったパスは線だけにする
+  // 道具の設定で「後ろに1つの形で残す」のとき：塗りのある閉じた形を切ると、塗りを後ろに別の形（線なし）として残し、切ったパスは線だけにする
   //（切った2つにそれぞれ塗りがあると、切り口で塗りどうしの境目が細い線に見えるため）
   let fillNote='';
-  if(sb.closed&&o.fill&&o.fill.k!=='none'&&o.stroke&&o.stroke.k!=='none'){
+  if(toolOpt.scFill==='keep'&&sb.closed&&o.fill&&o.fill.k!=='none'&&o.stroke&&o.stroke.k!=='none'){
     const fc=orig; fc.id=newId(); if(fc.type==='group') reid(fc); fc.stroke={k:'none',c:fc.stroke.c}; delete fc.arS; delete fc.arE; delete fc.dash;
     fc.name=(orig.name||label(orig))+'の塗り';
     const r0=idx.get(o.id), arr0=r0&&r0.parent?r0.parent.children:doc.objs; arr0.splice(arr0.findIndex(x=>x.id===o.id),0,fc);
@@ -2787,7 +2794,7 @@ function fixSelAfterRestore(){ if(isoId&&!get(isoId)) isoId=null; if(isD()){ sel
   const top=new Set(cont().map(o=>o.id)), out=[];
   sel.forEach(id=>{ let r=idx.get(id); while(r&&!top.has(r.o.id)&&r.parent) r=idx.get(r.parent.id); if(r&&top.has(r.o.id)&&!out.includes(r.o.id)) out.push(r.o.id); });
   sel=out; if(keyId&&!sel.includes(keyId)) keyId=null; }
-function restore(){ doc=JSON.parse(hist[hpos]); curB=Math.max(0,Math.min(curB,(doc.boards||[]).length-1)); penId=null; editingId=null; ta.hidden=true; render(); fixSelAfterRestore(); render(); setDirty(true); saveDraftSoon(); updUndo(); renderLayers(); }
+function restore(){ scCut=[]; scHov=null; doc=JSON.parse(hist[hpos]); curB=Math.max(0,Math.min(curB,(doc.boards||[]).length-1)); penId=null; editingId=null; ta.hidden=true; render(); fixSelAfterRestore(); render(); setDirty(true); saveDraftSoon(); updUndo(); renderLayers(); }
 function undo(){ if(editingId) finishText(); if(penId){ finishPen(); } if(hpos<=0) return; hpos--; restore(); }
 function redo(){ if(hpos>=hist.length-1) return; hpos++; restore(); }
 function updUndo(){ $('bUndo').disabled=hpos<=0; $('bRedo').disabled=hpos>=hist.length-1; }
@@ -3710,14 +3717,16 @@ const TO_NOTE={polygon:'中心からドラッグ（ドラッグの向きで回�
   arc:'始点から終点へドラッグすると、四分円の弧を描きます',
   rotate:'クリックで基準点（十字）、ドラッグで回転（Shift で 45° ごと、Alt を押しながら離すとコピー）。Alt+クリック・道具のダブルクリックで角度を入れる',
   reflect:'クリックで基準点、ドラッグで軸を決めて反転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・道具のダブルクリックで数値',
-  scale:'クリックで基準点、ドラッグで拡大縮小（Shift で縦横比を保つ、Alt でコピー）。Alt+クリック・道具のダブルクリックで数値'};
+  scale:'クリックで基準点、ドラッグで拡大縮小（Shift で縦横比を保つ、Alt でコピー）。Alt+クリック・道具のダブルクリックで数値',
+  scissors:'パスの線かアンカーポイントを押すと、そこで切ります（近くのアンカーに吸着）。「切ったパスごとに分ける」では、それぞれの塗りが端と端を結んだ直線まで塗られ、灰色の背景の上では切り口に細い境目が見えることがあります。気になるときは「後ろに1つの形で残す」に'};
 function syncToolOpt(){
   const show=!!TO_NOTE[tool]; $('toSec').hidden=!show; if(!show) return;
   document.querySelectorAll('#toSec [data-to]').forEach(r=>r.hidden=r.dataset.to!==tool);
-  setV('toSides',toolOpt.sides); setV('toPoints',toolOpt.points); setV('toRatio',toolOpt.ratio); setV('toTurns',toolOpt.turns); setV('toDecay',toolOpt.decay);
+  $('toScFill').value=toolOpt.scFill==='keep'?'keep':'split'; setV('toSides',toolOpt.sides); setV('toPoints',toolOpt.points); setV('toRatio',toolOpt.ratio); setV('toTurns',toolOpt.turns); setV('toDecay',toolOpt.decay);
   $('toNote').textContent=TO_NOTE[tool];
 }
 function saveToolOpt(){ lsSet('toolOpt',JSON.stringify(toolOpt)); syncToolOpt(); }
+$('toScFill').addEventListener('change',()=>{ toolOpt.scFill=$('toScFill').value; saveToolOpt(); });
 [['toSides','sides',3,100],['toPoints','points',3,100],['toRatio','ratio',1,99],['toTurns','turns',0.5,30],['toDecay','decay',5,99]].forEach(([id,k,a,b])=>
   $(id).addEventListener('change',()=>{ toolOpt[k]=clamp(+$(id).value||toolOpt[k],a,b); saveToolOpt(); }));
 // 基準点（9 つの点）
