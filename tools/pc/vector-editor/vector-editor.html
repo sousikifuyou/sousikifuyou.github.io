@@ -24,11 +24,12 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.2.0</title>
+<title>ベクターエディタ_R1.2.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
-{"version":"R1.2.0","date":"2026-12-22","changes":["はさみツール（C、鉛筆と同じまとまり）：パスの線かアンカーポイントを押すと、そこでパスを切る。閉じた形（長方形・楕円も）は開いたパスに、開いたパスは2つに分かれる（楕円の左右を切って上下で線の種類を変える、など）。押す前に切る場所をピンクの丸で表示。矢印は端の側のパスに残す"]},
+{"version":"R1.2.1","date":"2026-12-22","changes":["全般の設定に「スマートガイドの色」：吸着のガイドの線・ラベル・点と、はさみで切る場所の色を、ピンク（標準）・オレンジ・青・黄・緑・赤・黒・好きな色から選べるように（色の見分けにくい方向け）"]},
+{"version":"R1.2.0","date":"2026-12-22","changes":["はさみツール（C、鉛筆と同じまとまり）：パスの線かアンカーポイントを押すと、そこでパスを切る。閉じた形（長方形・楕円も）は開いたパスに、開いたパスは2つに分かれる（楕円の左右を切って上下で線の種類を変える、など）。押す前に切る場所をスマートガイドの色の丸で表示。矢印は端の側のパスに残す"]},
 {"version":"R1.1.7","date":"2026-12-20","changes":["レイヤーやグループを隠す・ロックしたとき、レイヤーの一覧でその中のものの目・鍵のアイコンを薄く出すように（Illustrator と同じ。中のもの自身の設定は変えず、押すとそのものだけ切り替わる）"]},
 {"version":"R1.1.6","date":"2026-12-20","changes":["レイヤーの一覧の各行の右端につかみ（≡）を付け、押したまま上下に動かして並べ替えられるように（iPhone・iPad の指でも。一覧の上端・下端では自動でスクロール）","iPhone で使い方の表を、名前の下に説明を全幅で出すように（説明の列が細くて読みにくかった）"]},
 {"version":"R1.1.5","date":"2026-12-20","changes":["ホーム画面に追加したとき、下の帯の左右の端が画面の角・ホームインジケーターで見切れていたのを、安全な範囲の内側に出すように（viewport-fit=cover と safe-area の余白）","タッチ向けの画面で、設定などのダイアログを上の帯（メニュー・コントロール）と下の帯にかからない所に出し、その帯の上を押すと閉じるように"]},
@@ -400,10 +401,11 @@ body.noTools #tools{display:none}
 .hln{stroke:var(--acc);stroke-width:1}
 .hdl{fill:var(--acc)}
 .mq{fill:rgba(26,115,232,.08);stroke:var(--acc);stroke-width:1;stroke-dasharray:3 3}
-.gd{stroke:#ff2bd6;stroke-width:1}
-.gl{fill:#ff2bd6;font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--stage);stroke-width:3px}
-.gp{fill:#ff2bd6}
-.scp{fill:#fff;stroke:#ff2bd6;stroke-width:2}  /* はさみで切る場所 */
+.gd{stroke:var(--sg,#ff2bd6);stroke-width:1}
+.gl{fill:var(--sg,#ff2bd6);font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--stage);stroke-width:3px}
+.gp{fill:var(--sg,#ff2bd6)}
+#sgSw{display:inline-block;width:16px;height:16px;border-radius:3px;border:1px solid var(--line);vertical-align:middle}
+.scp{fill:#fff;stroke:var(--sg,#ff2bd6);stroke-width:2}  /* はさみで切る場所 */
 .hk{fill:none;stroke:var(--acc);stroke-width:3px;vector-effect:non-scaling-stroke}
 footer .tg{color:var(--mut)}
 footer .tg.on{background:var(--on);border-color:var(--acc);color:var(--fg)}
@@ -1048,6 +1050,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
   <div class="row"><label title="メニュー・コントロール・道具・パネル・下の帯の大きさ（キャンバスは変わりません）。タッチ向けと PC 向けで別々に覚えます">部品の大きさ<select id="uiScale"><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="85">85%</option><option value="90">90%</option><option value="100">100%</option><option value="110">110%</option><option value="120">120%</option><option value="130">130%</option></select></label></div>
   <div class="row"><label>画面<select id="uiMode"><option value="auto">自動（iPhone・iPad はタッチ向け）</option><option value="pc">PC 向け</option><option value="touch">タッチ向け</option></select></label></div>
   <div class="row"><label>テーマ<select id="theme"><option value="auto">OS の設定に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select></label></div>
+  <div class="row"><label title="スマートガイド（吸着の線・ラベル・点）と、はさみで切る場所の色。色の見分けにくい方は、オレンジや青が見やすいことが多いです">スマートガイドの色<select id="sgColor"><option value="#ff2bd6">ピンク（標準）</option><option value="#ff7a00">オレンジ</option><option value="#0a5cff">青</option><option value="#e6b800">黄</option><option value="#00a651">緑</option><option value="#e00000">赤</option><option value="#000000">黒</option><option value="custom">その他（色を選ぶ）</option></select></label><input type="color" id="sgCustom" hidden title="スマートガイドの色"><span id="sgSw"></span></div>
   <div class="row"><label><input type="checkbox" id="sShowGrid"> グリッドを表示（Ctrl+'）</label><label>間隔<input type="number" id="sGridSize" min="1" step="1"></label></div>
   <h4>編集</h4>
   <div class="note">Ctrl を押しながらドラッグすると、その間だけ吸着のオン・オフが逆になります。</div>
@@ -1074,7 +1077,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
   <h3>使い方</h3>
   <h4>道具</h4>
   <table>
-    <tr><td>選択（V）</td><td>押して選ぶ（Shift で追加・外す）、何もない所からドラッグで囲んで選ぶ。ドラッグで移動（Shift で水平・垂直、Alt で複製しながら）。四隅・辺の四角で拡大縮小（Shift で縦横比を保つ、Alt で中心から）、四隅の少し外側で回転（Shift で 15° ごと）。ダブルクリックで、文字は編集、パスはダイレクト選択に切り替え、グループはグループ編集モード（グループの中だけを編集。Esc か何もない所のダブルクリックで終わり）。動かす・大きさを変えるときは、ほかのオブジェクトの端・中央・アンカーに吸着してピンクのガイドが出る（スマートガイド）。2つ以上選んでから1つをもう一度押すとキーオブジェクト（整列の基準）</td></tr>
+    <tr><td>選択（V）</td><td>押して選ぶ（Shift で追加・外す）、何もない所からドラッグで囲んで選ぶ。ドラッグで移動（Shift で水平・垂直、Alt で複製しながら）。四隅・辺の四角で拡大縮小（Shift で縦横比を保つ、Alt で中心から）、四隅の少し外側で回転（Shift で 15° ごと）。ダブルクリックで、文字は編集、パスはダイレクト選択に切り替え、グループはグループ編集モード（グループの中だけを編集。Esc か何もない所のダブルクリックで終わり）。動かす・大きさを変えるときは、ほかのオブジェクトの端・中央・アンカーに吸着してガイド（色は設定の「スマートガイドの色」）が出る（スマートガイド）。2つ以上選んでから1つをもう一度押すとキーオブジェクト（整列の基準）</td></tr>
     <tr><td>ダイレクト選択（A）</td><td>アンカーポイント（四角）を押して選び、ドラッグで動かす。選んだアンカーのハンドル（丸）をドラッグで曲がり方を変える（Alt で片側だけ＝コーナーに）。アンカーをダブルクリックでスムーズ／コーナーの切り替え、パスの線の上をダブルクリックでアンカーを追加、Delete でアンカーを削除。長方形・楕円のアンカーを動かすとパスに変わる</td></tr>
     <tr><td>アンカーポイント（Shift+C）</td><td>アンカーを押すとコーナーに、アンカーからドラッグでハンドルを引き出す（スムーズに）。ハンドルをドラッグすると片側だけ動かす。先にパスを押してアンカーを出す</td></tr>
     <tr><td>なげなわ（Q）</td><td>ドラッグで囲んだアンカーポイントを選ぶ（Shift で追加、Alt で外す）</td></tr>
@@ -1085,7 +1088,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
     <tr><td>回転（R）・リフレクト（O）・拡大縮小（S）</td><td>先にオブジェクトを選ぶ。クリックで基準点（十字）を置き、ドラッグで回転・反転・拡大縮小（基準点を置かなければ選んだものの中央。Shift で 45° ごと・縦横比を保つ、Alt を押しながら離すとコピー）。Alt+クリックで基準点を置いて数値のダイアログ、道具ボタンのダブルクリックでも数値</td></tr>
     <tr><td>文字（T）</td><td>クリックした所に文字を書く（ポイント文字。改行もできる）。ドラッグで枠を作るとエリア内文字（枠の幅で自動で折り返す。枠は選択ツールで大きさを変えられ、文字の大きさは変わらない。入りきらないときは枠の右下に赤い＋）。文字を押すと編集。Esc か外側を押して確定。クイック操作の「エリア内文字に」「ポイント文字に」で変換</td></tr>
     <tr><td>アートボード（Shift+O）</td><td>何もない所をドラッグで新しいアートボード。アートボードを押すと今のアートボードになり、ドラッグで移動（中のものも一緒に動く。Alt を押すとアートボードだけ）。四隅・辺のつまみで大きさ。Delete で削除（中のものは残る）。名前・位置・大きさ・追加・削除は、パネルの「アートボード」タブでも。下のバーの ◀ ▶ と一覧で今のアートボードを切り替え。Ctrl+0 で今のアートボード、Ctrl+Alt+0 ですべてを表示。書き出しは「今のアートボード」か「すべてのアートボード（別々のファイル）」</td></tr>
-    <tr><td>はさみ（C）</td><td>パスの線かアンカーポイントを押すと、そこでパスを切る（押す前に切る場所をピンクの丸で表示。鉛筆と同じまとまり）。閉じた形（長方形・楕円も）は1回で開いたパスに、もう一か所切ると2つに分かれる。例：楕円の左右の端を切ると上下2本になり、片方だけ点線にできる。開いたパスは押した所で2つに分かれる</td></tr>
+    <tr><td>はさみ（C）</td><td>パスの線かアンカーポイントを押すと、そこでパスを切る（押す前に切る場所をスマートガイドの色の丸で表示。鉛筆と同じまとまり）。閉じた形（長方形・楕円も）は1回で開いたパスに、もう一か所切ると2つに分かれる。例：楕円の左右の端を切ると上下2本になり、片方だけ点線にできる。開いたパスは押した所で2つに分かれる</td></tr>
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
@@ -1176,7 +1179,7 @@ const VERSION_HISTORY=JSON.parse($('versionHistory').textContent);
 const VERSION=VERSION_HISTORY[0].version;
 const LS='vectorEditor.v1.';
 // 設定の書き出し・自動保存の対象
-const SETTING_KEYS=['uiMode','uiScalePc','uiScaleTouch','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','panelTab3','colorMode','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen','sheetGrp'];
+const SETTING_KEYS=['uiMode','smartColor','uiScalePc','uiScaleTouch','showRulers','showGuides','lockGuides','traceOpt','theme','showGrid','gridSize','snapGrid','snapObj','snapPt','alTo','scaleStroke','nudge','boardMoveArt','defStyle','panelTab','panelTab2','panelTab3','colorMode','dock','showCtrl','showTools','toolGrp','textDef','toolOpt','refPt','swatches','recentColors','panelOpen','sheetGrp'];
 function lsGet(k){ try{ return localStorage.getItem(LS+k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(LS+k,v); }catch(e){} if(SETTING_KEYS.includes(k)) scheduleAutoSave(); }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -4671,7 +4674,16 @@ function applyTheme(){ const t=lsGet('theme')||'auto', dark=t==='dark'||(t==='au
   const tc=document.querySelector('meta[name=theme-color]'); if(tc) tc.content=dark?'#2a2a2a':'#e2e2e2'; }
 $('theme').addEventListener('change',()=>{ lsSet('theme',$('theme').value); applyTheme(); });
 if(THEME_MQ){ const fn=()=>{ if((lsGet('theme')||'auto')==='auto') applyTheme(); }; THEME_MQ.addEventListener?THEME_MQ.addEventListener('change',fn):THEME_MQ.addListener(fn); }
+// スマートガイドの色（CSS 変数 --sg。設定 smartColor、色の見分けにくい方向け）
+const SG_DEF='#ff2bd6';
+function sgColor(){ const v=lsGet('smartColor')||''; return /^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():SG_DEF; }
+function applySgColor(){ const c=sgColor(), sl=$('sgColor'), has=[...sl.options].some(o=>o.value===c);
+  document.documentElement.style.setProperty('--sg',c); sl.value=has?c:'custom'; $('sgCustom').value=c; $('sgCustom').hidden=has; $('sgSw').style.background=c; }
+$('sgColor').addEventListener('change',()=>{ const v=$('sgColor').value; if(v==='custom'){ $('sgCustom').hidden=false; try{ $('sgCustom').click(); }catch(e){} return; } lsSet('smartColor',v); applySgColor(); if(doc) drawUI(); });
+$('sgCustom').addEventListener('input',()=>{ lsSet('smartColor',$('sgCustom').value); applySgColor(); if(doc) drawUI(); });
+applySgColor();
 function syncSettingsUI(){
+  applySgColor();
   if($('uiMode').value!==(lsGet('uiMode')||'auto')) applyUiMode();
   applyUiScale();
   syncGuideBtns(); if($('stage').classList.contains('rulers')!==rulersOn()){ $('stage').classList.toggle('rulers',rulersOn()); if(doc) applyView(); }
