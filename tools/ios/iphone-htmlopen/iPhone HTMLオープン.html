@@ -2,7 +2,38 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>HTMLオープン_R0.2.0</title>
+<script type="application/json" id="versionHistory">
+[
+  { "version": "R0.2.0", "date": "2026-12-22", "changes": [
+    "data URL 変換を追加：HTML を gzip で圧縮し、開くと自動で展開する短い data URL（tracer_url.txt）や圧縮版 HTML を作る",
+    "変換画面は iPhone / iPad / PC 向けの使い方を切り替えて表示。出力は data URL（txt）と圧縮版 HTML から選べ、保存・共有・コピー・このアプリでの確認ができる",
+    "変換するファイルは「ファイル」アプリのほか、最近開いたファイルの履歴からも選べる",
+    "ライト／ダークのテーマ（初期は OS の設定に合わせる）",
+    "更新を確認と更新履歴の表示",
+    "入力欄を選んだときに画面が拡大しないようにした"
+  ] },
+  { "version": "R0.1.3", "date": "2026-12-10", "changes": [
+    "ホーム画面アプリの上端のぼやけ対策（ホームの見出しを不透明な sticky、ビューアの上部バーを sticky に）"
+  ] },
+  { "version": "R0.1.0", "date": "2026-12-03", "changes": [
+    "最初の版：HTML / ZIP を読み込んで sandbox 内で表示、ZIP 内の参照のつなぎ替え、文字コードの自動判定、履歴、オフライン対応"
+  ] }
+]
+</script>
+<script>
+  // 古い版が版数を読むときの書き方も残す
+  const VERSION = 'R0.2.0';
+  /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
+  if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
+  // テーマを表示前に決める（読み込み時に白く光らないように）
+  (function(){
+    let pref='system'; try{ pref=localStorage.getItem('htmlopen.theme')||'system'; }catch(e){}
+    const dark = pref==='dark' || (pref==='system' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark?'dark':'light';
+  })();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -10,16 +41,23 @@
 <meta name="theme-color" content="#16181d">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./apple-touch-icon.png">
-<script>/* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');</script>
-<title>HTMLオープン_R0.1.3</title>
 <style>
 :root{
-  color-scheme: dark;
-  --bg:#16181d; --panel:#1f2229; --panel2:#272b34; --line:#343945;
-  --ink:#eef0f3; --sub:#9aa1ad; --accent:#3d7be0; --accent-on:#2c62bb;
-  --warn:#f2b33d; --danger:#e05a5a;
   --st: env(safe-area-inset-top,0px); --sb: env(safe-area-inset-bottom,0px);
   --sl: env(safe-area-inset-left,0px); --sr: env(safe-area-inset-right,0px);
+  --accent:#3d7be0; --accent-on:#2c62bb; --accent-ink:#fff;
+}
+html[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#16181d; --panel:#1f2229; --panel2:#272b34; --line:#343945;
+  --ink:#eef0f3; --sub:#9aa1ad; --warn:#f2b33d; --danger:#e05a5a; --off:#4a4f5a;
+  --banner-bg:#3a2f14; --banner-ink:#ffd27a; --toast:rgba(20,22,27,.94); --float:rgba(30,33,40,.55); --float-ink:#fff;
+}
+html[data-theme="light"]{
+  color-scheme: light;
+  --bg:#f2f3f6; --panel:#ffffff; --panel2:#e9ebf0; --line:#d9dce3;
+  --ink:#161a24; --sub:#646b7c; --warn:#b26a00; --danger:#d12f3b; --off:#c9ccd3;
+  --banner-bg:#fff3d6; --banner-ink:#7a4b00; --toast:rgba(255,255,255,.97); --float:rgba(255,255,255,.7); --float-ink:#161a24;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
@@ -37,7 +75,7 @@ html.standalone .head{padding-top:4px}
 .head img{width:44px;height:44px;border-radius:10px}
 .head h1{font-size:20px;margin:0;line-height:1.2}
 .head small{color:var(--sub);font-size:12px}
-.big{display:block;width:100%;padding:16px;border:0;border-radius:14px;background:var(--accent);font-size:17px;font-weight:600}
+.big{display:block;width:100%;padding:16px;border:0;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-size:17px;font-weight:600}
 .big:active{background:var(--accent-on)}
 .big small{display:block;font-weight:400;font-size:12px;opacity:.85}
 .sub-btn{display:block;width:100%;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left}
@@ -59,7 +97,7 @@ select.sel{background:var(--panel2);border:1px solid var(--line);border-radius:8
 /* スイッチ */
 .sw{position:relative;width:51px;height:31px;flex:none}
 .sw input{opacity:0;width:0;height:0;position:absolute}
-.sw span{position:absolute;inset:0;border-radius:31px;background:#4a4f5a;transition:.2s}
+.sw span{position:absolute;inset:0;border-radius:31px;background:var(--off);transition:.2s}
 .sw span::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:.2s}
 .sw input:checked+span{background:#34c759}
 .sw input:checked+span::after{transform:translateX(20px)}
@@ -79,18 +117,58 @@ code{background:var(--panel2);padding:0 4px;border-radius:4px;font-size:12.5px}
 #title{flex:1;min-width:0;text-align:center}
 #title span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}
 #pageSel{max-width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:14px}
-#banner{flex:none;background:#3a2f14;color:#ffd27a;font-size:12.5px;padding:6px 12px;padding-left:calc(var(--sl) + 12px)}
-#banner button{background:none;border:0;color:#ffd27a;text-decoration:underline;padding:0;font-size:12.5px}
+#banner{flex:none;background:var(--banner-bg);color:var(--banner-ink);font-size:12.5px;padding:6px 12px;padding-left:calc(var(--sl) + 12px)}
+#banner button{background:none;border:0;color:var(--banner-ink);text-decoration:underline;padding:0;font-size:12.5px}
 #banner ul{margin:4px 0 2px;padding-left:1.2em;max-height:30vh;overflow:auto;word-break:break-all}
 #banner .x{float:right;text-decoration:none;font-size:15px;line-height:1}
 #wrap{flex:1;position:relative;background:#fff}
 #wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 body.full #bar,body.full #banner{display:none}
 body.full #wrap{margin-top:var(--st)}
-#restore{position:fixed;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 18px);width:44px;height:44px;border-radius:50%;border:0;background:rgba(30,33,40,.55);color:#fff;font-size:20px;z-index:20;touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#restore{position:fixed;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 18px);width:44px;height:44px;border-radius:50%;border:0;background:var(--float);color:var(--float-ink);font-size:20px;z-index:20;touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+/* ---------- 切り替えボタン（テーマ・端末・出力形式） ---------- */
+.seg{display:flex;background:var(--panel);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;padding:9px 4px;border-radius:8px;font-size:14px;line-height:1.3}
+.seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.seg button small{display:block;font-size:11px;opacity:.8;font-weight:400}
+.upd-msg{font-size:13px;margin-top:6px}
+.upd-changes{font-size:12px;color:var(--sub)}
+.upd-changes ul{margin:2px 0 6px;padding-left:1.2em}
+.btn{border:1px solid var(--line);background:var(--panel2);border-radius:9px;padding:7px 12px;font-size:14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.vhist{font-size:12.5px;max-height:240px;overflow:auto}
+.vhist ul{margin:2px 0 8px;padding-left:1.2em;color:var(--sub)}
+
+/* ---------- data URL 変換 ---------- */
+#conv{min-height:100%;padding:0 calc(var(--sr) + 16px) calc(var(--sb) + 28px) calc(var(--sl) + 16px);max-width:640px;margin:0 auto}
+#conv .head .icon-btn{color:var(--ink);font-size:26px;flex:none}
+.guide{background:var(--panel);border-radius:12px;padding:10px 14px;margin-top:8px;font-size:13.5px}
+.guide ol{margin:6px 0;padding-left:1.4em}
+.guide li{margin:3px 0}
+.guide .note{color:var(--sub);font-size:12.5px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;border-top:1px solid var(--line);font-size:14px}
+.kv:first-child{border-top:0}
+.kv span:first-child{color:var(--sub)}
+.kv b{font-variant-numeric:tabular-nums;text-align:right;word-break:break-all}
+.cstat{padding:10px 14px;font-size:13.5px}
+.cstat.err{color:var(--danger)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.act{padding:13px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px}
+.act.primary{grid-column:1/-1;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.act:disabled{opacity:.4}
+.row.pick{cursor:pointer}
+.row.pick.on{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}
+/* iPad・PC の広い画面は2列（左：設定と変換元、右：結果） */
+@media (min-width:820px){
+  #conv{max-width:1000px}
+  .conv-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;align-items:start}
+  .conv-grid > div:last-child{position:sticky;top:80px}
+  .conv-grid > div > h2:first-child{margin-top:0}
+}
 
 /* ---------- 共通 ---------- */
-#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 80px);transform:translateX(-50%);max-width:calc(100% - 32px);background:rgba(20,22,27,.94);border:1px solid var(--line);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:50;opacity:0;transition:opacity .25s;pointer-events:none;word-break:break-all}
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 80px);transform:translateX(-50%);max-width:calc(100% - 32px);background:var(--toast);border:1px solid var(--line);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:50;opacity:0;transition:opacity .25s;pointer-events:none;word-break:break-all}
 #toast.show{opacity:1}
 #loading{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:40;font-size:15px}
 #loading div{background:var(--panel);padding:16px 22px;border-radius:14px}
@@ -108,6 +186,7 @@ body.full #wrap{margin-top:var(--st)}
   <button class="big" id="btnOpen">ファイルを開く<small>HTML（.html / .htm）または ZIP</small></button>
   <button class="sub-btn hidden" id="btnBack">▶ 表示中のファイルに戻る：<span id="backName"></span></button>
   <input type="file" id="file" class="hidden" accept=".html,.htm,.xhtml,.zip,text/html,application/zip">
+  <button class="sub-btn" id="btnConv">🗜 data URL 変換<div class="meta" style="font-size:12px;color:var(--sub)">HTML を圧縮して、ショートカットなどから速く開ける短い data URL にします</div></button>
 
   <section id="histSec">
     <h2>最近開いたファイル</h2>
@@ -128,6 +207,17 @@ body.full #wrap{margin-top:var(--st)}
       <div class="grow"><button class="danger" id="btnClear">履歴をすべて削除</button></div>
     </div>
   </div>
+  <h2>テーマ</h2>
+  <div class="seg" id="themeSeg">
+    <button data-v="system">OS に合わせる</button><button data-v="light">ライト</button><button data-v="dark">ダーク</button>
+  </div>
+  <h2>更新の確認</h2>
+  <div class="card"><div class="row" style="display:block">
+    <div>使用中の版：<b id="curVer"></b></div>
+    <div style="display:flex;gap:8px;margin-top:8px" id="updBtns"><button class="btn primary" id="btnCheckUpd">更新を確認</button><button class="btn primary hidden" id="btnDoUpd">更新する</button></div>
+    <div class="upd-msg" id="updMsg"></div>
+    <div class="upd-changes" id="updChanges"></div>
+  </div></div>
 
   <h2>使い方・注意</h2>
   <details>
@@ -162,6 +252,20 @@ body.full #wrap{margin-top:var(--st)}
     </ul>
   </details>
   <details>
+    <summary>data URL 変換について</summary>
+    <ul>
+      <li>HTML を gzip で圧縮して埋め込み、開いたときに自動で展開する「展開用 HTML」を作ります。全体を base64 にする従来の方式より URL が短くなり、ショートカットなどから開くのが速くなります。</li>
+      <li>変換できるのは UTF-8 の HTML だけです（Shift_JIS などはエラーになります）。元の HTML の中身は変更しません。</li>
+      <li>画像などを base64 で埋め込んだ HTML は、もともと圧縮しにくいため、あまり短くなりません。</li>
+      <li>data URL で開いたページは、従来の方式と同じく、データの保存（<code>localStorage</code> など）や相対パスでの別ファイルの読み込みはできません。</li>
+      <li>圧縮と展開には iOS 16.4 以降（PC は Edge / Chrome の最近の版）が必要です。</li>
+    </ul>
+  </details>
+  <details>
+    <summary>更新履歴</summary>
+    <div class="vhist" id="vhist"></div>
+  </details>
+  <details>
     <summary>データの扱い</summary>
     <ul>
       <li>読み込んだファイルは端末内だけで処理され、どこにも送信されません。</li>
@@ -170,7 +274,48 @@ body.full #wrap{margin-top:var(--st)}
     </ul>
   </details>
 
-  <div class="foot">HTMLオープン <span id="ver"></span></div>
+  <div class="foot">HTMLオープン <span class="verText"></span></div>
+</main>
+
+<!-- ======================= data URL 変換 ======================= -->
+<main id="conv" class="hidden">
+  <div class="head">
+    <button class="icon-btn" id="convBack" title="ホームに戻る">‹</button>
+    <div><h1>data URL 変換</h1><small>HTML を gzip 圧縮し、開くと自動で展開する形にします</small></div>
+  </div>
+  <div class="conv-grid">
+    <div>
+      <h2 style="margin-top:0">使う端末</h2>
+      <div class="seg" id="segDev">
+        <button data-v="iphone">iPhone</button><button data-v="ipad">iPad</button><button data-v="pc">PC</button>
+      </div>
+      <div class="guide" id="devGuide"></div>
+
+      <h2>出力形式</h2>
+      <div class="seg" id="segFmt">
+        <button data-v="txt">data URL<small>tracer_url.txt</small></button><button data-v="html">圧縮版 HTML<small>.html ファイル</small></button>
+      </div>
+
+      <h2>変換する HTML</h2>
+      <button class="big" id="convPick">ファイルから選ぶ<small>UTF-8 の HTML（.html / .htm）</small></button>
+      <input type="file" id="convFile" class="hidden" accept=".html,.htm,.xhtml,text/html">
+      <section id="convHistSec">
+        <h2>履歴から選ぶ</h2>
+        <div class="card" id="convHist"></div>
+      </section>
+    </div>
+    <div>
+      <h2>結果</h2>
+      <div class="card" id="convRes"><div class="cstat">HTML を選ぶと自動で変換します。</div></div>
+      <div class="acts" id="convActs">
+        <button class="act primary" id="actSave" disabled>保存</button>
+        <button class="act" id="actShare" disabled>共有…</button>
+        <button class="act" id="actCopy" disabled>コピー</button>
+        <button class="act" id="actCheck" disabled>このアプリで確認</button>
+      </div>
+    </div>
+  </div>
+  <div class="foot">HTMLオープン <span class="verText"></span></div>
 </main>
 
 <!-- ======================= ビューア ======================= -->
@@ -191,7 +336,8 @@ body.full #wrap{margin-top:var(--st)}
 
 <script>
 'use strict';
-const VER = 'R0.1.3';
+const VERSION_HISTORY = JSON.parse(document.getElementById('versionHistory').textContent);
+const VER = VERSION_HISTORY[0].version;
 const $ = s => document.querySelector(s);
 /* 読み込んだ HTML を動かす iframe の制限。allow-same-origin を付けないことで
    このサイト（他ツールの保存データ等）から完全に切り離す */
@@ -553,7 +699,8 @@ let cur = null;    // { name, kind, pack, pages, page, skipped }
 let frame = null;
 
 async function renderHome() {
-  $('#ver').textContent = VER;
+  document.querySelectorAll('.verText').forEach(el => { el.textContent = VER; });
+  $('#curVer').textContent = VER;
   $('#optHist').checked = S.hist;
   $('#optMax').value = String(S.max);
   $('#rowMax').classList.toggle('hidden', !S.hist);
@@ -575,13 +722,25 @@ function showHome() {
   document.body.classList.remove('full');
   $('#restore').classList.add('hidden');
   $('#viewer').classList.add('hidden');
+  $('#conv').classList.add('hidden');
   $('#home').classList.remove('hidden');
+  syncThemeColor();
   renderHome();
 }
 function showViewer() {
   $('#home').classList.add('hidden');
+  $('#conv').classList.add('hidden');
   $('#viewer').classList.remove('hidden');
   $('#restore').classList.toggle('hidden', !document.body.classList.contains('full'));
+  syncThemeColor();
+}
+function showConv() {
+  $('#home').classList.add('hidden');
+  $('#viewer').classList.add('hidden');
+  $('#conv').classList.remove('hidden');
+  scrollTo(0, 0);
+  syncThemeColor();
+  renderConv();
 }
 
 async function openBuffer(name, buf, save) {
@@ -765,7 +924,280 @@ $('#btnFull').onclick = () => { document.body.classList.add('full'); $('#restore
   });
 })();
 
+/* ===================================================================
+   テーマ（OS に合わせる／ライト／ダーク）
+   =================================================================== */
+const THEME_KEY = 'htmlopen.theme';
+const mqDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+const themePref = () => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (e) { return 'system'; } };
+/* ステータスバーの色（theme-color）は、表示中の画面の上部のバーの色にそろえる */
+function syncThemeColor() {
+  const cs = getComputedStyle(document.documentElement);
+  const c = cs.getPropertyValue($('#viewer').classList.contains('hidden') ? '--bg' : '--panel').trim();
+  if (c) document.querySelector('meta[name="theme-color"]').setAttribute('content', c);
+}
+function applyTheme() {
+  const p = themePref();
+  const dark = p === 'dark' || (p === 'system' && mqDark && mqDark.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === p));
+  syncThemeColor();
+}
+if (mqDark) (mqDark.addEventListener ? mqDark.addEventListener('change', applyTheme) : mqDark.addListener(applyTheme));
+$('#themeSeg').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  try { localStorage.setItem(THEME_KEY, b.dataset.v); } catch (err) {}
+  applyTheme();
+};
+
+/* ===================================================================
+   更新の確認（公開中の HTML の versionHistory と比べる。知らせるだけで勝手に読み込み直さない）
+   =================================================================== */
+const PUBLIC_HTML = 'https://sousikifuyou.github.io/tools/ios/iphone-htmlopen/' + encodeURIComponent('iPhone HTMLオープン.html');
+const IS_FILE = location.protocol === 'file:';
+function parseVer(v) {
+  const m = String(v || '').match(/R?(\d+)\.(\d+)(?:\.(\d+))?/);
+  if (!m) return null;
+  // 2つの数字の旧形式（R0.50 など）は R0.5.0 と同じとして扱う
+  if (m[3] == null) { const mid = m[2].length > 1 && m[2].endsWith('0') ? m[2].slice(0, -1) : m[2]; return [+m[1], +mid, 0]; }
+  return [+m[1], +m[2], +m[3]];
+}
+function cmpVer(a, b) {
+  const x = parseVer(a), y = parseVer(b);
+  if (!x || !y) return 0;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+const histHtml = list => list.map(h =>
+  `<div>${esc(h.version)}${h.date ? `（${esc(h.date)}）` : ''}</div><ul>${(h.changes || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul>`).join('');
+async function fetchPublicHistory() {
+  const res = await fetch(PUBLIC_HTML + '?t=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const text = await res.text();
+  const m = text.match(/<script type="application\/json" id="versionHistory">([\s\S]*?)<\/script>/);
+  if (m) return { hist: JSON.parse(m[1]), text };
+  const v = text.match(/<title>[^<]*_(R[\d.]+)<\/title>/);
+  if (v) return { hist: [{ version: v[1], date: '', changes: [] }], text };
+  throw new Error('公開中の版数を読み取れませんでした');
+}
+let newer = null;
+async function checkUpdate(manual) {
+  const msg = $('#updMsg'), ch = $('#updChanges');
+  if (manual) { msg.textContent = '確認中…'; ch.innerHTML = ''; }
+  try {
+    const { hist, text } = await fetchPublicHistory();
+    const latest = hist[0].version;
+    if (cmpVer(latest, VER) > 0) {
+      newer = { latest, text };
+      msg.textContent = `新しい版があります（公開中：${latest}／使用中：${VER}）`;
+      ch.innerHTML = histHtml(hist.filter(h => cmpVer(h.version, VER) > 0));
+      const d = $('#btnDoUpd');
+      d.textContent = IS_FILE ? '新しい版をダウンロード' : '更新する';
+      d.classList.remove('hidden');
+      if (!manual) toast(`新しい版 ${latest} があります（ホームの「更新の確認」から更新できます）`, 4000);
+    } else if (manual) {
+      msg.textContent = `最新版です（公開中のバージョン：${latest}）`;
+    }
+  } catch (e) {
+    if (manual) msg.textContent = `更新を確認できませんでした（${e.message || e}）。今の版（${VER}）のまま使えます`;
+  }
+}
+$('#btnCheckUpd').onclick = () => checkUpdate(true);
+$('#btnDoUpd').onclick = async () => {
+  if (!IS_FILE) {
+    try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) {}
+    location.reload();
+    return;
+  }
+  if (newer) saveFile('iPhone HTMLオープン.html', newer.text, 'text/html;charset=utf-8');
+};
+$('#vhist').innerHTML = histHtml(VERSION_HISTORY);
+
+/* ===================================================================
+   data URL 変換
+   HTML を gzip 圧縮 → base64url にして「展開用 HTML」に埋め込み、
+   "data:text/html;charset=utf-8," + encodeURIComponent(前半) + base64url + encodeURIComponent(後半) にする
+   （全体を base64 にしないのは、二重変換で長くなるため）
+   =================================================================== */
+const OLD_PREFIX = 'data:text/html;charset=utf-8;base64,';
+const NEW_PREFIX = 'data:text/html;charset=utf-8,';
+/* 展開用 HTML（前半＋base64url データ＋後半）。グローバル変数を作らないよう、処理は即時実行の async 関数に入れる */
+const EXP_HEAD = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading...</title></head><body><p id="m">Loading...</p><script>(async()=>{try{const s="';
+const EXP_TAIL = '";const b=s.replace(/-/g,"+").replace(/_/g,"/");const bin=atob(b+"===".slice((b.length+3)%4));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const st=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));const t=new TextDecoder("utf-8").decode(await new Response(st).arrayBuffer());document.open();document.write(t);document.close();}catch(e){const m=document.getElementById("m");m.textContent="展開に失敗しました: "+(e&&e.message?e.message:e);m.style.color="#c00";}})();<\/script></body></html>';
+const CK = 'htmlopen.conv';
+const CS = { dev: null, fmt: null };
+try { Object.assign(CS, JSON.parse(localStorage.getItem(CK) || '{}')); } catch (e) {}
+const saveCS = () => { try { localStorage.setItem(CK, JSON.stringify(CS)); } catch (e) {} };
+function detectDev() {
+  const ua = navigator.userAgent;
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ipad';
+  if (/iPhone|iPod/.test(ua)) return 'iphone';
+  return 'pc';
+}
+const REC_FMT = { iphone: 'txt', ipad: 'txt', pc: 'html' };
+if (!CS.dev) CS.dev = detectDev();
+if (!CS.fmt) CS.fmt = REC_FMT[CS.dev];
+const DEV_NAME = { iphone: 'iPhone', ipad: 'iPad', pc: 'PC' };
+const GUIDE = {
+  iphone: `<b>おすすめ：data URL（tracer_url.txt）</b><ol>
+    <li>HTML を選ぶと自動で変換します。</li>
+    <li>「保存」で「ファイル」アプリに保存するか、「コピー」でクリップボードに入れます（「共有…」からショートカットに直接渡すこともできます）。</li>
+    <li>ショートカットで tracer_url.txt の中身（またはクリップボード）を「URL を開く」に渡すと、Safari で開いて自動で展開されます。</li></ol>
+    <div class="note">圧縮版 HTML は、このアプリの「ファイルを開く」で開いて確かめられます。</div>`,
+  ipad: `<b>おすすめ：data URL（tracer_url.txt）</b><ol>
+    <li>HTML を選ぶと自動で変換します。</li>
+    <li>「保存」で「ファイル」アプリに保存するか、「コピー」でクリップボードに入れます（「共有…」からショートカットに直接渡すこともできます）。</li>
+    <li>ショートカットで tracer_url.txt の中身（またはクリップボード）を「URL を開く」に渡すと、Safari で開いて自動で展開されます。</li></ol>
+    <div class="note">画面が広いときは、左に設定、右に結果を並べて表示します。</div>`,
+  pc: `<b>おすすめ：圧縮版 HTML</b><ol>
+    <li>HTML を選ぶと自動で変換します。</li>
+    <li>「保存」でダウンロードし、ダブルクリックすると Edge / Chrome で開いて自動で展開されます。</li></ol>
+    <div class="note">tracer_url.txt を作って iPad / iPhone に送ることもできます（長いので、アドレスバーへの貼り付けには向きません）。</div>`
+};
+let CV = null;      // 変換結果 { name, size, gzSize, html, url, oldLen }
+let convBusy = false;
+let convSrcId = null;
+
+function toB64url(u8) {
+  // 大きなデータでもスタックがあふれないよう、32768 バイトずつ文字列にする
+  let s = '';
+  for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+const fmtNum = n => n.toLocaleString('ja-JP');
+const fmtLen = n => `${fmtNum(n)} 文字（約 ${fmtSize(n)}）`;
+const outName = () => CS.fmt === 'txt' ? 'tracer_url.txt' : (CV ? CV.name.replace(/\.(x?html?)$/i, '') : 'page') + '_compressed.html';
+const outText = () => CS.fmt === 'txt' ? CV.url : CV.html;
+const outType = () => CS.fmt === 'txt' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8';
+
+function renderConv() {
+  document.querySelectorAll('#segDev button').forEach(b => b.classList.toggle('on', b.dataset.v === CS.dev));
+  document.querySelectorAll('#segFmt button').forEach(b => b.classList.toggle('on', b.dataset.v === CS.fmt));
+  $('#devGuide').innerHTML = GUIDE[CS.dev];
+  renderConvResult();
+  renderConvHist();
+}
+function renderConvResult(err) {
+  const box = $('#convRes');
+  const ready = !!CV && !convBusy;
+  ['#actSave', '#actShare', '#actCopy', '#actCheck'].forEach(id => { $(id).disabled = !ready; });
+  $('#actSave').textContent = CS.fmt === 'txt' ? 'tracer_url.txt を保存' : '圧縮版 HTML を保存';
+  $('#actCopy').classList.toggle('hidden', CS.fmt !== 'txt');
+  $('#actShare').style.gridColumn = CS.fmt === 'txt' ? '' : '1/2';
+  if (convBusy) { box.innerHTML = '<div class="cstat">変換中…</div>'; return; }
+  if (err) { box.innerHTML = `<div class="cstat err">⚠ ${esc(err)}</div>`; return; }
+  if (!CV) { box.innerHTML = '<div class="cstat">HTML を選ぶと自動で変換します。</div>'; return; }
+  const pct = (CV.url.length / CV.oldLen * 100).toFixed(1);
+  box.innerHTML = `
+    <div class="kv"><span>ファイル</span><b>${esc(CV.name)}</b></div>
+    <div class="kv"><span>元のサイズ</span><b>${fmtNum(CV.size)} バイト（${fmtSize(CV.size)}）</b></div>
+    <div class="kv"><span>gzip 圧縮後</span><b>${fmtNum(CV.gzSize)} バイト（${fmtSize(CV.gzSize)}）</b></div>
+    <div class="kv"><span>従来方式（全体を base64）の URL</span><b>${fmtLen(CV.oldLen)}</b></div>
+    <div class="kv"><span>圧縮後の URL</span><b>${fmtLen(CV.url.length)}</b></div>
+    <div class="kv"><span>従来方式に対する割合</span><b>${pct} %</b></div>
+    <div class="kv"><span>圧縮版 HTML</span><b>${fmtNum(CV.htmlBytes)} バイト（${fmtSize(CV.htmlBytes)}）</b></div>
+    <div class="cstat" style="color:var(--sub);font-size:12.5px">出力：${CS.fmt === 'txt' ? 'data URL（tracer_url.txt）' : '圧縮版 HTML'}（${DEV_NAME[CS.dev]} 向け）</div>`;
+}
+async function renderConvHist() {
+  const sec = $('#convHistSec');
+  if (!S.hist) { sec.classList.add('hidden'); return; }
+  let list = [];
+  try { list = (await histList()).filter(h => h.kind === 'html'); } catch (e) {}
+  sec.classList.remove('hidden');
+  $('#convHist').innerHTML = list.length ? list.map(h => `<div class="row pick${h.id === convSrcId ? ' on' : ''}" data-cid="${esc(h.id)}">
+      <div class="grow"><div class="name">${esc(h.name)}</div><div class="meta">${fmtSize(h.size)}・${fmtDate(h.time)}</div></div></div>`).join('')
+    : '<div class="empty">履歴に HTML がありません（ZIP は変換できません）</div>';
+}
+async function convert(name, buf) {
+  if (convBusy) return;
+  convBusy = true; CV = null;
+  renderConvResult();
+  let err = null;
+  try {
+    const u8 = new Uint8Array(buf);
+    // UTF-8 として正しいか確認（不正なら中止）
+    try { new TextDecoder('utf-8', { fatal: true }).decode(u8); }
+    catch (e) { throw new Error('UTF-8 として正しくないファイルです。Shift_JIS などの HTML は、UTF-8 で保存し直してから変換してください。'); }
+    if (typeof CompressionStream === 'undefined') throw new Error('このブラウザは圧縮に対応していません（iOS 16.4 以降、または最近の Edge / Chrome が必要です）');
+    const gz = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    const data = toB64url(gz);
+    const html = EXP_HEAD + data + EXP_TAIL;
+    const url = NEW_PREFIX + encodeURIComponent(EXP_HEAD) + data + encodeURIComponent(EXP_TAIL);
+    CV = { name, size: u8.length, gzSize: gz.length, html, htmlBytes: enc(html).length, url,
+           oldLen: OLD_PREFIX.length + Math.ceil(u8.length / 3) * 4 };
+  } catch (e) {
+    err = (e && e.message) || String(e);
+  }
+  convBusy = false;
+  renderConvResult(err);
+  if (CV) toast('変換しました');
+}
+function saveFile(name, text, type) {
+  // UTF-8（BOM なし）で保存。iPhone の Safari では「ファイル」アプリの「ダウンロード」に入る
+  const u = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = u; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+
+$('#btnConv').onclick = showConv;
+$('#convBack').onclick = showHome;
+$('#segDev').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  CS.dev = b.dataset.v; CS.fmt = REC_FMT[CS.dev]; saveCS(); renderConv();
+};
+$('#segFmt').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  CS.fmt = b.dataset.v; saveCS(); renderConv();
+};
+$('#convPick').onclick = () => $('#convFile').click();
+$('#convFile').onchange = async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  let buf;
+  try { buf = await f.arrayBuffer(); } catch (err) { toast('ファイルを読み込めませんでした'); return; }
+  convSrcId = null; renderConvHist();
+  convert(f.name, buf);
+};
+$('#convHist').onclick = async e => {
+  const r = e.target.closest('[data-cid]'); if (!r || convBusy) return;
+  try {
+    const rec = await histGet(r.dataset.cid);
+    const meta = (await histList()).find(h => h.id === r.dataset.cid);
+    if (!rec || !meta) { toast('履歴のデータが見つかりません'); renderConvHist(); return; }
+    convSrcId = meta.id; renderConvHist();
+    convert(meta.name, rec.buf);
+  } catch (err) { toast('履歴を読み込めませんでした'); }
+};
+$('#actSave').onclick = () => { if (CV) { saveFile(outName(), outText(), outType()); toast(outName() + ' を保存しました'); } };
+$('#actShare').onclick = async () => {
+  if (!CV) return;
+  const file = new File([outText()], outName(), { type: outType() });
+  if (!(navigator.canShare && navigator.canShare({ files: [file] }))) { toast('この端末では共有できません。「保存」を使ってください'); return; }
+  try { await navigator.share({ files: [file] }); }
+  catch (e) { if (e && e.name !== 'AbortError') toast('共有できませんでした：' + e.message); }
+};
+$('#actCopy').onclick = async () => {
+  if (!CV) return;
+  try { await navigator.clipboard.writeText(CV.url); toast(`data URL をコピーしました（${fmtNum(CV.url.length)} 文字）`); }
+  catch (e) { toast('コピーできませんでした。「保存」か「共有…」を使ってください'); }
+};
+$('#actCheck').onclick = () => {
+  if (!CV) return;
+  bannerClosed = false; bannerOpen = false;
+  // 圧縮版 HTML をビューアで開く（sandbox 内で展開されることを確かめる。履歴には残さない）
+  openBuffer(outName().replace(/^tracer_url\.txt$/, CV.name.replace(/\.(x?html?)$/i, '') + '_compressed.html'), enc(CV.html).buffer, false);
+};
+
+applyTheme();
 renderHome();
+checkUpdate(false);
+let lastCheck = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && Date.now() - lastCheck > 30 * 60e3) { lastCheck = Date.now(); checkUpdate(false); }
+});
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
 </body>
