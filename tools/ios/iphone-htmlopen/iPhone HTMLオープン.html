@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.2.1</title>
+<title>HTMLオープン_R0.2.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.2", "date": "2026-12-22", "changes": [
+    "data URL 変換に「ショートカットでの開き方（登録方法）」の説明ページを追加（クリップボード・ファイル・共有シートの3つの方法を、アクションの並びの図つきで説明。初回の許可、ホーム画面への追加、うまくいかないときの対処も）"
+  ] },
   { "version": "R0.2.1", "date": "2026-12-22", "changes": [
     "data URL 変換：出力するファイル名を自由に変えられるようにした（data URL の txt は入力した名前を覚えて次回も使う。拡張子が無ければ自動で付け、ファイル名に使えない文字は _ に置き換える）"
   ] },
@@ -27,7 +30,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.2.1';
+  const VERSION = 'R0.2.2';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -165,6 +168,27 @@ body.full #wrap{margin-top:var(--st)}
 .act.primary{grid-column:1/-1;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .act:disabled{opacity:.4}
 .row.pick{cursor:pointer}
+/* ---------- ショートカットの説明 ---------- */
+#manual{min-height:100%;padding:0 calc(var(--sr) + 16px) calc(var(--sb) + 28px) calc(var(--sl) + 16px);max-width:720px;margin:0 auto}
+#manual .head .icon-btn{color:var(--ink);font-size:26px;flex:none}
+.man-btn{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:12px 14px;border:1px solid var(--accent);border-radius:12px;background:var(--panel);color:var(--ink);text-align:left;font-weight:600}
+.man-btn small{display:block;font-weight:400;font-size:12px;color:var(--sub)}
+.man-btn .arw{margin-left:auto;color:var(--sub);font-size:20px}
+.mcard{background:var(--panel);border-radius:12px;padding:12px 14px;margin-top:8px;font-size:14px}
+.mcard ol,.mcard ul{margin:6px 0;padding-left:1.4em}
+.mcard li{margin:5px 0}
+.mcard h3{font-size:15px;margin:2px 0 6px}
+.mcard .note{color:var(--sub);font-size:12.5px;margin-top:6px}
+.mpanel{display:none}
+.mpanel.on{display:block}
+.sc-flow{display:flex;flex-direction:column;margin:10px 0 4px}
+.sc-act{display:flex;align-items:center;gap:10px;background:var(--panel2);border-radius:12px;padding:10px 12px;font-size:14px}
+.sc-act b{font-weight:600}
+.sc-act small{display:block;color:var(--sub);font-size:12px}
+.sc-ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:15px;flex:none}
+.sc-arrow{text-align:center;color:var(--sub);font-size:13px;line-height:1.5}
+.sc-blue{background:#3d7be0}.sc-red{background:#e0524f}.sc-yellow{background:#e2a42c}.sc-gray{background:#7d8492}.sc-cyan{background:#1fa3c9}
+.mtag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:6px;background:var(--accent);color:var(--accent-ink);margin-left:6px;vertical-align:2px;font-weight:600}
 .row.pick.on{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}
 /* iPad・PC の広い画面は2列（左：設定と変換元、右：結果） */
 @media (min-width:820px){
@@ -297,6 +321,7 @@ body.full #wrap{margin-top:var(--st)}
         <button data-v="iphone">iPhone</button><button data-v="ipad">iPad</button><button data-v="pc">PC</button>
       </div>
       <div class="guide" id="devGuide"></div>
+      <button class="man-btn" id="btnManual">📖<span>ショートカットでの開き方（登録方法）<small>data URL を iPhone / iPad の「ショートカット」から開く手順</small></span><span class="arw">›</span></button>
 
       <h2>出力形式</h2>
       <div class="seg" id="segFmt">
@@ -326,6 +351,146 @@ body.full #wrap{margin-top:var(--st)}
         <button class="act" id="actCheck" disabled>このアプリで確認</button>
       </div>
     </div>
+  </div>
+  <div class="foot">HTMLオープン <span class="verText"></span></div>
+</main>
+
+<!-- ======================= ショートカットでの開き方 ======================= -->
+<main id="manual" class="hidden">
+  <div class="head">
+    <button class="icon-btn" id="manBack" title="data URL 変換に戻る">‹</button>
+    <div><h1>ショートカットでの開き方</h1><small>data URL を iPhone / iPad で開くための登録方法</small></div>
+  </div>
+
+  <div class="mcard hidden" id="manPc">💻 PC ではショートカットは使いません。出力形式を「圧縮版 HTML」にして保存し、そのファイルをダブルクリックすると Edge / Chrome で開いて自動で展開されます。<br>このページは、作った data URL を iPhone / iPad で開くときの説明です。</div>
+
+  <div class="mcard">
+    <h3>しくみ</h3>
+    data URL はとても長いので、Safari のアドレス欄には貼り付けられません。iPhone / iPad の「<b>ショートカット</b>」アプリで、data URL を「<b>URL を開く</b>」アクションに渡すと、Safari で開いて自動で展開されます。<br>
+    data URL の渡し方は、次の3つから選べます。<b>はじめてなら「クリップボード」がかんたん</b>です。
+  </div>
+
+  <h2>方法を選ぶ</h2>
+  <div class="seg" id="manSeg">
+    <button data-v="clip">クリップボード<small>かんたん</small></button><button data-v="file">ファイル<small>毎回同じファイル</small></button><button data-v="share">共有シート<small>このアプリから</small></button>
+  </div>
+
+  <!-- ---------- クリップボード ---------- -->
+  <div class="mpanel" data-p="clip">
+    <div class="mcard">
+      <h3>① ショートカットを作る（最初の1回だけ）</h3>
+      <ol>
+        <li>「ショートカット」アプリを開き、右上の <b>＋</b> をタップします。</li>
+        <li>「アクションを追加」（または下の検索欄）で、次の2つを順に追加します。</li>
+      </ol>
+      <div class="sc-flow">
+        <div class="sc-act"><span class="sc-ic sc-red">📋</span><div><b>クリップボードを取得</b><small>検索欄に「クリップボード」と入力</small></div></div>
+        <div class="sc-arrow">↓</div>
+        <div class="sc-act"><span class="sc-ic sc-blue">🧭</span><div><b>URL を開く</b><small>「URL」の欄に「クリップボード」が自動で入ります</small></div></div>
+      </div>
+      <ol start="3">
+        <li>画面上のショートカット名をタップし、「data URL を開く」などの名前を付けて「完了」をタップします。</li>
+      </ol>
+    </div>
+    <div class="mcard">
+      <h3>② 開くとき（毎回）</h3>
+      <ol>
+        <li>このアプリの data URL 変換で HTML を変換し、「<b>コピー</b>」をタップします。</li>
+        <li>作ったショートカットを実行します（「ショートカット」アプリでタップ、またはホーム画面のアイコン）。</li>
+        <li>Safari で開いて「Loading...」と出たあと、元の HTML が表示されます。</li>
+      </ol>
+      <div class="note">ほかのものをコピーすると、クリップボードの中身が入れ替わります。コピーしたらすぐに実行してください。</div>
+    </div>
+  </div>
+
+  <!-- ---------- ファイル ---------- -->
+  <div class="mpanel" data-p="file">
+    <div class="mcard">
+      <h3>① txt を保存する</h3>
+      <ol>
+        <li>このアプリの data URL 変換で HTML を変換し、「<b>保存</b>」をタップします。</li>
+        <li>「ファイル」アプリの「<b>ダウンロード</b>」フォルダ（iCloud Drive）に <b class="mName">tracer_url.txt</b> が保存されます。</li>
+      </ol>
+      <div class="note">「共有…」→「"ファイル"に保存」を使うと、保存する場所を選べます。</div>
+    </div>
+    <div class="mcard">
+      <h3>② ショートカットを作る（最初の1回だけ）</h3>
+      <ol>
+        <li>「ショートカット」アプリを開き、右上の <b>＋</b> をタップします。</li>
+        <li>次の3つのアクションを順に追加します。</li>
+      </ol>
+      <div class="sc-flow">
+        <div class="sc-act"><span class="sc-ic sc-cyan">📄</span><div><b>ファイル</b><small>「ファイル」の欄をタップし、①で保存した <span class="mName">tracer_url.txt</span> を選ぶ</small></div></div>
+        <div class="sc-arrow">↓</div>
+        <div class="sc-act"><span class="sc-ic sc-yellow">T</span><div><b>入力からテキストを取得</b><small>入力が「ファイル」になっていることを確認</small></div></div>
+        <div class="sc-arrow">↓</div>
+        <div class="sc-act"><span class="sc-ic sc-blue">🧭</span><div><b>URL を開く</b><small>「URL」の欄が「テキスト」になっていることを確認</small></div></div>
+      </div>
+      <ol start="3">
+        <li>名前を付けて「完了」をタップします。</li>
+      </ol>
+      <div class="note">「ファイル」アクションが見つからないときは「<b>ファイルを取得</b>」を使い、「ファイルピッカーを表示」をオフにして、保存したファイルの場所を指定します。</div>
+    </div>
+    <div class="mcard">
+      <h3>③ 開くとき（毎回）</h3>
+      <ol>
+        <li>ショートカットを実行すると、保存してある txt の data URL が Safari で開きます。</li>
+        <li>別の HTML に差し替えるときは、変換して<b>同じ場所・同じ名前</b>で保存し直します。</li>
+      </ol>
+      <div class="note">⚠ 同じ名前のファイルがすでにあると、「<span class="mName">tracer_url.txt</span>」ではなく「<span class="mName2">tracer_url-2.txt</span>」のような別の名前で保存されることがあります。その場合は、古いファイルを削除して、新しいファイルの名前を元に戻してください（ショートカットは最初に選んだファイルを読みます）。</div>
+    </div>
+  </div>
+
+  <!-- ---------- 共有シート ---------- -->
+  <div class="mpanel" data-p="share">
+    <div class="mcard">
+      <h3>① ショートカットを作る（最初の1回だけ）</h3>
+      <ol>
+        <li>「ショートカット」アプリを開き、右上の <b>＋</b> をタップします。</li>
+        <li>画面下の <b>ⓘ</b>（詳細）をタップし、「<b>共有シートに表示</b>」をオンにします。</li>
+        <li>いちばん上に「<b>ショートカットの入力</b>」が出るので、受け取るものを「<b>ファイル</b>」と「<b>テキスト</b>」にします（ほかはオフでかまいません）。</li>
+        <li>次の2つのアクションを順に追加します。</li>
+      </ol>
+      <div class="sc-flow">
+        <div class="sc-act"><span class="sc-ic sc-gray">↘</span><div><b>共有シートから「ファイル」と「テキスト」を受け取る</b><small>手順3で自動で入ります</small></div></div>
+        <div class="sc-arrow">↓</div>
+        <div class="sc-act"><span class="sc-ic sc-yellow">T</span><div><b>入力からテキストを取得</b><small>入力が「ショートカットの入力」になっていることを確認</small></div></div>
+        <div class="sc-arrow">↓</div>
+        <div class="sc-act"><span class="sc-ic sc-blue">🧭</span><div><b>URL を開く</b><small>「URL」の欄が「テキスト」になっていることを確認</small></div></div>
+      </div>
+      <ol start="5">
+        <li>名前を付けて「完了」をタップします。</li>
+      </ol>
+    </div>
+    <div class="mcard">
+      <h3>② 開くとき（毎回）</h3>
+      <ol>
+        <li>このアプリの data URL 変換で HTML を変換し、「<b>共有…</b>」をタップします。</li>
+        <li>共有シートの一覧から、作ったショートカットを選びます（見つからないときは一覧の下の「アクションを編集」から表示できます）。</li>
+      </ol>
+      <div class="note">「ファイル」アプリで <span class="mName">tracer_url.txt</span> を長押し →「共有」からも、同じショートカットで開けます。</div>
+    </div>
+  </div>
+
+  <h2>共通のポイント</h2>
+  <div class="mcard">
+    <ul>
+      <li><b>初めて実行したとき</b>は「URL を開くことを許可しますか？」などと聞かれます。「許可」（または「常に許可」）を選んでください。</li>
+      <li><b>ホーム画面から1回で開く</b>には、ショートカットを長押し →「共有」→「<b>ホーム画面に追加</b>」をタップします。</li>
+      <li>Siri に「（ショートカットの名前）」と話しかけて実行することもできます。</li>
+      <li>アクションの名前や画面の表記は、iOS の版によって少し違うことがあります。近い名前のものを選んでください。</li>
+    </ul>
+  </div>
+
+  <h2>うまくいかないとき</h2>
+  <div class="mcard">
+    <ul>
+      <li><b>「Loading...」のまま進まない／展開に失敗したと出る</b>：展開には iOS 16.4 以降が必要です。iOS を最新にしてください。</li>
+      <li><b>何も起きない</b>：「設定」→「ショートカット」や、実行したときの許可の確認で、URL を開くことが許可されているか確認してください。</li>
+      <li><b>前の HTML が開く</b>：ファイルの方法では、新しい txt が別の名前（「-2」付きなど）で保存されていないか確認してください。クリップボードの方法では、もう一度「コピー」してから実行してください。</li>
+      <li><b>開くのに時間がかかる</b>：data URL が長いほど時間がかかります。変換結果の「従来方式に対する割合」が大きいとき（画像を埋め込んだ HTML など）は、あまり速くなりません。</li>
+      <li>開いたページでは、データの保存（<code>localStorage</code> など）や、別ファイルの読み込みはできません（従来の方式と同じです）。</li>
+    </ul>
   </div>
   <div class="foot">HTMLオープン <span class="verText"></span></div>
 </main>
@@ -735,6 +900,7 @@ function showHome() {
   $('#restore').classList.add('hidden');
   $('#viewer').classList.add('hidden');
   $('#conv').classList.add('hidden');
+  $('#manual').classList.add('hidden');
   $('#home').classList.remove('hidden');
   syncThemeColor();
   renderHome();
@@ -742,6 +908,7 @@ function showHome() {
 function showViewer() {
   $('#home').classList.add('hidden');
   $('#conv').classList.add('hidden');
+  $('#manual').classList.add('hidden');
   $('#viewer').classList.remove('hidden');
   $('#restore').classList.toggle('hidden', !document.body.classList.contains('full'));
   syncThemeColor();
@@ -749,10 +916,33 @@ function showViewer() {
 function showConv() {
   $('#home').classList.add('hidden');
   $('#viewer').classList.add('hidden');
+  $('#manual').classList.add('hidden');
   $('#conv').classList.remove('hidden');
-  scrollTo(0, 0);
+  if (convScroll != null) { scrollTo(0, convScroll); convScroll = null; } else scrollTo(0, 0);
   syncThemeColor();
   renderConv();
+}
+
+/* ショートカットでの開き方（data URL 変換から開き、戻ると変換画面の元の位置に戻る） */
+let convScroll = null;
+let manTab = 'clip';
+function showManual() {
+  convScroll = scrollY;
+  $('#home').classList.add('hidden');
+  $('#viewer').classList.add('hidden');
+  $('#conv').classList.add('hidden');
+  $('#manual').classList.remove('hidden');
+  scrollTo(0, 0);
+  syncThemeColor();
+  renderManual();
+}
+function renderManual() {
+  document.querySelectorAll('#manSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === manTab));
+  document.querySelectorAll('#manual .mpanel').forEach(p => p.classList.toggle('on', p.dataset.p === manTab));
+  $('#manPc').classList.toggle('hidden', CS.dev !== 'pc');
+  const n = fixName(CS.txtName, 'txt', DEF_TXT);
+  document.querySelectorAll('#manual .mName').forEach(el => { el.textContent = n; });
+  document.querySelectorAll('#manual .mName2').forEach(el => { el.textContent = n.replace(/\.txt$/i, '') + '-2.txt'; });
 }
 
 async function openBuffer(name, buf, save) {
@@ -1169,6 +1359,9 @@ function saveFile(name, text, type) {
 }
 
 $('#btnConv').onclick = showConv;
+$('#btnManual').onclick = showManual;
+$('#manBack').onclick = showConv;
+$('#manSeg').onclick = e => { const b = e.target.closest('button'); if (b) { manTab = b.dataset.v; renderManual(); } };
 $('#convBack').onclick = showHome;
 $('#segDev').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
