@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.2.0</title>
+<title>HTMLオープン_R0.2.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.1", "date": "2026-12-22", "changes": [
+    "data URL 変換：出力するファイル名を自由に変えられるようにした（data URL の txt は入力した名前を覚えて次回も使う。拡張子が無ければ自動で付け、ファイル名に使えない文字は _ に置き換える）"
+  ] },
   { "version": "R0.2.0", "date": "2026-12-22", "changes": [
     "data URL 変換を追加：HTML を gzip で圧縮し、開くと自動で展開する短い data URL（tracer_url.txt）や圧縮版 HTML を作る",
     "変換画面は iPhone / iPad / PC 向けの使い方を切り替えて表示。出力は data URL（txt）と圧縮版 HTML から選べ、保存・共有・コピー・このアプリでの確認ができる",
@@ -24,7 +27,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.2.0';
+  const VERSION = 'R0.2.1';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -153,6 +156,10 @@ body.full #wrap{margin-top:var(--st)}
 .kv b{font-variant-numeric:tabular-nums;text-align:right;word-break:break-all}
 .cstat{padding:10px 14px;font-size:13.5px}
 .cstat.err{color:var(--danger)}
+.fname-h{font-size:13px;color:var(--sub);margin:12px 4px 4px}
+.fname{display:flex;gap:6px;align-items:center}
+.fname input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
+.fname .btn{flex:none;font-size:16px;padding:8px 12px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .act{padding:13px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px}
 .act.primary{grid-column:1/-1;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
@@ -293,7 +300,7 @@ body.full #wrap{margin-top:var(--st)}
 
       <h2>出力形式</h2>
       <div class="seg" id="segFmt">
-        <button data-v="txt">data URL<small>tracer_url.txt</small></button><button data-v="html">圧縮版 HTML<small>.html ファイル</small></button>
+        <button data-v="txt">data URL<small>.txt ファイル</small></button><button data-v="html">圧縮版 HTML<small>.html ファイル</small></button>
       </div>
 
       <h2>変換する HTML</h2>
@@ -307,6 +314,11 @@ body.full #wrap{margin-top:var(--st)}
     <div>
       <h2>結果</h2>
       <div class="card" id="convRes"><div class="cstat">HTML を選ぶと自動で変換します。</div></div>
+      <div class="fname-h">保存するファイル名</div>
+      <div class="fname">
+        <input type="text" id="convName" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <button class="btn" id="convNameReset" title="初期の名前に戻す">↺</button>
+      </div>
       <div class="acts" id="convActs">
         <button class="act primary" id="actSave" disabled>保存</button>
         <button class="act" id="actShare" disabled>共有…</button>
@@ -1025,7 +1037,7 @@ const NEW_PREFIX = 'data:text/html;charset=utf-8,';
 const EXP_HEAD = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading...</title></head><body><p id="m">Loading...</p><script>(async()=>{try{const s="';
 const EXP_TAIL = '";const b=s.replace(/-/g,"+").replace(/_/g,"/");const bin=atob(b+"===".slice((b.length+3)%4));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const st=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));const t=new TextDecoder("utf-8").decode(await new Response(st).arrayBuffer());document.open();document.write(t);document.close();}catch(e){const m=document.getElementById("m");m.textContent="展開に失敗しました: "+(e&&e.message?e.message:e);m.style.color="#c00";}})();<\/script></body></html>';
 const CK = 'htmlopen.conv';
-const CS = { dev: null, fmt: null };
+const CS = { dev: null, fmt: null, txtName: 'tracer_url.txt' };
 try { Object.assign(CS, JSON.parse(localStorage.getItem(CK) || '{}')); } catch (e) {}
 const saveCS = () => { try { localStorage.setItem(CK, JSON.stringify(CS)); } catch (e) {} };
 function detectDev() {
@@ -1066,7 +1078,21 @@ function toB64url(u8) {
 }
 const fmtNum = n => n.toLocaleString('ja-JP');
 const fmtLen = n => `${fmtNum(n)} 文字（約 ${fmtSize(n)}）`;
-const outName = () => CS.fmt === 'txt' ? 'tracer_url.txt' : (CV ? CV.name.replace(/\.(x?html?)$/i, '') : 'page') + '_compressed.html';
+/* 出力ファイル名：txt は入力した名前を覚えて次回も使う（ショートカットが同じ名前のファイルを読めるように）。
+   圧縮版 HTML は変換ごとに「元の名前_compressed.html」を初期値にする */
+const DEF_TXT = 'tracer_url.txt';
+let htmlName = '';
+const defHtmlName = () => (CV ? CV.name.replace(/\.(x?html?)$/i, '') : 'page') + '_compressed.html';
+function fixName(raw, ext, def) {
+  let n = String(raw || '').trim().replace(/[\/\\:*?"<>|\u0000-\u001f]/g, '_');
+  if (!n || /^\.+$/.test(n)) n = def;
+  const re = ext === 'html' ? /\.html?$/i : /\.txt$/i;
+  if (!re.test(n)) n += '.' + ext;
+  return n;
+}
+const htmlOutName = () => fixName(htmlName || defHtmlName(), 'html', defHtmlName());
+const outName = () => CS.fmt === 'txt' ? fixName(CS.txtName, 'txt', DEF_TXT) : htmlOutName();
+const showName = () => { $('#convName').value = CS.fmt === 'txt' ? (CS.txtName || DEF_TXT) : (htmlName || defHtmlName()); };
 const outText = () => CS.fmt === 'txt' ? CV.url : CV.html;
 const outType = () => CS.fmt === 'txt' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8';
 
@@ -1081,7 +1107,8 @@ function renderConvResult(err) {
   const box = $('#convRes');
   const ready = !!CV && !convBusy;
   ['#actSave', '#actShare', '#actCopy', '#actCheck'].forEach(id => { $(id).disabled = !ready; });
-  $('#actSave').textContent = CS.fmt === 'txt' ? 'tracer_url.txt を保存' : '圧縮版 HTML を保存';
+  $('#actSave').textContent = CS.fmt === 'txt' ? 'data URL（txt）を保存' : '圧縮版 HTML を保存';
+  if (document.activeElement !== $('#convName')) showName();
   $('#actCopy').classList.toggle('hidden', CS.fmt !== 'txt');
   $('#actShare').style.gridColumn = CS.fmt === 'txt' ? '' : '1/2';
   if (convBusy) { box.innerHTML = '<div class="cstat">変換中…</div>'; return; }
@@ -1096,7 +1123,7 @@ function renderConvResult(err) {
     <div class="kv"><span>圧縮後の URL</span><b>${fmtLen(CV.url.length)}</b></div>
     <div class="kv"><span>従来方式に対する割合</span><b>${pct} %</b></div>
     <div class="kv"><span>圧縮版 HTML</span><b>${fmtNum(CV.htmlBytes)} バイト（${fmtSize(CV.htmlBytes)}）</b></div>
-    <div class="cstat" style="color:var(--sub);font-size:12.5px">出力：${CS.fmt === 'txt' ? 'data URL（tracer_url.txt）' : '圧縮版 HTML'}（${DEV_NAME[CS.dev]} 向け）</div>`;
+    <div class="cstat" style="color:var(--sub);font-size:12.5px">出力：${CS.fmt === 'txt' ? 'data URL' : '圧縮版 HTML'}（${DEV_NAME[CS.dev]} 向け）</div>`;
 }
 async function renderConvHist() {
   const sec = $('#convHistSec');
@@ -1110,7 +1137,7 @@ async function renderConvHist() {
 }
 async function convert(name, buf) {
   if (convBusy) return;
-  convBusy = true; CV = null;
+  convBusy = true; CV = null; htmlName = '';
   renderConvResult();
   let err = null;
   try {
@@ -1188,7 +1215,20 @@ $('#actCheck').onclick = () => {
   if (!CV) return;
   bannerClosed = false; bannerOpen = false;
   // 圧縮版 HTML をビューアで開く（sandbox 内で展開されることを確かめる。履歴には残さない）
-  openBuffer(outName().replace(/^tracer_url\.txt$/, CV.name.replace(/\.(x?html?)$/i, '') + '_compressed.html'), enc(CV.html).buffer, false);
+  openBuffer(htmlOutName(), enc(CV.html).buffer, false);
+};
+$('#convName').addEventListener('input', e => {
+  if (CS.fmt === 'txt') { CS.txtName = e.target.value; saveCS(); } else htmlName = e.target.value;
+});
+$('#convName').addEventListener('change', e => {
+  // 入力を終えたら、実際に保存する形（拡張子の補い・使えない文字の置き換え）に整えて見せる
+  e.target.value = outName();
+  if (CS.fmt === 'txt') { CS.txtName = e.target.value; saveCS(); } else htmlName = e.target.value;
+});
+$('#convName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('#convNameReset').onclick = () => {
+  if (CS.fmt === 'txt') { CS.txtName = DEF_TXT; saveCS(); } else htmlName = '';
+  showName();
 };
 
 applyTheme();
