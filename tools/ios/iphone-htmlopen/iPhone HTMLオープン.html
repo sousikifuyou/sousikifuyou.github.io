@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.2.3</title>
+<title>HTMLオープン_R0.3.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.3.0", "date": "2026-12-22", "changes": [
+    "data URL 変換で、HTMLオープンで表示中のページの設定（localStorage）を含めて変換できるようにした。開くと、変えた設定の状態で表示される",
+    "変換画面に「表示中のファイルを変換」ボタンと「表示中のページの設定を含める」スイッチを追加。含めた設定の件数と、増えた URL の長さを表示"
+  ] },
   { "version": "R0.2.3", "date": "2026-12-22", "changes": [
     "ショートカットでの開き方を「ファイル」の方法だけにまとめた（クリップボード・共有シートの説明を外した）",
     "ショートカットは実行するたびに txt を選ぶ形にした（「ファイルを取得」で「ファイルピッカーを表示」をオン）。txt のファイル名が毎回違っても、同じショートカットで開ける",
@@ -35,7 +39,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.2.3';
+  const VERSION = 'R0.3.0';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -292,6 +296,7 @@ body.full #wrap{margin-top:var(--st)}
       <li>変換できるのは UTF-8 の HTML だけです（Shift_JIS などはエラーになります）。元の HTML の中身は変更しません。</li>
       <li>画像などを base64 で埋め込んだ HTML は、もともと圧縮しにくいため、あまり短くなりません。</li>
       <li>data URL で開いたページは、従来の方式と同じく、データの保存（<code>localStorage</code> など）や相対パスでの別ファイルの読み込みはできません。</li>
+      <li><b>設定を含める</b>：HTMLオープンで HTML を開いて設定を変え、そのまま data URL 変換の「表示中のファイルを変換」を使うと、変えた設定（<code>localStorage</code>）を埋め込めます。開くと毎回その設定の状態で表示されます（開いたあとに変えた設定は残りません）。<code>IndexedDB</code>・Cookie に保存する設定は含められません。設定の中身も data URL に入るので、渡す相手に注意してください。</li>
       <li>圧縮と展開には iOS 16.4 以降（PC は Edge / Chrome の最近の版）が必要です。</li>
     </ul>
   </details>
@@ -332,6 +337,15 @@ body.full #wrap{margin-top:var(--st)}
       </div>
 
       <h2>変換する HTML</h2>
+      <section id="convCurSec" class="hidden">
+        <button class="big" id="convCur" style="margin-bottom:8px">表示中のファイルを変換<small id="convCurName"></small></button>
+        <div class="card" style="margin-bottom:12px">
+          <div class="row">
+            <div class="grow">表示中のページの設定を含める<div class="meta">HTMLオープンで変えた設定（localStorage）を data URL に埋め込みます。開くと、その設定の状態で表示されます。閉じたり再読み込みすると設定は消えるので、変えたらそのまま変換してください。</div></div>
+            <label class="sw"><input type="checkbox" id="optIncSet" checked><span></span></label>
+          </div>
+        </div>
+      </section>
       <button class="big" id="convPick">ファイルから選ぶ<small>UTF-8 の HTML（.html / .htm）</small></button>
       <input type="file" id="convFile" class="hidden" accept=".html,.htm,.xhtml,text/html">
       <section id="convHistSec">
@@ -626,6 +640,7 @@ function mem(){var m=new Map(),s={getItem:function(k){k=String(k);return m.has(k
 ['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('_')}catch(e){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e2){}}});
 function isRel(u){u=String(u==null?'':u).trim();return !!u&&u[0]!=='#'&&u.slice(0,2)!=='//'&&!SCH.test(u)}
 addEventListener('click',function(e){if(e.defaultPrevented)return;var a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');if(!a)return;var nav=a.getAttribute('data-hov-nav');if(nav){e.preventDefault();T.postMessage({hov:'nav',path:nav},'*');return}if(isRel(a.getAttribute('href'))){e.preventDefault();T.postMessage({hov:'missing',path:a.getAttribute('href')},'*')}});
+addEventListener('message',function(e){var d=e.data;if(e.source!==T||!d||d.hov!=='dump')return;var o={};try{var s=window.localStorage;for(var i=0;i<s.length;i++){var k=s.key(i);if(k!=null)o[k]=s.getItem(k)}}catch(x){}T.postMessage({hov:'dumpres',id:d.id,ls:o},'*')});
 if(!F)return;
 var W=new Map(),seq=0;
 addEventListener('message',function(e){var d=e.data;if(e.source===T&&d&&d.hov==='res'&&W.has(d.id)){W.get(d.id)(d);W.delete(d.id)}});
@@ -1174,6 +1189,27 @@ const NEW_PREFIX = 'data:text/html;charset=utf-8,';
 /* 展開用 HTML（前半＋base64url データ＋後半）。グローバル変数を作らないよう、処理は即時実行の async 関数に入れる */
 const EXP_HEAD = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading...</title></head><body><p id="m">Loading...</p><script>(async()=>{try{const s="';
 const EXP_TAIL = '";const b=s.replace(/-/g,"+").replace(/_/g,"/");const bin=atob(b+"===".slice((b.length+3)%4));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const st=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));const t=new TextDecoder("utf-8").decode(await new Response(st).arrayBuffer());document.open();document.write(t);document.close();}catch(e){const m=document.getElementById("m");m.textContent="展開に失敗しました: "+(e&&e.message?e.message:e);m.style.color="#c00";}})();<\/script></body></html>';
+/* 設定（localStorage）を含める場合の展開用 HTML：HTML と設定を別々に gzip＋base64url で埋め込む。
+   表示する前に、localStorage が使えれば未保存の項目だけ入れ、使えなければ（data URL など）設定入りの代わりを用意する */
+const EXS_1 = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading...</title></head><body><p id="m">Loading...</p><script>(async()=>{try{const d=async s=>{const b=s.replace(/-/g,"+").replace(/_/g,"/");const bin=atob(b+"===".slice((b.length+3)%4));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const st=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));return new TextDecoder("utf-8").decode(await new Response(st).arrayBuffer());};const t=await d("';
+const EXS_2 = '");const L=JSON.parse(await d("';
+const EXS_3 = '"));let ok=false;try{const s=window.localStorage;s.getItem("_");ok=true;for(const k of Object.keys(L))if(s.getItem(k)===null)s.setItem(k,L[k]);}catch(e){}if(!ok){const m=new Map(Object.entries(L));const st={getItem:k=>{k=String(k);return m.has(k)?m.get(k):null},setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>{m.clear()},key:i=>{const a=Array.from(m.keys());return i<a.length?a[i]:null}};Object.defineProperty(st,"length",{get:()=>m.size});try{Object.defineProperty(window,"localStorage",{value:st,configurable:true})}catch(e){}}document.open();document.write(t);document.close();}catch(e){const m=document.getElementById("m");m.textContent="展開に失敗しました: "+(e&&e.message?e.message:e);m.style.color="#c00";}})();<\/script></body></html>';
+const gzip = async u8 => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+/* 表示中のページ（ビューアの iframe）の localStorage を取り出す */
+function dumpStorage() {
+  return new Promise(res => {
+    if (!frame || !frame.contentWindow) { res(null); return; }
+    const id = Date.now() + Math.random();
+    const on = e => {
+      const d = e.data;
+      if (e.source !== frame.contentWindow || !d || d.hov !== 'dumpres' || d.id !== id) return;
+      removeEventListener('message', on); clearTimeout(tm); res(d.ls || {});
+    };
+    const tm = setTimeout(() => { removeEventListener('message', on); res(null); }, 1500);
+    addEventListener('message', on);
+    frame.contentWindow.postMessage({ hov: 'dump', id }, '*');
+  });
+}
 const CK = 'htmlopen.conv';
 const CS = { dev: null, fmt: null, txtName: 'tracer_url.txt' };
 try { Object.assign(CS, JSON.parse(localStorage.getItem(CK) || '{}')); } catch (e) {}
@@ -1238,6 +1274,8 @@ function renderConv() {
   document.querySelectorAll('#segDev button').forEach(b => b.classList.toggle('on', b.dataset.v === CS.dev));
   document.querySelectorAll('#segFmt button').forEach(b => b.classList.toggle('on', b.dataset.v === CS.fmt));
   $('#devGuide').innerHTML = GUIDE[CS.dev];
+  $('#convCurSec').classList.toggle('hidden', !(cur && cur.kind === 'html' && frame));
+  if (cur) $('#convCurName').textContent = cur.name;
   renderConvResult();
   renderConvHist();
 }
@@ -1261,6 +1299,7 @@ function renderConvResult(err) {
     <div class="kv"><span>圧縮後の URL</span><b>${fmtLen(CV.url.length)}</b></div>
     <div class="kv"><span>従来方式に対する割合</span><b>${pct} %</b></div>
     <div class="kv"><span>圧縮版 HTML</span><b>${fmtNum(CV.htmlBytes)} バイト（${fmtSize(CV.htmlBytes)}）</b></div>
+    <div class="kv"><span>含めた設定</span><b>${CV.lsCount ? `${fmtNum(CV.lsCount)} 件（URL ＋${fmtNum(CV.lsExtra)} 文字）` : 'なし'}</b></div>
     <div class="cstat" style="color:var(--sub);font-size:12.5px">出力：${CS.fmt === 'txt' ? 'data URL' : '圧縮版 HTML'}（${DEV_NAME[CS.dev]} 向け）</div>`;
 }
 async function renderConvHist() {
@@ -1273,7 +1312,7 @@ async function renderConvHist() {
       <div class="grow"><div class="name">${esc(h.name)}</div><div class="meta">${fmtSize(h.size)}・${fmtDate(h.time)}</div></div></div>`).join('')
     : '<div class="empty">履歴に HTML がありません（ZIP は変換できません）</div>';
 }
-async function convert(name, buf) {
+async function convert(name, buf, ls) {
   if (convBusy) return;
   convBusy = true; CV = null; htmlName = '';
   renderConvResult();
@@ -1284,11 +1323,21 @@ async function convert(name, buf) {
     try { new TextDecoder('utf-8', { fatal: true }).decode(u8); }
     catch (e) { throw new Error('UTF-8 として正しくないファイルです。Shift_JIS などの HTML は、UTF-8 で保存し直してから変換してください。'); }
     if (typeof CompressionStream === 'undefined') throw new Error('このブラウザは圧縮に対応していません（iOS 16.4 以降、または最近の Edge / Chrome が必要です）');
-    const gz = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    const gz = await gzip(u8);
     const data = toB64url(gz);
-    const html = EXP_HEAD + data + EXP_TAIL;
-    const url = NEW_PREFIX + encodeURIComponent(EXP_HEAD) + data + encodeURIComponent(EXP_TAIL);
-    CV = { name, size: u8.length, gzSize: gz.length, html, htmlBytes: enc(html).length, url,
+    let html, url, lsCount = 0, lsExtra = 0;
+    if (ls && Object.keys(ls).length) {
+      // 設定も一緒に埋め込む
+      lsCount = Object.keys(ls).length;
+      const sdata = toB64url(await gzip(enc(JSON.stringify(ls))));
+      html = EXS_1 + data + EXS_2 + sdata + EXS_3;
+      url = NEW_PREFIX + encodeURIComponent(EXS_1) + data + encodeURIComponent(EXS_2) + sdata + encodeURIComponent(EXS_3);
+      lsExtra = url.length - (NEW_PREFIX + encodeURIComponent(EXP_HEAD) + data + encodeURIComponent(EXP_TAIL)).length;
+    } else {
+      html = EXP_HEAD + data + EXP_TAIL;
+      url = NEW_PREFIX + encodeURIComponent(EXP_HEAD) + data + encodeURIComponent(EXP_TAIL);
+    }
+    CV = { name, size: u8.length, gzSize: gz.length, html, htmlBytes: enc(html).length, url, lsCount, lsExtra,
            oldLen: OLD_PREFIX.length + Math.ceil(u8.length / 3) * 4 };
   } catch (e) {
     err = (e && e.message) || String(e);
@@ -1319,6 +1368,18 @@ $('#segFmt').onclick = e => {
   CS.fmt = b.dataset.v; saveCS(); renderConv();
 };
 $('#convPick').onclick = () => $('#convFile').click();
+$('#convCur').onclick = async () => {
+  if (!cur || cur.kind !== 'html' || convBusy) return;
+  let ls = null;
+  if ($('#optIncSet').checked) {
+    ls = await dumpStorage();
+    if (ls === null) toast('表示中のページの設定を読み取れませんでした。設定なしで変換します', 3500);
+    else if (!Object.keys(ls).length) toast('表示中のページに保存された設定はありませんでした', 3000);
+  }
+  convSrcId = null; renderConvHist();
+  const u8 = cur.pack.files.get(cur.page);
+  convert(cur.name, u8.slice().buffer, ls);
+};
 $('#convFile').onchange = async e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
