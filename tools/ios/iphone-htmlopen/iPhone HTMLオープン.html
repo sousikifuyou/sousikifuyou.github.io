@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.3.0</title>
+<title>HTMLオープン_R0.4.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.0", "date": "2026-12-22", "changes": [
+    "HTML を開いている画面の上部に「変換」ボタンを追加。変えた設定（localStorage）を保ったまま、その場で data URL に変換して保存できる",
+    "data URL 変換の画面を整理：HTML を選ぶと結果と保存ボタンが出る形にし、端末ごとの使い方とサイズの詳細は折りたたみにした",
+    "保存するファイル名は、元の HTML の名前から自動で付ける（変えた名前は HTML ごとに覚える）",
+    "圧縮版の HTML をもう一度変換しようとしたときは、お知らせを出して止める"
+  ] },
   { "version": "R0.3.0", "date": "2026-12-22", "changes": [
     "data URL 変換で、HTMLオープンで表示中のページの設定（localStorage）を含めて変換できるようにした。開くと、変えた設定の状態で表示される",
     "変換画面に「表示中のファイルを変換」ボタンと「表示中のページの設定を含める」スイッチを追加。含めた設定の件数と、増えた URL の長さを表示"
@@ -39,7 +45,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.3.0';
+  const VERSION = 'R0.4.0';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -127,7 +133,7 @@ code{background:var(--panel2);padding:0 4px;border-radius:4px;font-size:12.5px}
 
 /* ---------- ビューア ---------- */
 #viewer{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg)}
-#bar{flex:none;position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:4px;padding:calc(var(--st) + 4px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 6px);background:var(--panel);border-bottom:1px solid var(--line)}
+#bar{flex:none;position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:4px;padding:calc(var(--st) + 4px) calc(var(--sr) + 6px) 4px calc(var(--sl) + 6px);background:var(--panel);border-bottom:1px solid var(--line)}
 #bar .icon-btn{color:var(--ink);font-size:19px;width:40px;height:38px;flex:none}
 #title{flex:1;min-width:0;text-align:center}
 #title span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}
@@ -141,6 +147,14 @@ code{background:var(--panel2);padding:0 4px;border-radius:4px;font-size:12.5px}
 body.full #bar,body.full #banner{display:none}
 body.full #wrap{margin-top:var(--st)}
 #restore{position:fixed;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 18px);width:44px;height:44px;border-radius:50%;border:0;background:var(--float);color:var(--float-ink);font-size:20px;z-index:20;touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+/* 表示中のページの変換パネル（position:fixed の箱は上端のぼやけの原因になるため absolute） */
+#bar .btn{flex:none;font-size:13px;font-weight:600;padding:5px 11px}
+#shade{position:absolute;inset:0;z-index:2;background:rgba(0,0,0,.4)}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;max-width:640px;max-height:82%;margin:0 auto;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;padding:10px calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
+.sheet-h{display:flex;align-items:center;margin-bottom:6px;font-size:16px}
+.sheet-h b{flex:1}
+#sheet .card{margin-bottom:10px}
 
 /* ---------- 切り替えボタン（テーマ・端末・出力形式） ---------- */
 .seg{display:flex;background:var(--panel);border-radius:10px;padding:3px;gap:3px}
@@ -176,6 +190,12 @@ body.full #wrap{margin-top:var(--st)}
 .act{padding:13px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px}
 .act.primary{grid-column:1/-1;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .act:disabled{opacity:.4}
+.csum{font-size:14px;margin:10px 4px}
+.csum small{display:block;color:var(--sub);font-size:12.5px}
+.csum.err{color:var(--danger)}
+#convOut{scroll-margin-top:112px;margin-top:16px}
+#sheetSlot #convOut{margin-top:0}
+#convRes .kv{padding:8px 0}
 .row.pick{cursor:pointer}
 /* ---------- ショートカットの説明 ---------- */
 #manual{min-height:100%;padding:0 calc(var(--sr) + 16px) calc(var(--sb) + 28px) calc(var(--sl) + 16px);max-width:720px;margin:0 auto}
@@ -264,7 +284,7 @@ body.full #wrap{margin-top:var(--st)}
       <li>「ファイルを開く」から、「ファイル」アプリ内の HTML ファイルを選ぶと表示します。</li>
       <li>CSS・JavaScript・画像などを<b>別ファイル</b>で読み込んでいる HTML は、<b>フォルダごと ZIP</b> にして開いてください（「ファイル」アプリでフォルダを長押し →「圧縮」）。</li>
       <li>ZIP に HTML が複数あるときは <code>index.html</code> を最初に開きます。上部のメニューで切り替えられます。</li>
-      <li>表示中の上部ボタン：⌂ ホーム／↻ 再読み込み／⤢ 上部バーを隠す（右下の ⤡ で戻す、ドラッグで移動可）。</li>
+      <li>表示中の上部ボタン：⌂ ホーム／「変換」今の設定のまま data URL に変換／↻ 再読み込み／⤢ 上部バーを隠す（右下の ⤡ で戻す、ドラッグで移動可）。</li>
     </ul>
   </details>
   <details>
@@ -296,7 +316,7 @@ body.full #wrap{margin-top:var(--st)}
       <li>変換できるのは UTF-8 の HTML だけです（Shift_JIS などはエラーになります）。元の HTML の中身は変更しません。</li>
       <li>画像などを base64 で埋め込んだ HTML は、もともと圧縮しにくいため、あまり短くなりません。</li>
       <li>data URL で開いたページは、従来の方式と同じく、データの保存（<code>localStorage</code> など）や相対パスでの別ファイルの読み込みはできません。</li>
-      <li><b>設定を含める</b>：HTMLオープンで HTML を開いて設定を変え、そのまま data URL 変換の「表示中のファイルを変換」を使うと、変えた設定（<code>localStorage</code>）を埋め込めます。開くと毎回その設定の状態で表示されます（開いたあとに変えた設定は残りません）。<code>IndexedDB</code>・Cookie に保存する設定は含められません。設定の中身も data URL に入るので、渡す相手に注意してください。</li>
+      <li><b>設定を含める</b>：HTML を開いて設定を変え、上部の「変換」をタップすると、変えた設定（<code>localStorage</code>）を埋め込めます。開くと毎回その設定の状態で表示されます（開いたあとに変えた設定は残りません）。<code>IndexedDB</code>・Cookie に保存する設定は含められません。設定の中身も data URL に入るので、渡す相手に注意してください。</li>
       <li>圧縮と展開には iOS 16.4 以降（PC は Edge / Chrome の最近の版）が必要です。</li>
     </ul>
   </details>
@@ -324,48 +344,45 @@ body.full #wrap{margin-top:var(--st)}
   </div>
   <div class="conv-grid">
     <div>
-      <h2 style="margin-top:0">使う端末</h2>
-      <div class="seg" id="segDev">
-        <button data-v="iphone">iPhone</button><button data-v="ipad">iPad</button><button data-v="pc">PC</button>
-      </div>
-      <div class="guide" id="devGuide"></div>
-      <button class="man-btn" id="btnManual">📖<span>ショートカットでの開き方（登録方法）<small>data URL を iPhone / iPad の「ショートカット」から開く手順</small></span><span class="arw">›</span></button>
-
-      <h2>出力形式</h2>
-      <div class="seg" id="segFmt">
-        <button data-v="txt">data URL<small>.txt ファイル</small></button><button data-v="html">圧縮版 HTML<small>.html ファイル</small></button>
-      </div>
-
-      <h2>変換する HTML</h2>
-      <section id="convCurSec" class="hidden">
-        <button class="big" id="convCur" style="margin-bottom:8px">表示中のファイルを変換<small id="convCurName"></small></button>
-        <div class="card" style="margin-bottom:12px">
-          <div class="row">
-            <div class="grow">表示中のページの設定を含める<div class="meta">HTMLオープンで変えた設定（localStorage）を data URL に埋め込みます。開くと、その設定の状態で表示されます。閉じたり再読み込みすると設定は消えるので、変えたらそのまま変換してください。</div></div>
-            <label class="sw"><input type="checkbox" id="optIncSet" checked><span></span></label>
-          </div>
-        </div>
-      </section>
-      <button class="big" id="convPick">ファイルから選ぶ<small>UTF-8 の HTML（.html / .htm）</small></button>
+      <button class="big" id="convPick">HTML を選んで変換<small>「ファイル」アプリから（UTF-8 の .html / .htm）</small></button>
       <input type="file" id="convFile" class="hidden" accept=".html,.htm,.xhtml,text/html">
       <section id="convHistSec">
-        <h2>履歴から選ぶ</h2>
+        <h2>履歴から選んで変換</h2>
         <div class="card" id="convHist"></div>
       </section>
+      <div class="guide">💡 ページの設定を変えた状態で変換したいときは、ホームの「ファイルを開く」で HTML を開き、設定を変えてから、上部の「<b>変換</b>」をタップします。</div>
+      <button class="man-btn" id="btnManual">📖<span>ショートカットでの開き方（登録方法）<small>保存した txt を iPhone / iPad で開く手順</small></span><span class="arw">›</span></button>
+      <details>
+        <summary>端末ごとの使い方</summary>
+        <div class="seg" id="segDev" style="margin-top:10px;background:var(--panel2)">
+          <button data-v="iphone">iPhone</button><button data-v="ipad">iPad</button><button data-v="pc">PC</button>
+        </div>
+        <div class="guide" id="devGuide" style="padding:4px 0 10px"></div>
+      </details>
     </div>
-    <div>
-      <h2>結果</h2>
-      <div class="card" id="convRes"><div class="cstat">HTML を選ぶと自動で変換します。</div></div>
-      <div class="fname-h">保存するファイル名</div>
-      <div class="fname">
-        <input type="text" id="convName" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
-        <button class="btn" id="convNameReset" title="初期の名前に戻す">↺</button>
-      </div>
-      <div class="acts" id="convActs">
-        <button class="act primary" id="actSave" disabled>保存</button>
-        <button class="act" id="actShare" disabled>共有…</button>
-        <button class="act" id="actCopy" disabled>コピー</button>
-        <button class="act" id="actCheck" disabled>このアプリで確認</button>
+    <div id="convSlot">
+      <!-- 変換の結果。表示中のページを変換するときは #sheetSlot に移して使う -->
+      <div id="convOut" class="hidden">
+        <div class="seg" id="segFmt">
+          <button data-v="txt">data URL<small>iPhone・iPad 向け（.txt）</small></button><button data-v="html">圧縮版 HTML<small>PC 向け（.html）</small></button>
+        </div>
+        <div class="csum" id="convSum"></div>
+        <div id="convDone">
+          <div class="fname">
+            <input type="text" id="convName" aria-label="保存するファイル名" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+            <button class="btn" id="convNameReset" title="初期の名前に戻す">↺</button>
+          </div>
+          <div class="acts" id="convActs">
+            <button class="act primary" id="actSave">保存</button>
+            <button class="act" id="actShare">共有…</button>
+            <button class="act" id="actCopy">コピー</button>
+            <button class="act" id="actCheck">このアプリで確認</button>
+          </div>
+          <details>
+            <summary>サイズの詳細</summary>
+            <div id="convRes"></div>
+          </details>
+        </div>
       </div>
     </div>
   </div>
@@ -375,7 +392,7 @@ body.full #wrap{margin-top:var(--st)}
 <!-- ======================= ショートカットでの開き方 ======================= -->
 <main id="manual" class="hidden">
   <div class="head">
-    <button class="icon-btn" id="manBack" title="data URL 変換に戻る">‹</button>
+    <button class="icon-btn" id="manBack" title="戻る">‹</button>
     <div><h1>ショートカットでの開き方</h1><small>data URL を iPhone / iPad で開くための登録方法</small></div>
   </div>
 
@@ -390,8 +407,8 @@ body.full #wrap{margin-top:var(--st)}
   <div class="mcard">
     <h3>① txt を保存する</h3>
     <ol>
-      <li>このアプリの data URL 変換で HTML を変換し、「<b>保存</b>」をタップします。</li>
-      <li>「ファイル」アプリの「<b>ダウンロード</b>」フォルダ（iCloud Drive）に、入力欄の名前（今は <b class="mName">tracer_url.txt</b>）で保存されます。</li>
+      <li>HTML を開いた画面の上部の「<b>変換</b>」（またはホームの「data URL 変換」）で変換し、「<b>保存</b>」をタップします。</li>
+      <li>「ファイル」アプリの「<b>ダウンロード</b>」フォルダ（iCloud Drive）に、入力欄の名前で保存されます。</li>
     </ol>
     <div class="note">ファイル名は、変換する HTML ごとに自由に変えてかまいません。「共有…」→「"ファイル"に保存」を使うと、保存する場所も選べます。txt を決まったフォルダにまとめておくと、あとで選ぶときに探しやすくなります。</div>
   </div>
@@ -466,11 +483,22 @@ body.full #wrap{margin-top:var(--st)}
   <div id="bar">
     <button class="icon-btn" id="btnHome" title="ホーム">⌂</button>
     <div id="title"><span id="titleName"></span><select id="pageSel" class="hidden"></select></div>
+    <button class="btn primary" id="btnToUrl" title="今の設定のまま data URL に変換">変換</button>
     <button class="icon-btn" id="btnReload" title="再読み込み">↻</button>
     <button class="icon-btn" id="btnFull" title="上部バーを隠す">⤢</button>
   </div>
   <div id="banner" class="hidden"></div>
   <div id="wrap"></div>
+  <div id="shade" class="hidden"></div>
+  <div id="sheet" class="hidden">
+    <div class="sheet-h"><b>data URL に変換</b><button class="icon-btn" id="sheetX" title="閉じる">✕</button></div>
+    <div class="card"><div class="row">
+      <div class="grow">変えた設定を含める<div class="meta">このページで変えた設定の状態で開くようになります</div></div>
+      <label class="sw"><input type="checkbox" id="optIncSet" checked><span></span></label>
+    </div></div>
+    <div id="sheetSlot"></div>
+    <button class="man-btn" id="sheetManual">📖<span>保存した txt の開き方</span><span class="arw">›</span></button>
+  </div>
 </div>
 <button id="restore" class="hidden" title="上部バーを表示">⤡</button>
 
@@ -863,6 +891,7 @@ async function renderHome() {
     <button class="icon-btn" data-del="${esc(h.id)}" title="削除">✕</button></div>`).join('');
 }
 function showHome() {
+  closeSheet();
   document.body.classList.remove('full');
   $('#restore').classList.add('hidden');
   $('#viewer').classList.add('hidden');
@@ -885,6 +914,7 @@ function showConv() {
   $('#viewer').classList.add('hidden');
   $('#manual').classList.add('hidden');
   $('#conv').classList.remove('hidden');
+  closeSheet();
   if (convScroll != null) { scrollTo(0, convScroll); convScroll = null; } else scrollTo(0, 0);
   syncThemeColor();
   renderConv();
@@ -892,8 +922,10 @@ function showConv() {
 
 /* ショートカットでの開き方（data URL 変換から開き、戻ると変換画面の元の位置に戻る） */
 let convScroll = null;
+let manFrom = 'conv';
 function showManual() {
-  convScroll = scrollY;
+  manFrom = $('#viewer').classList.contains('hidden') ? 'conv' : 'viewer';
+  if (manFrom === 'conv') convScroll = scrollY;
   $('#home').classList.add('hidden');
   $('#viewer').classList.add('hidden');
   $('#conv').classList.add('hidden');
@@ -904,8 +936,6 @@ function showManual() {
 }
 function renderManual() {
   $('#manPc').classList.toggle('hidden', CS.dev !== 'pc');
-  const n = fixName(CS.txtName, 'txt', DEF_TXT);
-  document.querySelectorAll('#manual .mName').forEach(el => { el.textContent = n; });
 }
 
 async function openBuffer(name, buf, save) {
@@ -937,6 +967,7 @@ async function openBuffer(name, buf, save) {
     sel.classList.toggle('hidden', pages.length < 2);
     $('#titleName').classList.toggle('hidden', pages.length >= 2);
     $('#titleName').textContent = name;
+    $('#btnToUrl').classList.toggle('hidden', isZip);
     showViewer();
     openPage(start);
     if (save && S.hist) histAdd(name, cur.kind, buf).catch(() => toast('履歴に保存できませんでした（端末の空き容量を確認してください）'));
@@ -954,6 +985,7 @@ function openPage(target) {
   const m = /^([^#]*)(#.*)?$/.exec(target);
   const path = cur.pack.find(m[1]);
   if (!path) { toast('ファイルが見つかりません：' + m[1]); return; }
+  closeSheet();
   let html;
   try { html = cur.pack.html(path); }
   catch (e) { toast('表示できませんでした：' + e.message, 4000); console.error(e); return; }
@@ -1211,7 +1243,7 @@ function dumpStorage() {
   });
 }
 const CK = 'htmlopen.conv';
-const CS = { dev: null, fmt: null, txtName: 'tracer_url.txt' };
+const CS = { dev: null, fmt: null, names: {} };
 try { Object.assign(CS, JSON.parse(localStorage.getItem(CK) || '{}')); } catch (e) {}
 const saveCS = () => { try { localStorage.setItem(CK, JSON.stringify(CS)); } catch (e) {} };
 function detectDev() {
@@ -1225,12 +1257,12 @@ if (!CS.dev) CS.dev = detectDev();
 if (!CS.fmt) CS.fmt = REC_FMT[CS.dev];
 const DEV_NAME = { iphone: 'iPhone', ipad: 'iPad', pc: 'PC' };
 const GUIDE = {
-  iphone: `<b>おすすめ：data URL（tracer_url.txt）</b><ol>
+  iphone: `<b>おすすめ：data URL（txt）</b><ol>
     <li>HTML を選ぶと自動で変換します。</li>
     <li>「保存」で「ファイル」アプリに保存します。</li>
     <li>ショートカットで保存した txt を選んで「URL を開く」に渡すと、Safari で開いて自動で展開されます（登録方法は下のボタンから）。</li></ol>
     <div class="note">圧縮版 HTML は、このアプリの「ファイルを開く」で開いて確かめられます。</div>`,
-  ipad: `<b>おすすめ：data URL（tracer_url.txt）</b><ol>
+  ipad: `<b>おすすめ：data URL（txt）</b><ol>
     <li>HTML を選ぶと自動で変換します。</li>
     <li>「保存」で「ファイル」アプリに保存します。</li>
     <li>ショートカットで保存した txt を選んで「URL を開く」に渡すと、Safari で開いて自動で展開されます（登録方法は下のボタンから）。</li></ol>
@@ -1238,7 +1270,7 @@ const GUIDE = {
   pc: `<b>おすすめ：圧縮版 HTML</b><ol>
     <li>HTML を選ぶと自動で変換します。</li>
     <li>「保存」でダウンロードし、ダブルクリックすると Edge / Chrome で開いて自動で展開されます。</li></ol>
-    <div class="note">tracer_url.txt を作って iPad / iPhone に送ることもできます（長いので、アドレスバーへの貼り付けには向きません）。</div>`
+    <div class="note">data URL（txt）を作って iPad / iPhone に送ることもできます（長いので、アドレスバーへの貼り付けには向きません）。</div>`
 };
 let CV = null;      // 変換結果 { name, size, gzSize, html, url, oldLen }
 let convBusy = false;
@@ -1252,11 +1284,20 @@ function toB64url(u8) {
 }
 const fmtNum = n => n.toLocaleString('ja-JP');
 const fmtLen = n => `${fmtNum(n)} 文字（約 ${fmtSize(n)}）`;
-/* 出力ファイル名：txt は入力した名前を覚えて次回も使う（ショートカットが同じ名前のファイルを読めるように）。
-   圧縮版 HTML は変換ごとに「元の名前_compressed.html」を初期値にする */
-const DEF_TXT = 'tracer_url.txt';
-let htmlName = '';
-const defHtmlName = () => (CV ? CV.name.replace(/\.(x?html?)$/i, '') : 'page') + '_compressed.html';
+/* 出力ファイル名：元の HTML の名前から自動で付ける（txt は「元の名前.txt」、圧縮版は「元の名前_compressed.html」）。
+   txt の名前を変えたときは、HTML の名前ごとに覚えて次回も使う */
+let edited = '';   // 圧縮版 HTML の、変えた名前
+const baseName = () => CV ? CV.name.replace(/\.(x?html?)$/i, '') : 'page';
+const defName = () => baseName() + (CS.fmt === 'txt' ? '.txt' : '_compressed.html');
+const rawName = () => (CS.fmt === 'txt' ? CV && CS.names[CV.name] : edited) || defName();
+function setName(v) {
+  if (CS.fmt !== 'txt') { edited = v; return; }
+  if (!CV) return;
+  delete CS.names[CV.name];
+  if (v && v !== defName()) CS.names[CV.name] = v;
+  for (const k of Object.keys(CS.names).slice(0, -50)) delete CS.names[k];
+  saveCS();
+}
 function fixName(raw, ext, def) {
   let n = String(raw || '').trim().replace(/[\/\\:*?"<>|\u0000-\u001f]/g, '_');
   if (!n || /^\.+$/.test(n)) n = def;
@@ -1264,9 +1305,7 @@ function fixName(raw, ext, def) {
   if (!re.test(n)) n += '.' + ext;
   return n;
 }
-const htmlOutName = () => fixName(htmlName || defHtmlName(), 'html', defHtmlName());
-const outName = () => CS.fmt === 'txt' ? fixName(CS.txtName, 'txt', DEF_TXT) : htmlOutName();
-const showName = () => { $('#convName').value = CS.fmt === 'txt' ? (CS.txtName || DEF_TXT) : (htmlName || defHtmlName()); };
+const outName = () => fixName(rawName(), CS.fmt, defName());
 const outText = () => CS.fmt === 'txt' ? CV.url : CV.html;
 const outType = () => CS.fmt === 'txt' ? 'text/plain;charset=utf-8' : 'text/html;charset=utf-8';
 
@@ -1274,33 +1313,34 @@ function renderConv() {
   document.querySelectorAll('#segDev button').forEach(b => b.classList.toggle('on', b.dataset.v === CS.dev));
   document.querySelectorAll('#segFmt button').forEach(b => b.classList.toggle('on', b.dataset.v === CS.fmt));
   $('#devGuide').innerHTML = GUIDE[CS.dev];
-  $('#convCurSec').classList.toggle('hidden', !(cur && cur.kind === 'html' && frame));
-  if (cur) $('#convCurName').textContent = cur.name;
   renderConvResult();
   renderConvHist();
 }
-function renderConvResult(err) {
-  const box = $('#convRes');
-  const ready = !!CV && !convBusy;
-  ['#actSave', '#actShare', '#actCopy', '#actCheck'].forEach(id => { $(id).disabled = !ready; });
-  $('#actSave').textContent = CS.fmt === 'txt' ? 'data URL（txt）を保存' : '圧縮版 HTML を保存';
-  if (document.activeElement !== $('#convName')) showName();
-  $('#actCopy').classList.toggle('hidden', CS.fmt !== 'txt');
-  $('#actShare').style.gridColumn = CS.fmt === 'txt' ? '' : '1/2';
-  if (convBusy) { box.innerHTML = '<div class="cstat">変換中…</div>'; return; }
-  if (err) { box.innerHTML = `<div class="cstat err">⚠ ${esc(err)}</div>`; return; }
-  if (!CV) { box.innerHTML = '<div class="cstat">HTML を選ぶと自動で変換します。</div>'; return; }
+let convErr = null;
+function renderConvResult() {
+  $('#convOut').classList.toggle('hidden', !CV && !convErr && !convBusy);
+  $('#convDone').classList.toggle('hidden', !CV);
+  document.querySelectorAll('#segFmt button').forEach(b => b.classList.toggle('on', b.dataset.v === CS.fmt));
+  const sum = $('#convSum');
+  sum.classList.toggle('err', !!convErr);
+  if (!CV) { sum.textContent = convBusy ? '変換中…' : convErr ? '⚠ ' + convErr : ''; return; }
+  const txt = CS.fmt === 'txt', inSheet = $('#sheet').contains($('#convOut'));
   const pct = (CV.url.length / CV.oldLen * 100).toFixed(1);
-  box.innerHTML = `
-    <div class="kv"><span>ファイル</span><b>${esc(CV.name)}</b></div>
+  sum.innerHTML = `✓ 変換しました（${fmtSize(txt ? CV.url.length : CV.htmlBytes)}）` +
+    (inSheet ? `<small>${esc(CV.lsNote)}</small>` : `<small>${esc(CV.name)}</small>`);
+  $('#convName').value = outName();
+  $('#actSave').textContent = txt ? 'data URL（txt）を保存' : '圧縮版 HTML を保存';
+  $('#actCopy').classList.toggle('hidden', !txt);
+  // 表示中のページから変換したときは出さない（確認用に開くと、表示中のページと設定が消えるため）
+  $('#actCheck').classList.toggle('hidden', inSheet);
+  $('#convRes').innerHTML = `
     <div class="kv"><span>元のサイズ</span><b>${fmtNum(CV.size)} バイト（${fmtSize(CV.size)}）</b></div>
     <div class="kv"><span>gzip 圧縮後</span><b>${fmtNum(CV.gzSize)} バイト（${fmtSize(CV.gzSize)}）</b></div>
     <div class="kv"><span>従来方式（全体を base64）の URL</span><b>${fmtLen(CV.oldLen)}</b></div>
     <div class="kv"><span>圧縮後の URL</span><b>${fmtLen(CV.url.length)}</b></div>
     <div class="kv"><span>従来方式に対する割合</span><b>${pct} %</b></div>
     <div class="kv"><span>圧縮版 HTML</span><b>${fmtNum(CV.htmlBytes)} バイト（${fmtSize(CV.htmlBytes)}）</b></div>
-    <div class="kv"><span>含めた設定</span><b>${CV.lsCount ? `${fmtNum(CV.lsCount)} 件（URL ＋${fmtNum(CV.lsExtra)} 文字）` : 'なし'}</b></div>
-    <div class="cstat" style="color:var(--sub);font-size:12.5px">出力：${CS.fmt === 'txt' ? 'data URL' : '圧縮版 HTML'}（${DEV_NAME[CS.dev]} 向け）</div>`;
+    <div class="kv"><span>含めた設定</span><b>${CV.lsCount ? `${fmtNum(CV.lsCount)} 件（URL ＋${fmtNum(CV.lsExtra)} 文字）` : 'なし'}</b></div>`;
 }
 async function renderConvHist() {
   const sec = $('#convHistSec');
@@ -1312,16 +1352,17 @@ async function renderConvHist() {
       <div class="grow"><div class="name">${esc(h.name)}</div><div class="meta">${fmtSize(h.size)}・${fmtDate(h.time)}</div></div></div>`).join('')
     : '<div class="empty">履歴に HTML がありません（ZIP は変換できません）</div>';
 }
-async function convert(name, buf, ls) {
+const isPacked = u8 => { const h = new TextDecoder().decode(u8.subarray(0, 1200)); return h.startsWith(EXP_HEAD) || h.startsWith(EXS_1); };
+async function convert(name, buf, ls, lsNote) {
   if (convBusy) return;
-  convBusy = true; CV = null; htmlName = '';
+  convBusy = true; CV = null; edited = ''; convErr = null;
   renderConvResult();
-  let err = null;
   try {
     const u8 = new Uint8Array(buf);
     // UTF-8 として正しいか確認（不正なら中止）
     try { new TextDecoder('utf-8', { fatal: true }).decode(u8); }
     catch (e) { throw new Error('UTF-8 として正しくないファイルです。Shift_JIS などの HTML は、UTF-8 で保存し直してから変換してください。'); }
+    if (isPacked(u8)) throw new Error('これは変換済みの圧縮版 HTML です。元の HTML を選んでください。');
     if (typeof CompressionStream === 'undefined') throw new Error('このブラウザは圧縮に対応していません（iOS 16.4 以降、または最近の Edge / Chrome が必要です）');
     const gz = await gzip(u8);
     const data = toB64url(gz);
@@ -1337,14 +1378,43 @@ async function convert(name, buf, ls) {
       html = EXP_HEAD + data + EXP_TAIL;
       url = NEW_PREFIX + encodeURIComponent(EXP_HEAD) + data + encodeURIComponent(EXP_TAIL);
     }
-    CV = { name, size: u8.length, gzSize: gz.length, html, htmlBytes: enc(html).length, url, lsCount, lsExtra,
+    CV = { name, size: u8.length, gzSize: gz.length, html, htmlBytes: enc(html).length, url, lsCount, lsExtra, lsNote: lsNote || '',
            oldLen: OLD_PREFIX.length + Math.ceil(u8.length / 3) * 4 };
   } catch (e) {
-    err = (e && e.message) || String(e);
+    convErr = (e && e.message) || String(e);
   }
   convBusy = false;
-  renderConvResult(err);
-  if (CV) toast('変換しました');
+  renderConvResult();
+  // 変換画面では、履歴の下にある結果が見えるところまで動かす
+  if (!$('#conv').classList.contains('hidden')) $('#convOut').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+/* 表示中のページを、今の設定（localStorage）のまま変換する */
+async function convertCurrent() {
+  if (!cur || cur.kind !== 'html' || convBusy) return;
+  const target = cur, u8 = cur.pack.files.get(cur.page);
+  let ls = null, note = '設定は含めていません';
+  if ($('#optIncSet').checked && !isPacked(u8)) {
+    ls = await dumpStorage();
+    const n = ls ? Object.keys(ls).length : 0;
+    note = n ? `変えた設定を含めました（${fmtNum(n)} 件）` : ls ? 'このページに保存された設定はありませんでした' : '⚠ 設定を読み取れなかったため、設定なしで変換しました';
+  }
+  if (cur !== target || $('#sheet').classList.contains('hidden')) return;
+  await convert(cur.name, u8.slice().buffer, ls, note);
+}
+function openSheet() {
+  CV = null; convErr = null;
+  $('#sheetSlot').append($('#convOut'));
+  $('#sheet').classList.remove('hidden'); $('#shade').classList.remove('hidden');
+  $('#sheet').scrollTop = 0;
+  renderConvResult();
+  convertCurrent();
+}
+function closeSheet() {
+  if ($('#sheet').classList.contains('hidden')) return;
+  $('#sheet').classList.add('hidden'); $('#shade').classList.add('hidden');
+  $('#convSlot').append($('#convOut'));
+  CV = null; convErr = null;
+  renderConvResult();
 }
 function saveFile(name, text, type) {
   // UTF-8（BOM なし）で保存。iPhone の Safari では「ファイル」アプリの「ダウンロード」に入る
@@ -1357,7 +1427,11 @@ function saveFile(name, text, type) {
 
 $('#btnConv').onclick = showConv;
 $('#btnManual').onclick = showManual;
-$('#manBack').onclick = showConv;
+$('#sheetManual').onclick = showManual;
+$('#btnToUrl').onclick = () => $('#sheet').classList.contains('hidden') ? openSheet() : closeSheet();
+$('#sheetX').onclick = $('#shade').onclick = closeSheet;
+$('#optIncSet').onchange = async e => { e.target.disabled = true; try { await convertCurrent(); } finally { e.target.disabled = false; } };
+$('#manBack').onclick = () => manFrom === 'viewer' ? showViewer() : showConv();
 $('#convBack').onclick = showHome;
 $('#segDev').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1365,21 +1439,9 @@ $('#segDev').onclick = e => {
 };
 $('#segFmt').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  CS.fmt = b.dataset.v; saveCS(); renderConv();
+  CS.fmt = b.dataset.v; saveCS(); renderConvResult();
 };
 $('#convPick').onclick = () => $('#convFile').click();
-$('#convCur').onclick = async () => {
-  if (!cur || cur.kind !== 'html' || convBusy) return;
-  let ls = null;
-  if ($('#optIncSet').checked) {
-    ls = await dumpStorage();
-    if (ls === null) toast('表示中のページの設定を読み取れませんでした。設定なしで変換します', 3500);
-    else if (!Object.keys(ls).length) toast('表示中のページに保存された設定はありませんでした', 3000);
-  }
-  convSrcId = null; renderConvHist();
-  const u8 = cur.pack.files.get(cur.page);
-  convert(cur.name, u8.slice().buffer, ls);
-};
 $('#convFile').onchange = async e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
@@ -1416,21 +1478,15 @@ $('#actCheck').onclick = () => {
   if (!CV) return;
   bannerClosed = false; bannerOpen = false;
   // 圧縮版 HTML をビューアで開く（sandbox 内で展開されることを確かめる。履歴には残さない）
-  openBuffer(htmlOutName(), enc(CV.html).buffer, false);
+  openBuffer(baseName() + '_compressed.html', enc(CV.html).buffer, false);
 };
-$('#convName').addEventListener('input', e => {
-  if (CS.fmt === 'txt') { CS.txtName = e.target.value; saveCS(); } else htmlName = e.target.value;
-});
+// 入力を終えたら、実際に保存する形（拡張子の補い・使えない文字の置き換え）に整えて見せる
 $('#convName').addEventListener('change', e => {
-  // 入力を終えたら、実際に保存する形（拡張子の補い・使えない文字の置き換え）に整えて見せる
+  setName(fixName(e.target.value, CS.fmt, defName()));
   e.target.value = outName();
-  if (CS.fmt === 'txt') { CS.txtName = e.target.value; saveCS(); } else htmlName = e.target.value;
 });
 $('#convName').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
-$('#convNameReset').onclick = () => {
-  if (CS.fmt === 'txt') { CS.txtName = DEF_TXT; saveCS(); } else htmlName = '';
-  showName();
-};
+$('#convNameReset').onclick = () => { setName(''); $('#convName').value = outName(); };
 
 applyTheme();
 renderHome();
