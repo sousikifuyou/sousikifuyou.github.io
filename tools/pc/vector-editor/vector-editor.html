@@ -24,10 +24,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.1.7</title>
+<title>ベクターエディタ_R1.2.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.2.0","date":"2026-12-22","changes":["はさみツール（C、鉛筆と同じまとまり）：パスの線かアンカーポイントを押すと、そこでパスを切る。閉じた形（長方形・楕円も）は開いたパスに、開いたパスは2つに分かれる（楕円の左右を切って上下で線の種類を変える、など）。押す前に切る場所をピンクの丸で表示。矢印は端の側のパスに残す"]},
 {"version":"R1.1.7","date":"2026-12-20","changes":["レイヤーやグループを隠す・ロックしたとき、レイヤーの一覧でその中のものの目・鍵のアイコンを薄く出すように（Illustrator と同じ。中のもの自身の設定は変えず、押すとそのものだけ切り替わる）"]},
 {"version":"R1.1.6","date":"2026-12-20","changes":["レイヤーの一覧の各行の右端につかみ（≡）を付け、押したまま上下に動かして並べ替えられるように（iPhone・iPad の指でも。一覧の上端・下端では自動でスクロール）","iPhone で使い方の表を、名前の下に説明を全幅で出すように（説明の列が細くて読みにくかった）"]},
 {"version":"R1.1.5","date":"2026-12-20","changes":["ホーム画面に追加したとき、下の帯の左右の端が画面の角・ホームインジケーターで見切れていたのを、安全な範囲の内側に出すように（viewport-fit=cover と safe-area の余白）","タッチ向けの画面で、設定などのダイアログを上の帯（メニュー・コントロール）と下の帯にかからない所に出し、その帯の上を押すと閉じるように"]},
@@ -402,6 +403,7 @@ body.noTools #tools{display:none}
 .gd{stroke:#ff2bd6;stroke-width:1}
 .gl{fill:#ff2bd6;font-size:11px;font-weight:600;paint-order:stroke;stroke:var(--stage);stroke-width:3px}
 .gp{fill:#ff2bd6}
+.scp{fill:#fff;stroke:#ff2bd6;stroke-width:2}  /* はさみで切る場所 */
 .hk{fill:none;stroke:var(--acc);stroke-width:3px;vector-effect:non-scaling-stroke}
 footer .tg{color:var(--mut)}
 footer .tg.on{background:var(--on);border-color:var(--acc);color:var(--fg)}
@@ -760,7 +762,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
     <div class="tgrp" data-g="text"><button class="tl" data-tool="text" title="文字（T）"><i data-ic="text"></i></button></div>
     <div class="tgrp multi" data-g="line"><button class="tl" data-tool="line" title="直線（\）"><i data-ic="line"></i></button><button class="tl" data-tool="arc" title="円弧：ドラッグで四分円の弧"><i data-ic="arc"></i></button><button class="tl" data-tool="spiral" title="スパイラル：中心からドラッグ（↑↓ で巻き数）"><i data-ic="spiral"></i></button></div>
     <div class="tgrp multi" data-g="rect"><button class="tl" data-tool="rect" title="長方形（M）"><i data-ic="rect"></i></button><button class="tl" data-tool="ellipse" title="楕円（L）"><i data-ic="ellipse"></i></button><button class="tl" data-tool="polygon" title="多角形：中心からドラッグ（Shift で正立、↑↓ で辺の数）"><i data-ic="polygon"></i></button><button class="tl" data-tool="star" title="スター：中心からドラッグ（Shift で正立、↑↓ で角の数）"><i data-ic="star"></i></button></div>
-    <div class="tgrp" data-g="pencil"><button class="tl" data-tool="pencil" title="鉛筆（N）：フリーハンドで描く"><i data-ic="pencil"></i></button></div>
+    <div class="tgrp multi" data-g="pencil"><button class="tl" data-tool="pencil" title="鉛筆（N）：フリーハンドで描く"><i data-ic="pencil"></i></button><button class="tl" data-tool="scissors" title="はさみ（C）：パスの線かアンカーポイントを押すと、そこでパスを切る（閉じた形は開いたパスに、開いたパスは2つに分かれる）"><i data-ic="scissors"></i></button></div>
     <div class="tgrp multi" data-g="rotate"><button class="tl" data-tool="rotate" title="回転（R）：クリックで基準点、ドラッグで回転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="rotT"></i></button><button class="tl" data-tool="reflect" title="リフレクト（O）：クリックで基準点、ドラッグで軸を決めて反転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="reflect"></i></button></div>
     <div class="tgrp" data-g="scale"><button class="tl" data-tool="scale" title="拡大縮小（S）：クリックで基準点、ドラッグで拡大縮小（Shift で縦横比を保つ、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="scaleT"></i></button></div>
     <div class="tgrp" data-g="eyedrop"><button class="tl" data-tool="eyedrop" title="スポイト（I）：押したオブジェクトの塗り・線を、選んでいるものに写す"><i data-ic="eyedrop"></i></button></div>
@@ -1083,6 +1085,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
     <tr><td>回転（R）・リフレクト（O）・拡大縮小（S）</td><td>先にオブジェクトを選ぶ。クリックで基準点（十字）を置き、ドラッグで回転・反転・拡大縮小（基準点を置かなければ選んだものの中央。Shift で 45° ごと・縦横比を保つ、Alt を押しながら離すとコピー）。Alt+クリックで基準点を置いて数値のダイアログ、道具ボタンのダブルクリックでも数値</td></tr>
     <tr><td>文字（T）</td><td>クリックした所に文字を書く（ポイント文字。改行もできる）。ドラッグで枠を作るとエリア内文字（枠の幅で自動で折り返す。枠は選択ツールで大きさを変えられ、文字の大きさは変わらない。入りきらないときは枠の右下に赤い＋）。文字を押すと編集。Esc か外側を押して確定。クイック操作の「エリア内文字に」「ポイント文字に」で変換</td></tr>
     <tr><td>アートボード（Shift+O）</td><td>何もない所をドラッグで新しいアートボード。アートボードを押すと今のアートボードになり、ドラッグで移動（中のものも一緒に動く。Alt を押すとアートボードだけ）。四隅・辺のつまみで大きさ。Delete で削除（中のものは残る）。名前・位置・大きさ・追加・削除は、パネルの「アートボード」タブでも。下のバーの ◀ ▶ と一覧で今のアートボードを切り替え。Ctrl+0 で今のアートボード、Ctrl+Alt+0 ですべてを表示。書き出しは「今のアートボード」か「すべてのアートボード（別々のファイル）」</td></tr>
+    <tr><td>はさみ（C）</td><td>パスの線かアンカーポイントを押すと、そこでパスを切る（押す前に切る場所をピンクの丸で表示。鉛筆と同じまとまり）。閉じた形（長方形・楕円も）は1回で開いたパスに、もう一か所切ると2つに分かれる。例：楕円の左右の端を切ると上下2本になり、片方だけ点線にできる。開いたパスは押した所で2つに分かれる</td></tr>
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
@@ -1206,6 +1209,7 @@ const ICONS={
   direct:'<path d="M6 3l13 8-6 1.5L9.5 19z"/>',
   pen:'<path d="M12 21l-5-9 5-9 5 9z M12 3v7"/><circle cx="12" cy="11.5" r="1.4"/>',
   pencil:'<path d="M4 20l1-5L16 4l4 4L9 19z M14 6l4 4"/>',
+  scissors:'<circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.3 7.6L20 17 M8.3 16.4L20 7"/>',
   line:'<path d="M5 19L19 5"/>',
   rect:'<rect x="4" y="6" width="16" height="12"/>',
   ellipse:'<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>',
@@ -1776,6 +1780,7 @@ function drawUI(){
     if(g.x!=null){ const x=scr({x:g.x,y:0}).x; ui+=`<line class="gd" x1="${f(x)}" y1="0" x2="${f(x)}" y2="${f(r.h)}"/>`; }
     else { const y=scr({x:0,y:g.y}).y; ui+=`<line class="gd" x1="0" y1="${f(y)}" x2="${f(r.w)}" y2="${f(y)}"/>`; } });
     const lb=gs.find(g=>g.l); if(lb&&lastSp) ui+=`<text class="gl" x="${f(lastSp.x+14)}" y="${f(lastSp.y-10)}">${esc(lb.l)}</text>`; }
+  if(!drag&&tool==='scissors'&&scHov){ const q=scr(scHov.p); ui+=`<circle class="scp" cx="${f(q.x)}" cy="${f(q.y)}" r="${scHov.k0!=null?5:4}"/>`; }
   if(!drag&&hoverPt&&gs&&gs.length){ const q=scr(hoverPt); ui+=`<circle class="gp" cx="${f(q.x)}" cy="${f(q.y)}" r="3"/>`; }
   if(drag&&drag.kind==='pencil'&&drag.pts.length>1) ui+=`<polyline class="pv" style="stroke-dasharray:none" points="${drag.pts.map(p=>{ const s=scr(p); return f(s.x)+','+f(s.y); }).join(' ')}"/>`;
   $('uiG').innerHTML=ui;
@@ -1811,7 +1816,7 @@ function resizeCursor(h){
   let a=Math.atan2(p.y-c.y,p.x-c.x)*180/Math.PI; a=((a%180)+180)%180;
   return a<22.5||a>=157.5?'ew-resize':a<67.5?'nwse-resize':a<112.5?'ns-resize':'nesw-resize';
 }
-const TOOL_CUR={select:'default',direct:'default',anchor:'default',lasso:'crosshair',polygon:'crosshair',star:'crosshair',arc:'crosshair',spiral:'crosshair',rotate:'crosshair',reflect:'crosshair',scale:'crosshair',pen:'crosshair',pencil:'crosshair',line:'crosshair',rect:'crosshair',ellipse:'crosshair',text:'text',eyedrop:'copy',hand:'grab',zoom:'zoom-in',artboard:'default'};
+const TOOL_CUR={select:'default',direct:'default',anchor:'default',lasso:'crosshair',polygon:'crosshair',star:'crosshair',arc:'crosshair',spiral:'crosshair',rotate:'crosshair',reflect:'crosshair',scale:'crosshair',pen:'crosshair',pencil:'crosshair',line:'crosshair',rect:'crosshair',ellipse:'crosshair',text:'text',eyedrop:'copy',scissors:'crosshair',hand:'grab',zoom:'zoom-in',artboard:'default'};
 function setCursor(c){ svg.style.cursor=c; }
 function toolCursor(){ setCursor(spaceDown?'grab':TOOL_CUR[tool]||'default'); }
 
@@ -2128,6 +2133,7 @@ function onDown(e){
   if(t==='pen') return downPen(e,sp,w,base);
   if(t==='text'){ e.preventDefault(); const id=leafAt(e), o=id&&get(id); if(o&&o.type==='text') editText(o,false); else drag={...base,kind:'textbox',w0:snapPt(w),cur:null}; return; }
   if(t==='eyedrop'){ eyedrop(leafAt(e)); return; }
+  if(t==='scissors'){ const h=scissorHit(w); if(h) cutAt(h); else msg('はさみ：パスの線かアンカーポイントの上を押すと、そこで切ります'); scHov=null; drawUI(); return; }
 }
 /* ---------- アートボードの道具 ---------- */
 function boardHandles(A){ const a=scr({x:A.x,y:A.y}), b=scr({x:A.x+A.w,y:A.y+A.h}), mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
@@ -2277,6 +2283,7 @@ function onMove(e){
     if((tool==='pen'||DRAW_TOOLS.includes(tool))&&!spaceDown){ hoverGuides=[]; const q=smartPt(w,hoverCands(),hoverGuides); hoverPt=hoverGuides.length?q:null; drawUI(); }
     else if(hoverGuides.length){ hoverGuides=[]; hoverPt=null; drawUI(); }
     else if(penId) drawUI();
+    if(tool==='scissors'&&!spaceDown){ const h=scissorHit(w), k=h?h.id+':'+h.p.x.toFixed(2)+','+h.p.y.toFixed(2):''; if(k!==(scHov?scHov.k:'')){ scHov=h?Object.assign(h,{k}):null; drawUI(); } }
     return; }
   if(!drag.moved&&Math.hypot(sp.x-drag.sp0.x,sp.y-drag.sp0.y)<3) return;
   drag.moved=true;
@@ -2617,6 +2624,49 @@ function addAnchorAt(id,w){
   dsel.set(id,new Set([best.si+':'+(best.i+1)])); render(); commit(); msg('アンカーポイントを追加しました');
 }
 
+/* ---------- はさみ（パスを切る） ---------- */
+let scHov=null;
+// 切れるもの：今の編集の場所の、見えていてロックしていないパス・長方形・楕円（グループの中も。クリッピングパスは除く）
+function scissorTargets(){ const out=[]; const walk=a=>a.forEach(o=>{ if(hid(o)||off(o)) return; if(o.type==='group') walk(o.children); else if((o.type==='path'||o.type==='rect'||o.type==='ellipse')&&!o.cm) out.push(o); }); walk(cont()); return out; }
+// 押した所に一番近い切る場所：アンカーポイントを先に、無ければ線の上（{id, si, k0（アンカーの番号）か i・t（区間と位置）, p}）
+function scissorHit(w){
+  const tol=8*HT()/view.z; let bestA=null, bestS=null;
+  scissorTargets().forEach(o=>{ const subs=o.type==='path'?o.subs:toPathObj(o).subs;
+    subs.forEach((sb,si)=>{ const ns=sb.nodes, n=ns.length; if(n<2) return;
+      ns.forEach((a,k)=>{ if(!sb.closed&&(k===0||k===n-1)) return; const d=Math.hypot(a.x-w.x,a.y-w.y); if(d<=tol&&(!bestA||d<=bestA.d)) bestA={d,id:o.id,si,k0:k,p:{x:a.x,y:a.y}}; });
+      const cnt=sb.closed?n:n-1;
+      for(let i=0;i<cnt;i++){ const a=ns[i], b=ns[(i+1)%n]; let bt=0, bd=Infinity;
+        for(let k=1;k<60;k++){ const t=k/60, q=bez(a,b,t), d=Math.hypot(q.x-w.x,q.y-w.y); if(d<bd){ bd=d; bt=t; } }
+        for(let k=-10;k<=10;k++){ const t=bt+k/600; if(t<=0||t>=1) continue; const q=bez(a,b,t), d=Math.hypot(q.x-w.x,q.y-w.y); if(d<bd){ bd=d; bt=t; } }
+        if(bd<=tol&&(!bestS||bd<=bestS.d)&&bt>0.002&&bt<0.998) bestS={d:bd,id:o.id,si,i,t:bt,p:bez(a,b,bt)}; } }); });
+  return bestA||bestS;
+}
+function cutAt(h){
+  let o=get(h.id); if(!o) return; if(o.type!=='path'){ o=toPathObj(o); replaceObj(h.id,o); }
+  const sb=o.subs[h.si]; let ns=sb.nodes, k=h.k0;
+  if(k==null){ // 線の上：その位置にアンカーを足してから、そこで切る
+    const a=ns[h.i], b=ns[(h.i+1)%ns.length], t=h.t;
+    const p0={x:a.x,y:a.y},p1={x:a.ox,y:a.oy},p2={x:b.ix,y:b.iy},p3={x:b.x,y:b.y};
+    const q0=lerp(p0,p1,t),q1=lerp(p1,p2,t),q2=lerp(p2,p3,t),r0=lerp(q0,q1,t),r1=lerp(q1,q2,t),m=lerp(r0,r1,t), n=nd(m.x,m.y);
+    if(!(a.ox===a.x&&a.oy===a.y&&b.ix===b.x&&b.iy===b.y)){ a.ox=q0.x; a.oy=q0.y; b.ix=q2.x; b.iy=q2.y; n.ix=r0.x; n.iy=r0.y; n.ox=r1.x; n.oy=r1.y; }
+    ns.splice(h.i+1,0,n); k=h.i+1; }
+  const cp=n=>Object.assign({},n), noIn=n=>{ n.ix=n.x; n.iy=n.y; n.s=0; return n; }, noOut=n=>{ n.ox=n.x; n.oy=n.y; n.s=0; return n; };
+  delete o.kind; delete o.rot; const ids=[o.id];
+  if(sb.closed){ // 閉じた形：切った所から一周して切った所までの開いたパスに
+    const L=ns.length, seq=[]; for(let j=0;j<L;j++) seq.push(ns[(k+j)%L]);
+    seq[0]=noIn(cp(seq[0])); seq.push(noOut(cp(ns[k]))); sb.nodes=seq; sb.closed=false;
+    msg('パスを切りました（閉じた形は開いたパスに。もう一か所切ると2つに分かれます）');
+  } else { // 開いたパス：2つに分ける
+    const B=[noIn(cp(ns[k])),...ns.slice(k+1)]; noOut(ns[k]); const A=ns.slice(0,k+1);
+    if(o.subs.length===1){ sb.nodes=A;
+      const o2=clone(o); o2.id=newId(); o2.subs=[{nodes:clone(B),closed:false}]; delete o2.arS; if(o.arE) delete o.arE;
+      const r=idx.get(o.id), arr=r&&r.parent?r.parent.children:doc.objs, i=arr.findIndex(x=>x.id===o.id); arr.splice(i+1,0,o2); ids.push(o2.id);
+    } else { sb.nodes=A; o.subs.splice(h.si+1,0,{nodes:B,closed:false}); }
+    msg('パスを切りました（2つに分かれました）');
+  }
+  render(); sel=[...new Set(ids.map(topOf))]; dsel=new Map(); lastSelKey=null; selChanged(); commit();
+}
+
 /* ---------- ホイール（スクロール・拡大縮小） ---------- */
 svg.addEventListener('wheel',e=>{
   e.preventDefault(); const k=e.deltaMode===1?32:e.deltaMode===2?400:1;
@@ -2674,7 +2724,7 @@ function setTool(t){
   if(isD()&&!isDT(t)) sel=[...new Set([...dsel.keys()].filter(id=>idx.has(id)).map(topOf))];
   if(isDT(t)&&!isD()){ dsel=new Map(); sel.forEach(id=>{ const o=get(id); if(o) leaves(o).forEach(l=>dsel.set(l.id,new Set())); }); }
   if(t==='artboard'){ sel=[]; dsel=new Map(); keyId=null; }
-  tool=t; hover=null; toolOrigin=null; hoverGuides=[]; hoverPt=null;
+  tool=t; hover=null; toolOrigin=null; hoverGuides=[]; hoverPt=null; scHov=null;
   document.querySelectorAll('#tools .tl').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
   setGrpCur(t); toolCursor(); selChanged();
 }
@@ -3542,7 +3592,7 @@ document.addEventListener('contextmenu',e=>{ if((e.buttons&2)&&(!$('ctx').hidden
 document.addEventListener('selectstart',e=>{ const t=e.target.nodeType===1?e.target:e.target.parentElement; if(t&&t.closest('input,textarea,[contenteditable]')) return; e.preventDefault(); });
 
 /* ---------- キー操作 ---------- */
-const TOOL_KEYS={v:'select',a:'direct',q:'lasso',p:'pen',n:'pencil','\\':'line','¥':'line',m:'rect',l:'ellipse',t:'text',r:'rotate',o:'reflect',s:'scale',i:'eyedrop',h:'hand',z:'zoom'};
+const TOOL_KEYS={v:'select',a:'direct',q:'lasso',p:'pen',n:'pencil','\\':'line','¥':'line',m:'rect',l:'ellipse',t:'text',r:'rotate',o:'reflect',s:'scale',i:'eyedrop',c:'scissors',h:'hand',z:'zoom'};
 // 日本語入力がオンのときは e.key が 'Process' になるので、キーの位置（e.code）から文字を出す
 const CODE_KEYS={Backslash:'\\',IntlYen:'\\',IntlRo:'\\',Minus:'-',Equal:'=',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Comma:',',Period:'.',Slash:'/',Backquote:'`'};
 function keyOf(e){ if(e.key!=='Process'&&e.key!=='Unidentified') return e.key; const c=e.code||'';
