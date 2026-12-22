@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.4.1</title>
+<title>HTMLオープン_R0.4.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.2", "date": "2026-12-22", "changes": [
+    "ショートカットでの開き方を2通りにした：標準は「ファイル」に開く txt を登録しておく方法、プラスアルファで「ファイルを取得」にして実行するたびに選ぶ方法",
+    "「コピー」ボタンの名前を「data URL をコピー」に変更",
+    "変換のパネルをスクロールしても、見出しと閉じるボタンが上に残るようにした"
+  ] },
   { "version": "R0.4.1", "date": "2026-12-22", "changes": [
     "変換のパネルで、設定（localStorage）を「含める」「含めない」のボタンで選べるようにした（選んだほうを次回も使う）",
     "変換のパネルとホームの説明に「含められるもの・できないこと」を追加（含められないデータ、ファイルの保存ができないことがある点など）",
@@ -50,7 +55,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.4.1';
+  const VERSION = 'R0.4.2';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -156,8 +161,8 @@ body.full #wrap{margin-top:var(--st)}
 /* 表示中のページの変換パネル（position:fixed の箱は上端のぼやけの原因になるため absolute） */
 #bar .btn{flex:none;font-size:13px;font-weight:600;padding:5px 11px}
 #shade{position:absolute;inset:0;z-index:2;background:rgba(0,0,0,.4)}
-#sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;max-width:640px;max-height:82%;margin:0 auto;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;padding:10px calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
-.sheet-h{display:flex;align-items:center;margin-bottom:6px;font-size:16px}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;max-width:640px;max-height:82%;margin:0 auto;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;padding:0 calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
+.sheet-h{display:flex;align-items:center;position:sticky;top:0;z-index:1;background:var(--bg);padding:10px 0 6px;font-size:16px}
 .sheet-h b{flex:1}
 .opt-h{font-size:13px;color:var(--sub);margin:10px 4px 5px}
 .lim{font-size:13.5px;padding-bottom:12px}
@@ -402,7 +407,7 @@ body.full #wrap{margin-top:var(--st)}
           <div class="acts" id="convActs">
             <button class="act primary" id="actSave">保存</button>
             <button class="act" id="actShare">共有…</button>
-            <button class="act" id="actCopy">コピー</button>
+            <button class="act" id="actCopy">data URL をコピー</button>
             <button class="act" id="actCheck">このアプリで確認</button>
           </div>
           <details>
@@ -427,8 +432,12 @@ body.full #wrap{margin-top:var(--st)}
 
   <div class="mcard">
     <h3>しくみ</h3>
-    data URL はとても長いので、Safari のアドレス欄には貼り付けられません。そこで、data URL を保存した txt ファイルを iPhone / iPad の「<b>ショートカット</b>」アプリで選んで読み込み、「<b>URL を開く</b>」アクションに渡します。Safari で開いて、自動で展開されます。<br>
-    ショートカットは<b>実行するたびに txt を選ぶ</b>形なので、txt のファイル名が毎回違っても、同じショートカットで開けます。
+    data URL はとても長いので、Safari のアドレス欄には貼り付けられません。そこで、data URL を保存した txt ファイルを iPhone / iPad の「<b>ショートカット</b>」アプリで読み込み、「<b>URL を開く</b>」アクションに渡します。Safari で開いて、自動で展開されます。<br>
+    ショートカットの作り方は2通りあります。
+    <ul>
+      <li><b>標準：「ファイル」</b>　開く txt を登録しておく。実行するとすぐに開く</li>
+      <li><b>＋α：「ファイルを取得」</b>　実行するたびに txt を選ぶ。1つのショートカットでいろいろな txt を開ける</li>
+    </ul>
   </div>
 
   <div class="mcard">
@@ -447,16 +456,29 @@ body.full #wrap{margin-top:var(--st)}
       <li>「アクションを追加」（または下の検索欄）で、次の3つのアクションを順に追加します。</li>
     </ol>
     <div class="sc-flow">
-      <div class="sc-act"><span class="sc-ic sc-cyan">📄</span><div><b>ファイルを取得</b><small>「ファイルピッカーを表示」を<b>オン</b>にする（実行するたびに txt を選べる）。「複数を選択」はオフ</small></div></div>
+      <div class="sc-act"><span class="sc-ic sc-cyan">📄</span><div><b>ファイル</b><small>「ファイル」の欄をタップして、①で保存した txt を選ぶ</small></div></div>
       <div class="sc-arrow">↓</div>
       <div class="sc-act"><span class="sc-ic sc-yellow">T</span><div><b>入力からテキストを取得</b><small>入力が「ファイル」になっていることを確認</small></div></div>
       <div class="sc-arrow">↓</div>
       <div class="sc-act"><span class="sc-ic sc-blue">🧭</span><div><b>URL を開く</b><small>「URL」の欄が「テキスト」になっていることを確認</small></div></div>
     </div>
     <ol start="3">
-      <li>画面上のショートカット名をタップし、「data URL を開く」などの名前を付けて「完了」をタップします。</li>
+      <li>画面上のショートカット名をタップし、開く HTML がわかる名前を付けて「完了」をタップします。</li>
     </ol>
-    <div class="note">検索欄に「ファイルを取得」と入力すると見つかります。「ファイルピッカーを表示」をオフにして特定のファイルを指定すると、そのファイルしか開けなくなるので、オンのままにしてください。</div>
+    <div class="note">登録した txt だけを開くショートカットになります。別の HTML も使うときは、ショートカットを長押し →「複製」で増やし、「ファイル」の欄で txt を選び直してください。</div>
+  </div>
+
+  <div class="mcard">
+    <h3>＋α 実行するたびに txt を選びたいとき</h3>
+    ②の最初のアクションを「ファイル」から「<b>ファイルを取得</b>」に替えます。残りの2つは同じです。
+    <div class="sc-flow">
+      <div class="sc-act"><span class="sc-ic sc-cyan">📄</span><div><b>ファイルを取得</b><small>「ファイルピッカーを表示」を<b>オン</b>、「複数を選択」はオフにする</small></div></div>
+      <div class="sc-arrow">↓</div>
+      <div class="sc-act"><span class="sc-ic sc-yellow">T</span><div><b>入力からテキストを取得</b></div></div>
+      <div class="sc-arrow">↓</div>
+      <div class="sc-act"><span class="sc-ic sc-blue">🧭</span><div><b>URL を開く</b></div></div>
+    </div>
+    <div class="note">txt の名前が毎回違うときや、開く HTML が多いときに便利です。「data URL を開く」などの名前を付けておくと、このショートカット1つで済みます。</div>
   </div>
 
   <div class="mcard">
@@ -476,10 +498,10 @@ body.full #wrap{margin-top:var(--st)}
     <h3>④ 開くとき（毎回）</h3>
     <ol>
       <li>ホーム画面のアイコン（または「ショートカット」アプリのショートカット）をタップします。</li>
-      <li>ファイルを選ぶ画面が出るので、開きたい txt をタップします。</li>
+      <li>「ファイルを取得」で作った場合は、ファイルを選ぶ画面が出るので、開きたい txt をタップします（「ファイル」で作った場合は出ません）。</li>
       <li>Safari で開いて「Loading...」と出たあと、元の HTML が表示されます。</li>
     </ol>
-    <div class="note">別の HTML を開くときも、同じショートカットを実行して、その txt を選ぶだけです。ショートカットやホーム画面のアイコンを作り直す必要はありません。</div>
+    <div class="note"><b>変換し直したとき</b>：「ファイル」で作った場合は、登録した txt を開き続けます。同じ名前で保存しても「-2」などが付いた別のファイルになることがあるので、②の「ファイル」の欄で新しい txt を選び直してください。「ファイルを取得」で作った場合は、新しい txt を選ぶだけです。</div>
   </div>
 
   <h2>共通のポイント</h2>
@@ -496,8 +518,9 @@ body.full #wrap{margin-top:var(--st)}
     <ul>
       <li><b>「Loading...」のまま進まない／展開に失敗したと出る</b>：展開には iOS 16.4 以降が必要です。iOS を最新にしてください。</li>
       <li><b>何も起きない</b>：「設定」→「ショートカット」や、実行したときの許可の確認で、URL を開くことが許可されているか確認してください。</li>
-      <li><b>違う HTML が開く</b>：ファイルを選ぶ画面で、開きたい txt を選んでいるか確認してください。同じ名前の txt があると、名前の後ろに「-2」などが付いて保存されることがあります。</li>
-      <li><b>ファイルを選ぶ画面が出ない</b>：「ファイルを取得」の「ファイルピッカーを表示」がオンになっているか確認してください。</li>
+      <li><b>違う HTML や、前の内容が開く</b>：「ファイル」で作った場合は、登録した txt が古いままになっていないか確認し、選び直してください。「ファイルを取得」で作った場合は、開きたい txt を選んでいるか確認してください。</li>
+      <li><b>ファイルが見つからないと出る</b>：登録した txt を移動・削除・名前変更すると、開けなくなることがあります。「ファイル」の欄で選び直してください。</li>
+      <li><b>「ファイルを取得」で、選ぶ画面が出ない</b>：「ファイルピッカーを表示」がオンになっているか確認してください。</li>
       <li><b>開くのに時間がかかる</b>：data URL が長いほど時間がかかります。変換結果の「従来方式に対する割合」が大きいとき（画像を埋め込んだ HTML など）は、あまり速くなりません。</li>
       <li>開いたページでは、データの保存（<code>localStorage</code> など）や、別ファイルの読み込みはできません（従来の方式と同じです）。</li>
     </ul>
@@ -1311,12 +1334,12 @@ const GUIDE = {
   iphone: `<b>おすすめ：data URL（txt）</b><ol>
     <li>HTML を選ぶと自動で変換します。</li>
     <li>「保存」で「ファイル」アプリに保存します。</li>
-    <li>ショートカットで保存した txt を選んで「URL を開く」に渡すと、Safari で開いて自動で展開されます（登録方法は下のボタンから）。</li></ol>
+    <li>ショートカットで保存した txt を読み込んで「URL を開く」に渡すと、Safari で開いて自動で展開されます（登録方法は下のボタンから）。</li></ol>
     <div class="note">圧縮版 HTML は、このアプリの「ファイルを開く」で開いて確かめられます。</div>`,
   ipad: `<b>おすすめ：data URL（txt）</b><ol>
     <li>HTML を選ぶと自動で変換します。</li>
     <li>「保存」で「ファイル」アプリに保存します。</li>
-    <li>ショートカットで保存した txt を選んで「URL を開く」に渡すと、Safari で開いて自動で展開されます（登録方法は下のボタンから）。</li></ol>
+    <li>ショートカットで保存した txt を読み込んで「URL を開く」に渡すと、Safari で開いて自動で展開されます（登録方法は下のボタンから）。</li></ol>
     <div class="note">画面が広いときは、左に設定、右に結果を並べて表示します。</div>`,
   pc: `<b>おすすめ：圧縮版 HTML</b><ol>
     <li>HTML を選ぶと自動で変換します。</li>
