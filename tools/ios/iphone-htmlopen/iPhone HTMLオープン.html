@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.4.0</title>
+<title>HTMLオープン_R0.4.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.1", "date": "2026-12-22", "changes": [
+    "変換のパネルで、設定（localStorage）を「含める」「含めない」のボタンで選べるようにした（選んだほうを次回も使う）",
+    "変換のパネルとホームの説明に「含められるもの・できないこと」を追加（含められないデータ、ファイルの保存ができないことがある点など）",
+    "localStorage.theme のような書き方で保存された設定も、含められるようにした"
+  ] },
   { "version": "R0.4.0", "date": "2026-12-22", "changes": [
     "HTML を開いている画面の上部に「変換」ボタンを追加。変えた設定（localStorage）を保ったまま、その場で data URL に変換して保存できる",
     "data URL 変換の画面を整理：HTML を選ぶと結果と保存ボタンが出る形にし、端末ごとの使い方とサイズの詳細は折りたたみにした",
@@ -45,7 +50,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.4.0';
+  const VERSION = 'R0.4.1';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -154,7 +159,10 @@ body.full #wrap{margin-top:var(--st)}
 #sheet{position:absolute;left:0;right:0;bottom:0;z-index:3;max-width:640px;max-height:82%;margin:0 auto;overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;padding:10px calc(var(--sr) + 16px) calc(var(--sb) + 16px) calc(var(--sl) + 16px)}
 .sheet-h{display:flex;align-items:center;margin-bottom:6px;font-size:16px}
 .sheet-h b{flex:1}
-#sheet .card{margin-bottom:10px}
+.opt-h{font-size:13px;color:var(--sub);margin:10px 4px 5px}
+.lim{font-size:13.5px;padding-bottom:12px}
+.lim ul{margin:4px 0 8px;padding-left:20px}
+#sheet details{margin-top:8px}
 
 /* ---------- 切り替えボタン（テーマ・端末・出力形式） ---------- */
 .seg{display:flex;background:var(--panel);border-radius:10px;padding:3px;gap:3px}
@@ -315,10 +323,29 @@ body.full #wrap{margin-top:var(--st)}
       <li>HTML を gzip で圧縮して埋め込み、開いたときに自動で展開する「展開用 HTML」を作ります。全体を base64 にする従来の方式より URL が短くなり、ショートカットなどから開くのが速くなります。</li>
       <li>変換できるのは UTF-8 の HTML だけです（Shift_JIS などはエラーになります）。元の HTML の中身は変更しません。</li>
       <li>画像などを base64 で埋め込んだ HTML は、もともと圧縮しにくいため、あまり短くなりません。</li>
-      <li>data URL で開いたページは、従来の方式と同じく、データの保存（<code>localStorage</code> など）や相対パスでの別ファイルの読み込みはできません。</li>
-      <li><b>設定を含める</b>：HTML を開いて設定を変え、上部の「変換」をタップすると、変えた設定（<code>localStorage</code>）を埋め込めます。開くと毎回その設定の状態で表示されます（開いたあとに変えた設定は残りません）。<code>IndexedDB</code>・Cookie に保存する設定は含められません。設定の中身も data URL に入るので、渡す相手に注意してください。</li>
+      <li><b>設定を含める</b>：HTML を開いて設定を変え、上部の「変換」をタップすると、変えた設定を「含める」「含めない」から選べます。ファイルや履歴から直接変換したときは含まれません。含められないものや、開いたときにできないことは、下の「data URL に含められるもの・できないこと」を見てください。</li>
       <li>圧縮と展開には iOS 16.4 以降（PC は Edge / Chrome の最近の版）が必要です。</li>
     </ul>
+  </details>
+  <details>
+    <summary>data URL に含められるもの・できないこと</summary>
+    <div class="lim"><b>含められるもの</b>
+        <ul>
+          <li>ページが <code>localStorage</code> に保存している設定・データ（テーマ、選んだ項目、入力内容など、ページがそこに保存しているもの）</li>
+        </ul>
+        <b>含められないもの</b>
+        <ul>
+          <li><code>IndexedDB</code>・Cookie・<code>sessionStorage</code> に保存しているもの</li>
+          <li>ページが保存していないもの（入力途中の文字、開いている位置、読み込んだファイルなど）</li>
+        </ul>
+        <b>data URL で開いたときにできないこと</b>
+        <ul>
+          <li>ページからの<b>ファイルの保存・書き出し</b>（ダウンロード）は、動かないことがあります。</li>
+          <li>開いたあとに変えた設定やデータは残りません。開き直すと、変換したときの状態に戻ります。</li>
+          <li>コピー、カメラ・マイク、位置情報などは使えないことがあります。</li>
+          <li>別ファイルの画像・CSS などは読み込めません。</li>
+        </ul>
+        ページによって動きが違うので、使う前に実際に開いて確かめてください。含めた設定の中身は出力したファイルに入ります。渡す相手に注意してください。</div>
   </details>
   <details>
     <summary>更新履歴</summary>
@@ -492,10 +519,31 @@ body.full #wrap{margin-top:var(--st)}
   <div id="shade" class="hidden"></div>
   <div id="sheet" class="hidden">
     <div class="sheet-h"><b>data URL に変換</b><button class="icon-btn" id="sheetX" title="閉じる">✕</button></div>
-    <div class="card"><div class="row">
-      <div class="grow">変えた設定を含める<div class="meta">このページで変えた設定の状態で開くようになります</div></div>
-      <label class="sw"><input type="checkbox" id="optIncSet" checked><span></span></label>
-    </div></div>
+    <div class="opt-h">このページで変えた設定（localStorage）</div>
+    <div class="seg" id="segInc">
+      <button data-v="1">含める<small>今の設定の状態で開く</small></button><button data-v="0">含めない<small>元の HTML のまま</small></button>
+    </div>
+    <details>
+      <summary>含められるもの・できないこと</summary>
+      <div class="lim"><b>含められるもの</b>
+        <ul>
+          <li>ページが <code>localStorage</code> に保存している設定・データ（テーマ、選んだ項目、入力内容など、ページがそこに保存しているもの）</li>
+        </ul>
+        <b>含められないもの</b>
+        <ul>
+          <li><code>IndexedDB</code>・Cookie・<code>sessionStorage</code> に保存しているもの</li>
+          <li>ページが保存していないもの（入力途中の文字、開いている位置、読み込んだファイルなど）</li>
+        </ul>
+        <b>data URL で開いたときにできないこと</b>
+        <ul>
+          <li>ページからの<b>ファイルの保存・書き出し</b>（ダウンロード）は、動かないことがあります。</li>
+          <li>開いたあとに変えた設定やデータは残りません。開き直すと、変換したときの状態に戻ります。</li>
+          <li>コピー、カメラ・マイク、位置情報などは使えないことがあります。</li>
+          <li>別ファイルの画像・CSS などは読み込めません。</li>
+        </ul>
+        ページによって動きが違うので、使う前に実際に開いて確かめてください。含めた設定の中身は出力したファイルに入ります。渡す相手に注意してください。</div>
+    </details>
+    <div class="opt-h">出力形式</div>
     <div id="sheetSlot"></div>
     <button class="man-btn" id="sheetManual">📖<span>保存した txt の開き方</span><span class="arw">›</span></button>
   </div>
@@ -512,6 +560,9 @@ const VER = VERSION_HISTORY[0].version;
 const $ = s => document.querySelector(s);
 /* 読み込んだ HTML を動かす iframe の制限。allow-same-origin を付けないことで
    このサイト（他ツールの保存データ等）から完全に切り離す */
+/* localStorage の代わり（Map を渡して作る）。localStorage.theme = … の書き方にも対応。
+   ビューアの補助スクリプトと、設定を含めた展開用 HTML の両方で使う */
+const SHIM = '(m=>{const a={getItem:k=>{k=String(k);return m.has(k)?m.get(k):null},setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>{m.clear()},key:i=>{const l=Array.from(m.keys());return i<l.length?l[i]:null},get length(){return m.size}};return new Proxy({},{get:(t,k)=>k in a?a[k]:m.get(k),set:(t,k,v)=>{m.set(String(k),String(v));return true},has:(t,k)=>k in a||m.has(k),deleteProperty:(t,k)=>{m.delete(k);return true},ownKeys:()=>Array.from(m.keys()),getOwnPropertyDescriptor:(t,k)=>m.has(k)?{value:m.get(k),writable:true,enumerable:true,configurable:true}:undefined})})';
 const SANDBOX = 'allow-scripts allow-forms allow-modals allow-popups allow-downloads';
 const ALLOW = 'fullscreen; autoplay; clipboard-write; accelerometer; gyroscope; magnetometer; geolocation; camera; microphone';
 
@@ -664,7 +715,7 @@ async function inflate(ent) {
    =================================================================== */
 function helperCode(base, useFiles) {
   return `(function(){var B=${JSON.stringify(base)},F=${useFiles ? 1 : 0},SCH=/^[a-z][a-z0-9+.\\-]*:/i,T=window.top;
-function mem(){var m=new Map(),s={getItem:function(k){k=String(k);return m.has(k)?m.get(k):null},setItem:function(k,v){m.set(String(k),String(v))},removeItem:function(k){m.delete(String(k))},clear:function(){m.clear()},key:function(i){var a=Array.from(m.keys());return i<a.length?a[i]:null}};Object.defineProperty(s,'length',{get:function(){return m.size}});return s}
+function mem(){return ${SHIM}(new Map())}
 ['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('_')}catch(e){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e2){}}});
 function isRel(u){u=String(u==null?'':u).trim();return !!u&&u[0]!=='#'&&u.slice(0,2)!=='//'&&!SCH.test(u)}
 addEventListener('click',function(e){if(e.defaultPrevented)return;var a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');if(!a)return;var nav=a.getAttribute('data-hov-nav');if(nav){e.preventDefault();T.postMessage({hov:'nav',path:nav},'*');return}if(isRel(a.getAttribute('href'))){e.preventDefault();T.postMessage({hov:'missing',path:a.getAttribute('href')},'*')}});
@@ -1225,7 +1276,7 @@ const EXP_TAIL = '";const b=s.replace(/-/g,"+").replace(/_/g,"/");const bin=atob
    表示する前に、localStorage が使えれば未保存の項目だけ入れ、使えなければ（data URL など）設定入りの代わりを用意する */
 const EXS_1 = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loading...</title></head><body><p id="m">Loading...</p><script>(async()=>{try{const d=async s=>{const b=s.replace(/-/g,"+").replace(/_/g,"/");const bin=atob(b+"===".slice((b.length+3)%4));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const st=new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"));return new TextDecoder("utf-8").decode(await new Response(st).arrayBuffer());};const t=await d("';
 const EXS_2 = '");const L=JSON.parse(await d("';
-const EXS_3 = '"));let ok=false;try{const s=window.localStorage;s.getItem("_");ok=true;for(const k of Object.keys(L))if(s.getItem(k)===null)s.setItem(k,L[k]);}catch(e){}if(!ok){const m=new Map(Object.entries(L));const st={getItem:k=>{k=String(k);return m.has(k)?m.get(k):null},setItem:(k,v)=>{m.set(String(k),String(v))},removeItem:k=>{m.delete(String(k))},clear:()=>{m.clear()},key:i=>{const a=Array.from(m.keys());return i<a.length?a[i]:null}};Object.defineProperty(st,"length",{get:()=>m.size});try{Object.defineProperty(window,"localStorage",{value:st,configurable:true})}catch(e){}}document.open();document.write(t);document.close();}catch(e){const m=document.getElementById("m");m.textContent="展開に失敗しました: "+(e&&e.message?e.message:e);m.style.color="#c00";}})();<\/script></body></html>';
+const EXS_3 = '"));let ok=false;try{const s=window.localStorage;s.getItem("_");ok=true;for(const k of Object.keys(L))if(s.getItem(k)===null)s.setItem(k,L[k]);}catch(e){}if(!ok){const st=' + SHIM + '(new Map(Object.entries(L)));try{Object.defineProperty(window,"localStorage",{value:st,configurable:true})}catch(e){}}document.open();document.write(t);document.close();}catch(e){const m=document.getElementById("m");m.textContent="展開に失敗しました: "+(e&&e.message?e.message:e);m.style.color="#c00";}})();<\/script></body></html>';
 const gzip = async u8 => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 /* 表示中のページ（ビューアの iframe）の localStorage を取り出す */
 function dumpStorage() {
@@ -1243,7 +1294,7 @@ function dumpStorage() {
   });
 }
 const CK = 'htmlopen.conv';
-const CS = { dev: null, fmt: null, names: {} };
+const CS = { dev: null, fmt: null, names: {}, inc: true };
 try { Object.assign(CS, JSON.parse(localStorage.getItem(CK) || '{}')); } catch (e) {}
 const saveCS = () => { try { localStorage.setItem(CK, JSON.stringify(CS)); } catch (e) {} };
 function detectDev() {
@@ -1393,7 +1444,7 @@ async function convertCurrent() {
   if (!cur || cur.kind !== 'html' || convBusy) return;
   const target = cur, u8 = cur.pack.files.get(cur.page);
   let ls = null, note = '設定は含めていません';
-  if ($('#optIncSet').checked && !isPacked(u8)) {
+  if (CS.inc && !isPacked(u8)) {
     ls = await dumpStorage();
     const n = ls ? Object.keys(ls).length : 0;
     note = n ? `変えた設定を含めました（${fmtNum(n)} 件）` : ls ? 'このページに保存された設定はありませんでした' : '⚠ 設定を読み取れなかったため、設定なしで変換しました';
@@ -1401,13 +1452,15 @@ async function convertCurrent() {
   if (cur !== target || $('#sheet').classList.contains('hidden')) return;
   await convert(cur.name, u8.slice().buffer, ls, note);
 }
+let incBusy = false;
 function openSheet() {
   CV = null; convErr = null;
   $('#sheetSlot').append($('#convOut'));
   $('#sheet').classList.remove('hidden'); $('#shade').classList.remove('hidden');
   $('#sheet').scrollTop = 0;
   renderConvResult();
-  convertCurrent();
+  incBusy = true;
+  convertCurrent().finally(() => { incBusy = false; });
 }
 function closeSheet() {
   if ($('#sheet').classList.contains('hidden')) return;
@@ -1430,7 +1483,14 @@ $('#btnManual').onclick = showManual;
 $('#sheetManual').onclick = showManual;
 $('#btnToUrl').onclick = () => $('#sheet').classList.contains('hidden') ? openSheet() : closeSheet();
 $('#sheetX').onclick = $('#shade').onclick = closeSheet;
-$('#optIncSet').onchange = async e => { e.target.disabled = true; try { await convertCurrent(); } finally { e.target.disabled = false; } };
+const showInc = () => document.querySelectorAll('#segInc button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === CS.inc));
+showInc();
+$('#segInc').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || convBusy || incBusy) return;
+  const v = b.dataset.v === '1'; if (v === CS.inc) return;
+  CS.inc = v; saveCS(); showInc();
+  incBusy = true; try { await convertCurrent(); } finally { incBusy = false; }
+};
 $('#manBack').onclick = () => manFrom === 'viewer' ? showViewer() : showConv();
 $('#convBack').onclick = showHome;
 $('#segDev').onclick = e => {
