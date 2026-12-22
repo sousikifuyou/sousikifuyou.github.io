@@ -1,7 +1,7 @@
 /* HTMLオープン オフライン対応（サービスワーカー）
    ・オンライン時: 常にネットワークから最新を取得し、キャッシュも更新（ネットワーク優先）
    ・オフライン時／通信が遅い時: キャッシュから表示 */
-const CACHE = 'htmlopen-v1';
+const CACHE = 'htmlopen-v2';
 const ASSETS = ['./iPhone HTMLオープン.html', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
