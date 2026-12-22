@@ -9,7 +9,7 @@
     - 更新履歴の無いソフト（HTML Code Editor・FFT解析・方位・水準器・こけにわ）は、`<title>` などの版数と、git でそのファイルが最後に変わった日（日本時間）を1件だけ載せる（`noHistory: true`）
     - **更新履歴の無いソフトを Claude Code で書き換えるときは、そのソフトに `versionHistory`（共通ルールの「ソフトの更新の確認」の形）を足す**（ルートの `CLAUDE.md` にも同じルール）。最初の1件はその回の版と変更点でよい。足したらスクリプトが自動でそちらを読むので、`TOOLS` の書き換えは要らない。上の一覧からこのソフトを外す
     - ソフトを追加・移動したら `TOOLS`（id・表示名・区分 PC/iPhone/ゲーム・HTML のパス）を書き直す
-  - `.github/workflows/update-changelog.yml`：main への push（`*.html`・スクリプト・ワークフローが変わったとき）、毎日 03:37 JST、手動実行で動き、`changelog.json` が変わればコミット（`fetch-depth: 0` で git の履歴をすべて取る）
+  - `.github/workflows/update-changelog.yml`：main への push（`*.html`・スクリプト・ワークフローが変わったとき）、毎日 03:37 JST、手動実行で動き、`changelog.json` が変わればコミット（`fetch-depth: 0` で git の履歴をすべて取る）。毎回最新の main に合わせてから集計し、push が断られたら最新を取り直して集計からやり直す（続けてマージしたとき、前の集計のコミットと `changelog.json` がぶつかって失敗したため。2026-12-22）
   - `changelog.json` の形：`{ schema:1, generatedAt, tools:[{ id, name, group, url, version, lastModified, historySource(versionHistory|script|none), entries:[{ version, date, changes[], noHistory? }] }] }`
   - `index.html`：`changelog.json` を読んで表示。上に「ツールごとの最新版」（最終更新の新しい順、行を押すとそのツールだけに絞る）、下に日付ごとの一覧（同じ日のなかはツールごとにまとめる）。区分・ツールでの絞り込み、変更点の検索、30件ずつ表示して「もっと見る」。テーマは OS に合わせる／ライト／ダーク（localStorage `siteChangelog.theme`）。サイトのページなので版数は付けていない
     - 版の色：R1 以降（大きい数字が 1 以上。旧形式の HTML Code Editor R1.06.07.01 も含む）は一旦完成した版として緑＋「✓」（`.ver.done`）、R0 は開発中として黄色。表の下に凡例

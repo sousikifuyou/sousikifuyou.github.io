@@ -26,23 +26,25 @@ jobs:
         with:
           fetch-depth: 0             # 更新履歴の無いツールは git の最終更新日を使うため、履歴をすべて取る
 
-      - name: 各ツールの版数と変更点を集めて JSON を作る
-        run: python3 changelog/scripts/build_changelog.py
-
-      - name: 変更があればコミット
+      - name: 各ツールの版数と変更点を集めて JSON を作り、変更があればコミット
         run: |
-          if git diff --quiet -- changelog/changelog.json && git ls-files --error-unmatch changelog/changelog.json >/dev/null 2>&1; then
-            echo "変更なし"
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add changelog/changelog.json
-          git commit -m "ツールの更新履歴を更新"
-          # 他の自動更新と重なったときは取り込んでから送り直す
-          for i in 1 2 3 4; do
-            git push && exit 0
+          # 続けてマージされると、先に動いた集計のコミットと changelog.json がぶつかる。
+          # rebase では直せないので、毎回最新のブランチに合わせてから集計し直す
+          for i in 1 2 3 4 5; do
+            git fetch origin "$GITHUB_REF_NAME"
+            git reset --hard FETCH_HEAD
+            python3 changelog/scripts/build_changelog.py
+            git add changelog/changelog.json
+            if git diff --cached --quiet; then
+              echo "変更なし"
+              exit 0
+            fi
+            git commit -m "ツールの更新履歴を更新"
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then
+              exit 0
+            fi
             sleep $((i * 5))
-            git pull --rebase
           done
           exit 1
