@@ -5,9 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <!-- 自動の更新確認：on／off。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる -->
 <meta name="auto-update-check" content="on">
-<title>HTMLオープン_R0.6.2</title>
+<title>HTMLオープン_R0.7.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.7.0", "date": "2026-12-23", "changes": [
+    "試験：このアプリ自体を data URL にして、保存・コピーできるようにした（⚙ の「このアプリを data URL にする」）",
+    "data URL で開いたときは、使えない機能（履歴・共有など）を隠し、保存の方法を2通りから選べるようにした",
+    "data URL のコピーが、data URL で開いているときも使えるようにした（できないときは、手でコピーする画面を出す）"
+  ] },
   { "version": "R0.6.2", "date": "2026-12-23", "changes": [
     "PC で HTML を保存するとき、「自動の更新確認をオフにして保存」を選べるようにした。オフで保存した HTML は、開いたときに更新確認の通信をしない（手動の「更新を確認」は使える）"
   ] },
@@ -78,7 +83,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.6.2';
+  const VERSION = 'R0.7.0';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -263,6 +268,11 @@ body.full #wrap{margin-top:var(--st)}
 #menu .row:active{background:var(--panel2)}
 #menu>.act{width:100%;margin-top:10px}
 
+#copyBox{position:fixed;left:12px;right:12px;bottom:calc(var(--sb) + 12px);z-index:32;max-width:520px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#copyBox p{font-size:13px;color:var(--sub);margin:4px 0 8px}
+#copyBox textarea{width:100%;height:110px;font-size:16px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+#copyBox .act{width:100%;margin-top:8px}
+
 /* ---------- 端末のプレビュー ---------- */
 .wide-only{display:none!important}
 #dev{position:absolute;inset:0}
@@ -325,6 +335,7 @@ body.wide.full #wrap{height:100%;margin:0}
   <button class="sub-btn hidden" id="btnBack">▶ 表示中のファイルに戻る：<span id="backName"></span></button>
   <input type="file" id="file" class="hidden" accept=".html,.htm,.xhtml,.zip,text/html,application/zip">
 
+  <div class="guide hidden" id="dataNote">data URL で開いています。開いたファイルの履歴や設定は残りません。使えない機能は隠しています。</div>
   <section id="histSec">
     <h2>最近開いたファイル</h2>
     <div class="card" id="histList"></div>
@@ -342,6 +353,7 @@ body.wide.full #wrap{height:100%;margin:0}
   <div class="seg" id="themeSeg">
     <button data-v="system">OS に合わせる</button><button data-v="light">ライト</button><button data-v="dark">ダーク</button>
   </div>
+  <div id="histSet">
   <h2>最近開いたファイル</h2>
   <div class="card">
     <div class="row">
@@ -356,6 +368,7 @@ body.wide.full #wrap{height:100%;margin:0}
       <div class="grow"><button class="danger" id="btnClear">履歴をすべて削除</button></div>
     </div>
   </div>
+  </div>
   <h2>更新の確認</h2>
   <div class="card"><div class="row" style="display:block">
     <div>使用中の版：<b id="curVer"></b></div>
@@ -369,6 +382,22 @@ body.wide.full #wrap{height:100%;margin:0}
   <details>
     <summary>更新履歴</summary>
     <div class="vhist" id="vhist"></div>
+  </details>
+
+  <h2>このアプリを data URL にする（試験中）</h2>
+  <details id="appUrl">
+    <summary>txt で保存・コピー</summary>
+    <p>このアプリを、ショートカットから開ける data URL にします。公開ページを開けない iPhone・iPad で使うためのものです。公開ページを開けるなら、ホーム画面に追加したほうが、履歴や設定も残って便利です。</p>
+    <div class="csum" id="appUrlMsg"></div>
+    <div class="acts" style="margin:8px 0">
+      <button class="act primary" id="appSave" disabled>data URL（txt）を保存</button>
+      <button class="act" id="appCopy" style="grid-column:1/-1" disabled>data URL をコピー</button>
+    </div>
+    <ul>
+      <li><b>使えなくなるもの</b>：履歴、設定の保存、共有、更新の反映（新しい版は、data URL を作り直します）</li>
+      <li><b>端末によって動かないことがあるもの</b>：変換した txt の保存</li>
+      <li>「自動の更新確認をオフにして保存」にチェックがあると、オフの版で作ります。</li>
+    </ul>
   </details>
 
   <h2>使い方・注意</h2>
@@ -628,6 +657,7 @@ body.wide.full #wrap{height:100%;margin:0}
           </div>
           <div class="acts" id="convActs">
             <button class="act primary" id="actSave">保存</button>
+            <button class="act hidden" id="actSave2" style="grid-column:1/-1">別の方法で保存（試験）</button>
             <button class="act" id="actShare">共有…</button>
             <button class="act" id="actCopy">data URL をコピー</button>
           </div>
@@ -656,6 +686,14 @@ body.wide.full #wrap{height:100%;margin:0}
   <button class="act" data-act="close">閉じる</button>
 </div>
 
+<!-- 自動でコピーできないときに、手でコピーしてもらう画面 -->
+<div id="copyBox" class="hidden" role="dialog" aria-label="手でコピー">
+  <b>自動でコピーできませんでした</b>
+  <p>下の欄を長押しして「すべてを選択」→「コピー」を選んでください。</p>
+  <textarea id="copyText" readonly></textarea>
+  <button class="act" id="copyClose">閉じる</button>
+</div>
+
 <div id="toast"></div>
 <div id="loading" class="hidden"><div>読み込み中…</div></div>
 
@@ -678,7 +716,10 @@ const ALLOW = 'fullscreen; autoplay; clipboard-write; accelerometer; gyroscope; 
 const SKEY = 'htmlopen.settings';
 const S = { hist: true, max: 10 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
-const saveS = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} };
+/* data URL で開いているとき（このアプリの中で開いたときの blob: も同じ）は、保存・共有などが使えない */
+const LIMITED = /^(data|blob):$/.test(location.protocol);
+if (LIMITED) S.hist = false;
+const saveS = () => { if (LIMITED) return; try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} };
 
 /* ===================================================================
    小物
@@ -1493,7 +1534,7 @@ async function checkUpdate(manual) {
       msg.textContent = `新しい版があります（公開中：${latest}／使用中：${VER}）`;
       ch.innerHTML = histHtml(hist.filter(h => cmpVer(h.version, VER) > 0));
       const d = $('#btnDoUpd');
-      d.textContent = IS_FILE ? '新しい版をダウンロード' : '更新する';
+      d.textContent = LIMITED ? '新しい版の data URL を作る' : IS_FILE ? '新しい版をダウンロード' : '更新する';
       d.classList.remove('hidden');
       $('#setDot').classList.remove('hidden');
       if (!manual) toast(`新しい版 ${latest} があります（右上の ⚙ から更新できます）`, 4000);
@@ -1506,6 +1547,7 @@ async function checkUpdate(manual) {
 }
 $('#btnCheckUpd').onclick = () => checkUpdate(true);
 $('#btnDoUpd').onclick = async () => {
+  if (LIMITED) { const d = $('#appUrl'); if (d.open) buildAppUrl(); else d.open = true; d.scrollIntoView({ block: 'center' }); return; }
   if (!IS_FILE) {
     try { const r = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch (e) {}
     location.reload();
@@ -1559,14 +1601,51 @@ if (detectDev() === 'pc') {
   // ファイルとして開いているときは自分自身を読めないので、保存のボタンは出さない
   $('#btnSaveHtml').classList.toggle('hidden', IS_FILE);
   $('#pcNote').classList.remove('hidden');
-  $('#autoOffRow').classList.remove('hidden');
   $('#pcNote').textContent = IS_FILE
     ? 'ファイルとして開いています。' + (AUTO_UPD ? '' : '開いたときの更新確認はしません。「更新を確認」を押したときだけ通信します。') + '新しい版があるときは「新しい版をダウンロード」で保存し、今のファイルに上書きしてください。'
     : 'PC に保存しておくと、ファイルをダブルクリックして使えます。開いたファイルの履歴や設定は、このページとは別になります。';
 }
+if (LIMITED) {
+  ['#btnSaveHtml', '#pcNote', '#histSet', '#actShare'].forEach(q => $(q).classList.add('hidden'));
+  ['#dataNote', '#actSave2'].forEach(q => $(q).classList.remove('hidden'));
+}
+$('#autoOffRow').classList.remove('hidden');
 // オフの HTML から新しい版を保存するときは、オフを引き継ぐ
 $('#optAutoOff').checked = !AUTO_UPD;
 $('#autoOffNote').classList.toggle('hidden', AUTO_UPD);
+
+/* このアプリ自体を data URL にする（試験中）。コピーは押した直後でないと許可されないため、開いた時点で作っておく */
+let appData = '', appSeq = 0;
+async function buildAppUrl() {
+  const my = ++appSeq, msg = $('#appUrlMsg'), off = $('#optAutoOff').checked;
+  const own = /^https?:$/.test(location.protocol);   // 自分自身を読めるのは Web のページだけ。ほかは公開中の最新版を使う
+  const btn = on => { $('#appSave').disabled = $('#appCopy').disabled = !on; };
+  appData = ''; btn(false); msg.classList.remove('err'); msg.textContent = '作成中…';
+  try {
+    const r = await fetch((own ? location.href.split(/[?#]/)[0] : PUBLIC_HTML) + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    let text = await r.text();
+    const ver = (text.match(/<title>[^<]*_(R[\d.]+)<\/title>/) || [])[1] || '';
+    if (off) {
+      if (!AUTO_META.test(text)) throw new Error('自動の更新確認をオフにできない版です');
+      text = text.replace(AUTO_META, '<meta name="auto-update-check" content="off">');
+    }
+    // テーマと「設定を含める」の選択だけ引き継ぐ（ファイル名などの記録は入れない）
+    const cv = await makeConv(APP_FILE, enc(text), { [THEME_KEY]: themePref(), [CK]: JSON.stringify({ inc: CS.inc }) }, '');
+    if (my !== appSeq) return;
+    appData = cv.url;
+    msg.innerHTML = `✓ ${esc(ver)} の data URL を作りました：${fmtLen(appData.length)}${off ? '<small>自動の更新確認：オフ</small>' : ''}`;
+    btn(true);
+  } catch (e) {
+    if (my !== appSeq) return;
+    msg.classList.add('err');
+    msg.textContent = `⚠ このアプリの HTML を取得できませんでした（${e.message || e}）。` + (own ? '' : 'このアプリの HTML ファイルがあれば、「ファイルを開く」で開いて「変換」しても作れます。');
+  }
+}
+$('#appUrl').addEventListener('toggle', e => { if (e.target.open) buildAppUrl(); });
+$('#optAutoOff').addEventListener('change', () => { if ($('#appUrl').open) buildAppUrl(); });
+$('#appSave').onclick = () => { if (appData) { saveFile('HTMLオープン.txt', appData, 'text/plain;charset=utf-8'); savedToast('HTMLオープン.txt'); } };
+$('#appCopy').onclick = () => { if (appData) copyText(appData); };
 $('#btnSaveHtml').onclick = async () => {
   const msg = $('#updMsg');
   try {
@@ -1771,6 +1850,22 @@ function closeSheet() {
   convSeq++; convBusy = false; CV = null; convErr = null;
   updatePanel();
 }
+// data URL で開いているときは、保存できたかをこちらで確かめられないので、言い切らない
+const savedToast = (name, more = '') => LIMITED
+  ? toast(`${name} の保存を始めました。「ダウンロード」に無いときは、保存できていません${more}`, 6000)
+  : toast(name + ' を保存しました' + more);
+async function copyText(t) {
+  const ok = () => toast(`data URL をコピーしました（${fmtNum(t.length)} 文字）`);
+  if (navigator.clipboard) { try { await navigator.clipboard.writeText(t); ok(); return; } catch (e) {} }
+  // data URL では navigator.clipboard が無いため、入力欄を選択してコピーする昔からの方法を使う
+  const box = $('#copyBox'), a = $('#copyText');
+  box.classList.remove('hidden');
+  a.value = t; a.focus(); a.select(); a.setSelectionRange(0, t.length);
+  let done = false; try { done = document.execCommand('copy'); } catch (e) {}
+  if (done) { closeCopy(); ok(); }
+}
+function closeCopy() { $('#copyText').blur(); $('#copyText').value = ''; $('#copyBox').classList.add('hidden'); }
+$('#copyClose').onclick = closeCopy;
 function saveFile(name, text, type) {
   // UTF-8（BOM なし）で保存。iPhone の Safari では「ファイル」アプリの「ダウンロード」に入る
   const u = URL.createObjectURL(new Blob([text], { type }));
@@ -1806,7 +1901,15 @@ $('#segFmt').onclick = e => {
 const warn = () => CV.lsNote[0] === '⚠' ? '\n' + CV.lsNote : '';
 $('#actSave').onclick = async () => {
   if (!await freshCV()) return;
-  saveFile(outName(), outText(), outType()); toast(outName() + ' を保存しました' + warn());
+  saveFile(outName(), outText(), outType()); savedToast(outName(), warn());
+};
+// Blob の URL で保存できない端末のため、data: のリンクで保存する方法も試せるようにする
+$('#actSave2').onclick = async () => {
+  if (!await freshCV()) return;
+  const a = document.createElement('a');
+  a.href = 'data:application/octet-stream;charset=utf-8,' + encodeURIComponent(outText()); a.download = outName();
+  document.body.appendChild(a); a.click(); a.remove();
+  savedToast(outName(), warn());
 };
 $('#actShare').onclick = async () => {
   if (!await freshCV()) return;
@@ -1820,8 +1923,7 @@ $('#actShare').onclick = async () => {
 };
 $('#actCopy').onclick = async () => {
   if (!await freshCV()) return;
-  try { await navigator.clipboard.writeText(CV.url); toast(`data URL をコピーしました（${fmtNum(CV.url.length)} 文字）`); }
-  catch (e) { toast('コピーできませんでした。「保存」か「共有…」を使ってください'); }
+  copyText(CV.url);
 };
 $('#actCheck').onclick = async () => {
   if (!await freshCV()) return;
