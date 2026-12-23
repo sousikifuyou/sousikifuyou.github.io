@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.4.3</title>
+<title>HTMLオープン_R0.5.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.5.0", "date": "2026-12-23", "changes": [
+    "PC で開いたとき、「更新の確認」に「この版の HTML を保存」を追加。保存したファイルをダブルクリックで開いて使える",
+    "PC で保存した HTML を開いているとき、「新しい版をダウンロード」で前回保存したフォルダとファイル名を出し、そのまま上書きして更新できるようにした（Edge・Chrome）"
+  ] },
   { "version": "R0.4.3", "date": "2026-12-22", "changes": [
     "更新履歴を「使い方・注意」から「更新の確認」の最後に移した"
   ] },
@@ -58,7 +62,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.4.3';
+  const VERSION = 'R0.5.0';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -253,7 +257,7 @@ body.full #wrap{margin-top:var(--st)}
 <!-- ======================= ホーム ======================= -->
 <main id="home">
   <div class="head">
-    <img src="./apple-touch-icon.png" alt="">
+    <img src="./apple-touch-icon.png" alt="" onerror="this.remove()">
     <div><h1>HTMLオープン</h1><small>iPhone で HTML ファイルを開いて表示</small></div>
   </div>
 
@@ -288,7 +292,8 @@ body.full #wrap{margin-top:var(--st)}
   <h2>更新の確認</h2>
   <div class="card"><div class="row" style="display:block">
     <div>使用中の版：<b id="curVer"></b></div>
-    <div style="display:flex;gap:8px;margin-top:8px" id="updBtns"><button class="btn primary" id="btnCheckUpd">更新を確認</button><button class="btn primary hidden" id="btnDoUpd">更新する</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px" id="updBtns"><button class="btn primary" id="btnCheckUpd">更新を確認</button><button class="btn primary hidden" id="btnDoUpd">更新する</button><button class="btn hidden" id="btnSaveHtml">この版の HTML を保存</button></div>
+    <div class="meta hidden" id="pcNote" style="font-size:12px;color:var(--sub);margin-top:6px"></div>
     <div class="upd-msg" id="updMsg"></div>
     <div class="upd-changes" id="updChanges"></div>
   </div></div>
@@ -1283,7 +1288,59 @@ $('#btnDoUpd').onclick = async () => {
     location.reload();
     return;
   }
-  if (newer) saveFile('iPhone HTMLオープン.html', newer.text, 'text/html;charset=utf-8');
+  if (newer) saveAppHtml(newer.text, true);
+};
+/* このアプリの HTML を保存する（PC 向け）。保存したファイルのハンドルを覚え、次は同じフォルダ・同じ名前で保存の画面を開く。
+   履歴の DB の版を上げなくて済むよう、ハンドルは別の DB に入れる */
+const HDB = {
+  open: () => new Promise((res, rej) => { const r = indexedDB.open('htmlopen-handles', 1); r.onupgradeneeded = () => r.result.createObjectStore('handles'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }),
+  async get(k) { try { const d = await this.open(); return (await reqP(d.transaction('handles').objectStore('handles').get(k))) || null; } catch (e) { return null; } },
+  async set(k, v) { try { const d = await this.open(); await reqP(d.transaction('handles', 'readwrite').objectStore('handles').put(v, k)); } catch (e) { /* 覚えられなくても今回は使える */ } }
+};
+const APP_FILE = 'iPhone HTMLオープン.html';
+async function saveAppHtml(text, isNew) {
+  const msg = $('#updMsg');
+  const ver = (text.match(/<title>[^<]*_(R[\d.]+)<\/title>/) || [])[1] || '';
+  const done = isNew
+    ? `${ver} を保存しました。今使っているファイルに上書きしたときは、このページを開き直すと新しい版になります。別の場所や名前で保存したときは、保存したほうを開いてください`
+    : `${ver} を保存しました。ダブルクリックすると Edge・Chrome で開いて使えます`;
+  if (window.showSaveFilePicker) {
+    const prev = await HDB.get('appFile');
+    let here = '';
+    if (IS_FILE) try { here = decodeURIComponent(location.pathname.split('/').pop() || ''); } catch (e) {}
+    const opts = { id: 'htmlopen-html', suggestedName: (prev && prev.name) || (/\.html?$/i.test(here) ? here : APP_FILE),
+      types: [{ description: 'HTML ファイル', accept: { 'text/html': ['.html'] } }] };
+    try {
+      let h;
+      try { h = await showSaveFilePicker(prev ? { ...opts, startIn: prev } : opts); }
+      catch (e) { if (e.name === 'AbortError' || !prev) throw e; h = await showSaveFilePicker(opts); } // 覚えたファイルが無くなっていたとき
+      const w = await h.createWritable(); await w.write(text); await w.close();
+      await HDB.set('appFile', h);
+      msg.textContent = `${done}（保存先：${h.name}。次回もこのフォルダを開きます）`;
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      if (e.name !== 'SecurityError' && e.name !== 'NotAllowedError') { msg.textContent = `保存できませんでした（${e.message || e}）`; return; }
+    }
+  }
+  saveFile(APP_FILE, text, 'text/html;charset=utf-8');
+  msg.textContent = done + '（ダウンロードフォルダに保存しました）';
+}
+if (detectDev() === 'pc') {
+  // ファイルとして開いているときは自分自身を読めないので、保存のボタンは出さない
+  $('#btnSaveHtml').classList.toggle('hidden', IS_FILE);
+  $('#pcNote').classList.remove('hidden');
+  $('#pcNote').textContent = IS_FILE
+    ? 'ファイルとして開いています。新しい版があるときは「新しい版をダウンロード」で保存し、今のファイルに上書きしてください。'
+    : 'PC に保存しておくと、ファイルをダブルクリックして使えます。開いたファイルの履歴や設定は、このページとは別になります。';
+}
+$('#btnSaveHtml').onclick = async () => {
+  const msg = $('#updMsg');
+  try {
+    const r = await fetch(location.href.split(/[?#]/)[0] + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    await saveAppHtml(await r.text(), false);
+  } catch (e) { msg.textContent = `HTML ファイルを取得できませんでした（${e.message || e}）`; }
 };
 $('#vhist').innerHTML = histHtml(VERSION_HISTORY);
 
