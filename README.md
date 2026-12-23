@@ -24,7 +24,7 @@
 | 方位・水準器 | `tools/ios/iphone-angle/` | 方位・傾きを小数点以下まで表示、CSV 記録 |
 | 原神素材 | `tools/ios/iphone-genshin-materials/` | 今日の天賦本・武器素材とキャラ・武器（データは毎日自動更新） |
 | 関数電卓 | `tools/ios/iphone-calculator/` | カシオ風の関数電卓 |
-| HTMLオープン | `tools/ios/iphone-htmlopen/` | iPhone 内の HTML / ZIP を開いて表示、HTML を圧縮して短い data URL に変換 |
+| HTMLオープン | `tools/ios/iphone-htmlopen/` | HTML / ZIP を開いて表示、HTML を圧縮して短い data URL に変換（PC・iPad 横向きでは iPad・iPhone・PC の大きさでプレビュー） |
 | 無料ゲーム | `tools/ios/iphone-free-games/` | Epic・Steam で今無料のゲームと残り時間（データは12時間ごとに自動更新） |
 | こけにわ | `games/ios/iphone-kokeniwa/` | 一筆書きパズル（全30面） |
 | 漢字etcゲーム | `games/ios/iphone-kanjietcgames/` | 文字遊び（もじMRI） |
