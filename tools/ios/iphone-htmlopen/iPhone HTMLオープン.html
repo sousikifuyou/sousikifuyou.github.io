@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.6.1</title>
+<!-- 自動の更新確認：on／off。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる -->
+<meta name="auto-update-check" content="on">
+<title>HTMLオープン_R0.6.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.6.2", "date": "2026-12-23", "changes": [
+    "PC で HTML を保存するとき、「自動の更新確認をオフにして保存」を選べるようにした。オフで保存した HTML は、開いたときに更新確認の通信をしない（手動の「更新を確認」は使える）"
+  ] },
   { "version": "R0.6.1", "date": "2026-12-23", "changes": [
     "iPhone の Safari で、開いた直後や再読み込みの直後に、上部のヘッダー（題名と ⚙）が見えないことがあるのに対処（読み込みの直後に描き直す）"
   ] },
@@ -73,7 +78,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.6.1';
+  const VERSION = 'R0.6.2';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -354,7 +359,9 @@ body.wide.full #wrap{height:100%;margin:0}
   <h2>更新の確認</h2>
   <div class="card"><div class="row" style="display:block">
     <div>使用中の版：<b id="curVer"></b></div>
+    <div class="meta hidden" id="autoOffNote" style="font-size:12.5px;color:var(--sub)">自動の更新確認：オフ（この HTML の設定）</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px" id="updBtns"><button class="btn primary" id="btnCheckUpd">更新を確認</button><button class="btn primary hidden" id="btnDoUpd">更新する</button><button class="btn hidden" id="btnSaveHtml">この版の HTML を保存</button></div>
+    <label class="hidden" id="autoOffRow" style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;cursor:pointer"><input type="checkbox" id="optAutoOff" style="width:17px;height:17px;flex:none">自動の更新確認をオフにして保存</label>
     <div class="meta hidden" id="pcNote" style="font-size:12px;color:var(--sub);margin-top:6px"></div>
     <div class="upd-msg" id="updMsg"></div>
     <div class="upd-changes" id="updChanges"></div>
@@ -1446,6 +1453,9 @@ $('#themeSeg').onclick = e => {
    =================================================================== */
 const PUBLIC_HTML = 'https://sousikifuyou.github.io/tools/ios/iphone-htmlopen/' + encodeURIComponent('iPhone HTMLオープン.html');
 const IS_FILE = location.protocol === 'file:';
+/* この HTML の自動の更新確認（<head> の目印）。オフで保存した HTML では、開いた時・戻った時の確認の通信をしない */
+const AUTO_UPD = document.querySelector('meta[name="auto-update-check"]')?.content !== 'off';
+const AUTO_META = /<meta name="auto-update-check" content="o[n]">/;   // [n]：この行そのものに一致させないため
 function parseVer(v) {
   const m = String(v || '').match(/R?(\d+)\.(\d+)(?:\.(\d+))?/);
   if (!m) return null;
@@ -1513,10 +1523,16 @@ const HDB = {
 const APP_FILE = 'iPhone HTMLオープン.html';
 async function saveAppHtml(text, isNew) {
   const msg = $('#updMsg');
+  const off = $('#optAutoOff').checked;
+  if (off) {
+    // 目印が無いときに、オンのまま黙って保存しない
+    if (!AUTO_META.test(text)) { msg.textContent = '自動の更新確認をオフにできない版のため、保存していません。オンのままでよければ、チェックを外して保存してください'; return; }
+    text = text.replace(AUTO_META, '<meta name="auto-update-check" content="off">');
+  }
   const ver = (text.match(/<title>[^<]*_(R[\d.]+)<\/title>/) || [])[1] || '';
-  const done = isNew
-    ? `${ver} を保存しました。今使っているファイルに上書きしたときは、このページを開き直すと新しい版になります。別の場所や名前で保存したときは、保存したほうを開いてください`
-    : `${ver} を保存しました。ダブルクリックすると Edge・Chrome で開いて使えます`;
+  const done = `${ver}${off ? '（自動の更新確認：オフ）' : ' '}を保存しました。` + (isNew
+    ? `今使っているファイルに上書きしたときは、このページを開き直すと新しい版になります。別の場所や名前で保存したときは、保存したほうを開いてください`
+    : 'ダブルクリックすると Edge・Chrome で開いて使えます');
   if (window.showSaveFilePicker) {
     const prev = await HDB.get('appFile');
     let here = '';
@@ -1543,10 +1559,14 @@ if (detectDev() === 'pc') {
   // ファイルとして開いているときは自分自身を読めないので、保存のボタンは出さない
   $('#btnSaveHtml').classList.toggle('hidden', IS_FILE);
   $('#pcNote').classList.remove('hidden');
+  $('#autoOffRow').classList.remove('hidden');
   $('#pcNote').textContent = IS_FILE
-    ? 'ファイルとして開いています。新しい版があるときは「新しい版をダウンロード」で保存し、今のファイルに上書きしてください。'
+    ? 'ファイルとして開いています。' + (AUTO_UPD ? '' : '開いたときの更新確認はしません。「更新を確認」を押したときだけ通信します。') + '新しい版があるときは「新しい版をダウンロード」で保存し、今のファイルに上書きしてください。'
     : 'PC に保存しておくと、ファイルをダブルクリックして使えます。開いたファイルの履歴や設定は、このページとは別になります。';
 }
+// オフの HTML から新しい版を保存するときは、オフを引き継ぐ
+$('#optAutoOff').checked = !AUTO_UPD;
+$('#autoOffNote').classList.toggle('hidden', AUTO_UPD);
 $('#btnSaveHtml').onclick = async () => {
   const msg = $('#updMsg');
   try {
@@ -1834,10 +1854,10 @@ function repaintHead() {
   });
 }
 addEventListener('pageshow', () => { requestAnimationFrame(repaintHead); setTimeout(repaintHead, 300); setTimeout(repaintHead, 1000); });
-checkUpdate(false);
+if (AUTO_UPD) checkUpdate(false);
 let lastCheck = Date.now();
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && Date.now() - lastCheck > 30 * 60e3) { lastCheck = Date.now(); checkUpdate(false); }
+  if (AUTO_UPD && document.visibilityState === 'visible' && Date.now() - lastCheck > 30 * 60e3) { lastCheck = Date.now(); checkUpdate(false); }
 });
 if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
