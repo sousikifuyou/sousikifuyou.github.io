@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>HTMLオープン_R0.6.0</title>
+<title>HTMLオープン_R0.6.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.6.1", "date": "2026-12-23", "changes": [
+    "iPhone の Safari で、開いた直後や再読み込みの直後に、上部のヘッダー（題名と ⚙）が見えないことがあるのに対処（読み込みの直後に描き直す）"
+  ] },
   { "version": "R0.6.0", "date": "2026-12-23", "changes": [
     "画面を整理：ホームは「ファイルを開く」と最近開いたファイルだけにし、設定・更新の確認・使い方は右上の ⚙ にまとめた",
     "変換の入口をまとめた：ファイルごとの「⋯」か、開いている画面の「変換」から変換する（専用の変換画面はなくした）",
@@ -70,7 +73,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.6.0';
+  const VERSION = 'R0.6.1';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -1820,6 +1823,17 @@ $('#convNameReset').onclick = () => { setName(''); $('#convName').value = outNam
 applyTheme();
 applyScreen();
 renderHome();
+/* iPhone の Safari で、開いた直後に sticky のヘッダーが描かれない（押すと反応する）ことがあるため、描き直させる。
+   一度消してすぐ戻すと描画用の層が作り直される。同じ処理の中で戻すので、ちらつかない。
+   途中までスクロールしているときは、位置がずれないよう何もしない */
+function repaintHead() {
+  if (scrollY > 0) return;
+  document.querySelectorAll('.head').forEach(h => {
+    if (!h.offsetHeight || h.contains(document.activeElement)) return;
+    h.style.display = 'none'; void h.offsetHeight; h.style.display = '';
+  });
+}
+addEventListener('pageshow', () => { requestAnimationFrame(repaintHead); setTimeout(repaintHead, 300); setTimeout(repaintHead, 1000); });
 checkUpdate(false);
 let lastCheck = Date.now();
 document.addEventListener('visibilitychange', () => {
