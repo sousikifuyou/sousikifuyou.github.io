@@ -5,9 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <!-- 自動の更新確認：on／off。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる -->
 <meta name="auto-update-check" content="on">
-<title>HTMLオープン_R0.7.1</title>
+<title>HTMLオープン_R0.7.3</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.7.3", "date": "2026-12-24", "changes": [
+    "ZIP の中の別のページに移ったとき、前のページで変えた設定（localStorage・sessionStorage）を引き継ぐようにした"
+  ] },
+  { "version": "R0.7.2", "date": "2026-12-24", "changes": [
+    "広い画面と狭い画面を切り替えながら（iPad の回転など）別のファイルを開くと、前のファイルの変換結果が保存されることがあったのを直した",
+    "名前に # が入ったファイルを開けなかったのを直した",
+    "上部バーを隠して ⤡ ボタンを動かしたあと画面を回転すると、ボタンが画面の外に出て戻せなくなるのを直した",
+    "履歴の保存に失敗したとき、元の履歴まで消えることがあったのを直した",
+    "履歴の読み込みに失敗したら自動でつなぎ直し、だめなときは「まだありません」ではなく、読み込めなかったと表示するようにした",
+    "Mac で作った ZIP などで、濁点・半濁点の入った名前のファイルが見つからないことがあったのを直した",
+    "srcset に埋め込んだ画像や、外部の URL を指定した base があると、「読み込めないファイル」と誤って表示するのを直した",
+    "utf-16 と書かれた UTF-8 の HTML が文字化けするのを直した",
+    "ZIP のページで、同じページの見出しへのリンクを押すと読み込み直していたのを直した",
+    "HTMLオープンの中で HTMLオープンを開いたとき、変えた設定を含めて変換できなかったのを直した",
+    "圧縮版 HTML は、同じ PC に残っている前の設定が優先されることを説明に追加"
+  ] },
   { "version": "R0.7.1", "date": "2026-12-23", "changes": [
     "data URL で開いたときも、普通の保存ボタンで txt を保存できることを実機で確認できたため、「別の方法で保存（試験）」を外した"
   ] },
@@ -86,7 +102,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.7.1';
+  const VERSION = 'R0.7.3';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -428,7 +444,7 @@ body.wide.full #wrap{height:100%;margin:0}
     <summary>安全のための制限（できないこと）</summary>
     <p>読み込んだ HTML は、このサイトや他のツールのデータに触れられないよう、<b>隔離された環境（sandbox）</b>で動かしています。そのため、次のことはできません。</p>
     <ul>
-      <li><b>データの保存</b>：<code>localStorage</code>・<code>sessionStorage</code> は一時的な代わりのもので動きますが、閉じたり再読み込みすると消えます。<code>IndexedDB</code>・Cookie は使えません。</li>
+      <li><b>データの保存</b>：<code>localStorage</code>・<code>sessionStorage</code> は一時的な代わりのもので動きますが、閉じたり再読み込みすると消えます（ZIP の中のページを移ったときは引き継ぎます）。<code>IndexedDB</code>・Cookie は使えません。</li>
       <li>オフライン化（Service Worker）などのアプリ化の機能</li>
       <li>このアプリ本体の操作、アプリの外への画面移動（<code>target="_blank"</code> のリンクは新しいタブで開きます）</li>
       <li>ジャイロ・コンパス・カメラ・マイク・位置情報・フルスクリーン表示は、使えないことがあります</li>
@@ -473,6 +489,10 @@ body.wide.full #wrap{height:100%;margin:0}
           <li>開いたあとに変えた設定やデータは残りません。開き直すと、変換したときの状態に戻ります。</li>
           <li>コピー、カメラ・マイク、位置情報などは使えないことがあります。</li>
           <li>別ファイルの画像・CSS などは読み込めません。</li>
+        </ul>
+        <b>圧縮版 HTML（PC 向け）の設定</b>
+        <ul>
+          <li>開いた PC のブラウザに同じ名前の設定が残っているときは、<b>そちらが優先され、含めた設定は使われません</b>。設定を変えて作り直しても、前に開いた PC では前の設定のまま開くことがあります。そのときは、開いたページの中で設定を変えてください。</li>
         </ul>
         ページによって動きが違うので、使う前に実際に開いて確かめてください。含めた設定の中身は出力したファイルに入ります。渡す相手に注意してください。</div>
   </details>
@@ -645,6 +665,10 @@ body.wide.full #wrap{height:100%;margin:0}
           <li>コピー、カメラ・マイク、位置情報などは使えないことがあります。</li>
           <li>別ファイルの画像・CSS などは読み込めません。</li>
         </ul>
+        <b>圧縮版 HTML（PC 向け）の設定</b>
+        <ul>
+          <li>開いた PC のブラウザに同じ名前の設定が残っているときは、<b>そちらが優先され、含めた設定は使われません</b>。設定を変えて作り直しても、前に開いた PC では前の設定のまま開くことがあります。そのときは、開いたページの中で設定を変えてください。</li>
+        </ul>
         ページによって動きが違うので、使う前に実際に開いて確かめてください。含めた設定の中身は出力したファイルに入ります。渡す相手に注意してください。</div>
     </details>
     <div class="opt-h">出力形式</div>
@@ -783,7 +807,8 @@ function sniffCharset(u8, kind) {
   const m = kind === 'html'
     ? /<meta[^>]*charset\s*=\s*["']?\s*([a-z0-9_\-:]+)/i.exec(head)
     : /^@charset\s+["']([^"']+)["']/i.exec(head);
-  return m ? m[1] : null;
+  // 中の宣言を ASCII として読めた時点で UTF-16 ではない（ブラウザも UTF-8 とみなす）。本物の UTF-16 は BOM で判定する
+  return m && !/^utf-?16/i.test(m[1]) ? m[1] : null;
 }
 function decodeText(u8, hint) {
   if (u8[0] === 0xEF && u8[1] === 0xBB && u8[2] === 0xBF) return new TextDecoder('utf-8').decode(u8.subarray(3));
@@ -862,13 +887,15 @@ async function inflate(ent) {
    ・ZIP 内の別 HTML へのリンク → 親（このアプリ）に移動を依頼
    ・fetch / XHR / img.src / Audio の相対パス → 親から ZIP 内のファイルをもらう
    =================================================================== */
-function helperCode(base, useFiles) {
-  return `(function(){var B=${JSON.stringify(base)},F=${useFiles ? 1 : 0},SCH=/^[a-z][a-z0-9+.\\-]*:/i,T=window.top;
+/* depth：このアプリから何段目のフレームか（表示中のページが 1、その中の iframe が 2…）。
+   window.top だと、このアプリ自体が iframe の中にあるときに届かない。ext：<base> が外部の URL */
+function helperCode(base, useFiles, depth, ext) {
+  return `(function(){var B=${JSON.stringify(base)},F=${useFiles ? 1 : 0},SCH=/^[a-z][a-z0-9+.\\-]*:/i,T=window${'.parent'.repeat(depth)};
 function mem(){return ${SHIM}(new Map())}
 ['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('_')}catch(e){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e2){}}});
 function isRel(u){u=String(u==null?'':u).trim();return !!u&&u[0]!=='#'&&u.slice(0,2)!=='//'&&!SCH.test(u)}
-addEventListener('click',function(e){if(e.defaultPrevented)return;var a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');if(!a)return;var nav=a.getAttribute('data-hov-nav');if(nav){e.preventDefault();T.postMessage({hov:'nav',path:nav},'*');return}if(isRel(a.getAttribute('href'))){e.preventDefault();T.postMessage({hov:'missing',path:a.getAttribute('href')},'*')}});
-addEventListener('message',function(e){var d=e.data;if(e.source!==T||!d||d.hov!=='dump')return;var o={};try{var s=window.localStorage;for(var i=0;i<s.length;i++){var k=s.key(i);if(k!=null)o[k]=s.getItem(k)}}catch(x){}T.postMessage({hov:'dumpres',id:d.id,ls:o},'*')});
+addEventListener('click',function(e){if(e.defaultPrevented)return;var a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');if(!a)return;var nav=a.getAttribute('data-hov-nav');if(nav){e.preventDefault();T.postMessage({hov:'nav',path:nav},'*');return}if(${ext ? 0 : 1}&&isRel(a.getAttribute('href'))){e.preventDefault();T.postMessage({hov:'missing',path:a.getAttribute('href')},'*')}});
+addEventListener('message',function(e){var d=e.data;if(e.source!==T||!d||d.hov!=='dump')return;function all(n){var o={};try{var s=window[n];for(var i=0;i<s.length;i++){var k=s.key(i);if(k!=null)o[k]=s.getItem(k)}}catch(x){}return o}T.postMessage({hov:'dumpres',id:d.id,ls:all('localStorage'),ss:all('sessionStorage')},'*')});
 if(!F)return;
 var W=new Map(),seq=0;
 addEventListener('message',function(e){var d=e.data;if(e.source===T&&d&&d.hov==='res'&&W.has(d.id)){W.get(d.id)(d);W.delete(d.id)}});
@@ -893,17 +920,20 @@ var OA=window.Audio;if(OA){window.Audio=function(u){var a=new OA();if(u!==undefi
 /* ===================================================================
    読み込んだファイル一式（Pack）：参照のつなぎ替えを担当
    =================================================================== */
+/* 大文字・小文字と、濁点などの記録方式（Mac の ZIP は「か＋゛」の形）の違いを無視して比べる */
+const looseName = p => p.normalize('NFC').toLowerCase();
 class Pack {
   constructor(files, isZip) {
     this.files = files;          // Map<パス, Uint8Array>
     this.isZip = isZip;
     this.lower = new Map();
-    for (const k of files.keys()) this.lower.set(k.toLowerCase(), k);
+    for (const k of files.keys()) this.lower.set(looseName(k), k);
     this.urls = new Map();       // パス → data URL
     this.htmls = new Map();      // パス → 変換後 HTML
     this.missing = new Set();
+    this.quiet = false;          // true の間は、見つからなくても missing に入れない
   }
-  find(p) { return this.files.has(p) ? p : (this.lower.get(p.toLowerCase()) || null); }
+  find(p) { return this.files.has(p) ? p : (this.lower.get(looseName(p)) || null); }
   /* 参照 → {path, suffix}（見つかった）／{miss:true}（無い）／null（外部 URL・#・data: など対象外） */
   resolve(ref, dir) {
     if (ref == null) return null;
@@ -922,11 +952,13 @@ class Pack {
       } else cands.push(normPath(dir + r));
     }
     for (const c of cands) { const f = this.find(c); if (f) return { path: f, suffix }; }
-    this.missing.add(cands[0] || ref);
+    if (!this.quiet) this.missing.add(cands[0] || ref);
     return { miss: true };
   }
   url(path, stack) {
-    if (this.urls.has(path)) return this.urls.get(path);
+    // HTML は、何段目のフレームかで差し込む内容が変わるので、段ごとに分けて覚える
+    const key = isHtml(path) ? stack.length + '|' + path : path;
+    if (this.urls.has(key)) return this.urls.get(key);
     const ext = extOf(path);
     let u;
     if (ext === 'css') {
@@ -940,7 +972,7 @@ class Pack {
     } else {
       u = `data:${mimeOf(path)};base64,` + b64(this.files.get(path));
     }
-    this.urls.set(path, u);
+    this.urls.set(key, u);
     return u;
   }
   css(path, stack) {
@@ -959,24 +991,28 @@ class Pack {
     });
   }
   html(path, stack = []) {
-    if (this.htmls.has(path)) return this.htmls.get(path);
+    const key = stack.length + '|' + path;
+    if (this.htmls.has(key)) return this.htmls.get(key);
     const bytes = this.files.get(path);
     const out = this.rewriteHtml(decodeText(bytes, sniffCharset(bytes, 'html')), dirOf(path), stack.concat(path));
-    this.htmls.set(path, out);
+    this.htmls.set(key, out);
     return out;
   }
   rewriteHtml(text, dir, stack) {
     const doc = new DOMParser().parseFromString(text, 'text/html');
     // <base href> は相対パスの基準として反映してから取り除く
     const base = doc.querySelector('base[href]');
+    const quiet = this.quiet;
+    let ext = false;             // 基準が外部の URL：中に無いファイルは外部から読み込まれるので、「無い」とは扱わない
     if (base) {
       const h = base.getAttribute('href').trim();
       if (h && !SCHEME.test(h) && !h.startsWith('//')) {
         const bp = normPath((h.startsWith('/') ? '' : dir) + h);
         dir = h.endsWith('/') ? (bp ? bp + '/' : '') : dirOf(bp);
         base.remove();
-      }
+      } else if (h) ext = true;
     }
+    this.quiet = ext;
     const fix = (el, attr) => {
       const x = this.resolve(el.getAttribute(attr), dir);
       if (x && x.path) el.setAttribute(attr, this.url(x.path, stack) + hashOf(x.suffix));
@@ -986,17 +1022,17 @@ class Pack {
     doc.querySelectorAll('object[data]').forEach(el => fix(el, 'data'));
     doc.querySelectorAll('link[href]').forEach(el => { if (!/manifest|canonical|alternate/i.test(el.rel)) fix(el, 'href'); });
     doc.querySelectorAll('[srcset]').forEach(el => {
-      el.setAttribute('srcset', el.getAttribute('srcset').split(/,(?=\s*\S)/).map(part => {
-        const m = /^(\s*)(\S+)(.*)$/.exec(part);
-        if (!m) return part;
-        const x = this.resolve(m[2], dir);
-        return x && x.path ? m[1] + this.url(x.path, stack) + m[3] : part;
-      }).join(','));
+      // 「URL 倍率, URL 倍率」。data: の URL は中に「,」を含むので、空白までを1つの URL とみなす
+      el.setAttribute('srcset', el.getAttribute('srcset').replace(/([\s,]*)(\S*[^\s,])(\s+[^,]*)?/g, (all, a, u, z) => {
+        const x = this.resolve(u, dir);
+        return x && x.path ? a + this.url(x.path, stack) + (z || '') : all;
+      }));
     });
     doc.querySelectorAll('a[href],area[href]').forEach(el => {
       const x = this.resolve(el.getAttribute('href'), dir);
       if (!x || !x.path) return;
-      if (isHtml(x.path)) { el.setAttribute('data-hov-nav', x.path + hashOf(x.suffix)); el.setAttribute('href', '#'); }
+      if (!ext && x.path === stack[stack.length - 1] && x.suffix[0] === '#') el.setAttribute('href', x.suffix);   // 同じページの見出し
+      else if (isHtml(x.path)) { el.setAttribute('data-hov-nav', x.path + hashOf(x.suffix)); el.setAttribute('href', '#'); }
       else el.setAttribute('href', this.url(x.path, stack));
     });
     doc.querySelectorAll('image,use,feImage').forEach(el => {
@@ -1007,7 +1043,8 @@ class Pack {
     // 文字コードは UTF-8 に統一
     doc.querySelectorAll('meta[charset],meta[http-equiv="Content-Type" i]').forEach(el => el.remove());
     const sc = doc.createElement('script');
-    sc.textContent = helperCode(dir, this.isZip);
+    sc.textContent = helperCode(dir, this.isZip, stack.length, ext);
+    this.quiet = quiet;
     const mc = doc.createElement('meta');
     mc.setAttribute('charset', 'utf-8');
     doc.head.prepend(mc, sc);
@@ -1025,13 +1062,22 @@ function db() {
   if (!dbp) dbp = new Promise((res, rej) => {
     const r = indexedDB.open('htmlopen', 1);
     r.onupgradeneeded = () => { r.result.createObjectStore('meta', { keyPath: 'id' }); r.result.createObjectStore('data', { keyPath: 'id' }); };
-    r.onsuccess = () => res(r.result);
+    r.onsuccess = () => { r.result.onclose = () => { dbp = null; }; res(r.result); };
     r.onerror = () => { dbp = null; rej(r.error); };
   });
   return dbp;
 }
 const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+/* iPhone では、しばらく離れていると DB とのつながりが切れることがある。失敗したら1回だけつなぎ直してやり直す */
 async function store(mode, fn) {
+  try { return await storeOnce(mode, fn); }
+  catch (e) {
+    if (!e || !/^(InvalidStateError|UnknownError)$/.test(e.name)) throw e;
+    dbp = null;
+    return storeOnce(mode, fn);
+  }
+}
+async function storeOnce(mode, fn) {
   const d = await db();
   return new Promise((res, rej) => {
     const t = d.transaction(['meta', 'data'], mode);
@@ -1052,10 +1098,11 @@ async function histAdd(name, kind, buf) {
   const old = list.filter(h => h.name === name && h.size === buf.byteLength).map(h => h.id);
   const keep = list.filter(h => !old.includes(h.id));
   const over = keep.slice(Math.max(0, S.max - 1)).map(h => h.id);
-  await histDel(old.concat(over));
+  // 保存と古い分の削除を1回の処理にまとめる。保存に失敗したら削除も取り消され、元の履歴が残る
   await store('readwrite', (m, d) => {
-    m.put({ id, name, kind, size: buf.byteLength, time: Date.now() });
     d.put({ id, buf });
+    m.put({ id, name, kind, size: buf.byteLength, time: Date.now() });
+    for (const o of old.concat(over)) { m.delete(o); d.delete(o); }
   });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
@@ -1082,8 +1129,9 @@ async function renderHome() {
   if (cur) $('#backName').textContent = cur.name;
   if (!S.hist) return;
   let list = [];
-  try { list = await histList(); } catch (e) {}
   const box = $('#histList');
+  try { list = await histList(); }
+  catch (e) { box.innerHTML = '<div class="empty">履歴を読み込めませんでした。アプリを開き直してください</div>'; return; }
   if (!list.length) { box.innerHTML = '<div class="empty">まだありません</div>'; return; }
   box.innerHTML = list.map(h => `<div class="row">
     <button class="hist-open" data-id="${esc(h.id)}"><div class="name">${esc(h.name)}</div>
@@ -1210,7 +1258,7 @@ function renderDevNote() {
   n.classList.toggle('hidden', !html);
 }
 /* ページの先頭に入れる処理：端末のふり（今の端末と違う種類のときだけ）と、引き継ぐ設定。変換には使わない */
-function envScript(type, seed) {
+function envScript(type, seed, sseed) {
   let js = '';
   if (type !== ownType) {
     const d = DEVS[S.dev];
@@ -1223,15 +1271,16 @@ function envScript(type, seed) {
       `f(navigator,'userAgent',${JSON.stringify(E[0])});f(navigator,'platform','${E[1]}');f(navigator,'maxTouchPoints',${E[2]});f(navigator,'vendor','${E[3]}');f(navigator,'userAgentData',undefined);` +
       `f(window,'devicePixelRatio',${d.dpr});f(screen,'width',${d.w});f(screen,'height',${d.h});`;
   }
-  if (seed && Object.keys(seed).length)
-    js += `try{Object.defineProperty(window,'localStorage',{value:${SHIM}(new Map(Object.entries(${JSON.stringify(seed).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}))),configurable:true})}catch(e){}`;
+  for (const [n, o] of [['localStorage', seed], ['sessionStorage', sseed]])
+    if (o && Object.keys(o).length)
+      js += `try{Object.defineProperty(window,'${n}',{value:${SHIM}(new Map(Object.entries(${JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}))),configurable:true})}catch(e){}`;
   return js ? `<script>(function(){${js}})();<\/script>` : '';
 }
 $('#devSel').onchange = e => { S.dev = e.target.value; saveS(); layoutDev(); };
 $('#btnRot').onclick = () => { S.rot = !S.rot; saveS(); layoutDev(); };
 $('#devNote').onclick = async e => {
   const n = e.target.dataset.n;
-  if (n === 'apply') { const c = cur, ls = await dumpStorage(); if (cur === c) openPage(cur.page, ls); }
+  if (n === 'apply') movePage(cur.page);
   else if (n === 'back' && cur && cur.back) {
     const { from, page, ls } = cur.back;
     cur = from; showCur(); openPage(page, ls);
@@ -1288,20 +1337,35 @@ async function openBuffer(name, buf, save, back) {
 
 let blobUrl = null;
 let frameReady = Promise.resolve();
-/* seed：開き直すときに引き継ぐ設定（localStorage の中身） */
-function openPage(target, seed) {
+/* 設定（localStorage・sessionStorage）を引き継いで、別のページに移る・開き直す。
+   今のページから読み取れないとき（外部のサイトに移っていたときなど）は、前に引き継いだ設定を使う */
+let moveSeq = 0;
+async function movePage(target) {
+  const my = ++moveSeq, c = cur, f = frame;
+  const d = await dumpStorage(true);
+  if (my !== moveSeq || cur !== c || frame !== f) return;   // 待っている間に別のものを開いた
+  const keep = d || c.keep || {};
+  openPage(target, keep.ls, keep.ss);
+  c.keep = keep;
+}
+/* seed・sseed：引き継ぐ設定（localStorage・sessionStorage の中身） */
+function openPage(target, seed, sseed) {
   if (!cur) return;
-  const m = /^([^#]*)(#.*)?$/.exec(target);
-  const path = cur.pack.find(m[1]);
-  if (!path) { toast('ファイルが見つかりません：' + m[1]); return; }
+  // 「パス#見出し」に分ける。ファイル名にも # が入ることがあるので、実際にあるファイルになる所で区切る
+  let path = cur.pack.find(target), hash = '';
+  for (let i = target.indexOf('#'); !path && i >= 0; i = target.indexOf('#', i + 1)) {
+    path = cur.pack.find(target.slice(0, i)); hash = target.slice(i);
+  }
+  if (!path) { toast('ファイルが見つかりません：' + target); return; }
   closeSheet();
+  convSeq++; convBusy = false; CV = null; convErr = null;   // 前に開いていたページの変換結果を残さない
   let html;
   try { html = cur.pack.html(path); }
   catch (e) { toast('表示できませんでした：' + e.message, 4000); console.error(e); return; }
   cur.page = path;
   layoutVp = readViewport(html);
   loadedType = devType();
-  const env = envScript(loadedType, seed);
+  const env = envScript(loadedType, seed, sseed);
   if (env) html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + env) : env + html;
   $('#pageSel').value = path;
   if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -1313,7 +1377,7 @@ function openPage(target, seed) {
   f.setAttribute('allowfullscreen', '');
   // ページのスクリプトが動き終わってから設定を読むため、読み込みの完了（長くても3秒）を待てるようにする
   frameReady = new Promise(r => { f.addEventListener('load', () => r()); setTimeout(r, 3000); });
-  f.src = blobUrl + (m[2] || '');
+  f.src = blobUrl + hash;
   $('#dev').replaceChildren(f);
   frame = f;
   updateBanner();
@@ -1349,7 +1413,7 @@ function fromViewer(w) {
 addEventListener('message', e => {
   const d = e.data;
   if (!d || typeof d !== 'object' || typeof d.hov !== 'string' || !cur || !fromViewer(e.source)) return;
-  if (d.hov === 'nav') openPage(String(d.path));
+  if (d.hov === 'nav') movePage(String(d.path));
   else if (d.hov === 'missing') toast('リンク先のファイルがありません：' + d.path);
   else if (d.hov === 'get') {
     const x = cur.pack.resolve(String(d.path), '');
@@ -1386,7 +1450,7 @@ async function openHist(id) {
     const meta = (await histList()).find(h => h.id === id);
     if (!rec || !meta) { toast('履歴のデータが見つかりません'); renderHome(); return false; }
     bannerClosed = false; bannerOpen = false;
-    await histAdd(meta.name, meta.kind, rec.buf).catch(() => {}); // 一番上に移動
+    await store('readwrite', m => { m.put({ ...meta, time: Date.now() }); }).catch(() => {}); // 一番上に移動（中身は保存し直さない）
     await openBuffer(meta.name, rec.buf, false);
     if (isWide()) renderHome();
     return true;
@@ -1434,8 +1498,8 @@ $('#btnClear').onclick = async () => {
   await histClear().catch(() => {}); renderHome();
 };
 $('#btnHome').onclick = showHome;
-$('#btnReload').onclick = () => { if (cur && cur.page) openPage(cur.page); };
-$('#pageSel').onchange = e => openPage(e.target.value);
+$('#btnReload').onclick = () => { if (cur && cur.page) { cur.keep = null; openPage(cur.page); } };
+$('#pageSel').onchange = e => movePage(e.target.value);
 $('#banner').onclick = e => {
   if (e.target.id === 'bnMore') { bannerOpen = !bannerOpen; updateBanner(); }
   else if (e.target.id === 'bnX') { bannerClosed = true; updateBanner(); }
@@ -1459,6 +1523,9 @@ $('#btnFull').onclick = () => { document.body.classList.add('full'); $('#restore
     const x = Math.min(innerWidth - 50, Math.max(6, ox + dx)), y = Math.min(innerHeight - 50, Math.max(6, oy + dy));
     Object.assign(r.style, { left: x + 'px', top: y + 'px', right: 'auto', bottom: 'auto' });
   });
+  r.addEventListener('pointercancel', () => { drag = false; });
+  // 画面の回転などで外に出てしまわないよう、大きさが変わったら初めの位置（右下）に戻す
+  addEventListener('resize', () => { drag = false; Object.assign(r.style, { left: '', top: '', right: '', bottom: '' }); });
   r.addEventListener('pointerup', () => {
     drag = false;
     if (!moved) { document.body.classList.remove('full'); r.classList.add('hidden'); }
@@ -1674,15 +1741,15 @@ const EXS_1 = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="view
 const EXS_2 = '");const L=JSON.parse(await d("';
 const EXS_3 = '"));let ok=false;try{const s=window.localStorage;s.getItem("_");ok=true;for(const k of Object.keys(L))if(s.getItem(k)===null)s.setItem(k,L[k]);}catch(e){}if(!ok){const st=' + SHIM + '(new Map(Object.entries(L)));try{Object.defineProperty(window,"localStorage",{value:st,configurable:true})}catch(e){}}try{sessionStorage.getItem("_")}catch(e){try{Object.defineProperty(window,"sessionStorage",{value:' + SHIM + '(new Map()),configurable:true})}catch(e){}}document.open();document.write(t);document.close();}catch(e){const m=document.getElementById("m");m.textContent="展開に失敗しました: "+(e&&e.message?e.message:e);m.style.color="#c00";}})();<\/script></body></html>';
 const gzip = async u8 => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-/* 表示中のページ（ビューアの iframe）の localStorage を取り出す */
-function dumpStorage() {
+/* 表示中のページ（ビューアの iframe）の localStorage を取り出す。both のときは { ls, ss }（ss は sessionStorage） */
+function dumpStorage(both) {
   return new Promise(res => {
     if (!frame || !frame.contentWindow) { res(null); return; }
     const id = Date.now() + Math.random();
     const on = e => {
       const d = e.data;
       if (e.source !== frame.contentWindow || !d || d.hov !== 'dumpres' || d.id !== id) return;
-      removeEventListener('message', on); clearTimeout(tm); res(d.ls || {});
+      removeEventListener('message', on); clearTimeout(tm); res(both ? { ls: d.ls || {}, ss: d.ss || {} } : d.ls || {});
     };
     const tm = setTimeout(() => { removeEventListener('message', on); res(null); }, 1500);
     addEventListener('message', on);
