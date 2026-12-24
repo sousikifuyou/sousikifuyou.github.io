@@ -5,9 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <!-- 自動の更新確認：on／off。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる -->
 <meta name="auto-update-check" content="on">
-<title>HTMLオープン_R0.7.4</title>
+<title>HTMLオープン_R0.7.5</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.7.5", "date": "2026-12-24", "changes": [
+    "ライトテーマで上部バーを隠したとき、戻すボタン（⤡）が白いページの上で見えにくかったのを直した",
+    "上部バーを隠したとき、黄色のお知らせの帯も一緒に隠すようにした",
+    "折りたたみの説明の下に余白を付けた",
+    "手でコピーする欄を、別の画面に移ったときに自動で閉じるようにした",
+    "圧縮版 HTML を選んだときは「保存した txt の開き方」を出さず、「共有…」を横幅いっぱいにした",
+    "使えないときの ⟲（縦横の切り替え）を薄く表示するようにした",
+    "小さい HTML を変換して従来方式より長くなったとき、理由を表示するようにした",
+    "サイズの表示が途中で改行されるのを直し、iPhone では「端末のプレビュー」の説明を出さないようにした"
+  ] },
   { "version": "R0.7.4", "date": "2026-12-24", "changes": [
     "iPhone・iPad では、「自動の更新確認をオフにして保存」を「更新の確認」から外し、「このアプリを data URL にする」の保存ボタンの上に移した（PC は両方に出し、連動する）"
   ] },
@@ -105,7 +115,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.7.4';
+  const VERSION = 'R0.7.5';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -132,13 +142,13 @@ html[data-theme="dark"]{
   color-scheme: dark;
   --bg:#16181d; --panel:#1f2229; --panel2:#272b34; --line:#343945;
   --ink:#eef0f3; --sub:#9aa1ad; --warn:#f2b33d; --danger:#e05a5a; --off:#4a4f5a;
-  --banner-bg:#3a2f14; --banner-ink:#ffd27a; --toast:rgba(20,22,27,.94); --float:rgba(30,33,40,.55); --float-ink:#fff;
+  --banner-bg:#3a2f14; --banner-ink:#ffd27a; --toast:rgba(20,22,27,.94); --float:rgba(30,33,40,.7); --float-ink:#fff; --float-line:rgba(255,255,255,.35);
 }
 html[data-theme="light"]{
   color-scheme: light;
   --bg:#f2f3f6; --panel:#ffffff; --panel2:#e9ebf0; --line:#d9dce3;
   --ink:#161a24; --sub:#646b7c; --warn:#b26a00; --danger:#d12f3b; --off:#c9ccd3;
-  --banner-bg:#fff3d6; --banner-ink:#7a4b00; --toast:rgba(255,255,255,.97); --float:rgba(255,255,255,.7); --float-ink:#161a24;
+  --banner-bg:#fff3d6; --banner-ink:#7a4b00; --toast:rgba(255,255,255,.97); --float:rgba(255,255,255,.92); --float-ink:#161a24; --float-line:rgba(0,0,0,.25);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
@@ -186,6 +196,7 @@ select.sel{background:var(--panel2);border:1px solid var(--line);border-radius:8
 .sw input:checked+span{background:#34c759}
 .sw input:checked+span::after{transform:translateX(20px)}
 details{background:var(--panel);border-radius:12px;margin-top:8px;padding:0 14px}
+details[open]{padding-bottom:1px} /* これが無いと、中の下の余白が枠の外に出る */
 summary{padding:12px 0;font-weight:600;cursor:pointer}
 details[open] summary{border-bottom:1px solid var(--line)}
 details ul{margin:10px 0 14px;padding-left:1.2em;font-size:13.5px}
@@ -207,9 +218,9 @@ code{background:var(--panel2);padding:0 4px;border-radius:4px;font-size:12.5px}
 #banner .x{float:right;text-decoration:none;font-size:15px;line-height:1}
 #wrap{flex:1;position:relative;background:#fff}
 #wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
-body.full #bar,body.full #banner{display:none}
+body.full #bar,body.full #banner,body.full #devNote{display:none}
 body.full #wrap{margin-top:var(--st)}
-#restore{position:fixed;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 18px);width:44px;height:44px;border-radius:50%;border:0;background:var(--float);color:var(--float-ink);font-size:20px;z-index:20;touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#restore{position:fixed;right:calc(var(--sr) + 12px);bottom:calc(var(--sb) + 18px);width:44px;height:44px;border-radius:50%;border:1px solid var(--float-line);box-shadow:0 2px 10px rgba(0,0,0,.3);background:var(--float);color:var(--float-ink);font-size:20px;z-index:20;touch-action:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 
 /* 表示中のページの変換パネル（position:fixed の箱は上端のぼやけの原因になるため absolute） */
 #bar .btn{flex:none;font-size:13px;font-weight:600;padding:5px 11px}
@@ -232,7 +243,7 @@ body.full #wrap{margin-top:var(--st)}
 .upd-changes ul{margin:2px 0 6px;padding-left:1.2em}
 .btn{border:1px solid var(--line);background:var(--panel2);border-radius:9px;padding:7px 12px;font-size:14px}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.vhist{font-size:12.5px;max-height:240px;overflow:auto}
+.vhist{margin:10px 0 14px;font-size:12.5px;max-height:240px;overflow:auto}
 .vhist ul{margin:2px 0 8px;padding-left:1.2em;color:var(--sub)}
 
 /* ---------- data URL 変換 ---------- */
@@ -245,7 +256,9 @@ body.full #wrap{margin-top:var(--st)}
 .kv{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;border-top:1px solid var(--line);font-size:14px}
 .kv:first-child{border-top:0}
 .kv span:first-child{color:var(--sub)}
-.kv b{font-variant-numeric:tabular-nums;text-align:right;word-break:break-all}
+.kv b{font-variant-numeric:tabular-nums;text-align:right}
+.kv i{font-style:normal;white-space:nowrap;display:inline-block}
+.kv-note{font-size:12.5px;color:var(--sub);margin:0 0 8px}
 .cstat{padding:10px 14px;font-size:13.5px}
 .cstat.err{color:var(--danger)}
 .fname-h{font-size:13px;color:var(--sub);margin:12px 4px 4px}
@@ -255,7 +268,8 @@ body.full #wrap{margin-top:var(--st)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .act{padding:13px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px}
 .act.primary{grid-column:1/-1;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
-.act:disabled{opacity:.4}
+.act.solo{grid-column:1/-1}
+.act:disabled,.icon-btn:disabled{opacity:.35}
 .csum{font-size:14px;margin:10px 4px}
 .csum small{display:block;color:var(--sub);font-size:12.5px}
 .csum.err{color:var(--danger)}
@@ -434,7 +448,7 @@ body.wide.full #wrap{height:100%;margin:0}
       <li>PC や iPad 横向きなどの<b>広い画面</b>では、ファイル・プレビュー・変換を横に並べます。</li>
     </ul>
   </details>
-  <details>
+  <details id="helpDev">
     <summary>端末のプレビュー（広い画面）</summary>
     <ul>
       <li>プレビューの上のメニューで、iPad・iPhone・PC の大きさを選べます。⟲ で縦向き・横向きを切り替えます。画面に収まらないときは縮小して表示します。</li>
@@ -1146,9 +1160,11 @@ async function renderHome() {
 const mqWide = matchMedia('(min-width: 1100px)');
 const isWide = () => mqWide.matches;
 let view = 'home';       // home / viewer / settings / manual
+let shownView = 'home';
 let sheetOpen = false;   // 狭い画面で変換パネルを開いているか
 let manFrom = 'settings', setFrom = 'home', setScroll = 0;
 function applyScreen() {
+  if (view !== shownView) { shownView = view; closeCopy(); }
   const w = isWide();
   document.body.classList.toggle('wide', w);
   document.body.classList.toggle('nofile', !cur);
@@ -1361,6 +1377,7 @@ function openPage(target, seed, sseed) {
   }
   if (!path) { toast('ファイルが見つかりません：' + target); return; }
   closeSheet();
+  closeCopy();
   convSeq++; convBusy = false; CV = null; convErr = null;   // 前に開いていたページの変換結果を残さない
   let html;
   try { html = cur.pack.html(path); }
@@ -1485,7 +1502,7 @@ $('#menu').onclick = async e => {
   else if (act === 'open') openHist(id);
   else if (act === 'conv' && await openHist(id)) openSheet();
 };
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (menuId) closeMenu(); else closeSheet(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('#copyBox').classList.contains('hidden')) closeCopy(); else if (menuId) closeMenu(); else closeSheet(); } });
 $('#optHist').onchange = async e => {
   if (!e.target.checked) {
     let n = 0;
@@ -1677,6 +1694,7 @@ if (detectDev() === 'pc') {
     ? 'ファイルとして開いています。' + (AUTO_UPD ? '' : '開いたときの更新確認はしません。「更新を確認」を押したときだけ通信します。') + '新しい版があるときは「新しい版をダウンロード」で保存し、今のファイルに上書きしてください。'
     : 'PC に保存しておくと、ファイルをダブルクリックして使えます。開いたファイルの履歴や設定は、このページとは別になります。';
 }
+$('#helpDev').classList.toggle('hidden', detectDev() === 'iphone');   // iPhone は広い画面にならない
 if (LIMITED) {
   ['#btnSaveHtml', '#pcNote', '#histSet', '#actShare'].forEach(q => $(q).classList.add('hidden'));
   $('#dataNote').classList.remove('hidden');
@@ -1831,6 +1849,7 @@ let convErr = null;
 function renderConvResult() {
   $('#convDone').classList.toggle('hidden', !CV);
   document.querySelectorAll('#segFmt button').forEach(b => b.classList.toggle('on', b.dataset.v === CS.fmt));
+  $('#sheetManual').classList.toggle('hidden', CS.fmt !== 'txt');
   const sum = $('#convSum');
   sum.classList.toggle('err', !!convErr);
   if (!CV) { sum.textContent = convBusy ? '変換中…' : convErr ? '⚠ ' + convErr : ''; return; }
@@ -1841,14 +1860,16 @@ function renderConvResult() {
   if (document.activeElement !== $('#convName')) $('#convName').value = outName();
   $('#actSave').textContent = txt ? 'data URL（txt）を保存' : '圧縮版 HTML を保存';
   $('#actCopy').classList.toggle('hidden', !txt);
+  for (const q of ['#actShare', '#actCopy']) $(q).classList.toggle('solo', LIMITED || !txt);   // 片方だけのときは横幅いっぱい
   $('#convRes').innerHTML = `
     <div class="kv"><span>元のサイズ</span><b>${fmtNum(CV.size)} バイト（${fmtSize(CV.size)}）</b></div>
     <div class="kv"><span>gzip 圧縮後</span><b>${fmtNum(CV.gzSize)} バイト（${fmtSize(CV.gzSize)}）</b></div>
     <div class="kv"><span>従来方式（全体を base64）の URL</span><b>${fmtLen(CV.oldLen)}</b></div>
     <div class="kv"><span>圧縮後の URL</span><b>${fmtLen(CV.url.length)}</b></div>
     <div class="kv"><span>従来方式に対する割合</span><b>${pct} %</b></div>
+    ${CV.url.length > CV.oldLen ? `<div class="kv-note">${CV.size < 20000 ? '元の HTML が小さいため、展開用の処理が付く分だけ' : '画像などを埋め込んだ HTML は圧縮しにくいため、'}従来方式より長くなりました。変換は正常です。</div>` : ''}
     <div class="kv"><span>圧縮版 HTML</span><b>${fmtNum(CV.htmlBytes)} バイト（${fmtSize(CV.htmlBytes)}）</b></div>
-    <div class="kv"><span>含めた設定</span><b>${CV.lsCount ? `${fmtNum(CV.lsCount)} 件（URL のうち ${fmtNum(CV.lsLen)} 文字）` : 'なし'}</b></div>`;
+    <div class="kv"><span>含めた設定</span><b>${CV.lsCount ? `${fmtNum(CV.lsCount)} 件（URL のうち ${fmtNum(CV.lsLen)} 文字）` : 'なし'}</b></div>`.replace(/（[約\d][^（）]*B）/g, '<i>$&</i>');
 }
 const isPacked = u8 => { const h = new TextDecoder().decode(u8.subarray(0, 1200)); return h.startsWith(EXP_HEAD) || h.startsWith(EXS_1); };
 async function makeConv(name, u8, ls, lsNote) {
