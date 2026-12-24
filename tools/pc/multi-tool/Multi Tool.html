@@ -18,10 +18,20 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.11.0</title>
+<title>Multi Tool_R0.11.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.1", "date": "2026-12-24", "changes": [
+    "油圧機器のしくみ：自動で動いている間に変えた値（傾転角・設定圧力・荷重など）が保存されず、開き直すと元に戻っていたのを修正。3D 建機でも、動かした直後に閉じると位置や姿勢が残らなかったのを修正",
+    "油圧機器のしくみ：「初期の状態に戻す」で、ケースの選択欄だけ前の表示のまま残るのを修正。絞りの開き・偏心量の欄は小数点以下 2 桁で表示",
+    "3D 画面：Ctrl+C などのショートカットや、設定の画面を開いているときの Space で、3D 側が反応していたのを修正。Space・C を素早く押すと効かないことがあるのも修正",
+    "3D 画面：左上の説明が、画面の幅が狭いとボタンの下に隠れたり右側が切れたりしていたのを、折り返して表示",
+    "カウンタバランス弁：ポンプの吐出し量が 0 だと、設定圧力が低すぎても荷重が下がらなかったのを修正",
+    "パイロットチェック弁：圧力がばねに負けて閉じているのに「流れる」と表示していたのを修正",
+    "斜軸式ピストンポンプ：マイナスの傾転角や短すぎるシリンダブロックなど、形が成り立たない寸法を受け付けないように修正",
+    "ポンプ：傾転角・偏心量が 0（吐出し 0）のときは、油の流れの矢印を出さないように修正。斜軸式・ギヤポンプにも部品の名前を表示"
+  ] },
   { "version": "R0.11.0", "date": "2026-12-24", "changes": [
     "油圧機器のしくみ：油圧モータを 2 種類追加（斜板式ピストンモータ、オービットモータ）。油の量と圧力差から、理論回転数・理論トルクを表示",
     "油圧機器のしくみ：カウンタバランス弁（シリンダ付き）を追加。荷重・設定圧力を変えて、荷重を支える・支えきれずに下がる・ゆっくり下げる動きを見られる",
@@ -260,7 +270,7 @@ details>summary{cursor:pointer;color:var(--sub);font-weight:600;margin:6px 0}
 #ex-lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #ex-lab span{position:absolute;left:0;top:0;white-space:nowrap;font-size:11px;line-height:1.3;padding:0 4px;border-radius:4px;background:var(--hud-bg);color:var(--text);border:1px solid var(--hud-bd)}
 body.tab-hyd .mach-only,body:not(.tab-hyd) .hyd-only{display:none!important}
-#ex-hud{position:absolute;left:8px;top:8px;background:var(--hud-bg);border:1px solid var(--hud-bd);color:var(--text);border-radius:6px;padding:6px 8px;font:12px/1.5 ui-monospace,Consolas,monospace;pointer-events:none;white-space:pre}
+#ex-hud{position:absolute;left:8px;top:8px;background:var(--hud-bg);border:1px solid var(--hud-bd);color:var(--text);border-radius:6px;padding:6px 8px;font:12px/1.5 ui-monospace,Consolas,monospace;pointer-events:none;white-space:pre-wrap;max-width:calc(100% - 128px);box-sizing:border-box}
 #ex-views{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
 #ex-views .btn{background:var(--float-btn);font-size:12px;padding:3px 8px}
 #ex-pads{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:flex-end;padding:0 10px;pointer-events:none}
@@ -343,7 +353,7 @@ button{touch-action:manipulation}
   body.sheet #ex-side{transform:none}
   body.sheet #sheet-back{display:block;position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.15)}
   #ex-main{flex:1}
-  #ex-hud{font-size:10px;line-height:1.35;padding:4px 6px;max-width:58%;overflow:hidden}
+  #ex-hud{font-size:10px;line-height:1.35;padding:4px 6px;max-width:min(58%,calc(100% - 184px));overflow:hidden}
   body:not(.hudfull) #ex-hud{max-height:44px}
   #ex-views{display:none}
   #ex-mobbar{display:flex;position:absolute;right:8px;top:8px;gap:6px;z-index:5}
@@ -393,7 +403,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.11.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.11.1</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -724,7 +734,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.11.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.11.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -2856,10 +2866,7 @@ function pumpMachine(o){ return Object.assign({
   validate(np){ const bad=o.pos.filter(k=>!(np[k]>0)); return bad.length?'正の値を入力してください：'+bad.join(', '):(this.check?this.check(np):''); },
   update(dt,K,sp){
     const s=this.st; let moved=false;
-    const k1=K('Space')>0.5, c1=K('KeyC')>0.5;
-    if(k1&&!this._sp){ this.pact('run'); moved=true; } this._sp=k1;
-    if(c1&&!this._cs){ this.pact('cs'); moved=true; } this._cs=c1;
-    if(this.step) return this.step(dt,K,sp)||moved;   // 弁：回転の代わりに step で動かす
+    if(this.step) return this.step(dt,K,sp);   // 弁：回転の代わりに step で動かす
     const man=K('KeyD')-K('KeyA'), w=(man?man*30:s.run?60:0)*(this.rate||1)*sp;   // 表示の回転（°/s）。計算用の回転数とは別。A/D を押している間は手回しを優先
     if(w) s.dir=w<0?-1:1;   // 逆に回すと吸込みと吐出しが入れ替わる
     if(w){ s.ang=(((s.ang||0)+w*dt)%360+360)%360; moved=true; }
@@ -2901,7 +2908,8 @@ const BPC=pumpMachine({
   dimNote:'寸法は入力後「寸法を反映」で模型を作り直します（ブラウザに自動保存）。初期値は押しのけ容積 40 cm³ 程度の斜軸ポンプ相当（しくみを見るための簡略な形で、実機の形とは異なります）。',
   helpX:' <span class="kbd">W</span>/<span class="kbd">S</span>傾転角 大／小',
   padsX:'<div class="crawl"><div class="ttl">傾転</div><button data-key="KeyW">W<br>傾転 大</button><button data-key="KeyS">S<br>傾転 小</button></div>',
-  check(np){ if(np.aMin>np.aMax||np.aMax>40) return '傾転角は 最小 ≦ 最大 ≦ 40° にしてください'; if(np.z<3||np.z>15) return 'ピストン数は 3〜15 本にしてください'; if(np.d>=2*np.R*Math.sin(Math.PI/np.z)*0.98) return 'ピストン径が大きすぎます（隣のピストンと重なります）'; return ''; },
+  check(np){ if(np.aMin<0||np.aMin>np.aMax||np.aMax>40) return '傾転角は 0 ≦ 最小 ≦ 最大 ≦ 40° にしてください'; if(np.Ds>=2*np.R) return '駆動軸の径が大きすぎます（ピストンの並ぶ円より小さくしてください）';
+    if(np.Lb>0){ const Rs=np.R*Math.sin(np.aMax*DEG), Lp=Math.max(np.d*1.15,12), Lr=np.R*1.15, need=Math.ceil(Rs+Lr+Lp/2+7-Math.max(4,Lr-Rs-Lp/2-4)); if(np.Lb<need) return 'シリンダブロックが短すぎて、ピストンが突き抜けます（'+need+' mm 以上、または 0＝自動にしてください）'; } if(np.z<3||np.z>15) return 'ピストン数は 3〜15 本にしてください'; if(np.d>=2*np.R*Math.sin(Math.PI/np.z)*0.98) return 'ピストン径が大きすぎます（隣のピストンと重なります）'; return ''; },
   upd(dt,K,sp){ const v=(K('KeyW')-K('KeyS'))*8*sp; if(!v) return false; const s=this.st, p=this.p; s.alpha=clamp(s.alpha+v*dt,p.aMin,p.aMax); return true; },
   clamp(){ const s=this.st, p=this.p; s.alpha=clamp(+s.alpha||0,p.aMin,p.aMax); s.rpm=Math.max(0,+s.rpm||0); s.pres=Math.max(0,+s.pres||0); },
   build(){
@@ -2934,7 +2942,7 @@ const BPC=pumpMachine({
     M.caseA=latheX([[ri,-90],[ri+12,-90],[ri+12,-70],[Rh+6,-50],[Rh+6,s0-2],[Rh,s0-2],[Rh,-46],[ri+8,-64],[ri+8,-84],[ri,-84],[ri,-90]],48);
     M.caseB=latheX([[Rh,s0-6],[Rh+6,s0-6],[Rh+6,ec],[Rh,ec],[Rh,s0-6]],48);
     const H=Rh+46; M.stand=new Geo().add(box(-80,-20,-H,-Rh-2,-Rh*0.9,Rh*0.9)).add(box(-95,-5,-H,-H+8,-Rh*1.1,Rh*1.1));
-    this.model={mesh:this.mkMesh(M),H,g:{R,d,Lp,Lr,s0,Lb,bot,z,px:(ec+ee)/2},
+    this.model={mesh:this.mkMesh(M),H,g:{R,d,Lp,Lr,s0,Lb,bot,z,px:(ec+ee)/2,W,Db},
       box:[[-150,-H,-Rh],[-150,Rh+8,Rh],[ee+10,-H,-W-60],[ee+10,ee*Math.sin(p.aMax*DEG)+W,W+60],[0,-H,W+60],[0,Rh,-W-60]]};
     this.clamp();
   },
@@ -2952,10 +2960,11 @@ const BPC=pumpMachine({
       const ol=g.bot-(u+g.Lp/2); if(ol>0.5) put('oil',M4.chain(M4.T(...V3.add(C,V3.mul(a,u+g.Lp/2))),Y,Sx(ol)),hi?PCOL.high:PCOL.low);
     }
     if(cs!==2){ put('kidL',Y,cL); put('kidH',Y,cH); put('pOilL',Y,cL); put('pOilH',Y,cH); }
-    const AR=rev?M4.chain(Y,M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):Y; put('arrowL',AR,PCOL.low); put('arrowH',AR,PCOL.high);
+    const AR=rev?M4.chain(Y,M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):Y; if(s.alpha>0.01){ put('arrowL',AR,PCOL.low); put('arrowH',AR,PCOL.high); }   // 傾転角 0 では油が流れない
     if(cs!==1){ put('vplate',Y,PCOL.case2,cs===0); put('ecap',Y,PCOL.case,cs===0); put('caseA',M4.id(),PCOL.case,cs===0); put('caseB',Y,PCOL.case,cs===0); put('stand',M4.id(),PCOL.case2,cs===0); }
     return {items,info:{nH}};
   },
+  labels(){ const g=this.model.g, r=this.st.dir<0, Y=M4.RZ(this.st.alpha*DEG), at=(...q)=>M4.xp(Y,...q); return [[at(g.px,14,g.W+40),r?'吐出し':'吸込み'],[at(g.px,14,-g.W-40),r?'吸込み':'吐出し'],[at((g.s0+g.bot)/2,-g.Db/2-8,0),'シリンダブロック'],[[-120,28,0],'駆動軸']]; },
   hud(fr){
     const p=this.p, s=this.st, g=this.model.g, q=Math.PI/4*g.d*g.d*g.z*2*g.R*Math.sin(s.alpha*DEG)/1000, Q=q*s.rpm/1000;
     const u0=g.R*Math.cos(s.ang*DEG)*Math.sin(s.alpha*DEG), st=2*g.R*Math.sin(s.alpha*DEG);
@@ -3028,7 +3037,7 @@ const GPC=pumpMachine({
     M.casing=new Geo().add(piece(1,1)).add(piece(-1,1)).add(piece(1,-1)).add(piece(-1,-1));
     M.coverF=new Geo().add(box(-Wc,Wc,-Hc,Hc,-zb-10,-zb)); M.coverB=new Geo().add(box(-Wc,Wc,-Hc,Hc,zb,zb+10));
     const H=py+52;
-    this.model={mesh:this.mkMesh(M),H,g:{z,m,b,r,ra,rf:G.rf,A,pw,Hc},box:[[-Wc,-H,-zb-60],[Wc,H,zb+14],[-Wc,H,-zb-60],[Wc,-H,zb+14]]};
+    this.model={mesh:this.mkMesh(M),H,g:{z,m,b,r,ra,rf:G.rf,A,pw,Hc,py},box:[[-Wc,-H,-zb-60],[Wc,H,zb+14],[-Wc,H,-zb-60],[Wc,-H,zb+14]]};
     this.clamp();
   },
   frame(){
@@ -3046,6 +3055,7 @@ const GPC=pumpMachine({
     if(cs!==1){ put('casing',M4.id(),PCOL.case,cs===0); put('pipes',M4.id(),PCOL.case2,cs===0); put('coverB',M4.id(),PCOL.case2,cs===0); put('coverF',M4.id(),PCOL.case2,cs===0); }
     return {items,info:{}};
   },
+  labels(){ const g=this.model.g, r=this.st.dir<0; return [[[-24,g.py+20,0],r?'吸込み':'吐出し'],[[-24,-g.py-20,0],r?'吐出し':'吸込み'],[[g.A+8,g.Hc+9,0],'駆動側'],[[-g.A-8,g.Hc+9,0],'従動側']]; },
   hud(){
     const s=this.st, g=this.model.g, ra=g.ra, q=2*Math.PI*g.b*(ra*ra-g.r*g.r-(Math.PI*g.m*Math.cos(20*DEG))**2/12)/1000, Q=q*s.rpm/1000;
     return `外接ギヤポンプ（${s.run?'回転中':'停止中'}、ケース：${PUMP_CS[s.cs||0]}）
@@ -3137,7 +3147,7 @@ const SPC=pumpMachine({
       const ol=g.bot-(xb+g.Lp); if(ol>0.3) put('oil',M4.chain(M4.T(xb+g.Lp,y,zz),Sx(ol)),hi?PCOL.high:PCOL.low); }
     const hiL=rev!==!!this.motor, cL=hiL?PCOL.high:PCOL.low, cH=hiL?PCOL.low:PCOL.high;
     if(cs!==2){ put('kidL',I,cL); put('kidH',I,cH); put('pOilL',I,cL); put('pOilH',I,cH); }
-    const AR=rev?M4.chain(M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):I; put('arrowL',AR,this.motor?PCOL.high:PCOL.low); put('arrowH',AR,this.motor?PCOL.low:PCOL.high);   // L＝入る向き、H＝出る向き
+    const AR=rev?M4.chain(M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):I; if(s.alpha>0.01){ put('arrowL',AR,this.motor?PCOL.high:PCOL.low); put('arrowH',AR,this.motor?PCOL.low:PCOL.high); }   // L＝入る向き、H＝出る向き
     if(cs!==1){ put('vplate',I,PCOL.case2,cs===0); put('ecap',I,PCOL.case,cs===0); put('casing',I,PCOL.case,cs===0); put('stand',I,PCOL.case2,cs===0); }
     return {items,info:{nH}};
   },
@@ -3209,7 +3219,7 @@ const VPC=pumpMachine({
     put('chL',I,cD); put('chH',I,cU); put('ring',M4.T(e,0,0),PCOL.brass);
     if(cs!==2){ put('oilL',I,cD); put('oilH',I,cU); }
     const xl=e-g.rg, sl=xl+g.Wc; put('spring',M4.mul(M4.T(-g.Wc,0,0),Sx(sl)),PCOL.dark); put('adj',M4.T(e+g.rg,0,0),PCOL.steel);
-    const zm=rev?M4.chain(M4.T(0,0,g.zc),M4.RZ(Math.PI),M4.T(0,0,-g.zc)):I; put('arrowL',zm,PCOL.low); put('arrowH',zm,PCOL.high);
+    const zm=rev?M4.chain(M4.T(0,0,g.zc),M4.RZ(Math.PI),M4.T(0,0,-g.zc)):I; if(e>0.005){ put('arrowL',zm,PCOL.low); put('arrowH',zm,PCOL.high); }
     if(cs!==1){ put('casing',I,PCOL.case,cs===0); put('coverB',I,PCOL.case2); put('pipes',I,PCOL.case2,false); put('coverF',I,PCOL.case2,cs===0); }
     return {items,info:{nH}};
   },
@@ -3394,7 +3404,7 @@ const PKC=valveMachine({
   check(np){ if(np.d<6||np.d>20) return '座の径は 6〜20 mm にしてください'; if(np.Dp<=np.d||np.Dp>40) return 'パイロットピストンの径は、座の径より大きく 40 mm までにしてください'; return ''; },
   clamp(){ const s=this.st; s.fdir=s.fdir<0?-1:1; s.pil=s.pil?1:0; s.pres=clamp(+s.pres||0,0,45); s.pp=clamp(+s.pp||0,0,35); },
   calc(){ const s=this.st, p=this.p, As=Math.PI/4*p.d*p.d, Ap=Math.PI/4*p.Dp*p.Dp, crack=PCK_F0/As, need=(s.pres*As+PCK_F0)/Ap;
-    const byP=!!s.pil&&(s.fdir>0||s.pp>=need), open=s.fdir>0?s.pres>crack:byP; return {As,Ap,crack,need,open,push:s.pil?(s.pp>0?(open?2:1):0):0}; },   // push：0＝引っ込む、1＝ポペットに当たって止まる、2＝押し開ける
+    const byP=!!s.pil&&(s.fdir>0||s.pp>=need), open=s.fdir>0?s.pres>crack||(!!s.pil&&s.pp*Ap>=PCK_F0):byP; return {As,Ap,crack,need,open,push:s.pil?(s.pp>0?(open?2:1):0):0}; },   // push：0＝引っ込む、1＝ポペットに当たって止まる、2＝押し開ける
   step(dt,K,sp){
     const s=this.st, a=K('KeyA'), d=K('KeyD'), w=K('KeyW'); let mv=false; if((a||d||w)&&s.run) s.run=0;
     const o=[s.fdir,s.pil];
@@ -3435,7 +3445,7 @@ const PKC=valveMachine({
   hud(c){
     const s=this.st, fw=s.fdir>0;
     return `パイロットチェック弁（${s.run?'自動':'手動'}、ケース：${PUMP_CS[s.cs||0]}）
-${fw?'V1→V2（自由な流れ）：油がポペットを押し開けて流れる':s.pil?(c.open?'V2→V1（逆向き）：パイロットピストンが押し開けて流れる':'V2→V1（逆向き）：パイロット圧が足りず開かない'):'V2→V1（逆向き）：ポペットが座に押し付けられて止まる'}
+${fw?(c.open?'V1→V2（自由な流れ）：油がポペットを押し開けて流れる':'V1→V2（自由な流れ）：圧力がばねの力に足りず、まだ開かない'):s.pil?(c.open?'V2→V1（逆向き）：パイロットピストンが押し開けて流れる':'V2→V1（逆向き）：パイロット圧が足りず開かない'):'V2→V1（逆向き）：ポペットが座に押し付けられて止まる'}
 圧力 ${fmt(s.pres,1)} MPa  パイロット圧 ${s.pil?fmt(s.pp,1):'0.0'} MPa
 V1→V2 の開き始め ${fmt(c.crack,2)} MPa（ばね ${PCK_F0} N）
 逆向きに開くのに要るパイロット圧 ${fmt(c.need,2)} MPa ＝（圧力×座の面積＋ばね）/ピストンの面積
@@ -3508,7 +3518,7 @@ const OMC=pumpMachine({
     M.arr=arrowX(24,2.6);
     let q=0; const N=720; for(let i=0;i<N;i++) omState(R,e,rr,(i+0.5)/N*2*Math.PI).dV.forEach(v=>{ if(v>0) q+=v*2*Math.PI/N; });
     const H=Ro+64;
-    this.model={mesh:this.mkMesh(M),H,g:{R,e,rr,zb,zs,Ro,n,Ll,q:q*b/1000},box:[[-Ro,-H+14,zs-72],[Ro,Ro+48,zb+10],[-Ro,Ro+48,zb+10],[Ro,-H+14,zs-72]]};
+    this.model={mesh:this.mkMesh(M),H,g:{R,e,rr,zb,zs,Ro,n,Ll,Ds,q:q*b/1000},box:[[-Ro,-H+14,zs-72],[Ro,Ro+48,zb+10],[-Ro,Ro+48,zb+10],[Ro,-H+14,zs-72]]};
     this.clamp();
   },
   frame(){
@@ -3522,7 +3532,7 @@ const OMC=pumpMachine({
     else put('casing',I,PCOL.case);
     return {items,info:{nH,be:o.be}};
   },
-  labels(){ const g=this.model.g, r=this.st.dir<0; return [[[18,g.Ro+38,0],r?'戻り':'高圧の油'],[[18,-g.Ro-38,0],r?'高圧の油':'戻り'],[[0,g.Ds||22,g.zs-60],'出力軸']]; },
+  labels(){ const g=this.model.g, r=this.st.dir<0; return [[[18,g.Ro+38,0],r?'戻り':'高圧の油'],[[18,-g.Ro-38,0],r?'高圧の油':'戻り'],[[0,g.Ds/2+10,g.zs-60],'出力軸']]; },
   hud(fr){
     const s=this.st, g=this.model.g, q=g.q, n=motorQ(s,q);
     return `オービットモータ（ジェロータ形）（${s.run?'回転中':'停止中'}、ケース：${PUMP_CS[s.cs||0]}）
@@ -3553,15 +3563,15 @@ const CBC=valveMachine({
   keysTxt:{ttl:'シリンダ',A:'下げる',D:'上げる',ttl2:'荷重',W:'重く',S:'軽く'}, colX:' <b style="color:#d98518">橙</b>＝パイロットに使う油',
   check(np){ if(np.d<6||np.d>16) return '座の径は 6〜16 mm にしてください'; if(np.rho<1.5||np.rho>6) return 'パイロット比は 1.5〜6 倍にしてください'; if(np.dr>=np.D-4) return 'ロッド径はシリンダ内径より小さくしてください'; if(np.D<25||np.D>80||np.S>120) return 'シリンダ内径は 25〜80 mm、ストロークは 120 mm までにしてください'; return ''; },
   clamp(){ const s=this.st, p=this.p; s.cyl=clamp(+s.cyl||0,0,p.S); s.W=clamp(+s.W||0,50,6000); s.pset=clamp(+s.pset||0,2,35); s.Q=clamp(+s.Q||0,0,100); },
-  calc(){ const s=this.st, p=this.p, Ac=Math.PI/4*p.D*p.D, Ar=Ac-Math.PI/4*p.dr*p.dr, r=Ar/Ac, P0=s.W*G/Ac, slip=P0>=s.pset, low=s.mv<0&&s.cyl>0;
+  calc(){ const s=this.st, p=this.p, Ac=Math.PI/4*p.D*p.D, Ar=Ac-Math.PI/4*p.dr*p.dr, r=Ar/Ac, P0=s.W*G/Ac, slip=P0>=s.pset, low=s.mv<0&&s.cyl>0&&s.Q>0;
     const Pp=low&&!slip?(s.pset-P0)/(p.rho+r):0, vu=s.Q*1e6/60/Ac, vd=s.Q*1e6/60/Ar; let v=0;
-    if(s.mv>0) v=s.cyl<p.S?vu:0; else if(low) v=-vd; else if(slip&&s.cyl>0) v=-vd*0.4;
-    return {P0,PL:P0+Pp*r,Pp,slip,v,vu,vd,open:v<0}; },
+    if(s.mv>0) v=s.cyl<p.S?vu:0; else if(low) v=slip?-Math.max(vd,60):-vd; else if(slip&&s.cyl>0) v=-60;   // 支えきれないときは、油を送らなくても荷重で下がる（速さは仮の値）
+    return {P0,PL:P0+Pp*r,Pp,slip,low,v,vu,vd,open:v<0}; },
   step(dt,K,sp){
     const s=this.st, p=this.p, a=K('KeyA'), d=K('KeyD'), w=K('KeyW')-K('KeyS'); let mv=false; if((a||d)&&s.run) s.run=0;
     if(w){ s.W=clamp(s.W+w*400*dt*sp,50,6000); mv=true; }
     const m0=s.mv;
-    if(s.run){ if(s.wait>0){ s.wait-=dt*sp; s.mv=0; } else { s.mv=s.au; if((s.au>0&&s.cyl>=p.S)||(s.au<0&&s.cyl<=0)){ s.au=-s.au; s.wait=1.6; s.mv=0; } } mv=true; } else s.mv=d>a?1:a>0?-1:0;
+    if(s.run){ if(s.wait>0){ s.wait-=dt*sp; s.mv=0; } else { s.mv=s.au; if((s.au>0&&s.cyl>=p.S)||(s.au<0&&s.cyl<=0)){ s.au=-s.au; s.wait=1.6; s.mv=0; } } mv=true; } else s.mv=d>a?1:a>d?-1:0;
     if(m0!==s.mv) mv=true;
     const c=this.calc(), l0=s.lift, b0=s.ball; if(c.v){ s.cyl=clamp(s.cyl+c.v/3*dt*sp,0,p.S); s.f1+=clamp(Math.abs(c.v)*0.35,8,60)*dt*sp; mv=true; }
     s.lift=near(s.lift,c.open?3.4:0,dt*9*sp); s.ball=near(s.ball,c.v>0?4:0,dt*9*sp); return mv||s.lift!==l0||s.ball!==b0;
@@ -3589,7 +3599,7 @@ const CBC=valveMachine({
     this.clamp();
   },
   frame(){
-    const s=this.st, p=this.p, g=this.model.g, {put,cs,items}=this.items(), I=M4.id(), c=this.calc(), cl=cs===0, x=s.lift, up=c.v>0, low=s.mv<0&&s.cyl>0;
+    const s=this.st, p=this.p, g=this.model.g, {put,cs,items}=this.items(), I=M4.id(), c=this.calc(), cl=cs===0, x=s.lift, up=c.v>0, low=c.low;
     const cL=mixC(PCOL.low,PCOL.high,0.35+0.65*c.PL/s.pset), cV=s.mv>0?PCOL.high:PCOL.low, cR=low?PCOL.pilot:PCOL.low, pis=low&&!c.slip?x+g.gap*Math.min(1,x):0;
     const sc=g.xs+g.Lf-clamp(s.pset*0.55,1,20), xp=g.xc+6.4+pis;
     put('poppet',M4.T(x,0,0),PCOL.steel); put('spring',M4.mul(M4.T(g.xs+x,0,0),Sx(sc-g.xs-x)),PCOL.dark); put('screw',M4.T(sc,0,0),PCOL.brass); put('piston',M4.T(xp,0,0),PCOL.brass);
@@ -3607,9 +3617,9 @@ const CBC=valveMachine({
   },
   labels(){ const g=this.model.g, s=this.st; return [[[g.v1,g.yb+s.cyl+g.S+g.tp+30,26],'荷重 '+fmt(s.W,0)+' kg'],[[g.xk[0]+17,g.yk+19,0],'チェック弁'],[[g.xe+34,16,0],'設定圧力の調整'],[[g.xc+8,-g.H0-26,0],'パイロット'],[[g.xR+16,g.ym+12,0],'切換弁へ'],[[g.xl-28,g.ym+12,0],'切換弁へ']]; },
   hud(c){
-    const s=this.st, m=s.mv>0?'上げ：チェック弁を通って油が入る':s.mv<0&&s.cyl>0?'下げ：パイロット圧で弁が開き、荷重を支えながら下がる':'停止：弁が閉じて荷重を支える';
+    const s=this.st, m=c.v>0?'上げ：チェック弁を通って油が入る':c.low?'下げ：パイロット圧で弁が開き、荷重を支えながら下がる':'停止：弁が閉じて荷重を支える';
     return `カウンタバランス弁（${s.run?'自動':'手動'}、ケース：${PUMP_CS[s.cs||0]}）
-${c.slip&&s.mv<=0?'⚠ 設定圧力が荷重の圧力より低く、弁が開いて勝手に下がる':m}
+${c.slip&&!(c.v>0)?'⚠ 設定圧力が荷重の圧力より低く、弁が開いて勝手に下がる':m}
 荷重 ${fmt(s.W,0)} kg による圧力 ${fmt(c.P0,1)} MPa  設定圧力 ${fmt(s.pset,1)} MPa（${fmt(s.pset/c.P0,2)} 倍）
 下げるのに要るパイロット圧 ${c.slip?'0.0':fmt((s.pset-c.P0)/(this.p.rho+1-(this.p.dr/this.p.D)**2),2)} MPa（パイロット比 ${fmt(this.p.rho,1)}）
 速さ ${fmt(Math.abs(c.v),0)} mm/s（表示は 1/3。上げ ${fmt(c.vu,0)}、下げ ${fmt(c.vd,0)}）
@@ -3836,10 +3846,13 @@ function exDraw(w,h,pr){
 const vkeys={};
 let exPoseTimer=0, exLast=0, exDirty=true;
 const redraw=()=>{ exDirty=true; };
+const POSE_DEC={op:2,ecc:2};   // 小数点以下 2 桁で見せる項目（ほかは 1 桁）
 function exPoseSync(){
-  document.querySelectorAll('#ex-pose input').forEach(el=>{ if(document.activeElement!==el) el.value=(+MC.st[el.dataset.k]).toFixed(1); });
+  document.querySelectorAll('#ex-pose input').forEach(el=>{ if(document.activeElement!==el) el.value=(+MC.st[el.dataset.k]).toFixed(POSE_DEC[el.dataset.k]||1); });
 }
 function savePose(){ lsSet(MC.id+'.pose',JSON.stringify(MC.st)); }
+function flushPose(){ if(!exPoseTimer) return; clearTimeout(exPoseTimer); exPoseTimer=0; savePose(); MC.saveExtra(); }
+window.addEventListener('pagehide',flushPose);
 function exFrame(t){
   requestAnimationFrame(exFrame);
   const dt=Math.min(0.05,Math.max(0,(t-exLast)/1000)); exLast=t;
@@ -3852,7 +3865,7 @@ function exFrame(t){
   const cv=$('ex-canvas'), pr=window.devicePixelRatio||1;
   const info=exDraw(Math.max(1,Math.round(cv.clientWidth*pr)),Math.max(1,Math.round(cv.clientHeight*pr)),pr);
   trDraw(); labDraw(); $('ex-hud').textContent=MC.hud(info);
-  if(moved){ exPoseSync(); clearTimeout(exPoseTimer); exPoseTimer=setTimeout(()=>{ savePose(); MC.saveExtra(); },400); }
+  if(moved){ exPoseSync(); if(!exPoseTimer) exPoseTimer=setTimeout(flushPose,400); }   // 動き続けている間も保存する（動くたびに待ち直すと、自動で動いている間は一度も保存されない）
 }
 function exPng(){
   const cv=$('ex-canvas'), sc=+$('ex-scale').value||1;
@@ -3876,7 +3889,7 @@ function exBuildForms(){
   });
   if(open) h+='</div></details>';
   $('ex-dims').innerHTML=h;
-  $('ex-pose').innerHTML=MC.poseFields.filter(f=>!f[3]||MC.p[f[3]]).map(([k,n,u])=>`<label>${n}</label><input type="number" step="1" data-k="${k}" value="${(+MC.st[k]||0).toFixed(1)}"><span class="u">${u||'°'}</span>`).join('');
+  $('ex-pose').innerHTML=MC.poseFields.filter(f=>!f[3]||MC.p[f[3]]).map(([k,n,u])=>`<label>${n}</label><input type="number" step="${POSE_DEC[k]?0.1:1}" data-k="${k}" value="${(+MC.st[k]||0).toFixed(POSE_DEC[k]||1)}"><span class="u">${u||'°'}</span>`).join('');
   $('ex-posenote').textContent=MC.poseNote; $('ex-dimnote').textContent=MC.dimNote;
 }
 function csSync(){ $('ex-cs').value=String(MC.st.cs||0); }
@@ -4015,6 +4028,7 @@ function exCatInit(){
   });
 }
 function exSelectMachine(id,keepCam){
+  flushPose();   // 前の機種の保存待ちを先に済ませる
   MC=MACHINES[id]||EXC; const tab=tabOf(MC), sel=$(tab==='hyd'?'ex-dev':'ex-mach');
   if(sel.value!==MC.id){ sel.value=MC.id; lsSet('in.'+sel.id,MC.id); }
   EX.cam=EX.cams[tab]; $('ex-proj').value=EX.cam.ortho?'ortho':'persp'; exViewBtns();
@@ -4245,8 +4259,9 @@ function exInit(){
   cv.addEventListener('wheel',e=>{ e.preventDefault(); EX.cam.dist=clamp(EX.cam.dist*Math.exp(e.deltaY*0.0012),0.5,400); saveCam(); redraw(); },{passive:false});
   cv.addEventListener('dblclick',()=>{ exFit(); redraw(); });
   window.addEventListener('keydown',e=>{
-    if(!is3D(currentTab)||!MC.keys.includes(e.code)) return;
+    if(!is3D(currentTab)||!MC.keys.includes(e.code)||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||!$('verdlg').hidden) return;   // Ctrl+C などのショートカット、見出しの開閉、設定の画面を優先
     const t=e.target; if(t&&t!==cv&&/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)&&t.type!=='checkbox'&&t.type!=='range') return;
+    if(MC.pact&&(e.code==='Space'||e.code==='KeyC')){ if(!e.repeat) MC.pact(e.code==='Space'?'run':'cs'); e.preventDefault(); return; }   // 切替は押した時に 1 回（素早く押しても抜けない）
     EX.keys[e.code]=true; e.preventDefault();
   });
   window.addEventListener('keyup',e=>{ if(EX.keys[e.code]){ EX.keys[e.code]=false; e.preventDefault(); } });
@@ -4268,7 +4283,7 @@ function exInit(){
   $('ex-png').addEventListener('click',exPng);
   $('ex-apply').addEventListener('click',()=>{ const np={...MC.p}; for(const k in MC.def){ const v=parseFloat($('exd-'+k).value); if(isFinite(v)) np[k]=v; } exApply(np); });
   $('ex-dimreset').addEventListener('click',()=>{ if(confirm('寸法を初期値に戻しますか？')) exApply({...MC.def}); });
-  $('ex-posereset').addEventListener('click',()=>{ Object.assign(MC.st,MC.pose0); MC.clamp(); exPoseSync(); savePose(); redraw(); });
+  $('ex-posereset').addEventListener('click',()=>{ Object.assign(MC.st,MC.pose0); MC.clamp(); csSync(); exPoseSync(); savePose(); redraw(); });
   $('ex-posrst').addEventListener('click',()=>{ Object.assign(MC.st,{x:0,z:0,h:0}); savePose(); redraw(); });
   // 操作レバーの割当
   $('ex-pattern').addEventListener('change',()=>{ const v=$('ex-pattern').value; if(EX_PATTERNS[v]) EXC.lever={pattern:v,map:{...EX_PATTERNS[v].map}}; else EXC.lever.pattern='custom'; EXC.saveLever(); exLeverUI(); });
