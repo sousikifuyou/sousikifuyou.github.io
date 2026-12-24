@@ -16,10 +16,17 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.8.1</title>
+<title>Multi Tool_R0.9.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.9.0", "date": "2026-12-24", "changes": [
+    "3D 建機の「機種」に、しくみの模型（試作）として「斜軸式ピストンポンプ」と「外接ギヤポンプ」を追加。回しながら中の動きと油の流れ（青＝吸込み側、赤＝吐出し側）を見られる",
+    "斜軸式ピストンポンプ：傾いたシリンダブロックが駆動軸と一緒に回り、ピストンが出入りする。W/S で傾転角を変えるとストロークと吐出し量が変わる",
+    "外接ギヤポンプ：2 枚の歯車がかみ合って回り、歯の間の油を外回りで吸込み口から吐出し口へ運ぶ",
+    "Space で再生／停止、A/D で押している間 逆に／正に回す、C でケースの表示（断面／ケースを外す／全体）を切替。押しのけ容積・理論吐出し量・トルク・動力を表示し、寸法（ピストン径・歯数など）も変えられる",
+    "3D の描画で、部品の手前半分を外した断面を表示できるようにした"
+  ] },
   { "version": "R0.8.1", "date": "2026-12-19", "changes": [
     "PC 表示で「カタログ値から作成」の項目名（運転質量・クローラ全長など）が 1 文字ずつ折り返して縦書きのようになっていたのを修正（形式の長い選択肢で単位の列が広がっていた）"
   ] },
@@ -357,7 +364,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.8.1</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.9.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -531,7 +538,7 @@ button{touch-action:manipulation}
   <div class="card">
    <h3>機種・操作</h3>
    <div class="form">
-    <label>機種</label><select id="ex-mach" data-persist><option value="ex">油圧ショベル</option><option value="wl">ホイールローダ</option></select><span></span>
+    <label>機種</label><select id="ex-mach" data-persist><option value="ex">油圧ショベル</option><option value="wl">ホイールローダ</option><optgroup label="しくみの模型（試作）"><option value="bp">斜軸式ピストンポンプ</option><option value="gp">外接ギヤポンプ</option></optgroup></select><span></span>
     <label>操作速度</label><input id="ex-speed" type="number" step="0.1" min="0.1" value="1" data-persist><span class="u">倍</span>
     <label>画面の操作レバー</label><select id="ex-stick" data-persist><option value="btn">ボタン</option><option value="stick">ジョイスティック</option></select><span></span>
     <label class="full"><input type="checkbox" id="ex-jack" data-persist> フロントが地面に当たったら機械をジャッキアップする</label>
@@ -678,7 +685,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.8.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.9.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -1458,13 +1465,14 @@ const pair=(poly,za,zb)=>new Geo().add(extrude(poly,za,zb)).add(extrude(poly,-zb
 const RD={};
 const SH={
 vsS:`#version 300 es
-in vec3 aP; in vec3 aN; uniform mat4 uM,uV,uP; out vec3 vN; out vec3 vV;
-void main(){ vec4 v=uV*uM*vec4(aP,1.); vV=v.xyz; vN=mat3(uV)*mat3(uM)*aN; gl_Position=uP*v; }`,
+in vec3 aP; in vec3 aN; uniform mat4 uM,uV,uP; out vec3 vN; out vec3 vV; out vec3 vW;
+void main(){ vec4 w=uM*vec4(aP,1.), v=uV*w; vW=w.xyz; vV=v.xyz; vN=mat3(uV)*mat3(uM)*aN; gl_Position=uP*v; }`,
 fsS:`#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vV; uniform vec3 uCol; uniform float uId; uniform int uFlat; uniform int uOrtho;
+in vec3 vN; in vec3 vV; in vec3 vW; uniform vec3 uCol; uniform float uId; uniform int uFlat; uniform int uOrtho; uniform vec4 uClip;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
 void main(){
+  if(dot(vec4(vW,1.),uClip)>0.) discard;   // 断面表示：クリップ面の手前を描かない（uClip＝(0,0,0,-1) で無効）
   vec3 n=normalize(vN); vec3 vd=uOrtho==1?vec3(0.,0.,1.):normalize(-vV); if(dot(n,vd)<0.) n=-n;
   vec3 c=uCol;
   if(uFlat==0){ vec3 L=normalize(vec3(-0.35,0.65,0.68)); float d=max(dot(n,L),0.); float h=0.5+0.5*n.y;
@@ -1574,7 +1582,7 @@ function rdRender(items,cam,o){
   gl.uniformMatrix4fv(U(p,'uV'),false,cam.V); gl.uniformMatrix4fv(U(p,'uP'),false,cam.P);
   gl.uniform1i(U(p,'uFlat'),o.fill?1:0); gl.uniform1i(U(p,'uOrtho'),cam.ortho?1:0);
   for(const it of items){
-    gl.uniformMatrix4fv(U(p,'uM'),false,it.m); gl.uniform3fv(U(p,'uCol'),o.fill||it.col); gl.uniform1f(U(p,'uId'),it.id);
+    gl.uniformMatrix4fv(U(p,'uM'),false,it.m); gl.uniform3fv(U(p,'uCol'),o.fill||it.col); gl.uniform1f(U(p,'uId'),it.id); gl.uniform4fv(U(p,'uClip'),it.clip||[0,0,0,-1]);
     gl.bindVertexArray(it.mesh.vao); gl.drawArrays(gl.TRIANGLES,0,it.mesh.count);
   }
   if(o.grid){
@@ -2755,9 +2763,242 @@ ${(()=>{ const c=this.collide(s); return this.blocked?`⚠ 干渉のため停止
 <script>
 'use strict';
 /* ==================================================================
+   機器：油圧ポンプのしくみの模型（斜軸式ピストンポンプ／外接ギヤポンプ）
+   寸法は実物の mm。3D 画面のカメラ・地面グリッドが建機向けの大きさなので、表示は 10 倍にする
+   ケースの表示（st.cs）：0＝断面（手前半分を外す）、1＝ケースを外す、2＝全体
+   油の色：青＝吸込み側（低圧）、赤＝吐出し側（高圧）。黄色の印は 1 本目のピストン・1 枚目の歯
+   ================================================================== */
+const PCOL={case:[0.60,0.64,0.70],case2:[0.50,0.55,0.62],steel:[0.74,0.76,0.80],dark:[0.32,0.34,0.37],brass:[0.82,0.64,0.32],
+  low:[0.18,0.48,0.95],high:[0.93,0.22,0.16],mark:[0.98,0.80,0.10],gear1:[0.64,0.68,0.74],gear2:[0.55,0.61,0.69]};
+const PUMP_SC=10, DEG=Math.PI/180;
+const Sx=l=>{ const m=M4.id(); m[0]=l; return m; };   // x 方向だけ l 倍（長さの変わる棒・油柱に使う）
+function basisX(v){ // +x を v の向きに向ける回転
+  const x=V3.norm(v), t=Math.abs(x[1])<0.9?[0,1,0]:[1,0,0], z=V3.norm(V3.cross(x,t)), y=V3.cross(z,x), m=M4.id();
+  m[0]=x[0];m[1]=x[1];m[2]=x[2]; m[4]=y[0];m[5]=y[1];m[6]=y[2]; m[8]=z[0];m[9]=z[1];m[10]=z[2]; return m;
+}
+const arrowX=(L,r)=>latheX([[0,0],[r,0],[r,L*0.6],[r*2.4,L*0.6],[0,L]],20);   // +x 向きの矢印（油の流れ）
+const tubeZ=(ri,ro,z0,z1,seg=28)=>lathe([[ri,z0],[ro,z0],[ro,z1],[ri,z1],[ri,z0]],seg);   // 中空の管（Z 軸）
+function pumpRoot(s,H){ return M4.chain(M4.T(s.x,0,s.z),M4.RY(s.h*DEG),M4.S(0.001*PUMP_SC),M4.T(0,H,0)); }
+function pumpClip(root){ const o=M4.xp(root,0,0,0), n=V3.norm(M4.xd(root,0,0,-1)); return [n[0],n[1],n[2],-V3.dot(n,o)]; }   // 模型の z＜0（手前）を外す
+const PUMP_CS=['断面（手前半分を外す）','ケースを外す','全体'];
+// 画面の切替ボタン（再生／停止・ケース）：素早く押しても 1 回で効くよう、押した時に切り替える
+document.addEventListener('pointerdown',e=>{ const b=e.target.closest&&e.target.closest('#ex-pads [data-pact]'); if(b&&MC.pact){ e.preventDefault(); MC.pact(b.dataset.pact); } });
+// 斜軸ポンプ・ギヤポンプで共通の部分
+function pumpMachine(o){ return Object.assign({
+  st0:{x:0,z:0,h:0}, camOff:[0,0.9,0], keys:['KeyW','KeyS','KeyA','KeyD','Space','KeyC'],
+  validate(np){ const bad=o.pos.filter(k=>!(np[k]>0)); return bad.length?'正の値を入力してください：'+bad.join(', '):(this.check?this.check(np):''); },
+  update(dt,K,sp){
+    const s=this.st; let moved=false;
+    const k1=K('Space')>0.5, c1=K('KeyC')>0.5;
+    if(k1&&!this._sp){ this.pact('run'); moved=true; } this._sp=k1;
+    if(c1&&!this._cs){ this.pact('cs'); moved=true; } this._cs=c1;
+    const man=K('KeyD')-K('KeyA'), w=(man?man*30:s.run?60:0)*sp;   // 表示の回転（°/s）。計算用の回転数とは別。A/D を押している間は手回しを優先
+    if(w) s.dir=w<0?-1:1;   // 逆に回すと吸込みと吐出しが入れ替わる
+    if(w){ s.ang=(((s.ang||0)+w*dt)%360+360)%360; moved=true; }
+    if(this.upd&&this.upd(dt,K,sp)) moved=true;
+    return moved;
+  },
+  pact(a){ const s=this.st; if(a==='run') s.run=s.run?0:1; else if(a==='cs') s.cs=((s.cs||0)+1)%3; savePose(); redraw(); },   // 切替の操作（画面のボタンは押した時に 1 回）
+  pads(){ return `<div class="crawl"><div class="ttl">回転</div><button data-pact="run">Space<br>再生／停止</button><button data-pact="cs">C<br>ケース 切替</button>
+    <button data-key="KeyA">A<br>逆に回す</button><button data-key="KeyD">D<br>回す</button></div>`+(this.padsX||''); },
+  help(){ return `<span class="kbd">Space</span>再生／停止 <span class="kbd">A</span>/<span class="kbd">D</span>押している間 逆に／正に回す <span class="kbd">C</span>ケースの表示（断面／外す／全体）${this.helpX||''}<br>
+    油の色：<b style="color:#2f7ae5">青</b>＝吸込み側（低圧） <b style="color:#e0392b">赤</b>＝吐出し側（高圧）。黄色の印は 1 本目のピストン・1 枚目の歯（動きを追う目印）。逆に回すと、吸込み側と吐出し側が入れ替わります。表示は実物の 10 倍の大きさです。`; },
+  saveExtra(){}, loadExtra(){},
+  frames(){ return {}; },
+  keyPoints(){ const r=pumpRoot(this.st,this.model.H); return this.model.box.map(q=>M4.xp(r,...q)); },
+  mkMesh(M){ if(this.model) Object.values(this.model.mesh).forEach(freeMesh); const mesh={}; Object.entries(M).forEach(([k,g])=>{ if(g.p.length) mesh[k]=mkMesh(g); }); return mesh; },
+  items(){ // 描画リストの作り方
+    const s=this.st, root=pumpRoot(s,this.model.H), clip=pumpClip(root), m=this.model.mesh, items=[]; let id=1;
+    const put=(n,mat,col,c)=>{ if(!m[n]) return; items.push({mesh:m[n],m:M4.mul(root,mat),col,id,clip:c?clip:null}); id=id%254+1; };
+    return {put,cs:s.cs||0,items};
+  },
+},o); }
+
+/* ---------- 斜軸式アキシャルピストンポンプ ----------
+   駆動軸（x 軸）のフランジに、ピストンの球の端がピッチ円半径 R で並ぶ。シリンダブロックは軸に対して α 傾いた軸のまわりに、駆動軸と同じ角度で回る。
+   ピストン i の球 B＝(0, R cosφ, R sinφ)、ボアの中心線は C＋t·a（C＝RZ(α)·(0, R cosφ, R sinφ)、a＝(cosα, sinα, 0)）。
+   ピストンの頭の位置 t＝(B−C)·a＋Lr＝R cosφ sinα＋Lr なので、1 回転で 2R sinα 往復する（押しのけ容積 q＝π/4·d²·z·2R sinα）。
+   回転角 θ が増える向きに回すと、sinφ＜0 の側でピストンがブロックに入り込み（油を押し出す＝吐出し）、sinφ＞0 の側で抜ける（吸込み） */
+const BP_DIMS=[
+  ['#','ピストン・シリンダブロック'],
+  ['z','ピストン数',7,'本'],['d','ピストン径',16],['R','ピストンの並ぶ円の半径（ピッチ円）',32],['Lb','シリンダブロックの長さ（0＝自動）',0],
+  ['#','傾転・駆動軸'],
+  ['aMax','最大傾転角',25,'°'],['aMin','最小傾転角',0,'°'],['Ds','駆動軸の径',25],
+];
+const BPC=pumpMachine({
+  id:'bp', label:'斜軸式ピストンポンプ', dims:BP_DIMS, pos:['z','d','R','aMax','Ds'],
+  pose0:{ang:0,alpha:25,rpm:1800,pres:20,run:1,cs:0},
+  poseFields:[['alpha','傾転角'],['ang','回転角'],['rpm','回転数（計算用）','min⁻¹'],['pres','吐出し圧力（計算用）','MPa']],
+  poseNote:'傾転角：駆動軸とシリンダブロックの軸のなす角。大きいほどピストンの往復（ストローク＝2R·sin傾転角）が長く、1 回転あたりの吐出し量が増える（0° で吐出し 0）。回転数・吐出し圧力は吐出し量・動力の計算にだけ使い、画面の回る速さは「操作速度」で変わる。',
+  dimNote:'寸法は入力後「寸法を反映」で模型を作り直します（ブラウザに自動保存）。初期値は押しのけ容積 40 cm³ 程度の斜軸ポンプ相当（しくみを見るための簡略な形で、実機の形とは異なります）。',
+  helpX:' <span class="kbd">W</span>/<span class="kbd">S</span>傾転角 大／小',
+  padsX:'<div class="crawl"><div class="ttl">傾転</div><button data-key="KeyW">W<br>傾転 大</button><button data-key="KeyS">S<br>傾転 小</button></div>',
+  check(np){ if(np.aMin>np.aMax||np.aMax>40) return '傾転角は 最小 ≦ 最大 ≦ 40° にしてください'; if(np.z<3||np.z>15) return 'ピストン数は 3〜15 本にしてください'; if(np.d>=2*np.R*Math.sin(Math.PI/np.z)*0.98) return 'ピストン径が大きすぎます（隣のピストンと重なります）'; return ''; },
+  upd(dt,K,sp){ const v=(K('KeyW')-K('KeyS'))*8*sp; if(!v) return false; const s=this.st, p=this.p; s.alpha=clamp(s.alpha+v*dt,p.aMin,p.aMax); return true; },
+  clamp(){ const s=this.st, p=this.p; s.alpha=clamp(+s.alpha||0,p.aMin,p.aMax); s.rpm=Math.max(0,+s.rpm||0); s.pres=Math.max(0,+s.pres||0); },
+  build(){
+    const p=this.p, M={}, z=Math.round(p.z), R=p.R, d=p.d, sm=Math.sin(p.aMax*DEG);
+    const Lp=Math.max(d*1.15,12), Lr=R*1.15, Lb=p.Lb>0?p.Lb:Lp+2*R*sm+d*0.6+16, s0=Math.max(4,Lr-R*sm-Lp/2-4), Db=2*R+d+14, Rf=R+d*0.8;
+    const Rh=Math.max(Rf,Db/2)+8, x1=s0+Lb, ec=x1+6, ee=ec+30, bot=x1-6;
+    /* 駆動軸（回る）：軸・フランジ・キー（回っているのが見えるように） */
+    M.shaft=latheX([[0,-150],[p.Ds/2,-150],[p.Ds/2,-16],[0,-16]],28);
+    M.flange=latheX([[0,-16],[Rf-3,-16],[Rf,-13],[Rf,-3],[Rf-3,0],[0,0]],40);
+    M.key=new Geo().add(box(-140,-100,p.Ds/2-1,p.Ds/2+4,-3,3));
+    /* ピストン：球（フランジに付く）・ロッド（長さ 1、伸ばして使う）・頭（ボアの中）、ボアの中の油柱（長さ 1） */
+    M.ball=sphere(d*0.42,14); M.rod=latheX([[0,0],[d*0.26,0],[d*0.26,1],[0,1]],14);
+    M.head=latheX([[0,-Lp/2],[d/2,-Lp/2],[d/2,Lp/2],[0,Lp/2]],20); M.oil=latheX([[0,0],[d*0.47,0],[d*0.47,1],[0,1]],20);
+    /* シリンダブロック（傾いた軸のまわりに回る）と、中心のセンタピン */
+    M.block=latheX([[0,s0],[Db/2-3,s0],[Db/2,s0+3],[Db/2,x1-3],[Db/2-3,x1],[0,x1]],48);
+    M.cpin=new Geo().add(sphere(R*0.3,14)).add(latheX([[0,0],[R*0.2,0],[R*0.2,s0+10],[0,s0+10]],16));
+    /* 弁板（止まっている）と吸込み・吐出しの切欠き（キドニーポート）、エンドカバー（ポートの管） */
+    M.vplate=latheX([[0,x1],[Db/2,x1],[Db/2,ec],[0,ec]],48);
+    const kid=(a0,a1)=>{ const w=d*0.36, P=[]; for(let i=0;i<=12;i++){ const a=a0+(a1-a0)*i/12; P.push([(R+w)*Math.sin(a),(R+w)*Math.cos(a)]); }
+      for(let i=12;i>=0;i--){ const a=a0+(a1-a0)*i/12; P.push([(R-w)*Math.sin(a),(R-w)*Math.cos(a)]); } return extrudeX(P,x1-0.6,ec+0.6); };
+    M.kidL=kid(18*DEG,162*DEG); M.kidH=kid(198*DEG,342*DEG);
+    const W=Rh+2, pr=Math.min(11,d*0.7);
+    M.ecap=new Geo().add(box(ec,ee,-W,W,-W,W))
+      .add(new Geo().add(tubeZ(pr*0.7,pr,W-1,W+22),M4.T((ec+ee)/2,0,0))).add(new Geo().add(tubeZ(pr*0.7,pr,-W-22,-W+1),M4.T((ec+ee)/2,0,0)));
+    M.pOilL=new Geo().add(cylZ((ec+ee)/2,0,pr*0.68,R*0.6,W+22,20)); M.pOilH=new Geo().add(cylZ((ec+ee)/2,0,pr*0.68,-W-22,-R*0.6,20));
+    M.arrowL=new Geo().add(arrowX(30,pr*0.35),M4.chain(M4.T((ec+ee)/2,0,W+58),M4.RY(Math.PI/2)));    // 吸込み：外からポンプへ（−z 向き）
+    M.arrowH=new Geo().add(arrowX(30,pr*0.35),M4.chain(M4.T((ec+ee)/2,0,-W-26),M4.RY(Math.PI/2)));   // 吐出し：ポンプから外へ（−z 向き）
+    /* ケース：軸側（止まっている）とブロック側（傾転に合わせて傾く）、台 */
+    const ri=p.Ds/2+2;
+    M.caseA=latheX([[ri,-90],[ri+12,-90],[ri+12,-70],[Rh+6,-50],[Rh+6,s0-2],[Rh,s0-2],[Rh,-46],[ri+8,-64],[ri+8,-84],[ri,-84],[ri,-90]],48);
+    M.caseB=latheX([[Rh,s0-6],[Rh+6,s0-6],[Rh+6,ec],[Rh,ec],[Rh,s0-6]],48);
+    const H=Rh+46; M.stand=new Geo().add(box(-80,-20,-H,-Rh-2,-Rh*0.9,Rh*0.9)).add(box(-95,-5,-H,-H+8,-Rh*1.1,Rh*1.1));
+    this.model={mesh:this.mkMesh(M),H,g:{R,d,Lp,Lr,s0,Lb,bot,z,px:(ec+ee)/2},
+      box:[[-150,-H,-Rh],[-150,Rh+8,Rh],[ee+10,-H,-W-60],[ee+10,ee*Math.sin(p.aMax*DEG)+W,W+60],[0,-H,W+60],[0,Rh,-W-60]]};
+    this.clamp();
+  },
+  frame(){
+    const p=this.p, s=this.st, g=this.model.g, {put,cs,items}=this.items();
+    const th=s.ang*DEG, al=s.alpha*DEG, Y=M4.RZ(al), Dm=M4.RX(th), Bm=M4.mul(Y,Dm), a=[Math.cos(al),Math.sin(al),0];
+    put('shaft',Dm,PCOL.steel); put('flange',Dm,PCOL.steel); put('key',Dm,PCOL.dark);
+    put('block',Bm,PCOL.brass,cs===0); put('cpin',Bm,PCOL.steel);
+    const rev=s.dir<0, cL=rev?PCOL.high:PCOL.low, cH=rev?PCOL.low:PCOL.high; let nH=0;
+    for(let i=0;i<g.z;i++){ const f=th+2*Math.PI*i/g.z, cf=Math.cos(f), sf=Math.sin(f);
+      const B=[0,g.R*cf,g.R*sf], C=[-g.R*cf*Math.sin(al),g.R*cf*Math.cos(al),g.R*sf];
+      const u=V3.dot(V3.sub(B,C),a)+g.Lr, Hh=V3.add(C,V3.mul(a,u)), v=V3.sub(Hh,B), hi=(sf<0)!==rev; if(hi) nH++;
+      put('ball',M4.T(...B),PCOL.steel); put('rod',M4.chain(M4.T(...B),basisX(v),Sx(V3.dot(v,v)**0.5)),PCOL.steel);
+      put('head',M4.mul(M4.T(...Hh),Y),i===0?PCOL.mark:PCOL.steel);
+      const ol=g.bot-(u+g.Lp/2); if(ol>0.5) put('oil',M4.chain(M4.T(...V3.add(C,V3.mul(a,u+g.Lp/2))),Y,Sx(ol)),hi?PCOL.high:PCOL.low);
+    }
+    if(cs<2){ put('kidL',Y,cL); put('kidH',Y,cH); put('pOilL',Y,cL); put('pOilH',Y,cH); }
+    const AR=rev?M4.chain(Y,M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):Y; put('arrowL',AR,PCOL.low); put('arrowH',AR,PCOL.high);
+    if(cs!==1){ put('vplate',Y,PCOL.case2,cs===0); put('ecap',Y,PCOL.case,cs===0); put('caseA',M4.id(),PCOL.case,cs===0); put('caseB',Y,PCOL.case,cs===0); put('stand',M4.id(),PCOL.case2,cs===0); }
+    return {items,info:{nH}};
+  },
+  hud(fr){
+    const p=this.p, s=this.st, g=this.model.g, q=Math.PI/4*g.d*g.d*g.z*2*g.R*Math.sin(s.alpha*DEG)/1000, Q=q*s.rpm/1000;
+    const u0=g.R*Math.cos(s.ang*DEG)*Math.sin(s.alpha*DEG), st=2*g.R*Math.sin(s.alpha*DEG);
+    return `斜軸式アキシャルピストンポンプ（${s.run?'回転中':'停止中'}、ケース：${PUMP_CS[s.cs||0]}）
+傾転角 ${fmt(s.alpha,1)}°  回転角 ${fmt(s.ang,0)}°  ピストン ${g.z} 本（吐出し側 ${fr.nH} 本）
+ストローク ${fmt(st,1)} mm  1 本目の位置 ${fmt(u0+st/2,1)} / ${fmt(st,1)} mm（0＝一番抜けた所）
+押しのけ容積 ${fmt(q,1)} cm³/rev ＝ π/4·d²·z·2R·sin傾転角
+理論吐出し量 ${fmt(Q,1)} L/min（${fmt(s.rpm,0)} min⁻¹）
+理論トルク ${fmt(s.pres*q/(2*Math.PI),1)} N·m  理論動力 ${fmt(s.pres*Q/60,2)} kW（${fmt(s.pres,1)} MPa）
+駆動軸と一緒にブロックが回り、傾いているぶんピストンが出入りする。
+抜ける側（青）で油を吸い、入り込む側（赤）で弁板の切欠きから押し出す。`;
+  },
+});
+
+/* ---------- 外接ギヤポンプ ----------
+   同じ歯数の 2 枚の平歯車（インボリュート、圧力角 20°）。＋x 側が駆動側で、手前（−z、斜視・左側面の向き）から見て左にあり時計回り、もう一方は反時計回り。吸込み口は下、吐出し口は上。
+   歯の間の油は、ケースの内面に沿って外回りで下から上へ運ばれ、かみ合いで押し出される。
+   押しのけ容積 q＝2π·b·(ra²−r²−(π·m·cos20°)²/12)（ra＝歯先円半径、r＝ピッチ円半径） */
+function gearProfile(m,z,rc){
+  const r=m*z/2, rb=r*Math.cos(20*DEG), ra=r+m, rf=r-1.25*m, inv=x=>Math.tan(x)-x, iv0=inv(20*DEG), bl=0.03/z;
+  const beta=rh=>Math.PI/(2*z)+iv0-inv(Math.acos(Math.min(1,rb/rh)))-bl;   // 歯の中心線から歯面までの角度（半径 rh で）
+  const rs=Math.max(rb,rf), N=7, fl=[...Array(N+1)].map((_,i)=>rs+(ra-rs)*i/N), pol=(rr,an)=>[rr*Math.cos(an),rr*Math.sin(an)];
+  const tooth=(c,o)=>{ if(rf<rs) o.push(pol(rf,c-beta(rs))); fl.forEach(rh=>o.push(pol(rh,c-beta(rh))));
+    for(let j=1;j<4;j++) o.push(pol(ra,c-beta(ra)+2*beta(ra)*j/4));
+    fl.slice().reverse().forEach(rh=>o.push(pol(rh,c+beta(rh)))); if(rf<rs) o.push(pol(rf,c+beta(rs))); };
+  const root=(c,o)=>{ const a0=c+beta(rs), a1=c+2*Math.PI/z-beta(rs); for(let j=1;j<4;j++) o.push(pol(rf,a0+(a1-a0)*j/4)); };
+  const out=[]; for(let k=0;k<z;k++){ const c=2*Math.PI*k/z; tooth(c,out); root(c,out); }
+  // 歯 0 と歯 1 の間の歯溝（ケースの内面 rc まで）：油のかたまり
+  const c1=2*Math.PI/z, sp=[];
+  fl.slice().reverse().forEach(rh=>sp.push(pol(rh,beta(rh)))); if(rf<rs) sp.push(pol(rf,beta(rs)));
+  root(0,sp); if(rf<rs) sp.push(pol(rf,c1-beta(rs))); fl.forEach(rh=>sp.push(pol(rh,c1-beta(rh))));
+  for(let j=0;j<=4;j++) sp.push(pol(rc,(c1-beta(ra))+(2*beta(ra)-c1)*j/4));
+  return {out,sp,r,ra,rf};
+}
+const GP_DIMS=[
+  ['#','歯車'],
+  ['m','モジュール',3],['zg','歯数',12,'枚'],['b','歯幅',20],
+  ['#','ケース・駆動軸'],
+  ['pw','吸込み口・吐出し口の幅（0＝自動）',0],['Ds','駆動軸の径',16],
+];
+const GPC=pumpMachine({
+  id:'gp', label:'外接ギヤポンプ', dims:GP_DIMS, pos:['m','zg','b','Ds'],
+  pose0:{ang:0,rpm:1800,pres:15,run:1,cs:0},
+  poseFields:[['ang','回転角（駆動側）'],['rpm','回転数（計算用）','min⁻¹'],['pres','吐出し圧力（計算用）','MPa']],
+  poseNote:'斜視・左側面で見て左が駆動側の歯車（キーの付いた軸、時計回り）、右が従動側（反時計回り）。回転数・吐出し圧力は吐出し量・動力の計算にだけ使い、画面の回る速さは「操作速度」で変わる。',
+  dimNote:'寸法は入力後「寸法を反映」で模型を作り直します（ブラウザに自動保存）。初期値はモジュール 3・歯数 12・歯幅 20 mm（押しのけ容積 14 cm³ 程度）。歯車は同じ歯数の標準平歯車（圧力角 20°）で、ケースは簡略な形です。',
+  check(np){ if(np.zg<6||np.zg>40) return '歯数は 6〜40 枚にしてください'; if(np.Ds>=np.m*np.zg-2.5*np.m) return '駆動軸の径が歯車に対して大きすぎます'; return ''; },
+  clamp(){ const s=this.st; s.rpm=Math.max(0,+s.rpm||0); s.pres=Math.max(0,+s.pres||0); },
+  build(){
+    const p=this.p, M={}, z=Math.round(p.zg), m=p.m, b=p.b, r=m*z/2, ra=r+m, rc=ra+Math.max(0.2,m*0.12), G=gearProfile(m,z,rc), A=r;   // A：歯車の中心（±A, 0）
+    const pw=clamp(p.pw>0?p.pw:r*1.2,2*(rc-A)+2,2*A), wall=Math.max(10,m*3), Wc=A+rc+wall, Hc=rc+wall, zb=b/2;
+    /* 歯車（中心が原点、z 方向に歯幅）・軸・目印 */
+    M.gear=new Geo().add(extrude(ccw(G.out),-zb,zb));
+    M.hub=new Geo().add(cylZ(0,0,Math.min(p.Ds/2+4,G.rf*0.8),-zb-1,zb+1,24));
+    M.shaftD=new Geo().add(cylZ(0,0,p.Ds/2,-zb-60,zb+14,24)).add(box(-3,3,p.Ds/2-1,p.Ds/2+4,-zb-55,-zb-30));
+    M.shaftF=new Geo().add(cylZ(0,0,p.Ds/2,-zb-12,zb+12,24));
+    M.mark=new Geo().add(cylZ(G.rf*0.72,0,Math.max(1.5,m*0.6),-zb-1.2,zb+1.2,12));
+    M.pocket=new Geo().add(extrude(ccw(G.sp),-zb+0.6,zb-0.6));
+    /* 吸込み口（下）・吐出し口（上）の油と管・矢印 */
+    const prr=Math.min(pw/2,zb+4), py=Hc+22;
+    M.oilL=new Geo().add(box(-pw/2,pw/2,-Hc,0,-zb+0.6,zb-0.6)).add(new Geo().add(cylZ(0,0,prr*0.8,0,22,20),M4.chain(M4.T(0,-Hc,0),M4.RX(Math.PI/2))));
+    M.oilH=new Geo().add(box(-pw/2,pw/2,0,Hc,-zb+0.6,zb-0.6)).add(new Geo().add(cylZ(0,0,prr*0.8,0,22,20),M4.chain(M4.T(0,Hc,0),M4.RX(-Math.PI/2))));
+    M.pipes=new Geo().add(tubeZ(prr*0.8,prr,0,22),M4.chain(M4.T(0,Hc-1,0),M4.RX(-Math.PI/2))).add(tubeZ(prr*0.8,prr,0,22),M4.chain(M4.T(0,-Hc+1,0),M4.RX(Math.PI/2)));
+    M.arrowL=new Geo().add(arrowX(30,prr*0.3),M4.chain(M4.T(0,-py-36,0),M4.RZ(Math.PI/2)));   // 下から吸い込む（＋y 向き）
+    M.arrowH=new Geo().add(arrowX(30,prr*0.3),M4.chain(M4.T(0,py+6,0),M4.RZ(Math.PI/2)));     // 上へ吐き出す（＋y 向き）
+    /* ケース：まゆ形の穴（2 つの円）を、吸込み口・吐出し口で 4 つに分けた板を押し出す。前後のふた */
+    const cE=(A-pw/2)/rc, te=Math.acos(clamp(cE,-1,1)), piece=(sx,sy)=>{
+      const P=[[-Wc,0],[-A-rc,0]]; for(let i=0;i<=24;i++){ const t=Math.PI+(te-Math.PI)*i/24; P.push([-A+rc*Math.cos(t),rc*Math.sin(t)]); }
+      P.push([-pw/2,Hc],[-Wc,Hc]); return extrude(ccw(P.map(q=>[q[0]*sx,q[1]*sy])),-zb,zb); };
+    M.casing=new Geo().add(piece(1,1)).add(piece(-1,1)).add(piece(1,-1)).add(piece(-1,-1));
+    M.coverF=new Geo().add(box(-Wc,Wc,-Hc,Hc,-zb-10,-zb)); M.coverB=new Geo().add(box(-Wc,Wc,-Hc,Hc,zb,zb+10));
+    const H=py+52;
+    this.model={mesh:this.mkMesh(M),H,g:{z,m,b,r,ra,rf:G.rf,A,pw,Hc},box:[[-Wc,-H,-zb-60],[Wc,H,zb+14],[-Wc,H,-zb-60],[Wc,-H,zb+14]]};
+    this.clamp();
+  },
+  frame(){
+    const s=this.st, g=this.model.g, {put,cs,items}=this.items(), z=g.z, step=2*Math.PI/z;
+    const tL=-s.ang*DEG, tR=s.ang*DEG+(z%2===0?Math.PI/z:0);   // −x 側：模型の z 軸まわりに時計回り、＋x 側（駆動）：反時計回り（かみ合う位相）
+    const rm=(g.rf+g.ra)/2, rev=s.dir<0;
+    for(const [cx,t,col,dr] of [[-g.A,tL,PCOL.gear2,false],[g.A,tR,PCOL.gear1,true]]){   // ＋x 側が駆動側（手前の −z から見ると左）
+      const Gm=M4.mul(M4.T(cx,0,0),M4.RZ(t));
+      put('gear',Gm,col); put('hub',Gm,PCOL.dark); put(dr?'shaftD':'shaftF',Gm,PCOL.steel); put('mark',Gm,PCOL.mark);
+      for(let k=0;k<z;k++){ const a=t+step*k+step/2, x=cx+rm*Math.cos(a), y=rm*Math.sin(a), hi=(rev?-y:y)>0&&Math.abs(x)<g.pw/2;   // 吐出し口に出たら赤
+        put('pocket',M4.mul(Gm,M4.RZ(step*k)),hi?PCOL.high:PCOL.low); }
+    }
+    put('oilL',M4.id(),rev?PCOL.high:PCOL.low); put('oilH',M4.id(),rev?PCOL.low:PCOL.high);
+    const AR=rev?M4.RZ(Math.PI):M4.id(); put('arrowL',AR,PCOL.low); put('arrowH',AR,PCOL.high);
+    if(cs!==1){ put('casing',M4.id(),PCOL.case,cs===0); put('pipes',M4.id(),PCOL.case2,cs===0); put('coverB',M4.id(),PCOL.case2,cs===0); put('coverF',M4.id(),PCOL.case2,cs===0); }
+    return {items,info:{}};
+  },
+  hud(){
+    const s=this.st, g=this.model.g, ra=g.ra, q=2*Math.PI*g.b*(ra*ra-g.r*g.r-(Math.PI*g.m*Math.cos(20*DEG))**2/12)/1000, Q=q*s.rpm/1000;
+    return `外接ギヤポンプ（${s.run?'回転中':'停止中'}、ケース：${PUMP_CS[s.cs||0]}）
+モジュール ${fmt(g.m,2)}  歯数 ${g.z}  歯幅 ${fmt(g.b,1)} mm  中心距離 ${fmt(2*g.r,1)} mm
+回転角（駆動側） ${fmt(s.ang,0)}°
+押しのけ容積 ${fmt(q,2)} cm³/rev ＝ 2π·b·(ra²−r²−(π·m·cos20°)²/12)
+理論吐出し量 ${fmt(Q,1)} L/min（${fmt(s.rpm,0)} min⁻¹）
+理論トルク ${fmt(s.pres*q/(2*Math.PI),1)} N·m  理論動力 ${fmt(s.pres*Q/60,2)} kW（${fmt(s.pres,1)} MPa）
+${s.dir<0?'上':'下'}の吸込み口の油を、歯の間に入れてケースの内面に沿って外回りで運び、
+${s.dir<0?'下':'上'}の吐出し口で歯がかみ合って押し出す（かみ合いが吸込みと吐出しを仕切る）。`;
+  },
+});
+</script>
+
+<script>
+'use strict';
+/* ==================================================================
    3D 建機：共通 UI（機種切替・カメラ・表示・保存）
    ================================================================== */
-const MACHINES={ex:EXC, wl:WLC};
+const MACHINES={ex:EXC, wl:WLC, bp:BPC, gp:GPC};
+const MACH_FILE={ex:'excavator',wl:'wheelloader',bp:'bent-axis-pump',gp:'gear-pump'};
 Object.values(MACHINES).forEach(m=>{
   m.def={}; m.dims.forEach(d=>{ if(d[0]!=='#'&&d[0]!=='+') m.def[d[0]]=d[2]; });
   m.p={...m.def}; m.st={...m.st0,...m.pose0};
@@ -2874,7 +3115,7 @@ function exPng(){
   const url=cv.toDataURL('image/png');
   redraw();
   const bin=atob(url.split(',')[1]), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
-  download(`${MC.id==='ex'?'excavator':'wheelloader'}_${EX.cam.view||'view'}_${$('ex-mode').value}_${stamp()}.png`,new Blob([u8],{type:'image/png'}));
+  download(`${MACH_FILE[MC.id]}_${EX.cam.view||'view'}_${$('ex-mode').value}_${stamp()}.png`,new Blob([u8],{type:'image/png'}));
 }
 
 /* ---------- UI 構築 ---------- */
@@ -3281,12 +3522,12 @@ function exInit(){
     const pose={}; MC.poseFields.forEach(([k])=>pose[k]=MC.st[k]);
     const j={type:'multitool-machine',machine:MC.id,version:2,dims:MC.p,pose};
     if(MC.id==='ex') j.attachment={type:EXC.att.type,hitch:EXC.att.hitch};
-    download(`${MC.id==='ex'?'excavator':'wheelloader'}_settings_${stamp()}.json`,new Blob([JSON.stringify(j,null,1)],{type:'application/json'}));
+    download(`${MACH_FILE[MC.id]}_settings_${stamp()}.json`,new Blob([JSON.stringify(j,null,1)],{type:'application/json'}));
   });
   $('ex-import').addEventListener('change',async e=>{
     const f=e.target.files[0]; if(!f) return; e.target.value='';
     try{ const j=JSON.parse(await f.text()); if(!j.dims) throw new Error('dims がありません');
-      exSelectMachine(j.machine==='wl'?'wl':'ex');
+      exSelectMachine(MACHINES[j.machine]?j.machine:'ex');
       if(j.pose) Object.assign(MC.st,j.pose);
       if(MC.id==='ex'&&j.attachment){ Object.assign(EXC.att,j.attachment,{attached:true}); exAttUI(''); }
       exApply({...MC.def,...j.dims}); exPoseSync(); savePose(); }
