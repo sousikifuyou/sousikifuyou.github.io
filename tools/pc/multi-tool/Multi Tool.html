@@ -18,10 +18,15 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.10.2</title>
+<title>Multi Tool_R0.11.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.0", "date": "2026-12-24", "changes": [
+    "油圧機器のしくみ：油圧モータを 2 種類追加（斜板式ピストンモータ、オービットモータ）。油の量と圧力差から、理論回転数・理論トルクを表示",
+    "油圧機器のしくみ：カウンタバランス弁（シリンダ付き）を追加。荷重・設定圧力を変えて、荷重を支える・支えきれずに下がる・ゆっくり下げる動きを見られる",
+    "油圧機器のしくみ：減圧弁（直動形）、流量制御弁（圧力補償付き）を追加。負荷を変えても、出口の圧力や流量が保たれる様子を見られる"
+  ] },
   { "version": "R0.10.2", "date": "2026-12-24", "changes": [
     "iPhone で、3D の視点を指で回せなくなることがあるのを修正（指を離した合図が一度抜けると、その後の 1 本指の操作がすべて拡大縮小として扱われていた）"
   ] },
@@ -388,7 +393,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.10.2</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.11.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -563,7 +568,7 @@ button{touch-action:manipulation}
 <!-- ================= 3D 建機 ================= -->
 <section class="panel" id="tab-ex">
  <div id="ex-side">
-  <div class="card hyd-only"><div class="form"><label for="ex-dev"><b>機器</b></label><select id="ex-dev" style="grid-column:2/4" data-persist><optgroup label="ポンプ"><option value="bp">斜軸式ピストンポンプ</option><option value="sp">斜板式ピストンポンプ</option><option value="gp">外接ギヤポンプ</option><option value="vp">ベーンポンプ（可変容量形）</option></optgroup><optgroup label="バルブ"><option value="dv">方向切換弁（シリンダ付き）</option><option value="rv">リリーフ弁（直動形）</option><option value="pc">パイロットチェック弁</option></optgroup></select>
+  <div class="card hyd-only"><div class="form"><label for="ex-dev"><b>機器</b></label><select id="ex-dev" style="grid-column:2/4" data-persist><optgroup label="ポンプ"><option value="bp">斜軸式ピストンポンプ</option><option value="sp">斜板式ピストンポンプ</option><option value="gp">外接ギヤポンプ</option><option value="vp">ベーンポンプ（可変容量形）</option></optgroup><optgroup label="モータ"><option value="pm">斜板式ピストンモータ</option><option value="om">オービットモータ</option></optgroup><optgroup label="バルブ"><option value="dv">方向切換弁（シリンダ付き）</option><option value="rv">リリーフ弁（直動形）</option><option value="pc">パイロットチェック弁</option><option value="cb">カウンタバランス弁（シリンダ付き）</option><option value="rd">減圧弁（直動形）</option><option value="fc">流量制御弁（圧力補償付き）</option></optgroup></select>
    <label for="ex-cs">ケース</label><select id="ex-cs" style="grid-column:2/4"><option value="0">断面（手前半分を外す）</option><option value="3">透過</option><option value="1">外す</option><option value="2">全体</option></select>
    <label for="ex-alpha">透過の濃さ</label><input type="range" id="ex-alpha" min="0.05" max="0.8" step="0.05" value="0.25" data-persist style="grid-column:2/4;width:100%">
   </div></div>
@@ -719,7 +724,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.10.2';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.11.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -2841,7 +2846,7 @@ function pumpClip(root,flip){ const o=M4.xp(root,0,0,0), n=V3.norm(M4.xd(root,0,
 const PUMP_CS=['断面（手前半分を外す）','ケースを外す','全体','透過'], CS_ORD=[0,3,1,2];   // CS_ORD＝C キーで切り替わる順
 // 透過で透かす部品：名前→重ねる順（内側から）。1＝油（濃さは一定）、2＝シリンダブロック、3＝ケース
 const GLASS={chT1:1,chP:1,chT2:1,gr0:1,gr1:1,gr2:1,gr3:1,gr4:1,oCap:1,oRod:1,oP:1,oT:1,oTp:1,oV1:1,oV2:1,oPi:1,oPp:1,oDr:1,pipeA:1,pipeB:1,pipeP:1,pipeT:1,pipe1:1,pipe2:1,pipeX:1,
-  block:2, vplate:3,ecap:3,caseA:3,caseB:3,casing:3,coverF:3,coverB:3,pipes:3,body:3,barrel:3};
+  block:2, vplate:3,ecap:3,caseA:3,caseB:3,casing:3,coverF:3,coverB:3,pipes:3,body:3,body2:3,barrel:3};   // 名前が w_ で始まるものは油として 1
 // 画面の切替ボタン（再生／停止・ケース）：素早く押しても 1 回で効くよう、押した時に切り替える
 document.addEventListener('pointerdown',e=>{ const b=e.target.closest&&e.target.closest('#ex-pads [data-pact]'); if(b&&MC.pact){ e.preventDefault(); MC.pact(b.dataset.pact); } });
 // 油圧機器の模型で共通の部分
@@ -2855,7 +2860,7 @@ function pumpMachine(o){ return Object.assign({
     if(k1&&!this._sp){ this.pact('run'); moved=true; } this._sp=k1;
     if(c1&&!this._cs){ this.pact('cs'); moved=true; } this._cs=c1;
     if(this.step) return this.step(dt,K,sp)||moved;   // 弁：回転の代わりに step で動かす
-    const man=K('KeyD')-K('KeyA'), w=(man?man*30:s.run?60:0)*sp;   // 表示の回転（°/s）。計算用の回転数とは別。A/D を押している間は手回しを優先
+    const man=K('KeyD')-K('KeyA'), w=(man?man*30:s.run?60:0)*(this.rate||1)*sp;   // 表示の回転（°/s）。計算用の回転数とは別。A/D を押している間は手回しを優先
     if(w) s.dir=w<0?-1:1;   // 逆に回すと吸込みと吐出しが入れ替わる
     if(w){ s.ang=(((s.ang||0)+w*dt)%360+360)%360; moved=true; }
     if(this.upd&&this.upd(dt,K,sp)) moved=true;
@@ -2865,14 +2870,14 @@ function pumpMachine(o){ return Object.assign({
   pads(){ return `<div class="crawl"><div class="ttl">回転</div><button data-pact="run">Space<br>再生／停止</button><button data-pact="cs">C<br>ケース 切替</button>
     <button data-key="KeyA">A<br>逆に回す</button><button data-key="KeyD">D<br>回す</button></div>`+(this.padsX||''); },
   help(){ return `<span class="kbd">Space</span>再生／停止 <span class="kbd">A</span>/<span class="kbd">D</span>押している間 逆に／正に回す <span class="kbd">C</span>ケースの表示（断面／透過／外す／全体）${this.helpX||''}<br>
-    油の色：<b style="color:#2f7ae5">青</b>＝吸込み側（低圧） <b style="color:#e0392b">赤</b>＝吐出し側（高圧）。黄色の印は 1 本目のピストン・1 枚目の歯（動きを追う目印）。逆に回すと、吸込み側と吐出し側が入れ替わります。表示は実物の 10 倍の大きさです。`; },
+    油の色：<b style="color:#2f7ae5">青</b>＝${this.oilTxt?this.oilTxt[0]:'吸込み側（低圧）'} <b style="color:#e0392b">赤</b>＝${this.oilTxt?this.oilTxt[1]:'吐出し側（高圧）'}。黄色の印は 1 本目のピストン・1 枚目の歯（動きを追う目印）。逆に回すと、${this.oilTxt?'油の入る側と戻る側':'吸込み側と吐出し側'}が入れ替わります。表示は実物の 10 倍の大きさです。`; },
   saveExtra(){}, loadExtra(){},
   frames(){ return {}; },
   keyPoints(){ const r=pumpRoot(this.st,this.model.H,this.flip); return this.model.box.map(q=>M4.xp(r,...q)); },
   mkMesh(M){ if(this.model) Object.values(this.model.mesh).forEach(freeMesh); const mesh={}; Object.entries(M).forEach(([k,g])=>{ if(g.p.length) mesh[k]=mkMesh(g); }); return mesh; },
   items(){ // 描画リストの作り方
     const s=this.st, root=pumpRoot(s,this.model.H,this.flip), clip=pumpClip(root,this.flip), m=this.model.mesh, items=[], ga=clamp(num('ex-alpha')||0.25,0.05,0.9); let id=1;
-    const put=(n,mat,col,c)=>{ if(!m[n]) return; const k=s.cs===3?GLASS[n]:0; items.push({mesh:m[n],m:M4.mul(root,mat),col,id,clip:c&&s.cs!==3?clip:null,alpha:!k?1:k===1?0.45:ga,ord:k}); id=id%254+1; };
+    const put=(n,mat,col,c)=>{ if(!m[n]) return; const k=s.cs===3?(n.startsWith('w_')?1:GLASS[n]):0; items.push({mesh:m[n],m:M4.mul(root,mat),col,id,clip:c&&s.cs!==3?clip:null,alpha:!k?1:k===1?0.45:ga,ord:k}); id=id%254+1; };
     return {put,cs:s.cs||0,items};
   },
 },o); }
@@ -3127,12 +3132,12 @@ const SPC=pumpMachine({
   frame(){
     const s=this.st, g=this.model.g, {put,cs,items}=this.items(), th=s.ang*DEG, al=s.alpha*DEG, Dm=M4.RX(th), I=M4.id(), rev=s.dir<0; let nH=0;
     put('shaft',Dm,PCOL.steel); put('block',Dm,PCOL.brass,cs===0); put('swash',M4.RZ(-al),PCOL.gear2,cs===0);
-    for(let i=0;i<g.z;i++){ const f=th+2*Math.PI*i/g.z, y=g.R*Math.cos(f), zz=g.R*Math.sin(f), xb=y*Math.tan(al)+g.hs/Math.cos(al), hi=(Math.sin(f)<0)!==rev; if(hi) nH++;
+    for(let i=0;i<g.z;i++){ const f=th+2*Math.PI*i/g.z, y=g.R*Math.cos(f), zz=g.R*Math.sin(f), xb=y*Math.tan(al)+g.hs/Math.cos(al), hi=(Math.sin(f)<0)!==(rev!==!!this.motor); if((Math.sin(f)<0)!==rev) nH++;
       const B=M4.T(xb,y,zz); put('ball',B,PCOL.steel); put('shoe',M4.chain(B,M4.RZ(-al),M4.T(-g.hs,0,0)),PCOL.brass); put('piston',B,i===0?PCOL.mark:PCOL.steel);
       const ol=g.bot-(xb+g.Lp); if(ol>0.3) put('oil',M4.chain(M4.T(xb+g.Lp,y,zz),Sx(ol)),hi?PCOL.high:PCOL.low); }
-    const cL=rev?PCOL.high:PCOL.low, cH=rev?PCOL.low:PCOL.high;
+    const hiL=rev!==!!this.motor, cL=hiL?PCOL.high:PCOL.low, cH=hiL?PCOL.low:PCOL.high;
     if(cs!==2){ put('kidL',I,cL); put('kidH',I,cH); put('pOilL',I,cL); put('pOilH',I,cH); }
-    const AR=rev?M4.chain(M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):I; put('arrowL',AR,PCOL.low); put('arrowH',AR,PCOL.high);
+    const AR=rev?M4.chain(M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):I; put('arrowL',AR,this.motor?PCOL.high:PCOL.low); put('arrowH',AR,this.motor?PCOL.low:PCOL.high);   // L＝入る向き、H＝出る向き
     if(cs!==1){ put('vplate',I,PCOL.case2,cs===0); put('ecap',I,PCOL.case,cs===0); put('casing',I,PCOL.case,cs===0); put('stand',I,PCOL.case2,cs===0); }
     return {items,info:{nH}};
   },
@@ -3439,6 +3444,293 @@ V1→V2 の開き始め ${fmt(c.crack,2)} MPa（ばね ${PCK_F0} N）
 パイロット圧で開く、という使い方をする。`;
   },
 });
+
+/* ==================================================================
+   油圧モータ（ピストン・オービット）／カウンタバランス弁／減圧弁／流量制御弁（どれも flip:true）
+   油・管のメッシュは名前を w_ で始める（透過の表示で油として透かす）
+   ================================================================== */
+/* ---------- 斜板式ピストンモータ ----------
+   斜板ポンプと同じ形で、はたらきが逆。高圧の油がピストンを押し出し、シューが斜板を滑り下りる力でブロックと軸が回る */
+const motorQ=(s,q)=>q>0.01?s.Q*1000/q:0;   // 回転数 [min⁻¹]（q：cm³/rev、漏れは無視）
+const PMC=Object.assign({},SPC,{
+  id:'pm', label:'斜板式ピストンモータ', motor:true, oilTxt:['戻りの油（低圧）','送り込む油（高圧）'], st0:{...SPC.st0}, model:null,
+  dims:SPC.dims.map(d=>d[0]==='aMax'?['aMax','最大傾転角',18,'°']:d[0]==='aMin'?['aMin','最小傾転角',6,'°']:d),
+  pose0:{ang:0,alpha:18,Q:60,pres:25,run:1,cs:0,dir:1},
+  poseFields:[['alpha','斜板の傾転角'],['ang','回転角'],['Q','送る油の量（計算用）','L/min'],['pres','出入口の圧力差（計算用）','MPa']],
+  poseNote:'傾転角を大きくすると、トルクが増えて回転が遅くなる。小さくすると、トルクが減って速く回る（走行の 1 速・2 速の切替と同じ考え方）。油の量・圧力差は計算にだけ使う。',
+  clamp(){ const s=this.st, p=this.p; s.alpha=clamp(+s.alpha||0,p.aMin,p.aMax); s.Q=Math.max(0,+s.Q||0); s.pres=Math.max(0,+s.pres||0); },
+  check(np){ return np.aMin<2?'最小傾転角は 2° 以上にしてください（0° ではトルクが出ません）':SPC.check(np); },
+  labels(){ const g=this.model.g, r=this.st.dir<0; return [[[0,g.R*1.75,0],'斜板'],[[(g.x0+g.bot)/2,-g.R-g.d/2-10,0],'シリンダブロック'],[[g.px,14,g.W+40],r?'戻り':'高圧の油'],[[g.px,14,-g.W-40],r?'高圧の油':'戻り']]; },
+  hud(fr){
+    const s=this.st, g=this.model.g, st=2*g.R*Math.tan(s.alpha*DEG), q=Math.PI/4*g.d*g.d*g.z*st/1000, n=motorQ(s,q), T=s.pres*q/(2*Math.PI);
+    return `斜板式ピストンモータ（${s.run?'回転中':'停止中'}、ケース：${PUMP_CS[s.cs||0]}）
+斜板の傾転角 ${fmt(s.alpha,1)}°  ピストン ${g.z} 本（高圧側 ${g.z-fr.nH} 本）
+押しのけ容積 ${fmt(q,1)} cm³/rev ＝ π/4·d²·z·2R·tan傾転角
+理論回転数 ${fmt(n,0)} min⁻¹ ＝ 油の量 ${fmt(s.Q,1)} L/min ÷ 押しのけ容積
+理論トルク ${fmt(T,1)} N·m（圧力差 ${fmt(s.pres,1)} MPa）  理論動力 ${fmt(s.pres*s.Q/60,2)} kW
+高圧の油（赤）がピストンを押し出し、シューが傾いた斜板を滑り下りる力で
+ブロックと軸が回る。回りきったピストンは油をタンクへ戻す（青）。`;
+  },
+});
+
+/* ---------- オービットモータ（ジェロータ形） ----------
+   外側は動かないリングと 7 本のローラ、内側は 6 枚歯のロータ。ロータは中心が半径 e の円を回りながら（公転）、逆向きに 1/6 の速さで自転する。
+   ロータの形：ローラの中心がロータから見て描く線 R·e^{it}−e·e^{i7t} を、ローラの半径だけ内側へずらした曲線（常に 7 本すべてに接する）。
+   瞬間中心 I＝7e·u（u は偏心の向き）。接点は p＝c＋rr·(I−c)/|I−c|、部屋の増える速さは dV/dθ＝b/2·(|p₂−I|²−|p₁−I|²) */
+const OM_N=6;
+function omProfile(R,e,rr,n=360){ const P=[]; for(let i=0;i<n;i++){ const t=i/n*2*Math.PI, k=OM_N+1, x=R*Math.cos(t)-e*Math.cos(k*t), y=R*Math.sin(t)-e*Math.sin(k*t), dx=-R*Math.sin(t)+e*k*Math.sin(k*t), dy=R*Math.cos(t)-e*k*Math.cos(k*t), l=Math.hypot(dx,dy); P.push([x-rr*dy/l,y+rr*dx/l]); } return P; }
+function omState(R,e,rr,al){ // al：ロータの自転角（rad）。各部屋の dV/dθ（幅 1 mm あたり）
+  const be=-OM_N*al, C=[e*Math.cos(be),e*Math.sin(be)], I=[(OM_N+1)*C[0],(OM_N+1)*C[1]], D=[];
+  for(let j=0;j<=OM_N;j++){ const a=2*Math.PI*j/(OM_N+1), c=[R*Math.cos(a),R*Math.sin(a)], l=Math.hypot(I[0]-c[0],I[1]-c[1])||1; D.push((l-rr)**2); }
+  return {be,C,dV:D.map((d,j)=>(D[(j+1)%(OM_N+1)]-d)/2)};
+}
+const OMC=pumpMachine({
+  id:'om', label:'オービットモータ', flip:true, rate:0.4, oilTxt:['戻りの油（低圧）','送り込む油（高圧）'], pos:['R','e','rr','b','Ds'],
+  dims:[['#','ロータ・ローラ'],['R','ローラの並ぶ円の半径',30],['e','偏心量',3],['rr','ローラの半径',7.5],['b','幅',20],['#','出力軸'],['Ds','出力軸の径',25]],
+  pose0:{ang:0,Q:20,pres:12,run:1,cs:0,dir:1},
+  poseFields:[['ang','ロータの回転角'],['Q','送る油の量（計算用）','L/min'],['pres','出入口の圧力差（計算用）','MPa']],
+  poseNote:'ロータの中心は、ロータが 1 回転する間に逆向きに 6 回公転する。このため押しのけ容積が大きく、ゆっくり回って大きなトルクが出る。',
+  dimNote:'寸法は入力後「寸法を反映」で模型を作り直します（ブラウザに自動保存）。油の行き先を切り替える部分（回転弁）は省き、色で表しています。',
+  check(np){ if(np.e*(OM_N+1)>=np.R*0.95) return '偏心量が大きすぎます（ローラの円の半径の 1/8 くらいまでにしてください）'; const P=omProfile(np.R,np.e,np.rr); let bad=np.rr>=np.R*Math.sin(Math.PI/(OM_N+1))*0.95; for(let i=0;i<P.length&&!bad;i++){ const a=P[i], b=P[(i+1)%P.length], t=(i+0.5)/P.length*2*Math.PI, k=OM_N+1, dx=-np.R*Math.sin(t)+np.e*k*Math.sin(k*t), dy=np.R*Math.cos(t)-np.e*k*Math.cos(k*t); if((b[0]-a[0])*dx+(b[1]-a[1])*dy<=0) bad=true; }
+    if(bad) return 'ローラの半径が大きすぎて、ロータの形が作れません'; if(np.Ds/2>np.R-np.e-np.rr) return '出力軸の径が大きすぎます'; return ''; },
+  clamp(){ const s=this.st; s.Q=Math.max(0,+s.Q||0); s.pres=Math.max(0,+s.pres||0); },
+  build(){
+    const {R,e,rr,b,Ds}=this.p, M={}, zb=b/2, rb=R+2*e-rr+0.3, Ro=R+rr+8, ri=Math.min(8,(R-e-rr)*0.5), n=OM_N+1, zs=-zb-26, pr=6, rmin=R-e-rr;
+    M.rotor=extrude(omProfile(R,e,rr),-zb,zb,25); M.hole=cylZ(0,0,ri+1.2,-zb-0.3,zb+0.3,6);
+    M.mark=cylZ((ri+rmin)/2+1,0,2,0,zb+0.8,14); M.roller=cylZ(R,0,rr,-zb,zb+0.2,28);
+    const sec=[[0,0]]; for(let i=0;i<=16;i++){ const a=2*Math.PI/n*i/16; sec.push([rb*Math.cos(a),rb*Math.sin(a)]); } M.cham=extrude(ccw(sec),-zb+0.3,zb-0.3);
+    const Ll=Math.hypot(e,zb-zs);   // ロータと出力軸をつなぐ軸（ロータの公転に合わせて傾く）
+    M.link=latheX([[0,0],[ri,0],[ri,b*0.8],[ri*0.6,b],[ri*0.6,Ll-8],[ri*0.9,Ll-4],[ri*0.9,Ll+6],[0,Ll+6]],6);
+    M.shaft=tubeZ(ri*1.05,Ds/2,zs-12,zs+10,28).add(cylZ(0,0,Ds/2,zs-72,zs-12,28)).add(box(-3,3,Ds/2-1,Ds/2+3.5,zs-68,zs-34));
+    M.casing=tubeZ(rb,Ro,-zb,zb,56); M.coverF=cylZ(0,0,Ro,zb+0.4,zb+10,56); M.coverB=tubeZ(Ds/2+0.5,Ro,-zb-10,-zb-0.4,56).add(tubeZ(Ds/2+0.5,Ds/2+12,zs-26,-zb-10,40));
+    M.pipes=new Geo(); const zc=0; for(const s of [1,-1]) M.pipes.add(latheY([[pr,s*(Ro-3)],[pr+2.5,s*(Ro-3)],[pr+2.5,s*(Ro+20)],[pr,s*(Ro+20)]]),M4.T(0,0,zc));
+    M.pU=latheY([[0,Ro-2],[pr-0.1,Ro-2],[pr-0.1,Ro+20],[0,Ro+20]]); M.pD=latheY([[0,-Ro+2],[pr-0.1,-Ro+2],[pr-0.1,-Ro-20],[0,-Ro-20]]);
+    M.arr=arrowX(24,2.6);
+    let q=0; const N=720; for(let i=0;i<N;i++) omState(R,e,rr,(i+0.5)/N*2*Math.PI).dV.forEach(v=>{ if(v>0) q+=v*2*Math.PI/N; });
+    const H=Ro+64;
+    this.model={mesh:this.mkMesh(M),H,g:{R,e,rr,zb,zs,Ro,n,Ll,q:q*b/1000},box:[[-Ro,-H+14,zs-72],[Ro,Ro+48,zb+10],[-Ro,Ro+48,zb+10],[Ro,-H+14,zs-72]]};
+    this.clamp();
+  },
+  frame(){
+    const s=this.st, g=this.model.g, {put,cs,items}=this.items(), I=M4.id(), al=s.ang*DEG, o=omState(g.R,g.e,g.rr,al), rev=s.dir<0, step=2*Math.PI/g.n; let nH=0;
+    const Rm=M4.chain(M4.T(o.C[0],o.C[1],0),M4.RZ(al)); put('rotor',Rm,PCOL.gear1); put('hole',Rm,PCOL.dark); put('mark',Rm,PCOL.mark);
+    for(let j=0;j<g.n;j++){ const hi=(o.dV[j]>0)!==rev; if(hi) nH++; put('cham',M4.RZ(j*step),hi?PCOL.high:PCOL.low); put('roller',M4.RZ(j*step),PCOL.steel); }
+    const a=[o.C[0],o.C[1],g.zb+0.5], z=[0,0,g.zs]; put('link',M4.chain(M4.T(...a),basisX(V3.sub(z,a)),M4.RX(-al)),PCOL.brass); put('shaft',M4.RZ(al),PCOL.steel);
+    put('pU',I,rev?PCOL.low:PCOL.high); put('pD',I,rev?PCOL.high:PCOL.low);
+    const up=M4.RZ(Math.PI/2), dn=M4.RZ(-Math.PI/2), y=g.Ro+24; put('arr',M4.mul(M4.T(0,rev?y:y+24,0),rev?up:dn),rev?PCOL.low:PCOL.high); put('arr',M4.mul(M4.T(0,rev?-y-24:-y,0),rev?up:dn),rev?PCOL.high:PCOL.low);
+    if(cs!==1){ put('casing',I,PCOL.case,cs===0); put('coverF',I,PCOL.case2,cs===0); put('coverB',I,PCOL.case2,cs===0); put('pipes',I,PCOL.case2,cs===0); }
+    else put('casing',I,PCOL.case);
+    return {items,info:{nH,be:o.be}};
+  },
+  labels(){ const g=this.model.g, r=this.st.dir<0; return [[[18,g.Ro+38,0],r?'戻り':'高圧の油'],[[18,-g.Ro-38,0],r?'高圧の油':'戻り'],[[0,g.Ds||22,g.zs-60],'出力軸']]; },
+  hud(fr){
+    const s=this.st, g=this.model.g, q=g.q, n=motorQ(s,q);
+    return `オービットモータ（ジェロータ形）（${s.run?'回転中':'停止中'}、ケース：${PUMP_CS[s.cs||0]}）
+ロータの自転 ${fmt(s.ang,0)}°  公転は逆向きに 6 倍の速さ  高圧の部屋 ${fr.nH} / ${g.n}
+押しのけ容積 ${fmt(q,1)} cm³/rev（部屋の増える量を 1 回転ぶん合計）
+理論回転数 ${fmt(n,0)} min⁻¹（油の量 ${fmt(s.Q,1)} L/min）
+理論トルク ${fmt(s.pres*q/(2*Math.PI),1)} N·m（圧力差 ${fmt(s.pres,1)} MPa）  理論動力 ${fmt(s.pres*s.Q/60,2)} kW
+6 枚歯のロータが 7 本のローラの内側を転がり、広がる部屋に高圧の油（赤）を
+入れて回す。縮む部屋の油は戻る（青）。小さくても大きなトルクが出る。`;
+  },
+});
+
+/* ---------- 弁の部品 ---------- */
+const UP=M4.RZ(Math.PI/2), DN=M4.RZ(-Math.PI/2), LF=M4.RZ(Math.PI);
+const z1=(P,z=0.8)=>P.map(q=>[q[0],q[1],q.length>2&&q[2]?q[2]:z]);   // 流れの粒を断面の少し手前に置く
+
+/* ---------- カウンタバランス弁（シリンダと重りつき） ----------
+   荷重で押されるシリンダ側の油を、ポペットとばねで止めて落下を防ぐ。上げるときはチェック弁を通って自由に流れ、
+   下げるときは、反対側（ロッド側）へ送った油の圧力がパイロットピストンを押し、荷重に見合う分だけ開く。
+   つり合い：PL＋ρ·Pp＝設定圧力、PL＝W·g/Ac＋Pp·Ar/Ac（ρ＝パイロット比、座の面積に対する値） */
+const CBC=valveMachine({
+  id:'cb', label:'カウンタバランス弁（シリンダ付き）', pos:['d','rho','D','dr','S'],
+  dims:[['#','弁'],['d','座の径',10],['rho','パイロット比（ピストン／座の面積）',3,'倍'],['#','シリンダ'],['D','シリンダ内径',40],['dr','ロッド径',22],['S','ストローク',60]],
+  pose0:{cyl:10,W:1000,pset:14,Q:8,run:1,cs:0,mv:0,au:1,wait:0,lift:0,ball:0,f1:0},
+  poseFields:[['W','荷重','kg'],['pset','設定圧力','MPa'],['cyl','シリンダの伸び','mm'],['Q','ポンプの吐出し量','L/min']],
+  poseNote:'設定圧力は、荷重でできる圧力より高く（ふつう 1.3 倍くらい）する。低くしすぎると、止めていても荷重で弁が開いて下がってしまう（数値を下げて試せる）。シリンダは実際の 1/3 の速さで動く。',
+  dimNote:'寸法は入力後「寸法を反映」で模型を作り直します（ブラウザに自動保存）。しくみを見るための簡略な形です（実機では弁とチェック弁が 1 本のカートリッジにまとまっていることが多い）。',
+  keysTxt:{ttl:'シリンダ',A:'下げる',D:'上げる',ttl2:'荷重',W:'重く',S:'軽く'}, colX:' <b style="color:#d98518">橙</b>＝パイロットに使う油',
+  check(np){ if(np.d<6||np.d>16) return '座の径は 6〜16 mm にしてください'; if(np.rho<1.5||np.rho>6) return 'パイロット比は 1.5〜6 倍にしてください'; if(np.dr>=np.D-4) return 'ロッド径はシリンダ内径より小さくしてください'; if(np.D<25||np.D>80||np.S>120) return 'シリンダ内径は 25〜80 mm、ストロークは 120 mm までにしてください'; return ''; },
+  clamp(){ const s=this.st, p=this.p; s.cyl=clamp(+s.cyl||0,0,p.S); s.W=clamp(+s.W||0,50,6000); s.pset=clamp(+s.pset||0,2,35); s.Q=clamp(+s.Q||0,0,100); },
+  calc(){ const s=this.st, p=this.p, Ac=Math.PI/4*p.D*p.D, Ar=Ac-Math.PI/4*p.dr*p.dr, r=Ar/Ac, P0=s.W*G/Ac, slip=P0>=s.pset, low=s.mv<0&&s.cyl>0;
+    const Pp=low&&!slip?(s.pset-P0)/(p.rho+r):0, vu=s.Q*1e6/60/Ac, vd=s.Q*1e6/60/Ar; let v=0;
+    if(s.mv>0) v=s.cyl<p.S?vu:0; else if(low) v=-vd; else if(slip&&s.cyl>0) v=-vd*0.4;
+    return {P0,PL:P0+Pp*r,Pp,slip,v,vu,vd,open:v<0}; },
+  step(dt,K,sp){
+    const s=this.st, p=this.p, a=K('KeyA'), d=K('KeyD'), w=K('KeyW')-K('KeyS'); let mv=false; if((a||d)&&s.run) s.run=0;
+    if(w){ s.W=clamp(s.W+w*400*dt*sp,50,6000); mv=true; }
+    const m0=s.mv;
+    if(s.run){ if(s.wait>0){ s.wait-=dt*sp; s.mv=0; } else { s.mv=s.au; if((s.au>0&&s.cyl>=p.S)||(s.au<0&&s.cyl<=0)){ s.au=-s.au; s.wait=1.6; s.mv=0; } } mv=true; } else s.mv=d>a?1:a>0?-1:0;
+    if(m0!==s.mv) mv=true;
+    const c=this.calc(), l0=s.lift, b0=s.ball; if(c.v){ s.cyl=clamp(s.cyl+c.v/3*dt*sp,0,p.S); s.f1+=clamp(Math.abs(c.v)*0.35,8,60)*dt*sp; mv=true; }
+    s.lift=near(s.lift,c.open?3.4:0,dt*9*sp); s.ball=near(s.ball,c.v>0?4:0,dt*9*sp); return mv||s.lift!==l0||s.ball!==b0;
+  },
+  build(){
+    const p=this.p, M={}, r1=p.d/2, r2=r1+3, r3=r1+7, pr=Math.max(3,r1*0.75), rp=r1*Math.sqrt(p.rho), rr=Math.min(2.2,r1*0.4), gap=1, H0=Math.max(r3,rp)+7;
+    const v1=-r1-pr-1, xw=v1-pr-2, xq=xw-5, xc=xq-22, px=xc+3.2, xs=r1+16, Lf=40, xe=xs+Lf+5, v2=pr+2, ym=H0+15, yk=ym+24, xk=[v1+pr+6,0]; xk[1]=xk[0]+34; const xr=xk[1]+12, xR=Math.max(xe+24,xr+26);
+    M.body=secBody([[xc-6,xc,0,0],[xc,xq,rp,rp],[xq,xw,rr+0.3,rr+0.3],[xw,0,r1,r1],[0,xe,r3,r3],[xe,xe+6,3.2,3.2]],[[px,2.8,-1],[v1,pr,1],[v2,pr,1]],H0,H0);
+    const tip=-r1+rr; M.poppet=latheX([[0,tip],[rr,tip],[r2,3],[r2,16],[r1*0.8,16],[r1*0.8,22],[0,22]],32); M.spring=coilX(Lf*0.7,r2-0.6,1.1,6);
+    M.screw=latheX([[0,0],[r3-0.4,0],[r3-0.4,4],[3,4],[3,44],[7,44],[7,52],[0,52]],28);
+    M.piston=latheX([[0,0],[rp-0.15,0],[rp-0.15,8],[rr,8],[rr,tip-gap-xc-6.4],[0,tip-gap-xc-6.4]],32);
+    M.w_1=oilX(xw+0.05,-0.05,0,r1-0.1).add(oilY(v1,pr*0.97,r1*0.9,H0)); M.w_2=oilX(0.001,1,0,r3-0.1); M.w_2p=oilY(v2,pr*0.97,r3-0.2,H0);
+    M.w_pi=oilX(0,1,0,rp-0.2); M.w_pp=oilY(px,2.7,-rp,-H0); M.w_dr=oilX(0,1,rr,rp-0.2);
+    /* チェック弁（右→左に自由）：x＝0 が左端 */
+    const kb=4.5, ks=3; M.body2=secBody([[0,4,ks,ks],[4,24,6.6,6.6],[24,34,ks,ks]],[],12,12); M.ball=sphere(kb,18); M.kspr=coilX(12,3.2,0.7,5); M.w_kl=oilX(0.05,4,0,ks-0.1).add(oilX(4,23.95,0,6.5)); M.w_kr=oilX(24.05,33.95,0,ks-0.1);
+    /* 管とシリンダ（縦。模型の x 軸を上向きにして置く） */
+    const D=p.D, S=p.S, ro=D/2+5, tp=14, yb=yk+24, yr=yb+S+tp-4, xl=Math.min(xc-24,v1-ro-22), yp=-H0-16, cyl=M4.chain(M4.T(v1,yb,0),UP);
+    M.w_load=tube([[v1,H0,0],[v1,yb-0.5,0]],pr,14).add(tube([[v1,yk,0],[v1+xk[0]-v1,yk,0]],pr,14)); M.w_valve=tube([[v2,H0,0],[v2,ym,0],[xR,ym,0]],pr,14).add(tube([[xr,ym,0],[xr,yk,0],[xk[1],yk,0]],pr,14));
+    M.w_rod=tube([[v1-D/2,yr,0],[xl,yr,0],[xl,yp,0],[px,yp,0],[px,-H0,0]],2.9,12).add(tube([[xl,ym,0],[xl-14,ym,0]],2.9,12));
+    M.barrel=latheX([[pr,-8],[ro,-8],[ro,S+tp+9],[p.dr/2,S+tp+9],[p.dr/2,S+tp],[D/2,S+tp],[D/2,0],[pr,0],[pr,-8]],40).add(plate(rect(-8,S+tp-7,D/2,ro),rect(S+tp-1,S+tp+9,D/2,ro),rect(-8,S+tp+9,-ro,-D/2),rect(-8,0,pr,D/2),rect(-8,0,-D/2,-pr),rect(S+tp,S+tp+9,p.dr/2,D/2),rect(S+tp,S+tp+9,-D/2,-p.dr/2)));
+    M.rod=latheX([[0,0],[D/2-0.2,0],[D/2-0.2,tp],[p.dr/2,tp],[p.dr/2,S+tp+18],[0,S+tp+18]],36); M.w_cap=oilX(0,1,0,D/2-0.3); M.w_rc=oilX(0,1,p.dr/2,D/2-0.3);
+    M.wt=box(0,1,-32,32,-24,24); M.arr=arrowX(20,2.2); M.dot=sphere(1.3,8);
+    const H=H0+48, top=yb+2*S+tp+60;
+    this.model={mesh:this.mkMesh(M),H,g:{r1,r2,r3,pr,rp,rr,gap,H0,v1,xw,xq,xc,px,xs,Lf,xe,v2,ym,yk,xk,xr,xR,xl,yp,yb,yr,tp,S,D,cyl,ro},box:[[xl-40,-H+16,-24],[xR+30,top,24],[xl-40,top,24],[xR+30,-H+16,-24]]};
+    this.clamp();
+  },
+  frame(){
+    const s=this.st, p=this.p, g=this.model.g, {put,cs,items}=this.items(), I=M4.id(), c=this.calc(), cl=cs===0, x=s.lift, up=c.v>0, low=s.mv<0&&s.cyl>0;
+    const cL=mixC(PCOL.low,PCOL.high,0.35+0.65*c.PL/s.pset), cV=s.mv>0?PCOL.high:PCOL.low, cR=low?PCOL.pilot:PCOL.low, pis=low&&!c.slip?x+g.gap*Math.min(1,x):0;
+    const sc=g.xs+g.Lf-clamp(s.pset*0.55,1,20), xp=g.xc+6.4+pis;
+    put('poppet',M4.T(x,0,0),PCOL.steel); put('spring',M4.mul(M4.T(g.xs+x,0,0),Sx(sc-g.xs-x)),PCOL.dark); put('screw',M4.T(sc,0,0),PCOL.brass); put('piston',M4.T(xp,0,0),PCOL.brass);
+    put('w_1',I,cL,true); put('w_2',Sx(sc),cV,true); put('w_2p',I,cV,true); put('w_pi',M4.mul(M4.T(g.xc,0,0),Sx(xp-g.xc)),cR,true); put('w_pp',I,cR,true); put('w_dr',M4.mul(M4.T(xp+8,0,0),Sx(g.xq-xp-8)),PCOL.low,true);
+    const k=M4.T(g.xk[0],g.yk,0), bx=20.65-s.ball; put('ball',M4.mul(k,M4.T(bx,0,0)),PCOL.steel); put('kspr',M4.chain(k,M4.T(4,0,0),Sx(bx-4-3)),PCOL.dark); put('w_kl',k,cL,true); put('w_kr',k,cV,true);
+    put('w_load',I,cL,cl); put('w_valve',I,cV,cl); put('w_rod',I,cR,cl);
+    const Y=y=>M4.mul(g.cyl,M4.T(y,0,0)); put('rod',Y(s.cyl),PCOL.steel); if(s.cyl>0.2) put('w_cap',M4.mul(Y(0),Sx(s.cyl)),cL,true); if(p.S-s.cyl>0.2) put('w_rc',M4.mul(Y(s.cyl+g.tp),Sx(p.S-s.cyl)),cR,true);
+    put('wt',M4.mul(Y(s.cyl+p.S+g.tp+18),Sx(clamp(10+s.W*0.012,12,40))),PCOL.dark);
+    if(cs!==1){ put('body',I,PCOL.case,cl); put('body2',k,PCOL.case,cl); put('barrel',g.cyl,PCOL.case2,cl); }
+    if(up||low){ put('arr',M4.mul(M4.T(g.xR+(up?26:4),g.ym,0),up?LF:I),up?PCOL.high:PCOL.low); put('arr',M4.mul(M4.T(g.xl-(up?18:40),g.ym,0),up?LF:I),up?PCOL.low:PCOL.pilot); }
+    if(c.v){ const f=s.f1, x0=g.xk[0], z=0.8, top=[g.v1,g.yb+3,z], rs=[[g.v1-g.D/2,g.yr],[g.xl,g.yr],[g.xl,g.ym],[g.xl-14,g.ym]];
+      if(up){ flowDots(put,z1([[g.xR,g.ym],[g.xr,g.ym],[g.xr,g.yk],[x0+25,g.yk],[x0+bx+2,g.yk+3.5,3.6],[x0+bx-3,g.yk+4,3.6],[x0+8,g.yk],[g.v1,g.yk],top]),f); flowDots(put,z1(rs),f); }
+      else { flowDots(put,z1([top,[g.v1,0],[-g.r1-1.5+x*0.5,0],[x*0.4,g.r1-0.3],[g.v2,g.r3-1.6],[g.v2,g.ym],[g.xR,g.ym]]),f); if(low) flowDots(put,z1(rs.slice().reverse()),f); } }
+    return {items,info:c};
+  },
+  labels(){ const g=this.model.g, s=this.st; return [[[g.v1,g.yb+s.cyl+g.S+g.tp+30,26],'荷重 '+fmt(s.W,0)+' kg'],[[g.xk[0]+17,g.yk+19,0],'チェック弁'],[[g.xe+34,16,0],'設定圧力の調整'],[[g.xc+8,-g.H0-26,0],'パイロット'],[[g.xR+16,g.ym+12,0],'切換弁へ'],[[g.xl-28,g.ym+12,0],'切換弁へ']]; },
+  hud(c){
+    const s=this.st, m=s.mv>0?'上げ：チェック弁を通って油が入る':s.mv<0&&s.cyl>0?'下げ：パイロット圧で弁が開き、荷重を支えながら下がる':'停止：弁が閉じて荷重を支える';
+    return `カウンタバランス弁（${s.run?'自動':'手動'}、ケース：${PUMP_CS[s.cs||0]}）
+${c.slip&&s.mv<=0?'⚠ 設定圧力が荷重の圧力より低く、弁が開いて勝手に下がる':m}
+荷重 ${fmt(s.W,0)} kg による圧力 ${fmt(c.P0,1)} MPa  設定圧力 ${fmt(s.pset,1)} MPa（${fmt(s.pset/c.P0,2)} 倍）
+下げるのに要るパイロット圧 ${c.slip?'0.0':fmt((s.pset-c.P0)/(this.p.rho+1-(this.p.dr/this.p.D)**2),2)} MPa（パイロット比 ${fmt(this.p.rho,1)}）
+速さ ${fmt(Math.abs(c.v),0)} mm/s（表示は 1/3。上げ ${fmt(c.vu,0)}、下げ ${fmt(c.vd,0)}）
+下げ側へ油を送り続ける間だけ弁が開く。荷重が先に落ちようとすると
+パイロット圧が下がって弁が絞られるので、落下せずに一定の速さで下がる。`;
+  },
+});
+
+/* ---------- 減圧弁・流量制御弁に共通のスプール部 ----------
+   入口の溝を、スプールの左のランドの右端が絞る。左端の部屋の圧力で右（閉じる向き）、右のばねで左（開く向き）に動く。u＝大きさの倍率（スプール径 16 で 1） */
+function spoolPart(u,xe,screw,ports){
+  const U=v=>v*u, rb=U(8), rr=U(4.4), rg=U(12), H0=U(20), M={};
+  M.body=secBody([[U(-46),U(-40),0,0],[U(-40),U(-12),rb,rb],[U(-12),U(-4),rg,rg],[U(-4),U(10),rb,rb],[U(10),U(18),rg,rg],[U(18),U(46),rb,rb],[U(46),U(xe),U(11),U(11)],[U(xe),U(xe+6),screw?U(3.2):0,screw?U(3.2):0]],ports.map(q=>[U(q[0]),U(q[1]),q[2]]),H0,H0);
+  M.spool=latheX([[0,U(-26)],[rb-0.1,U(-26)],[rb-0.1,U(-12)],[rr,U(-12)],[rr,U(24)],[rb-0.1,U(24)],[rb-0.1,U(36)],[U(4),U(36)],[U(4),U(42)],[0,U(42)]],32);
+  M.w_in=oilX(U(-12)+0.05,U(-4)-0.05,rb,rg-0.1).add(oilY(U(-8),U(3.3),-rg+0.2,-H0));
+  M.w_mid=oilX(U(-12)+0.05,U(24)-0.05,rr,rb-0.15); M.w_out=oilX(U(10)+0.05,U(18)-0.05,rb,rg-0.1).add(oilY(U(14),U(3.3),rg-0.2,H0));
+  M.w_l=oilX(0,1,0,rb-0.15); M.w_lp=oilY(U(-35),U(2.4),rb-0.3,H0); M.w_sp=oilX(0,1,0,rb-0.15); M.w_sc=oilX(U(46)+0.05,U(xe)-0.05,0,U(10.9));
+  M.spring=coilX(U(34),U(6),U(1.1),6); M.arr=arrowX(22,2.4); M.dot=sphere(U(1.4),8);
+  return {M,rb,rr,rg,H0};
+}
+/* ---------- 減圧弁（直動形） ----------
+   出口の圧力が設定より低い間は全開。設定に達するとスプールがばねを押し縮めて入口を絞り、出口をほぼ設定圧力に保つ（全閉までの圧力の上がり幅は 0.5 MPa とした簡略な計算） */
+const RD_BAND=0.5;
+const RDC=valveMachine({
+  id:'rd', label:'減圧弁（直動形）', pos:['ds'],
+  dims:[['#','スプール'],['ds','スプール径',16]],
+  pose0:{load:4,pset:8,P1:20,Q:15,run:1,cs:0,ph:0,spl:0,f1:0},
+  poseFields:[['load','出口の先の負荷が求める圧力','MPa'],['pset','設定圧力（出口）','MPa'],['P1','入口の圧力','MPa'],['Q','流量（全開のとき）','L/min']],
+  poseNote:'リリーフ弁は「入口」の圧力の上限を決めるのに対し、減圧弁は「出口」の圧力の上限を決める。操作用の低い圧力（パイロット圧）を主回路から作るときなどに使う。',
+  dimNote:'寸法は入力後「寸法を反映」で模型を作り直します（ブラウザに自動保存）。流量は開きに比例するとした簡略な計算です。',
+  keysTxt:{ttl:'調整ねじ',A:'緩める',D:'締める',ttl2:'負荷',W:'負荷 大',S:'負荷 小'},
+  check(np){ return np.ds<10||np.ds>30?'スプール径は 10〜30 mm にしてください':''; },
+  clamp(){ const s=this.st; s.pset=clamp(+s.pset||0,1,25); s.load=clamp(+s.load||0,0,40); s.P1=clamp(+s.P1||0,1,40); s.Q=clamp(+s.Q||0,0,200); },
+  calc(){ const s=this.st, P2=Math.min(s.load,s.pset+RD_BAND,s.P1), x=1-clamp((P2-s.pset)/RD_BAND,0,1); return {P2,x,q:s.load>=s.P1?0:s.Q*x}; },   // x：開き（1＝全開）
+  step(dt,K,sp){
+    const s=this.st, a=K('KeyD')-K('KeyA'), w=K('KeyW')-K('KeyS'); let mv=false; if(w&&s.run) s.run=0;
+    if(a){ s.pset=clamp(s.pset+a*6*dt*sp,1,25); mv=true; } if(w){ s.load=clamp(s.load+w*6*dt*sp,0,40); mv=true; }
+    if(s.run){ s.ph=(s.ph+dt*sp*0.9)%(2*Math.PI); s.load=clamp(s.pset*(0.85+0.5*Math.sin(s.ph)),0,40); mv=true; }
+    const c=this.calc(), o=s.spl; s.spl=near(s.spl,1-c.x,dt*10*sp); if(s.spl!==o) mv=true; if(c.q>0.05){ s.f1+=clamp(c.q*1.6,6,50)*dt*sp; mv=true; } return mv;
+  },
+  build(){
+    const u=this.p.ds/16, U=v=>v*u, xe=82, {M,...r}=spoolPart(u,xe,true,[[-8,3.4,-1],[14,3.4,1],[-35,2.5,1],[52,2.5,-1]]), ym=U(34), yT=U(58), yB=-U(46);
+    M.screw=latheX([[0,0],[U(10.6),0],[U(10.6),U(4)],[U(3),U(4)],[U(3),U(44)],[U(7),U(44)],[U(7),U(52)],[0,U(52)]],28);
+    M.w_pin=tube([[U(-8),-r.H0,0],[U(-8),yB,0]],U(3.6),14); M.w_pout=tube([[U(14),r.H0,0],[U(14),yT,0]],U(3.6),14); M.w_sense=tube([[U(14),ym,0],[U(-35),ym,0],[U(-35),r.H0,0]],U(2.6),12);
+    M.w_dr=oilY(U(52),U(2.4),-U(10.8),-r.H0); M.w_drp=tube([[U(52),-r.H0,0],[U(52),yB,0]],U(2.6),12);
+    const H=-yB+42; this.model={mesh:this.mkMesh(M),H,g:{u,...r,xe,ym,yT,yB},box:[[U(-50),yB-28,-r.H0],[U(134),yT+30,r.H0],[U(-50),yT+30,r.H0],[U(134),yB-28,-r.H0]]}; this.clamp();
+  },
+  frame(){
+    const s=this.st, g=this.model.g, U=v=>v*g.u, {put,cs,items}=this.items(), I=M4.id(), c=this.calc(), cl=cs===0, x=U(8)*s.spl, c1=PCOL.high, c2=mixC(PCOL.low,PCOL.high,c.P2/s.P1), T=M4.T(x,0,0), sc=U(80-clamp(s.pset*0.8,1,20));
+    put('spool',T,PCOL.steel); put('spring',M4.mul(M4.T(U(36)+x,0,0),Sx(sc-U(36)-x)),PCOL.dark); put('screw',M4.T(sc,0,0),PCOL.brass);
+    put('w_in',I,c1,true); put('w_mid',T,c2,true); put('w_out',I,c2,true); put('w_l',M4.mul(M4.T(U(-40),0,0),Sx(U(14)+x)),c2,true); put('w_lp',I,c2,true); put('w_sp',M4.mul(M4.T(U(36)+x,0,0),Sx(U(10)-x)),PCOL.low,true); put('w_sc',I,PCOL.low,true); put('w_dr',I,PCOL.low,true);
+    put('w_pin',I,c1,cl); put('w_pout',I,c2,cl); put('w_sense',I,c2,cl); put('w_drp',I,PCOL.low,cl); if(cs!==1) put('body',I,PCOL.case,cl);
+    put('arr',M4.mul(M4.T(U(-8),g.yB-26,0),UP),c1); if(c.q>0.05) put('arr',M4.mul(M4.T(U(14),g.yT+4,0),UP),c2); put('arr',M4.mul(M4.T(U(52),g.yB-4,0),DN),PCOL.low);
+    if(c.q>0.05){ const r1=(g.rb+g.rr)/2, ra=g.rg-U(1.8); flowDots(put,[[U(-8),g.yB,0.8],[U(-8),-ra,0.8],[U(-5),-r1,0.8],[U(14),-r1,0.8],...arcF(U(14),ra,-75,75),[U(14),g.yT,0.8]],s.f1); }
+    return {items,info:c};
+  },
+  labels(){ const g=this.model.g, U=v=>v*g.u; return [[[U(-8)-22,g.yB-14,0],'入口'],[[U(14)+18,g.yT+14,0],'出口'],[[U(-12),g.ym+9,0],'出口の圧力'],[[U(112),16,0],'調整ねじ'],[[U(52)+22,g.yB-14,0],'タンクへ']]; },
+  hud(c){
+    const s=this.st; return `減圧弁（直動形）（${s.run?'自動':'手動'}、ケース：${PUMP_CS[s.cs||0]}）
+入口 ${fmt(s.P1,1)} MPa → 出口 ${fmt(c.P2,1)} MPa（設定 ${fmt(s.pset,1)} MPa）
+負荷が求める圧力 ${fmt(s.load,1)} MPa  弁の開き ${fmt(c.x*100,0)} %：${c.x>=1?'全開（出口が設定より低い）':c.x<=0?'閉（出口を設定圧力に保つ）':'絞っている'}
+流量 ${fmt(c.q,1)} L/min
+出口の圧力をスプールの左端に導き、右のばねとつり合わせる。
+出口が設定圧力に達するとスプールが右へ動いて入口を絞り、
+負荷が大きくなっても、入口が高圧でも、出口はそれ以上に上がらない。`;
+  },
+});
+
+/* ---------- 流量制御弁（圧力補償付き） ----------
+   絞りの前後の圧力差を、補償スプール（左端に絞りの前 P2、ばね側に絞りの後 P3）が一定 ΔP に保つので、負荷が変わっても流量がほぼ一定。
+   Q＝Cd·A·√(2ΔP/ρ)、A＝π·d·x·sin45°。P1−P3 が ΔP より小さいと補償できず、流量が減る */
+const FC_DP=0.7;
+const FCC=valveMachine({
+  id:'fc', label:'流量制御弁（圧力補償付き）', pos:['ds','d'],
+  dims:[['#','補償スプール・絞り'],['ds','スプール径',16],['d','絞りの座の径',6]],
+  pose0:{load:8,op:0.6,P1:20,run:1,cs:0,ph:0,spl:0.5,f1:0},
+  poseFields:[['load','負荷の圧力 P3','MPa'],['op','絞りの開き','mm'],['P1','入口の圧力 P1','MPa']],
+  poseNote:'ただの絞りでは、負荷が重くなると前後の圧力差が減って流量（＝動く速さ）が落ちる。補償スプールが圧力差を一定に保つので、負荷が変わっても速さが変わりにくい。',
+  dimNote:'寸法は入力後「寸法を反映」で模型を作り直します（ブラウザに自動保存）。絞りの圧力差は 0.7 MPa、流量係数 0.65、油の密度 870 kg/m³ とした簡略な計算です。',
+  keysTxt:{ttl:'絞り',A:'絞る',D:'開く',ttl2:'負荷',W:'負荷 大',S:'負荷 小'},
+  check(np){ return np.ds<12||np.ds>30?'スプール径は 12〜30 mm にしてください':np.d<3||np.d>np.ds*0.5?'絞りの座の径は 3 mm 以上、スプール径の半分までにしてください':''; },
+  clamp(){ const s=this.st; s.load=clamp(+s.load||0,0,40); s.op=clamp(+s.op||0,0,1.2); s.P1=clamp(+s.P1||0,1,40); },
+  flow(dp){ return 0.65*Math.PI*this.p.d*this.st.op*Math.SQRT1_2*Math.sqrt(2*Math.max(0,dp)*1e6/870)*0.06; },
+  calc(){ const s=this.st, av=Math.max(0,s.P1-s.load), dp=Math.min(FC_DP,av), P2=s.load+dp, drop=s.P1-P2, Q=this.flow(dp);
+    return {av,dp,P2:Math.min(P2,s.P1),P3:Math.min(s.load,s.P1),drop,Q,Q0:this.flow(av),x:av<=FC_DP?1:0.12+0.88*Math.min(1,Math.sqrt(0.6/(drop+0.6)))}; },   // x：補償スプールの開き（見やすさのための値）
+  step(dt,K,sp){
+    const s=this.st, a=K('KeyD')-K('KeyA'), w=K('KeyW')-K('KeyS'); let mv=false; if(w&&s.run) s.run=0;
+    if(a){ s.op=clamp(s.op+a*0.6*dt*sp,0,1.2); mv=true; } if(w){ s.load=clamp(s.load+w*8*dt*sp,0,40); mv=true; }
+    if(s.run){ s.ph=(s.ph+dt*sp*0.8)%(2*Math.PI); s.load=clamp(s.P1*(0.5+0.47*Math.sin(s.ph)),0,40); mv=true; }
+    const c=this.calc(), o=s.spl; s.spl=near(s.spl,1-c.x,dt*10*sp); if(s.spl!==o) mv=true; if(c.Q>0.05){ s.f1+=clamp(c.Q*2.2,5,55)*dt*sp; mv=true; } return mv;
+  },
+  build(){
+    const p=this.p, u=p.ds/16, U=v=>v*u, xe=74, {M,...r}=spoolPart(u,xe,false,[[-8,3.4,-1],[14,3.4,1],[-35,2.5,1],[58,2.5,1]]), ym=U(30), yk=U(58), Hk=U(14), rt=p.d/2, yT=yk+U(38), yB=-U(46);
+    M.body2=secBody([[0,U(6),0,0],[U(6),U(24),U(5.5),U(5.5)],[U(24),U(30),rt,rt],[U(30),U(66),U(9),U(9)],[U(66),U(72),U(3.2),U(3.2)]],[[U(14),U(3.4),-1],[U(38),U(3.4),1],[U(58),U(2.5),-1]],Hk,Hk);
+    const rn=Math.min(U(7.5),rt+U(3)); M.needle=latheX([[0,-rt],[rn,rn-rt],[rn,rn-rt+U(8)],[U(3),rn-rt+U(8)],[U(3),U(56)],[U(8),U(56)],[U(8),U(66)],[0,U(66)]],28);   // x＝0 で閉じる（45°の円すい）
+    M.w_k2=oilX(U(6)+0.05,U(24),0,U(5.4)).add(oilX(U(24),U(30)-0.05,0,rt-0.05)).add(oilY(U(14),U(3.3),-U(5.3),-Hk)); M.w_k3=oilX(U(30)+0.05,U(66)-0.05,0,U(8.9)).add(oilY(U(38),U(3.3),U(8.8),Hk)).add(oilY(U(58),U(2.4),-U(8.8),-Hk));
+    M.w_pin=tube([[U(-8),-r.H0,0],[U(-8),yB,0]],U(3.6),14); M.w_p2=tube([[U(14),r.H0,0],[U(14),yk-Hk,0]],U(3.6),14).add(tube([[U(14),ym,0],[U(-35),ym,0],[U(-35),r.H0,0]],U(2.6),12));
+    M.w_p3=tube([[U(38),yk+Hk,0],[U(38),yT,0]],U(3.6),14); M.w_p3s=tube([[U(58),yk-Hk,0],[U(58),r.H0,0]],U(2.6),12); M.w_s3=oilY(U(58),U(2.4),U(10.8),r.H0);
+    const H=-yB+42; this.model={mesh:this.mkMesh(M),H,g:{u,...r,xe,ym,yk,Hk,rt,yT,yB},box:[[U(-50),yB-28,-r.H0],[U(108),yT+30,r.H0],[U(-50),yT+30,r.H0],[U(108),yB-28,-r.H0]]}; this.clamp();
+  },
+  frame(){
+    const s=this.st, g=this.model.g, U=v=>v*g.u, {put,cs,items}=this.items(), I=M4.id(), c=this.calc(), cl=cs===0, x=U(8)*s.spl, T=M4.T(x,0,0), k=M4.T(0,g.yk,0), nx=U(30)+Math.min(s.op*4,U(5));
+    const c1=PCOL.high, c2=mixC(PCOL.low,PCOL.high,0.1+0.9*c.P2/s.P1), c3=mixC(PCOL.low,PCOL.high,0.9*c.P3/s.P1);
+    put('spool',T,PCOL.steel); put('spring',M4.mul(M4.T(U(36)+x,0,0),Sx(U(g.xe-36)-x)),PCOL.dark); put('needle',M4.mul(k,M4.T(nx,0,0)),PCOL.brass);
+    put('w_in',I,c1,true); put('w_mid',T,c2,true); put('w_out',I,c2,true); put('w_l',M4.mul(M4.T(U(-40),0,0),Sx(U(14)+x)),c2,true); put('w_lp',I,c2,true); put('w_sp',M4.mul(M4.T(U(36)+x,0,0),Sx(U(10)-x)),c3,true); put('w_sc',I,c3,true); put('w_s3',I,c3,true); put('w_k2',k,c2,true); put('w_k3',k,c3,true);
+    put('w_pin',I,c1,cl); put('w_p2',I,c2,cl); put('w_p3',I,c3,cl); put('w_p3s',I,c3,cl); if(cs!==1){ put('body',I,PCOL.case,cl); put('body2',k,PCOL.case,cl); }
+    put('arr',M4.mul(M4.T(U(-8),g.yB-26,0),UP),c1); if(c.Q>0.05){ put('arr',M4.mul(M4.T(U(38),g.yT+4,0),UP),c3);
+      const r1=(g.rb+g.rr)/2, ra=g.rg-U(1.8), yk=g.yk, e=g.rt+U(1); flowDots(put,[[U(-8),g.yB,0.8],[U(-8),-ra,0.8],[U(-5),-r1,0.8],[U(14),-r1,0.8],...arcF(U(14),ra,-75,75),[U(14),yk,0.8],[U(26),yk,0.8],[nx-g.rt,yk+g.rt*0.8,0.8],[nx+U(2),yk+e+U(1.5),0.8],[U(38),yk+U(7),0.8],[U(38),g.yT,0.8]],s.f1); }
+    return {items,info:c};
+  },
+  labels(){ const g=this.model.g, U=v=>v*g.u; return [[[U(-8)-20,g.yB-14,0],'入口 P1'],[[U(38)+22,g.yT+14,0],'出口 P3'],[[U(-12),g.ym+9,0],'P2'],[[U(92),g.yk+16,0],'絞りの調整'],[[U(58)+13,g.ym+4,0],'P3'],[[U(4),-g.H0-9,0],'補償スプール']]; },
+  hud(c){
+    const s=this.st; return `流量制御弁（圧力補償付き）（${s.run?'自動':'手動'}、ケース：${PUMP_CS[s.cs||0]}）
+流量 ${fmt(c.Q,1)} L/min（補償が無いただの絞りなら ${fmt(c.Q0,1)} L/min）
+P1 ${fmt(s.P1,1)}  P2 ${fmt(c.P2,1)}  P3（負荷） ${fmt(c.P3,1)} MPa
+絞りの前後の圧力差 P2−P3 ＝ ${fmt(c.dp,2)} MPa  開き ${fmt(s.op,2)} mm（表示 4 倍）
+${c.av<FC_DP?'⚠ P1 と負荷の差が 0.7 MPa より小さく、補償できない（流量が減る）':'補償スプールが、余った圧力 '+fmt(c.drop,1)+' MPa を入口で落としている'}
+負荷が軽くなるとスプールが右へ動いて入口を絞り、重くなると開く。
+絞りの前後の差がいつも同じなので、流量（動く速さ）が変わりにくい。`;
+  },
+});
 </script>
 
 <script>
@@ -3446,9 +3738,9 @@ V1→V2 の開き始め ${fmt(c.crack,2)} MPa（ばね ${PCK_F0} N）
 /* ==================================================================
    3D 建機：共通 UI（機種切替・カメラ・表示・保存）
    ================================================================== */
-const MACHINES={ex:EXC, wl:WLC, bp:BPC, gp:GPC, sp:SPC, vp:VPC, dv:DVC, rv:RVC, pc:PKC};
+const MACHINES={ex:EXC, wl:WLC, bp:BPC, gp:GPC, sp:SPC, vp:VPC, dv:DVC, rv:RVC, pc:PKC, pm:PMC, om:OMC, cb:CBC, rd:RDC, fc:FCC};
 const tabOf=m=>m.tab||'ex';   // その機種を表示するタブ
-const MACH_FILE={ex:'excavator',wl:'wheelloader',bp:'bent-axis-pump',gp:'gear-pump',sp:'swash-plate-pump',vp:'vane-pump',dv:'directional-valve',rv:'relief-valve',pc:'pilot-check-valve'};
+const MACH_FILE={ex:'excavator',wl:'wheelloader',bp:'bent-axis-pump',gp:'gear-pump',sp:'swash-plate-pump',vp:'vane-pump',dv:'directional-valve',rv:'relief-valve',pc:'pilot-check-valve',pm:'piston-motor',om:'orbit-motor',cb:'counterbalance-valve',rd:'reducing-valve',fc:'flow-control-valve'};
 Object.values(MACHINES).forEach(m=>{
   m.def={}; m.dims.forEach(d=>{ if(d[0]!=='#'&&d[0]!=='+') m.def[d[0]]=d[2]; });
   m.p={...m.def}; m.st={...m.st0,...m.pose0};

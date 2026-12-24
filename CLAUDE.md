@@ -101,7 +101,7 @@
 | ソフト | 場所 | 何をするか |
 |---|---|---|
 | HTML Code Editor | `tools/pc/html-editor/` | HTML を書きながらプレビューするエディタ（CodeMirror） |
-| Multi Tool | `tools/pc/multi-tool/` | 3D 建機・油圧機器（ポンプ・バルブ）のしくみの模型・油圧シリンダ推力・エンジン音周波数・FFT（iPhone 対応） |
+| Multi Tool | `tools/pc/multi-tool/` | 3D 建機・油圧機器（ポンプ・モータ・バルブ）のしくみの模型・油圧シリンダ推力・エンジン音周波数・FFT（iPhone 対応） |
 | ローカルLLM | `tools/pc/local-llm-html/` | ブラウザ内で動く LLM チャット（WebLLM／Chrome 内蔵AI） |
 | ベクトル検索 | `tools/pc/html-vector-search/` | ローカル資料フォルダを意味で検索（multilingual-e5、IndexedDB に保存） |
 | コードエディタ | `tools/pc/code-editor/` | VS Code 風のコードエディタ（CodeMirror 6、ブラウザ内かパソコンのフォルダに保存、HTML・Markdown のプレビュー、Python の実行とターミナル） |
