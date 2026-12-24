@@ -26,10 +26,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.4.0</title>
+<title>ベクターエディタ_R1.5.0</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.5.0","date":"2026-12-24","changes":["寸法線：図形の辺を押すか2点を結ぶと、矢印と長さの数値が付く。図形の大きさを変えると数値も変わる。単位・倍率（縮尺）・小数の桁・前に付ける文字（φ・R）も選べる（直線の道具のまとまり）","パス上文字：線にそって文字を並べる。パスの形を変えると文字も付いてくる（文字の道具のまとまり、書式 → パス上文字にする）","シンボル：くり返し使う図形を登録して、何度でも置ける。1つの中身を直すと、置いたものすべてが変わる（カラーの隣のパネル）","PDF の書き出し：図形は粗くならない形のまま。アートボードごとにページを分けて、1つの PDF にまとめることもできる","パスのオフセットを速くした（アウトラインにした文字など、複雑な形で約9倍）"]},
 {"version":"R1.4.0","date":"2026-12-24","changes":["グラデーションの色を3色以上に：色のバーに好きなだけ色を足し、位置・不透明度を変えられる","効果：ドロップシャドウ・ぼかし・描画モード（乗算・スクリーンなど16種類）。グループにも付けられ、画像・SVG の書き出しにも入る","SVG の取り込みで、3色以上のグラデーション・影・ぼかし・描画モードも読み取る"]},
 {"version":"R1.3.0","date":"2026-12-24","changes":["消しゴム（Shift+E）：なぞった所を消す道具。塗りのある形は閉じた形のまま削れ、線は途切れる。太さは［ ］キーか道具の設定で、Alt で四角い範囲","ナイフ：なぞった線で、塗りのある形を閉じた形に切り分ける道具（Alt でまっすぐ）","パスの単純化：形をほぼ保ったまま、アンカーポイントを減らす（オブジェクト → パス）","パスのオフセット：外側か内側に、同じ間隔の輪郭を作る（オブジェクト → パス）","「この版の HTML を保存」に「自動の更新確認をオフにして保存」を追加（開いたときに通信しない HTML を保存できる）"]},
 {"version":"R1.2.4","date":"2026-12-22","changes":["はさみ：× の印を、最後に切った1か所だけでなく、切れているのにつながって見える所すべてに出すように（道具を変える・図形を動かす・元に戻す・開き直した後も正しい場所に出る）","はさみ：切った所をもう一度押すと細切れのパスができていたのを、「切れています」と出して切らないように","はさみ：押した線より、近くの別の形のアンカーが切れることがあったのを修正。「後ろに1つの形で残す」で残した塗りが切れることがあったのも修正","はさみ：2つに分かれたら選択を外すように（片方を動かすつもりが両方動いていた）","はさみ：iPhone・iPad で、指をずらすと押し始めの場所で切れていたのを、ずらして場所を選び、離した所で切るように。指2本の操作・長押しの後に丸が残っていたのも修正","はさみ：長い線で押した所からずれて切れる・切れないことがあったのを修正、点の多い形での動きを軽く","画面・使い方・更新履歴の説明から、ほかのソフトの名前を無くした"]},
@@ -465,11 +466,12 @@ button.aplb{border:none;background:none;padding:0;text-align:left;text-decoratio
 #panel.iconic #pg2.fly,#panel.iconic #pg3.fly{display:grid}
 #pg2.col>.tabc,#pg3.col>.tabc{display:none!important}
 /* カラー・スウォッチは、カラーのタブの高さに合わせる（スウォッチは一覧が長いので、高さに数えず中でスクロール） */
-#pg3>#tab-swatch{contain:size;overflow:auto}
+#pg3>#tab-swatch,#pg3>#tab-symbol{contain:size;overflow:auto}
+#syList{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.syi{width:58px;padding:3px;display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:3px;background:none;color:inherit;cursor:pointer}.syi.on{outline:2px solid var(--acc,#4a90d9)}.syi svg{width:48px;height:40px;background:#fff;border-radius:2px;pointer-events:none}.syi span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
 /* アイコンから横に出したときは、まとまりの高さをそろえず、選んだタブの中身を全部出す */
 #panel.iconic .pg.fly>.tabc[hidden]{display:none!important}
 #panel.iconic #pg3.fly>.tabc{max-height:none;contain:none;overflow:visible}
-html.touch #panel #tab-swatch{overflow:auto}
+html.touch #panel #tab-swatch,html.touch #panel #tab-symbol{overflow:auto}
 #pg3 .tabc{flex:none;max-height:260px}
 /* カラーパネル */
 .cpTop{display:flex;gap:8px;align-items:flex-start;padding-top:4px}
@@ -779,8 +781,8 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
     <div class="tgrp" data-g="direct"><button class="tl" data-tool="direct" title="ダイレクト選択（A）：アンカーポイントとハンドルを編集"><i data-ic="direct"></i></button></div>
     <div class="tgrp" data-g="lasso"><button class="tl" data-tool="lasso" title="なげなわ（Q）：囲んだアンカーポイントを選ぶ（Shift で追加、Alt で外す）"><i data-ic="lasso"></i></button></div>
     <div class="tgrp multi" data-g="pen"><button class="tl" data-tool="pen" title="ペン（P）：クリックで直線、ドラッグで曲線。開いたパスの端点を押すと続きから描く"><i data-ic="pen"></i></button><button class="tl" data-tool="anchor" title="アンカーポイント（Shift+C）：アンカーを押すとコーナーに、ドラッグでハンドルを引き出す、ハンドルのドラッグで片側だけ動かす"><i data-ic="anchor"></i></button></div>
-    <div class="tgrp" data-g="text"><button class="tl" data-tool="text" title="文字（T）"><i data-ic="text"></i></button></div>
-    <div class="tgrp multi" data-g="line"><button class="tl" data-tool="line" title="直線（\）"><i data-ic="line"></i></button><button class="tl" data-tool="arc" title="円弧：ドラッグで四分円の弧"><i data-ic="arc"></i></button><button class="tl" data-tool="spiral" title="スパイラル：中心からドラッグ（↑↓ で巻き数）"><i data-ic="spiral"></i></button></div>
+    <div class="tgrp multi" data-g="text"><button class="tl" data-tool="text" title="文字（T）"><i data-ic="text"></i></button><button class="tl" data-tool="ptext" title="パス上文字：線（パス・長方形・楕円の輪郭）を押して、その線にそった文字を書く"><i data-ic="ptext"></i></button></div>
+    <div class="tgrp multi" data-g="line"><button class="tl" data-tool="line" title="直線（\）"><i data-ic="line"></i></button><button class="tl" data-tool="arc" title="円弧：ドラッグで四分円の弧"><i data-ic="arc"></i></button><button class="tl" data-tool="spiral" title="スパイラル：中心からドラッグ（↑↓ で巻き数）"><i data-ic="spiral"></i></button><button class="tl" data-tool="dim" title="寸法線：図形の辺を押すか、測る2点をドラッグで結ぶ（長さの数値が付き、図形の大きさを変えると数値も変わる）"><i data-ic="dim"></i></button></div>
     <div class="tgrp multi" data-g="rect"><button class="tl" data-tool="rect" title="長方形（M）"><i data-ic="rect"></i></button><button class="tl" data-tool="ellipse" title="楕円（L）"><i data-ic="ellipse"></i></button><button class="tl" data-tool="polygon" title="多角形：中心からドラッグ（Shift で正立、↑↓ で辺の数）"><i data-ic="polygon"></i></button><button class="tl" data-tool="star" title="スター：中心からドラッグ（Shift で正立、↑↓ で角の数）"><i data-ic="star"></i></button></div>
     <div class="tgrp multi" data-g="pencil"><button class="tl" data-tool="pencil" title="鉛筆（N）：フリーハンドで描く"><i data-ic="pencil"></i></button><button class="tl" data-tool="eraser" title="消しゴム（Shift+E）：なぞった所を消す（［ ］キーで太さ、Alt を押しながらだと四角い範囲）"><i data-ic="eraser"></i></button><button class="tl" data-tool="scissors" title="はさみ（C）：パスの線かアンカーポイントを押すと、そこでパスを切る（閉じた形は開いたパスに、開いたパスは2つに分かれる）"><i data-ic="scissors"></i></button><button class="tl" data-tool="knife" title="ナイフ：形を横切るようになぞって、閉じた形に切り分ける（Alt を押しながらだとまっすぐ）"><i data-ic="knife"></i></button></div>
     <div class="tgrp multi" data-g="rotate"><button class="tl" data-tool="rotate" title="回転（R）：クリックで基準点、ドラッグで回転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="rotT"></i></button><button class="tl" data-tool="reflect" title="リフレクト（O）：クリックで基準点、ドラッグで軸を決めて反転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・ダブルクリックで数値"><i data-ic="reflect"></i></button></div>
@@ -821,7 +823,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
   <aside id="panel">
     <div id="dockTop"><button id="dockMin" title="パネルをアイコンにする／広げる">»</button></div>
     <div class="pg" id="pg3">
-      <div class="tabs pgh"><button data-tab="color" class="on">カラー</button><button data-tab="swatch">スウォッチ</button><span class="sp"></span><button class="pgc" title="このパネルをたたむ・広げる（タブのダブルクリックでも）">▾</button></div>
+      <div class="tabs pgh"><button data-tab="color" class="on">カラー</button><button data-tab="swatch">スウォッチ</button><button data-tab="symbol">シンボル</button><span class="sp"></span><button class="pgc" title="このパネルをたたむ・広げる（タブのダブルクリックでも）">▾</button></div>
       <div id="tab-color" class="tabc">
         <div class="cpTop">
           <div class="cpSq" title="塗りと線：押した方が手前になり、色の変更の対象になる（X で切り替え、手前の方をもう一度押すと色のポップアップ）">
@@ -841,6 +843,12 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
         <div class="row" style="margin-top:6px"><button class="tb" id="swAdd2" title="今の色（カラーパネルで手前の方）をスウォッチに登録">＋ 今の色を登録</button></div>
         <div class="note">押すと、カラーパネルで手前の方（塗りか線）に付けます（Shift でもう一方）。登録した色は右クリックか Alt+クリックで削除</div>
       </div>
+      <div id="tab-symbol" class="tabc" hidden>
+        <div class="row"><button class="tb" id="syAdd" title="選んでいるものを、くり返し使えるシンボルとして登録する">＋ 選んでいるものを登録</button></div>
+        <div id="syList"></div>
+        <div id="syEdit" hidden><div class="row"><label>名前<input id="syName" type="text" maxlength="100" style="width:110px"></label></div><div class="row"><button class="tb" id="syPut" title="画面の中央に置く">置く</button><button class="tb" id="sySel" title="このシンボルから置いたものをすべて選ぶ">置いたものを選ぶ</button><button class="tb" id="syDel" title="一覧から消す（置いたものは普通のグループとして残る）">削除</button></div></div>
+        <div class="note">一覧を押すと画面の中央に置きます。どれか1つをダブルクリックして中身を直すと、置いたものすべてが変わります</div>
+      </div>
     </div>
     <div class="pg" id="pg1">
       <div class="tabs pgh"><button data-tab="prop" class="on">プロパティ</button><button data-tab="layers">レイヤー</button><button data-tab="board">アートボード</button><span class="sp"></span><button class="pgc" title="このパネルをたたむ・広げる（タブのダブルクリックでも）">▾</button></div>
@@ -859,6 +867,19 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
         <div class="aprow"><button class="aplb" id="sDet" title="線の種類（破線など）・線端・角・矢印">線</button><button class="pbtn" id="sBtn" title="線の色：押すとスウォッチ・色"><span class="chip" id="sChip"></span><span class="ptx" id="sTxt"></span>▾</button><label>幅<input type="number" id="sW" min="0" step="0.5" style="width:54px"></label></div>
         <div class="aprow"><span class="aplb">不透明度</span><input type="range" id="pOp" min="0" max="100" style="width:120px"><span id="pOpV"></span></div>
         <div class="aprow" id="rxRow"><span class="aplb">角丸</span><input type="number" id="pRx" min="0" step="1"></div>
+      </details>
+      <details open id="secDim" hidden><summary>寸法線</summary>
+        <div class="row"><label>測り方<select id="dmDir"><option value="a">2点の間</option><option value="h">横の長さ</option><option value="v">縦の長さ</option></select></label><label>両端<select id="dmE"><option value="tri">矢印</option><option value="open">開いた矢印</option><option value="circle">丸</option><option value="bar">縦線</option><option value="">なし</option></select></label></div>
+        <div class="row"><label title="単位を選ぶと、倍率も 96px＝1インチ に合わせる">単位<select id="dmUn"><option value="">なし</option><option value="px">px</option><option value="mm">mm</option><option value="cm">cm</option><option value="m">m</option></select></label><label title="図の長さ（px）にこの値を掛けた数を出す。縮尺のある図に">倍率<input id="dmK" type="number" min="0" step="0.1" style="width:70px"></label></div>
+        <div class="row"><label>小数<input id="dmDec" type="number" min="0" max="4" step="1" style="width:44px">桁</label><label title="数値の前に付ける文字">前に付ける<input id="dmPre" type="text" list="dmPreL" style="width:46px"></label><datalist id="dmPreL"><option value="φ"><option value="R"><option value="□"></datalist></div>
+        <div class="row"><label title="図形から寸法線までの間隔（マイナスで反対側）">離れ<input id="dmD" type="number" step="1" style="width:60px"></label><label>文字の大きさ<input id="dmS" type="number" min="1" step="1" style="width:52px"></label></div>
+        <div class="row" id="dmTRow"><label title="空なら長さを自動で出す。* と書いた所に長さが入る（例：*（仮））">文字<input id="dmT" type="text" placeholder="自動" style="width:130px"></label></div>
+        <div class="note" id="dmLk"></div>
+      </details>
+      <details open id="secTp" hidden><summary>パス上文字</summary>
+        <div class="row"><label title="パスにそって、文字の置き場所をずらす">位置<input id="tpS" type="number" step="5" style="width:64px"></label><label title="パスから文字までの間隔（マイナスで線の下）">線からの離れ<input id="tpD" type="number" step="1" style="width:54px"></label></div>
+        <div class="row btns"><button class="tb" id="tpF" title="文字をパスの反対側に置く（進む向きも逆になる）">反対側に</button><button class="tb" id="tpX" title="普通の文字に戻す">パスから外す</button></div>
+        <div class="note" id="tpOv" hidden>パスが短く、入りきらない文字があります</div>
       </details>
       <details open id="secFx"><summary>効果</summary>
         <div class="row"><label title="後ろの色との重ね方">描画モード<select id="xBm"></select></label></div>
@@ -958,7 +979,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
       </div>
     </div>
     <div id="dockIcons">
-      <button data-tab="color" title="カラー"><i data-ic="dkColor"></i></button><button data-tab="swatch" title="スウォッチ"><i data-ic="dkSwatch"></i></button>
+      <button data-tab="color" title="カラー"><i data-ic="dkColor"></i></button><button data-tab="swatch" title="スウォッチ"><i data-ic="dkSwatch"></i></button><button data-tab="symbol" title="シンボル"><i data-ic="dkSymbol"></i></button>
       <hr><button data-tab="prop" title="プロパティ"><i data-ic="dkProp"></i></button><button data-tab="layers" title="レイヤー"><i data-ic="dkLayers"></i></button><button data-tab="board" title="アートボード"><i data-ic="artboard"></i></button>
       <hr><button data-tab="xf" title="変形"><i data-ic="dkXf"></i></button><button data-tab="al" title="整列"><i data-ic="alL"></i></button><button data-tab="pf" title="パスファインダー"><i data-ic="pfUnite"></i></button>
     </div>
@@ -1038,10 +1059,11 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
 <!-- 書き出し -->
 <div class="dlg" id="expDlg" hidden><div class="box" style="max-width:440px">
   <h3>書き出し</h3>
-  <div class="row"><label>形式<select id="exFmt"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="svg">SVG（編集用の情報なし）</option></select></label></div>
+  <div class="row"><label>形式<select id="exFmt"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="svg">SVG（編集用の情報なし）</option><option value="pdf">PDF（印刷・ほかのソフト用）</option></select></label></div>
   <div class="row"><label>範囲<select id="exRange"><option value="board">今のアートボード</option><option value="sel">選んでいるもの</option><option value="all">すべてのアートボード（別々のファイル）</option></select></label></div>
   <div class="row" id="exScaleRow"><label>倍率<select id="exScale"><option value="0.5">0.5 倍</option><option value="1">1 倍</option><option value="2" selected>2 倍</option><option value="3">3 倍</option><option value="4">4 倍</option></select></label><span class="note" id="exSize"></span></div>
   <div class="row" id="exTransRow"><label><input type="checkbox" id="exTrans"> 背景を透明に（PNG）</label></div>
+  <div class="note" id="exPdfN" hidden>図形は拡大しても粗くならない形のまま入ります。文字は形（アウトライン）になります。影・ぼかしと、半透明を含むグラデーションは画像になります。大きさは 96px＝1 インチ（A4 の新規はそのまま A4）</div>
   <div class="note">「保存」の SVG は、このエディタで開き直して編集できます。ほかのソフトに渡すだけなら、ここで書き出した形式を使ってください。</div>
   <div class="foot"><button id="exGo" class="pri">書き出す</button><button data-close>閉じる</button></div>
 </div></div>
@@ -1143,6 +1165,8 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
     <tr><td>消しゴム（Shift+E）</td><td>なぞった所を消す（［ ］キーかプロパティの「道具の設定」で太さ。Shift でまっすぐ、Alt を押しながらドラッグで四角い範囲）。塗りのある形は閉じた形のまま削れ、離れた部分は別の形に分かれる。塗りのない線は、消した所で途切れる。選んでいるものがあれば、その中だけを消す</td></tr>
     <tr><td>はさみ（C）</td><td>パスの線かアンカーポイントを押すと、そこでパスを切る（押す前に切る場所をスマートガイドの色の丸で表示。指では押している間に表示し、そのままずらして場所を選べ、離すと切る。切れているのにつながって見える所には × の印。2つに分かれたら選択は外れる。鉛筆と同じまとまり。線のある形を優先）。閉じた形（長方形・楕円も）は1回で開いたパスに、もう一か所切ると2つに分かれる。例：楕円の左右の端を切ると上下2本になり、片方だけ点線にできる。塗りのある閉じた形を切ると、切ったパスごとに塗りが分かれる（それぞれ端と端を結んだ直線まで塗る）。道具の設定（プロパティ）で「後ろに1つの形で残す」にすると、塗りは後ろに「〇〇の塗り」（線なし）として残り、切ったパスは線だけになる（切り口に塗りの境目が見えない）。押そうとしている形の輪郭とアンカー、「アンカー」「パス」の表示が出る。開いたパスは押した所で2つに分かれる</td></tr>
     <tr><td>ナイフ</td><td>形の外から外まで横切るようになぞると、その線で閉じた形に切り分ける（Alt を押しながらだとまっすぐ、さらに Shift で 45° ごと）。はさみと違い、切ったものはどれも閉じた形になるので、色を塗り分けるのに向く。選んでいるものがあれば、その中だけを切る</td></tr>
+    <tr><td>寸法線</td><td>図形の辺を押すか、測る2点をドラッグで結ぶ（Shift でまっすぐ）。図形の角・端・中央から引くとつながり（四角の印）、動かす・大きさを変えると数値も変わる。選択ツールでドラッグすると離れが変わる。単位・倍率・文字などはプロパティの「寸法線」で</td></tr>
+    <tr><td>パス上文字</td><td>線（パス・長方形・楕円の輪郭）を押して文字を書く。文字とパスを一緒に選んで、書式 → パス上文字にする でも。ドラッグでパスにそって動き、パスの形を変えると文字も付いてくる。反対側に置く・線からの離れはプロパティの「パス上文字」で</td></tr>
     <tr><td>スポイト（I）</td><td>押したオブジェクトの塗り・線などを、選んでいるものに写す（何も選んでいないときは、次に描くものの色になる）</td></tr>
     <tr><td>手のひら（H）・ズーム（Z）</td><td>Space を押しながらドラッグ、マウスの中ボタンのドラッグでも動かせる。ホイールで上下、Shift+ホイールで左右、Ctrl+ホイールで拡大縮小</td></tr>
   </table>
@@ -1153,6 +1177,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
     <tr><td>パネルのドック</td><td>右のパネルは3つのグループ（カラー・スウォッチ／プロパティ・レイヤー・アートボード／変形・整列・パスファインダー）。タブのダブルクリックか右端の ▾ で畳む、上の » でアイコンだけにする（アイコンを押すとそのパネルだけ横に出ます）。並びは覚えておきます</td></tr>
     <tr><td>カラー</td><td>左の重なった四角で、色を変える対象（塗り・線）を選びます（押した方が手前。X で切り替え、手前の方をもう一度押すと色のポップアップ。⇄ で入れ替え Shift+X、小さい白黒で初期設定 D）。カラーモード（グレースケール・RGB・HSB・CMYK）を選び、スライダー・数値・16進の欄で色を決めます。スライダーの帯は、その値を変えたときの色です。下のスペクトルを押す・ドラッグしても選べます（左の小さな四角はなし・白・黒、/ でもなし）。何も選んでいないときは次に描く色。CMYK は画面の色からの簡単な換算です</td></tr>
     <tr><td>スウォッチ</td><td>色の一覧。押すとカラーパネルで手前の方（塗りか線）に付けます（Shift でもう一方）。「今の色を登録」で登録、登録した色は右クリックか Alt+クリックで削除</td></tr>
+    <tr><td>シンボル</td><td>選んだものを登録すると、一覧を押すだけで同じものを何度でも置けます。どれか1つをダブルクリックして中身を直すと、置いたものすべてが変わります（大きさ・向き・効果は置いたものごと）。オブジェクト → シンボル → リンクを解除 で普通のグループに</td></tr>
     <tr><td>プロパティ</td><td>選んでいるものに関係する項目だけが出ます（何も選んでいないときは次に描く色）。項目の見出しを押すと開く・閉じる（覚えておきます）</td></tr>
     <tr><td>アピアランス</td><td>塗り・線の色の四角を押すと、スウォッチ・色・グラデーションのポップアップ（左の道具の下の四角も同じ）。下線の「線」を押すと、線の種類（破線など）・線端・角・矢印（始点・終点の種類、大きさ、入れ替え。開いたパス・直線に付き、線の色で描く）</td></tr>
     <tr><td>グラデーション</td><td>塗りのポップアップで線形・円形を選ぶと、色のバーが出る。バーを押すと色を追加、つまみをドラッグで位置（← → でも）、つまみを選んで色・位置・不透明度を変える。「色を外す」か Delete で外す</td></tr>
@@ -1253,6 +1278,9 @@ const ICONS={
   dkProp:'<path d="M4 6h9 M17 6h3 M4 12h3 M11 12h9 M4 18h11 M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   dkLayers:'<path d="M12 4l9 4.5-9 4.5-9-4.5z M3 12.5l9 4.5 9-4.5 M3 16.5l9 4.5 9-4.5"/>',
   dkColor:'<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16" opacity=".5"/><circle cx="12" cy="12" r="3"/>',
+  dim:'<path d="M3 5v14M21 5v14M3 12h18M7 9l-4 3 4 3M17 9l4 3-4 3"/>',
+  ptext:'<path d="M3 20c3-9 15-9 18 0"/><path d="M8.500 4h7M12 4v7"/>',
+  dkSymbol:'<path d="M12 3l8 4.500v9L12 21l-8-4.500v-9z"/><path d="M4 7.500l8 4.500 8-4.500M12 12v9"/>',
   dkSwatch:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
   dkXf:'<rect x="5" y="5" width="14" height="14" stroke-dasharray="2 2"/><rect x="3" y="3" width="4" height="4"/><rect x="17" y="3" width="4" height="4"/><rect x="3" y="17" width="4" height="4"/><rect x="17" y="17" width="4" height="4"/>',
   new:'<path d="M6 3h8l4 4v14H6z M14 3v4h4 M12 11v6M9 14h6"/>',
@@ -1392,7 +1420,7 @@ function layerFix(){
   for(let i=1;i<doc.objs.length;i++) if(li.get(doc.objs[i-1].layer)>li.get(doc.objs[i].layer)){ doc.objs=doc.objs.map((o,j)=>[o,j]).sort((a,b)=>li.get(a[0].layer)-li.get(b[0].layer)||a[1]-b[1]).map(x=>x[0]); break; }
 }
 function newId(){ return 'o'+(doc.next++); }
-function reid(o){ o.id=newId(); if(o.type==='group') o.children.forEach(reid); }
+function reid(o){ const id0=o.id; o.id=newId(); if(id0){ if(!ridMap) ridMap=new Map(); ridMap.set(id0,o.id); } if(linksOf(o).length) ridLinks.push(o); if(o.type==='group') o.children.forEach(reid); }
 const get=id=>{ const r=idx.get(id); return r?r.o:null; };
 // 一番上の階層（グループ編集モードのときは、編集中のグループの直下）の id
 function topOf(id){ let r=idx.get(id); while(r&&r.parent&&r.parent.id!==isoId){ id=r.parent.id; r=idx.get(id); } return id; }
@@ -1418,7 +1446,7 @@ const hex6=c=>{ c=String(c||'').trim().toLowerCase(); if(/^#[0-9a-f]{6}$/.test(c
 function fixObj(o){
   if(!o.m||o.m.length!==6) o.m=M.I();
   if(o.op==null) o.op=1;
-  fxFix(o);
+  fxFix(o); lkFix(o);
   if(o.type==='group'){ o.children=(o.children||[]).map(fixObj); return o; }
   if(!o.fill) o.fill={k:'none',c:'#ffffff',c2:'#000000',a:0};
   if(!o.stroke) o.stroke={k:'none',c:'#000000'};
@@ -1428,9 +1456,17 @@ function fixObj(o){
   if(o.type==='text'){ o.text=String(o.text||''); o.size=+o.size||16; o.font=o.font||'sans-serif'; o.anchor=o.anchor||'start'; o.lh=+o.lh||1.2; if(o.aw!=null){ o.aw=+o.aw||0; o.ah=+o.ah||0; if(!(o.aw>0&&o.ah>0)){ delete o.aw; delete o.ah; } } }
   return o;
 }
+const PT_OK=p=>p&&isFinite(p.x)&&isFinite(p.y)&&p.x!=null&&p.y!=null;
+// 寸法線・パス上文字・シンボルの情報がおかしいときは、普通のグループ・文字にする
+function lkFix(o){
+  if(o.dim){ const D=o.dim; if(o.type!=='group'||!PT_OK(D.a)||!PT_OK(D.b)) delete o.dim; else { if(!['a','h','v'].includes(D.dir)) D.dir='a'; D.d=isFinite(+D.d)?+D.d:24; D.k=+D.k>0&&isFinite(+D.k)?+D.k:1; D.dec=clamp(Math.round(+D.dec)||0,0,4); D.u=String(D.u||''); D.pre=String(D.pre||''); D.t=String(D.t||''); D.e=String(D.e||''); ['la','lb'].forEach(k=>{ if(D[k]&&!D[k].id) delete D[k]; }); } }
+  if(o.tp){ const T=o.tp; if(o.type!=='text'||!Array.isArray(T.ns)||T.ns.length<2||!T.ns.every(n=>PT_OK(n)&&isFinite(n.ix)&&isFinite(n.iy)&&isFinite(n.ox)&&isFinite(n.oy))) delete o.tp; else { T.s=+T.s||0; T.dy=+T.dy||0; if(!(+T.L>0)) delete T.L; T.cl=!!T.cl; T.fl=!!T.fl; } }
+  if(o.sy&&(o.type!=='group'||!Array.isArray(o.sm)||o.sm.length!==6||!o.sm.every(isFinite))){ delete o.sy; delete o.sm; delete o.sk; } if(o.sy) o.sk=+o.sk>0?+o.sk:1;
+}
 function fixDoc(d){
   const nd2=newDoc(+d.w||800,+d.h||600,d.bg===null?null:(d.bg?hex6(d.bg):'#ffffff'));
   nd2.objs=(d.objs||[]).map(fixObj);
+  if(Array.isArray(d.syms)){ const seen=new Set(), L=d.syms.filter(s=>s&&s.id&&Array.isArray(s.ch)&&s.ch.length&&!seen.has(s.id)&&seen.add(s.id)).map((s,i)=>({id:String(s.id),name:String(s.name||'シンボル '+(i+1)),ch:s.ch.map(fixObj)})); if(L.length) nd2.syms=L; }
   nd2.guides=(Array.isArray(d.guides)?d.guides:[]).map(g=>g&&isFinite(+g.x)&&g.x!=null?{x:+g.x}:g&&isFinite(+g.y)&&g.y!=null?{y:+g.y}:null).filter(Boolean);
   if(Array.isArray(d.layers)&&d.layers.length){ const seen=new Set(); nd2.layers=d.layers.filter(L=>L&&L.id&&!seen.has(L.id)&&seen.add(L.id)).map((L,i)=>({id:String(L.id),name:String(L.name||('レイヤー '+(i+1))),color:/^#[0-9a-f]{6}$/i.test(L.color||'')?L.color:LCOL[i%LCOL.length],hidden:!!L.hidden,locked:!!L.locked})); }
   let mx=0; const scan=o=>{ const n=+String(o.id||'').replace(/^o/,''); if(n>mx) mx=n; if(o.type==='group') o.children.forEach(scan); };
@@ -1495,7 +1531,10 @@ function trackRot(o,D){ const [a,b,c,d]=D, s=Math.hypot(a,b); if(s<1e-12) return
   const n=+(((v+180)%360+360)%360-180).toFixed(6); if(n===0) delete o.rot; else o.rot=n; }
 function applyD(o,D,sc){
   if(sc&&o.fx){ const k=Math.sqrt(Math.abs(det(D))), q=o.fx; if(q.bl) q.bl*=k; if(q.sh){ q.sh.x*=k; q.sh.y*=k; q.sh.b*=k; } }
+  if(o.dim){ dimApply(o,D); return; }
+  if(o.type==='text'&&o.tp){ tpApply(o,D); return; }
   if(o.type==='group'||o.type==='path') trackRot(o,D);
+  if(o.sy&&!inSym&&symOf(o.sy)){ o.sm=M.mul(D,o.sm); if(sc) o.sk*=Math.sqrt(Math.abs(det(D))); symRemake(o); return; }
   if(o.type==='group'){ o.children.forEach(c=>applyD(c,D,sc)); return; }
   o.m=M.mul(D,o.m);
   if(sc&&o.type!=='text'&&o.type!=='image'&&o.sw) o.sw*=Math.sqrt(Math.abs(det(D)));
@@ -1549,7 +1588,7 @@ const fxPad=o=>{ const x=o.fx; if(!x) return 0; const b=(x.bl||0)*3; return b+(x
 function fxBox(o){
   if(o.type==='group'){ const cp=clipOf(o); return union((cp?[cp]:o.children).map(c=>{ const b=fxBox(c), g=fxPad(c); return b&&{x:b.x-g,y:b.y-g,w:b.w+2*g,h:b.h+2*g}; })); }
   let ps; if(o.type==='path') ps=o.subs.flatMap(s=>s.nodes.flatMap(n=>[n,{x:n.ix,y:n.iy},{x:n.ox,y:n.oy}]));
-  else { let b; if(o.type==='ellipse') b=[o.cx-o.rx,o.cy-o.ry,o.cx+o.rx,o.cy+o.ry]; else if(o.type==='text'){ if(isArea(o)) b=[o.x,o.y,o.x+o.aw,o.y+o.ah]; else { const mw=measurer(o), L=textLayout(o).lines, w=Math.max(1,...L.map(l=>[...l.t].reduce((a,c)=>a+mw(c),0))), x=o.anchor==='middle'?o.x-w/2:o.anchor==='end'?o.x-w:o.x; b=[x,o.y-o.size,x+w,L[L.length-1].y]; } b=[b[0]-o.size*.4,b[1]-o.size*.4,b[2]+o.size*.4,b[3]+o.size*.5]; } else b=[o.x,o.y,o.x+o.w,o.y+o.h];
+  else { let b; if(o.type==='ellipse') b=[o.cx-o.rx,o.cy-o.ry,o.cx+o.rx,o.cy+o.ry]; else if(o.type==='text'){ if(o.tp){ const L=textLayout(o).lines, s=o.size; b=L.length?[Math.min(...L.map(l=>l.x))-s,Math.min(...L.map(l=>l.y))-s,Math.max(...L.map(l=>l.x))+s,Math.max(...L.map(l=>l.y))+s]:[0,0,1,1]; } else if(isArea(o)) b=[o.x,o.y,o.x+o.aw,o.y+o.ah]; else { const mw=measurer(o), L=textLayout(o).lines, w=Math.max(1,...L.map(l=>[...l.t].reduce((a,c)=>a+mw(c),0))), x=o.anchor==='middle'?o.x-w/2:o.anchor==='end'?o.x-w:o.x; b=[x,o.y-o.size,x+w,L[L.length-1].y]; } b=[b[0]-o.size*.4,b[1]-o.size*.4,b[2]+o.size*.4,b[3]+o.size*.5]; } else b=[o.x,o.y,o.x+o.w,o.y+o.h];
     ps=[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]]].map(([x,y])=>M.ap(o.m,x,y)); }
   if(!ps.length) return null; const b=boxOfPts(ps), g=o.stroke&&o.stroke.k!=='none'?(o.sw||0)*2.2*Math.max(1,Math.sqrt(Math.abs(det(o.m))))+(o.arS||o.arE?arLen(o):0):0;
   return {x:b.x-g-1,y:b.y-g-1,w:b.w+2*g+2,h:b.h+2*g+2}; }
@@ -1611,6 +1650,7 @@ function wrapPara(t,W,mw){
 }
 // 行の一覧 {t,x,y}（オブジェクトの座標）と、エリア内文字で枠に入らない行があるか。all なら枠に入らない行も返す
 function textLayout(o,all){
+  if(o.tp) return tpLayout(o);
   const step=o.size*o.lh, paras=String(o.text).split('\n');
   if(!isArea(o)) return {lines:paras.map((t,i)=>({t,x:o.x,y:o.y+i*step})),over:false};
   const mw=measurer(o), ls=paras.flatMap(p=>wrapPara(p,o.aw,mw));
@@ -1619,8 +1659,8 @@ function textLayout(o,all){
   ls.forEach((t,i)=>{ const y=y0+i*step; if(!all&&y+o.size*0.12>o.y+o.ah+0.01){ over=true; return; } lines.push({t,x,y}); });
   return {lines,over};
 }
-const tspans=o=>textLayout(o).lines.map(l=>`<tspan x="${f(l.x)}" y="${f(l.y)}">${esc(l.t)||' '}</tspan>`).join('');
-function fontAttr(o){ return ` font-family="${esc(o.font)}" font-size="${f(o.size)}"${o.bold?' font-weight="bold"':''}${o.italic?' font-style="italic"':''}${o.anchor&&o.anchor!=='start'?` text-anchor="${o.anchor}"`:''}`; }
+const tspans=o=>textLayout(o).lines.map(l=>`<tspan x="${f(l.x)}" y="${f(l.y)}"${l.r!=null?` rotate="${f(l.r)}"`:''}>${esc(l.t)||' '}</tspan>`).join('');
+function fontAttr(o){ return ` font-family="${esc(o.font)}" font-size="${f(o.size)}"${o.bold?' font-weight="bold"':''}${o.italic?' font-style="italic"':''}${o.anchor&&o.anchor!=='start'&&!o.tp?` text-anchor="${o.anchor}"`:''}`; }
 /* ---------- 線の矢印 ----------
    開いたパスの始点（arS）・終点（arE）に矢じりを付ける。種類：tri 三角、stealth 鋭い矢、open 開いた矢、circle 丸、square 四角、bar 縦線。
    arSc：大きさ（%）。矢じりは線の色の形として描き（書き出しても同じ見た目）、線はその分だけ短くして先が飛び出さないようにする */
@@ -1729,7 +1769,7 @@ const docSVG=()=>{ syncWH(); return buildSVG(doc.objs,boardsBox(),doc.bg,true,0,
 /* ---------- 描画 ---------- */
 const svg=$('cv');
 function render(){
-  idx=new Map(); const defs=[]; scHov=null; scCache=null; layerFix();
+  linkSync(); idx=new Map(); const defs=[]; scHov=null; scCache=null; layerFix();
   isoAnc=isoId?isoPath(isoId):null; if(!isoAnc) isoId=null; isoIn=isoDim=false;
   if(!isoId&&isoMsg){ isoMsg=false; const m=$('msg'); if(/で終わり）$/.test(m.textContent)) m.textContent=''; }   // グループ編集モードを抜けたら説明を消す
   $('content').innerHTML=doc.layers.map(L=>`<g data-layer="${L.id}"${L.hidden?' display="none"':''}${L.locked?' pointer-events="none"':''}>`+doc.objs.filter(o=>o.layer===L.id).map(o=>svgOf(o,defs,true,null,!!L.locked)).join('')+'</g>').join('');
@@ -1889,6 +1929,8 @@ function drawUI(){
     if(drag) ui+=P.length>1?`<polyline class="erp" stroke-width="${f(W)}" points="${P.map(p=>f(p.x)+','+f(p.y)).join(' ')}"/>`:`<circle class="erd" cx="${f(q.x)}" cy="${f(q.y)}" r="${f(W/2)}"/>`;
     ui+=`<circle class="erc" cx="${f(q.x)}" cy="${f(q.y)}" r="${f(Math.max(1.5,W/2))}"/>`; }
   if(drag&&drag.kind==='erase'&&drag.box&&drag.cur){ const a=scr(drag.w0), b=scr(drag.cur); ui+=`<rect class="erd" x="${f(Math.min(a.x,b.x))}" y="${f(Math.min(a.y,b.y))}" width="${f(Math.abs(a.x-b.x))}" height="${f(Math.abs(a.y-b.y))}"/>`; }
+  if(tool==='dim'&&(drag&&drag.kind==='dim'||dimHov&&!drag)){ const P=drag?[drag.a,drag.b].filter(Boolean):[dimHov], Q=P.map(scr); if(Q.length>1) ui+=`<path class="knp" d="M${f(Q[0].x)} ${f(Q[0].y)}L${f(Q[1].x)} ${f(Q[1].y)}"/>`;
+    Q.forEach((q,i)=>ui+=P[i].l?`<rect class="erc" x="${f(q.x-5*HS())}" y="${f(q.y-5*HS())}" width="${f(10*HS())}" height="${f(10*HS())}"/>`:`<circle class="erc" cx="${f(q.x)}" cy="${f(q.y)}" r="${f(3*HS())}"/>`); }
   if(drag&&drag.kind==='knife'&&drag.pts.length>1) ui+=`<polyline class="knp" points="${drag.pts.map(p=>{ const s=scr(p); return f(s.x)+','+f(s.y); }).join(' ')}"/>`;
   if(drag&&drag.kind==='pencil'&&drag.pts.length>1) ui+=`<polyline class="pv" style="stroke-dasharray:none" points="${drag.pts.map(p=>{ const s=scr(p); return f(s.x)+','+f(s.y); }).join(' ')}"/>`;
   $('uiG').innerHTML=ui;
@@ -1924,7 +1966,7 @@ function resizeCursor(h){
   let a=Math.atan2(p.y-c.y,p.x-c.x)*180/Math.PI; a=((a%180)+180)%180;
   return a<22.5||a>=157.5?'ew-resize':a<67.5?'nwse-resize':a<112.5?'ns-resize':'nesw-resize';
 }
-const TOOL_CUR={select:'default',direct:'default',anchor:'default',lasso:'crosshair',polygon:'crosshair',star:'crosshair',arc:'crosshair',spiral:'crosshair',rotate:'crosshair',reflect:'crosshair',scale:'crosshair',pen:'crosshair',pencil:'crosshair',line:'crosshair',rect:'crosshair',ellipse:'crosshair',text:'text',eyedrop:'copy',scissors:'crosshair',eraser:'crosshair',knife:'crosshair',hand:'grab',zoom:'zoom-in',artboard:'default'};
+const TOOL_CUR={select:'default',direct:'default',anchor:'default',lasso:'crosshair',polygon:'crosshair',star:'crosshair',arc:'crosshair',spiral:'crosshair',rotate:'crosshair',reflect:'crosshair',scale:'crosshair',pen:'crosshair',pencil:'crosshair',line:'crosshair',rect:'crosshair',ellipse:'crosshair',text:'text',eyedrop:'copy',scissors:'crosshair',eraser:'crosshair',knife:'crosshair',dim:'crosshair',ptext:'text',hand:'grab',zoom:'zoom-in',artboard:'default'};
 function setCursor(c){ svg.style.cursor=c; }
 function toolCursor(){ setCursor(spaceDown?'grab':TOOL_CUR[tool]||'default'); }
 
@@ -2126,6 +2168,7 @@ const tp=new Map(); let tLPT=-1e9, tLPUp=true, tPend=null, tAct=null, tPinch=nul
 // 画面の Shift・Alt のボタンがオンなら、イベントで押していることにする
 const mods={shift:false,alt:false};
 function withMods(e){ if(mods.shift&&!e.shiftKey) Object.defineProperty(e,'shiftKey',{value:true}); if(mods.alt&&!e.altKey) Object.defineProperty(e,'altKey',{value:true}); return e; }
+let dimHov=null;   // 寸法線の道具で、測る点を出す所
 let erHov=null;   // 消しゴムの大きさの丸を出す所
 function scClear(){ if(scHov||erHov){ scHov=null; erHov=null; drawUI(); } }   // はさみの切る場所の丸を消す
 svg.addEventListener('pointerleave',e=>{ if(e.pointerType!=='touch') scClear(); });
@@ -2244,6 +2287,8 @@ function onDown(e){
   if(DRAW_TOOLS.includes(t)){ const C=snapCands([]); drag={...base,kind:'draw',shape:t,id:null,cands:C,a:smartPt(w,C,[]),guides:[]}; return; }
   if(t==='pencil'){ drag={...base,kind:'pencil',pts:[w]}; return; }
   if(t==='eraser'){ erHov=null; drag={...base,kind:'erase',pts:[w],box:e.altKey}; drawUI(); return; }
+  if(t==='dim'){ dimHov=null; drag={...base,kind:'dim',a:dimPt(w),b:null}; drawUI(); return; }
+  if(t==='ptext'){ e.preventDefault(); if(editingId){ finishText(); return; } const h=scissorHit(w), o=h&&get(h.id); if(!o||(idx.get(o.id).parent||{}).dim){ msg('パス上文字：文字を置く線（パス・長方形・楕円の輪郭）を押します'); return; } toPathText({x:h.p.x,y:h.p.y,id:h.id,si:h.si}); return; }
   if(t==='knife'){ drag={...base,kind:'knife',pts:[w],straight:e.altKey}; return; }
   if(t==='pen') return downPen(e,sp,w,base);
   if(t==='text'){ e.preventDefault(); const id=leafAt(e), o=id&&get(id); if(o&&o.type==='text') editText(o,false); else drag={...base,kind:'textbox',w0:snapPt(w),cur:null}; return; }
@@ -2393,6 +2438,7 @@ function onMove(e){
   { const O=ORG(); $('pos').textContent=`X ${Math.round(w.x-O.x)}  Y ${Math.round(w.y-O.y)}`; }
   if(!drag){
     hoverAt(e,sp);
+    if(tool==='dim'&&e.pointerType!=='touch'){ dimHov=spaceDown?null:dimPt(w); drawUI(); }
     if(tool==='eraser'&&e.pointerType!=='touch'){ erHov=spaceDown?null:w; drawUI(); }
     if(gTool()){ const gi=guideAt(sp); if(gi>=0) setCursor(doc.guides[gi].x!=null?'ew-resize':'ns-resize'); }
     // 描く道具では、押す前から吸着する場所をガイドで見せる
@@ -2416,6 +2462,7 @@ function onMove(e){
     case 'draw': return drawShape(w,e);
     case 'pencil': drag.pts.push(w); drawUI(); return;
     case 'erase': case 'knife': return cutMove(w,e);
+    case 'dim': { let q=dimPt(w); const a=drag.a; if(e.shiftKey) q=Math.abs(w.x-a.x)>Math.abs(w.y-a.y)?{x:q.x,y:a.y,l:Math.abs(q.y-a.y)<1e-6?q.l:null}:{x:a.x,y:q.y,l:Math.abs(q.x-a.x)<1e-6?q.l:null}; drag.b=q; $('selInfo').textContent=dimText(Object.assign(clone(DIM0),toolOpt.dim||{},{t:'',a,b:q})); drawUI(); return; }
     case 'penHandle': { const o=get(drag.id); if(!o) return; const n=o.subs[0].nodes[drag.ni];
       if(drag.outOnly||e.altKey){ n.ox=w.x; n.oy=w.y; n.s=0; } else { n.ox=w.x; n.oy=w.y; n.ix=2*n.x-w.x; n.iy=2*n.y-w.y; n.s=1; } render(); return; }
     case 'pull': { let o=get(drag.id); if(!o) return; if(o.type!=='path'){ o=toPathObj(o); replaceObj(drag.id,o); }
@@ -2600,6 +2647,7 @@ function onUp(e){
     case 'pencil': finishPencil(d); return;
     case 'erase': finishErase(d); return;
     case 'knife': finishKnife(d); return;
+    case 'dim': finishDim(d); return;
     case 'penHandle': if(d.close){ finishPen(); return; }
       if(d.retract&&!d.moved){ const o=get(d.id), n=o&&o.subs[0].nodes[d.ni]; if(n){ n.ox=n.x; n.oy=n.y; n.s=0; } }
       render(); commit(); return;
@@ -2687,6 +2735,7 @@ function onDbl(e){
   if(tool==='select'){
     if(!o){ if(isoId) exitIso(); return; }
     const top=topOf(leaf), to=get(top);
+    if(to&&to.dim){ editText(to.children.find(c=>c.dr)||to,false); return; }
     if(to&&to.type==='group'){ enterIso(top,leaf); return; }
     if(o.type==='text'){ editText(o,false); return; }
     if(o.type==='path'||o.type==='rect'||o.type==='ellipse'){ setTool('direct'); dsel=new Map([[leaf,new Set()]]); selChanged(); }
@@ -2840,6 +2889,7 @@ function newText(p,aw,ah){
   cont().push(o); sel=[o.id]; editText(o,true);
 }
 function editText(o,isNew){
+  { const pr=(idx.get(o.id)||{}).parent; if(o.dr&&pr&&pr.dim){ if(isD()||tool!=='select') setTool('select'); sel=[topOf(o.id)]; selChanged(); showPanel('prop'); syncPanel(); $('secDim').open=true; $('dmT').focus(); msg('寸法線の文字は、プロパティの「寸法線」で変えます（空なら長さが入ります）'); return; } }
   editingId=o.id; if(!isNew&&tool==='select'&&!sel.includes(topOf(o.id))) sel=[topOf(o.id)];
   render(); posText(); ta.value=o.text; ta.hidden=false;
   ta.focus(); if(!isNew) ta.select();
@@ -2847,13 +2897,13 @@ function editText(o,isNew){
 }
 function posText(){
   const o=get(editingId); if(!o) return;
-  const sc=Math.hypot(o.m[0],o.m[1])*view.z, area=isArea(o), p=scr(M.ap(o.m,o.x,area?o.y:o.y-o.size*0.9));
+  const sc=Math.hypot(o.m[0],o.m[1])*view.z, area=isArea(o), tl=o.tp&&(textLayout(o).lines[0]||(()=>{ const G=tpPoly(o), q=tpAt(G,clamp(o.tp.s+(o.anchor==='middle'?G.L/2:o.anchor==='end'?G.L:0),0,G.L)); return {x:q.x,y:q.y}; })()), p=scr(tl?M.ap(o.m,tl.x,tl.y-o.size*1.4):M.ap(o.m,o.x,area?o.y:o.y-o.size*0.9));
   const sr=svg.getBoundingClientRect(), st=$('stage').getBoundingClientRect(); // 定規があるとキャンバスがずれる
   ta.classList.toggle('area',area);
   Object.assign(ta.style,{left:(p.x+sr.left-st.left)+'px',top:(p.y+sr.top-st.top)+'px',fontSize:(o.size*sc)+'px',lineHeight:o.lh,fontFamily:o.font,fontWeight:o.bold?'bold':'normal',fontStyle:o.italic?'italic':'normal',
     color:o.fill.k!=='none'?o.fill.c:'#000',textAlign:o.anchor==='middle'?'center':o.anchor==='end'?'right':'left',
     width:area?(o.aw*sc)+'px':'',height:area?(o.ah*sc)+'px':'',overflowY:area?'auto':'',
-    transform:area?'':o.anchor==='middle'?'translateX(-50%)':o.anchor==='end'?'translateX(-100%)':''});
+    transform:area||tl?'':o.anchor==='middle'?'translateX(-50%)':o.anchor==='end'?'translateX(-100%)':''});
 }
 ta.addEventListener('input',()=>{ const o=get(editingId); if(o){ o.text=ta.value; render(); } });
 ta.addEventListener('blur',()=>finishText());
@@ -2881,7 +2931,7 @@ function setTool(t){
   if(isD()&&!isDT(t)) sel=[...new Set([...dsel.keys()].filter(id=>idx.has(id)).map(topOf))];
   if(isDT(t)&&!isD()){ dsel=new Map(); sel.forEach(id=>{ const o=get(id); if(o) leaves(o).forEach(l=>dsel.set(l.id,new Set())); }); }
   if(t==='artboard'){ sel=[]; dsel=new Map(); keyId=null; }
-  tool=t; hover=null; toolOrigin=null; hoverGuides=[]; hoverPt=null; scHov=null; erHov=null;
+  tool=t; hover=null; toolOrigin=null; hoverGuides=[]; hoverPt=null; scHov=null; erHov=null; dimHov=null;
   document.querySelectorAll('#tools .tl').forEach(b=>b.classList.toggle('on',b.dataset.tool===t));
   setGrpCur(t); toolCursor(); selChanged();
 }
@@ -2915,6 +2965,7 @@ function selChanged(){ if(keyId&&(!sel.includes(keyId)||sel.length<2||isD())) ke
 /* ---------- 元に戻す ---------- */
 let hist=[], hpos=-1;
 function commit(){
+  if(symSync()) render();
   const s=JSON.stringify(doc); if(hist[hpos]===s) return;
   hist=hist.slice(0,hpos+1); hist.push(s);
   let total=hist.reduce((a,b)=>a+b.length,0);
@@ -3354,7 +3405,7 @@ function offsetRing(P,d,join,lim){ // P：外の輪は正の向き、穴は逆�
   return out;
 }
 // 交わる輪の集まりから、巻き数が正の領域の外周を取り出す（[[x,y],…] の輪の一覧。最後の点は最初の点と同じ）
-function posUnion(rings){
+function posUnion(rings,skip){
   // 点の番号：ほぼ同じ所（1e-5 以内）の点は同じ番号にする
   const E=[], G=2e-5, cell=new Map(); let vn=0;
   const key=p=>{ if(p.k!=null) return p.k; const cx=Math.floor(p.x/G), cy=Math.floor(p.y/G); for(let i=-1;i<2;i++) for(let j=-1;j<2;j++){ const c=cell.get((cx+i)+','+(cy+j)); if(c) for(const q of c) if(Math.abs(q.x-p.x)<1e-5&&Math.abs(q.y-p.y)<1e-5) return p.k=q.k; }
@@ -3371,7 +3422,7 @@ function posUnion(rings){
   const wind=(x,y)=>{ let w=0; for(const e of bk[bi(y)]){ const up=e.a.y<=y; if(up===(e.b.y<=y)) continue; if(e.a.x+(y-e.a.y)*(e.b.x-e.a.x)/(e.b.y-e.a.y)>x) w+=up?1:-1; } return w; };
   const out=new Map(), seen=new Set(); let cnt=0;
   for(const e of E){ e.c.sort((p,q)=>p.t-q.t); const ps=[e.a,...e.c.map(c=>c.p),e.b];
-    for(let i=0;i+1<ps.length;i++){ const a=ps[i], b=ps[i+1], ka=key(a), kb=key(b); if(ka===kb||seen.has(ka+'|'+kb)) continue; const h=Math.hypot(b.x-a.x,b.y-a.y), z=Math.min(1e-6,h/20), nx=-(b.y-a.y)/h*z, ny=(b.x-a.x)/h*z, mx=(a.x+b.x)/2+(b.x-a.x)*.0371, my=(a.y+b.y)/2+(b.y-a.y)*.0371;
+    for(let i=0;i+1<ps.length;i++){ const a=ps[i], b=ps[i+1]; if(skip&&skip(a.x+(b.x-a.x)*.5371,a.y+(b.y-a.y)*.5371)) continue; const ka=key(a), kb=key(b); if(ka===kb||seen.has(ka+'|'+kb)) continue; const h=Math.hypot(b.x-a.x,b.y-a.y), z=Math.min(1e-6,h/20), nx=-(b.y-a.y)/h*z, ny=(b.x-a.x)/h*z, mx=(a.x+b.x)/2+(b.x-a.x)*.0371, my=(a.y+b.y)/2+(b.y-a.y)*.0371;
       if(!(wind(mx+nx,my+ny)>0&&wind(mx-nx,my-ny)<=0)) continue; seen.add(ka+'|'+kb); if(!out.has(ka)) out.set(ka,[]); out.get(ka).push({a,b,kb}); cnt++; } }
   const res=[]; let lost=0;
   while(cnt>0){ let st=null; for(const [k,v] of out){ if(v.length){ st=k; break; } out.delete(k); } if(st==null) break;
@@ -3406,9 +3457,17 @@ function regionRings(o){
     let A=0; P.forEach((p,i)=>{ const q=P[(i+1)%P.length]; A+=p.x*q.y-q.x*p.y; }); if((A>0)===(ri>0)) P.reverse(); out.push(P); }));
   return out;
 }
+// 元の輪郭からの距離が d より明らかに近い所か（そこは新しい輪郭にならないので、調べるのを省ける。複雑な形で速くするため）
+function nearSkip(R,d,join,lim){
+  d=Math.abs(d); const h=d/6; if(!(h>0)) return null; let len=0; const seg=[]; R.forEach(P=>P.forEach((a,i)=>{ const b=P[(i+1)%P.length], l=Math.hypot(b.x-a.x,b.y-a.y); len+=l; seg.push([a,b,l]); })); if(len/h>60000) return null;
+  const S=new Set(), disk=[], m=.98*d/h-1.5; for(let i=-6;i<=6;i++) for(let j=-6;j<=6;j++) if(Math.hypot(i,j)<=m) disk.push(i*4194304+j); const K=(x,y)=>Math.floor(x/h)*4194304+Math.floor(y/h); let last=null;
+  seg.forEach(([a,b,l])=>{ const c=Math.max(1,Math.ceil(l/h)); for(let i=0;i<c;i++){ const k=K(a.x+(b.x-a.x)*i/c,a.y+(b.y-a.y)*i/c); if(k===last) continue; last=k; for(const q of disk) S.add(k+q); } });
+  // 切り落とす角は、輪郭が元の角の近くを通るので省かない
+  if(join!=='round'){ const big=[]; for(let i=-8;i<=8;i++) for(let j=-8;j<=8;j++) big.push(i*4194304+j); R.forEach(P=>P.forEach((p,i)=>{ const n=P.length, a=P[(i-1+n)%n], b=P[(i+1)%n], th=Math.atan2((p.x-a.x)*(b.y-p.y)-(p.y-a.y)*(b.x-p.x),(p.x-a.x)*(b.x-p.x)+(p.y-a.y)*(b.y-p.y)); if(Math.abs(th)>=.13&&(join!=='miter'||1/Math.max(1e-9,Math.cos(th/2))>lim*.99)){ const k=K(p.x,p.y); for(const q of big) S.delete(k+q); } })); }
+  return (x,y)=>S.has(K(x,y)); }
 function offsetObj(o,d,join,lim){
-  const R=regionRings(o); if(!R.length) return null; let err=null;
-  for(const k of [1,1.00013,0.99987,1.0011]){ try{ const subs=smoothPoly(posUnion(R.map(P=>offsetRing(P,d*k,join,lim))),Math.min(0.08,Math.abs(d)*0.02+0.01)); return subs.length?subs:null; }catch(e){ err=e; } }
+  const R=regionRings(o); if(!R.length) return null; const skip=nearSkip(R,d,join,lim); let err=null;
+  for(const k of [1,1.00013,0.99987,1.0011]){ try{ const subs=smoothPoly(posUnion(R.map(P=>offsetRing(P,d*k,join,lim)),skip),Math.min(0.08,Math.abs(d)*0.02+0.01)); return subs.length?subs:null; }catch(e){ err=e; } }
   throw err;
 }
 // たくさんの多角形の合体：少しずつまとめて足す（一度に渡すより失敗しにくい）
@@ -3451,7 +3510,7 @@ new MutationObserver(()=>{ if(!$('pdDlg').hidden||pdOK||!pdMode) return; clearTi
 
 /* ---------- 消しゴム・ナイフ ---------- */
 // 対象：選んでいるものがあればその中だけ、無ければ見えていて動かせるものすべて（クリッピングマスクの形は除く）
-function cutTargets(){ const out=[], w=o=>{ if(off(o)) return; if(o.type==='group') o.children.forEach(w); else if(!o.cm) out.push(o); }; const t=selTops().map(get).filter(Boolean); (t.length?t:cont()).forEach(w); return out; }
+function cutTargets(){ const out=[], w=o=>{ if(off(o)||o.dim) return; if(o.type==='group') o.children.forEach(w); else if(!o.cm) out.push(o); }; const t=selTops().map(get).filter(Boolean); (t.length?t:cont()).forEach(w); return out; }
 function ctrlBox(o){ const p=o.type==='path'?o:toPathObj(o); return boxOfPts(p.subs.flatMap(s=>s.nodes.flatMap(n=>[n,{x:n.ix,y:n.iy},{x:n.ox,y:n.oy}]))); }
 const boxHit=(a,b,g)=>a.x<=b.x+b.w+g&&b.x<=a.x+a.w+g&&a.y<=b.y+b.h+g&&b.y<=a.y+a.h+g;
 // 1つの形を、できた形の一覧に置き換える（1つ目は元の id・名前を引き継ぐ。空なら消す）
@@ -3582,18 +3641,19 @@ function defColors(){ applyStyle(s=>{ s.fill={k:'solid',c:'#ffffff',c2:s.fill.c2
 function swapColors(){ applyStyle(s=>{ const fl=s.fill, st=s.stroke; s.fill={k:st.k,c:st.c,c2:fl.c2,a:fl.a}; s.stroke={k:fl.k==='none'?'none':'solid',c:fl.c}; if(!s.sw) s.sw=1; },true); }
 /* ---------- 文字のアウトライン化 ----------
    フォントの形を直接読めないので、行ごとに文字を大きく（1 文字およそ 240 画素）canvas に描き、画像トレース（白黒）でなぞってパスにする */
-function outlineObj(o){
+// hi：PDF 用に、2.5倍の細かさでなぞる
+function outlineObj(o,hi){
   const L=textLayout(o).lines, subs=[], pad=8;
   const mc=document.createElement('canvas').getContext('2d'), fnt=k=>`${o.italic?'italic ':''}${o.bold?'bold ':''}${o.size*k}px ${o.font}`;
   mc.font=fnt(1); const maxW=Math.max(1,...L.map(l=>mc.measureText(l.t).width));
-  const k=Math.max(0.5,Math.min(240/o.size,6000/maxW,6000/(o.size*1.6)));
+  const k=Math.max(0.5,Math.min((hi?600:240)/o.size,(hi?12000:6000)/maxW,6000/(o.size*1.6)));
   for(const l of L){ if(!l.t.trim()) continue;
     mc.font=fnt(k); const tw=Math.ceil(mc.measureText(l.t).width), W=tw+pad*2+Math.ceil(o.size*k*0.3), H=Math.ceil(o.size*k*1.6)+pad*2, base=pad+o.size*k*1.15;
     const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const cx=cv.getContext('2d',{willReadFrequently:true});
     cx.fillStyle='#fff'; cx.fillRect(0,0,W,H); cx.fillStyle='#000'; cx.font=fnt(k); cx.textBaseline='alphabetic'; cx.fillText(l.t,pad,base);
-    const left=o.anchor==='middle'?l.x-tw/k/2:o.anchor==='end'?l.x-tw/k:l.x;
+    const left=o.tp?l.x:o.anchor==='middle'?l.x-tw/k/2:o.anchor==='end'?l.x-tw/k:l.x, rc=Math.cos((l.r||0)*Math.PI/180), rs=Math.sin((l.r||0)*Math.PI/180);
     const res=traceImage({w:W,h:H,data:cx.getImageData(0,0,W,H).data},{mode:'bw',thr:128,detail:8,smooth:4,noise:3});
-    const map=(x,y)=>M.ap(o.m,left+(x-pad)/k,l.y+(y-base)/k);
+    const map=(x,y)=>{ const u=(x-pad)/k, v=(y-base)/k; return M.ap(o.m,left+u*rc-v*rs,l.y+u*rs+v*rc); };
     res.forEach(R=>R.loops.forEach(lp=>subs.push({closed:true,nodes:lp.map(n=>{ const p=map(n.x,n.y), i=map(n.ix,n.iy), q=map(n.ox,n.oy); return {x:p.x,y:p.y,ix:i.x,iy:i.y,ox:q.x,oy:q.y,s:n.s}; })})));
   }
   if(!subs.length) return null;
@@ -3605,14 +3665,14 @@ function outlineText(){
   if(editingId) finishText();
   const ts=targets().flatMap(o=>leaves(o)).filter(l=>l.type==='text'&&!hid(l)); if(!ts.length){ msg('アウトラインにする文字を選んでください'); return; }
   let n=0; const rep=new Map();
-  ts.forEach(o=>{ const p=outlineObj(o); if(!p) return; replaceObj(o.id,p); rep.set(o.id,p.id); n++; });
+  ts.forEach(o=>{ const p=outlineObj(o); if(!p) return; const pr=idx.get(o.id).parent; if(pr&&pr.dim) delete pr.dim; replaceObj(o.id,p); rep.set(o.id,p.id); n++; });
   if(!n){ msg('アウトラインにできませんでした（空白だけの文字）'); return; }
   sel=sel.map(id=>rep.get(id)||id); const nd2=new Map(); for(const [id,k] of dsel) nd2.set(rep.get(id)||id,rep.has(id)?new Set():k); dsel=nd2;
   render(); commit(); selChanged();
   msg(`${n} 個の文字をアウトライン（パス）にしました。画面のフォントの形をなぞった近似です`);
 }
 // エリア内文字 ⇔ ポイント文字
-function toAreaText(){ const ts=targets().flatMap(o=>leaves(o)).filter(l=>l.type==='text'&&!isArea(l)); if(!ts.length) return;
+function toAreaText(){ const ts=targets().flatMap(o=>leaves(o)).filter(l=>l.type==='text'&&!isArea(l)&&!l.tp&&!l.dr); if(!ts.length) return;
   ts.forEach(o=>{ const b=lbox(o)||{x:o.x,y:o.y-o.size,w:o.size*4,h:o.size*o.lh}; o.x=b.x; o.y=b.y; o.aw=Math.ceil(b.w+o.size*0.5); o.ah=Math.ceil(b.h+o.size*0.2); });
   render(); commit(); selChanged(); msg('エリア内文字に変換しました（枠の幅で折り返します）'); }
 function toPointText(){ const ts=targets().flatMap(o=>leaves(o)).filter(isArea); if(!ts.length) return;
@@ -3620,7 +3680,7 @@ function toPointText(){ const ts=targets().flatMap(o=>leaves(o)).filter(isArea);
     o.text=L.lines.map(l=>l.t).join('\n'); o.x=L.lines[0]?L.lines[0].x:o.x; o.y=L.lines[0]?L.lines[0].y:o.y+o.size*0.88; delete o.aw; delete o.ah; });
   render(); commit(); selChanged(); msg('ポイント文字に変換しました（折り返した所は改行になります）'+(lost?'。枠に入りきらなかった文字も表示しました':'')); }
 const ACT={ fxShadow:()=>{ const on=!(targets()[0].fx||{}).sh; fxApply(x=>{ if(on) x.sh=x.sh||clone(SH0); else delete x.sh; },true); if(on) showPanel('prop'); }, fxBlur:()=>{ const on=!(targets()[0].fx||{}).bl; fxApply(x=>{ x.bl=on?5:0; },true); if(on) showPanel('prop'); }, simplify:()=>pathDialog('simplify'), offset:()=>pathDialog('offset'),
-  toArea:toAreaText, toPoint:toPointText, outline:outlineText,
+  toPathText:()=>toPathText(), fromPathText, symAdd, symBreak, toArea:toAreaText, toPoint:toPointText, outline:outlineText,
   cut:()=>{ copySel(true); }, copy:()=>{ copySel(false); }, copySvg:copySvgText, paste:()=>pasteFromMenu(), rename:()=>{ const id=selTops()[0]; if(id) startRename(id); },
   dup:duplicate, del, group, ungroup, selAll:selectAll,
   front:()=>arrange('front'), fwd:()=>arrange('fwd'), bwd:()=>arrange('bwd'), back:()=>arrange('back'),
@@ -3722,7 +3782,7 @@ function pasteSVG(text){
 }
 // オブジェクトを足す（center：画面の中央へ、offset：ずらす）
 function addObjs(objs,opt){
-  objs.forEach(o=>{ reid(o); delete o.layer; }); cont().push(...objs); if(penId) finishPen();
+  symFresh(objs); objs.forEach(o=>{ reid(o); delete o.layer; }); cont().push(...objs); if(penId) finishPen();
   render();
   const ids=objs.map(o=>o.id);
   if(opt&&opt.center){ const b=union(objs.map(wboxOf)); if(b){ const c=w2(center()); const D=M.t(c.x-(b.x+b.w/2),c.y-(b.y+b.h/2)); ids.forEach(id=>replaceObj(id,transformed(get(id),D,false))); } }
@@ -3905,7 +3965,7 @@ function pasteSpecial(mode){
   let t=clipLocal; if(!t){ try{ t=(JSON.parse(localStorage.getItem(CLIP_KEY)||'null')||{}).svg; }catch(e){} }
   let objs=null; try{ const m=t&&new DOMParser().parseFromString(t,'image/svg+xml').querySelector('metadata#vector-editor-clip'); if(m) objs=JSON.parse(m.textContent).objs.map(fixObj); }catch(e){}
   if(!objs||!objs.length){ msg('貼り付けるものがありません（このエディタでコピーしたものを、元の位置に貼り付けます）'); return; }
-  objs.forEach(reid); const arr=cont(), ids=new Set(selTops()), pos=arr.map((o,i)=>ids.has(o.id)?i:-1).filter(i=>i>=0);
+  symFresh(objs); objs.forEach(reid); const arr=cont(), ids=new Set(selTops()), pos=arr.map((o,i)=>ids.has(o.id)?i:-1).filter(i=>i>=0);
   let at=arr.length, L=curL;
   if(mode!=='place'&&pos.length){ const k=mode==='front'?Math.max(...pos):Math.min(...pos); at=mode==='front'?k+1:k; L=arr[k].layer||curL; }
   else if(mode==='back') at=0;
@@ -3929,7 +3989,7 @@ function showCtx(x,y){
   const one=tops.length===1&&get(tops[0])&&get(tops[0]).type==='group', clipSel=tops.some(id=>clipOf(get(id)));
   const items=[['切り取り','cut',has,'Ctrl+X'],['コピー','copy',has,'Ctrl+C'],['SVG の文字としてコピー','copySvg',has,''],['貼り付け','paste',true,'Ctrl+V'],['トレースして貼り付け','tracePaste',true,''],['複製','dup',has,''],['変形の繰り返し','again',has&&!!xfRec,'Ctrl+D'],['削除','del',has,'Delete'],null,
     ['グループ','group',has,'Ctrl+G'],['グループ解除','ungroup',grp,'Ctrl+Shift+G'],one?['グループ編集モード','isoEnter',true,'ダブルクリック']:null,isoId?['グループ編集モードを終了','isoExit',true,'Esc']:null,
-    ['画像トレース…','trace',tops.length===1&&get(tops[0])&&get(tops[0]).type==='image',''],['パスに変換','toPath',shapes,''],['アウトラインを作成','outline',ts.some(o=>leaves(o).some(l=>l.type==='text')),'Ctrl+Shift+O'],['複合パスを作成','compound',ts.length>1,'Ctrl+8'],['複合パスを解除','uncompound',cmp,'Ctrl+Alt+Shift+8'],['連結','join',open,'Ctrl+J'],['パスの単純化…','simplify',paths.length>0,''],['パスのオフセット…','offset',shapes||paths.length>0,''],null,
+    ['画像トレース…','trace',tops.length===1&&get(tops[0])&&get(tops[0]).type==='image',''],['パスに変換','toPath',shapes,''],['アウトラインを作成','outline',ts.some(o=>leaves(o).some(l=>l.type==='text')),'Ctrl+Shift+O'],ts.length===2&&ts.some(o=>o.type==='text')&&ts.some(o=>PATHY.includes(o.type))?['パス上文字にする','toPathText',true,'']:null,ts.some(o=>o.sy)?['シンボルのリンクを解除','symBreak',true,'']:['シンボルに登録','symAdd',has,''],['複合パスを作成','compound',ts.length>1,'Ctrl+8'],['複合パスを解除','uncompound',cmp,'Ctrl+Alt+Shift+8'],['連結','join',open,'Ctrl+J'],['パスの単純化…','simplify',paths.length>0,''],['パスのオフセット…','offset',shapes||paths.length>0,''],null,
     ['クリッピングマスクを作成','clipMake',tops.length>1,'Ctrl+7'],['クリッピングマスクを解除','clipRelease',clipSel,'Ctrl+Alt+7'],null,
     ['最前面へ','front',has,'Ctrl+Shift+]'],['前面へ','fwd',has,'Ctrl+]'],['背面へ','bwd',has,'Ctrl+['],['最背面へ','back',has,'Ctrl+Shift+['],null,
     ['移動…','xfMove',has,'Ctrl+Shift+M'],['回転…','xfRot',has,''],['拡大・縮小…','xfScale',has,''],['リフレクト…','xfRef',has,''],['左右反転','flipH',has,''],['上下反転','flipV',has,''],null,
@@ -3943,7 +4003,7 @@ function menuDefs(name){
   const ts=targets(), tops=selTops(), has=ts.length>0, one=tops.length===1&&get(tops[0]), img=one&&one.type==='image', grp=one&&one.type==='group';
   const txt=ts.some(o=>leaves(o).some(l=>l.type==='text')), clip=tops.some(id=>clipOf(get(id))), cmp=ts.some(o=>o.type==='path'&&o.subs&&o.subs.length>1);
   const on=k=>k==='showRulers'?rulersOn():k==='showGuides'?guidesOn():k==='lockGuides'?guidesLocked():k==='showGrid'?lsGet('showGrid')==='1':snapIsOn(k);
-  const pnl=t=>[{color:'カラー',swatch:'スウォッチ',prop:'プロパティ',layers:'レイヤー',board:'アートボード',xf:'変形',al:'整列',pf:'パスファインダー'}[t],()=>showPanel(t),{color:'F6',layers:'F7',xf:'Shift+F8',al:'Shift+F7',pf:'Shift+Ctrl+F9'}[t]||'',true,!!(pgOf(t)&&!pgOf(t).classList.contains('col')&&!$('tab-'+t).hidden&&!document.body.classList.contains('hidePanel')&&!document.body.classList.contains('hideAll'))];
+  const pnl=t=>[{color:'カラー',swatch:'スウォッチ',symbol:'シンボル',prop:'プロパティ',layers:'レイヤー',board:'アートボード',xf:'変形',al:'整列',pf:'パスファインダー'}[t],()=>showPanel(t),{color:'F6',layers:'F7',xf:'Shift+F8',al:'Shift+F7',pf:'Shift+Ctrl+F9'}[t]||'',true,!!(pgOf(t)&&!pgOf(t).classList.contains('col')&&!$('tab-'+t).hidden&&!document.body.classList.contains('hidePanel')&&!document.body.classList.contains('hideAll'))];
   const M={
     file:[['新規…',newDialog,'Ctrl+Alt+N',true],['開く…',openFile,'Ctrl+O',true],null,['保存',save,'Ctrl+S',true],['別名で保存…',saveAs,'Ctrl+Shift+S',true],null,
       ['配置…',()=>$('bPlace').click(),'',true],['書き出し…',exportDialog,'Ctrl+E',true],null,['画像トレース…',ACT.trace,'',!!img],['クリップボードの画像をトレースして貼り付け',ACT.tracePaste,'',true],null,['環境設定…',openSettings,'Ctrl+K',true]],
@@ -3961,8 +4021,9 @@ function menuDefs(name){
       ['クリッピングマスク',null,'',has,false,[['作成',makeClip,'Ctrl+7',tops.length>=2],['解除',releaseClip,'Ctrl+Alt+7',clip],['マスクを編集',ACT.clipEditMask,'',clip],['内容を編集',ACT.clipEditIn,'',clip]]],
       ['効果',null,'',has,false,[['ドロップシャドウ',ACT.fxShadow,'',has,!!(has&&ts[0].fx&&ts[0].fx.sh)],['ぼかし',ACT.fxBlur,'',has,!!(has&&ts[0].fx&&ts[0].fx.bl)]]],
       ['パスファインダー',null,'',tops.length>=2,false,[['合体',ACT.pfUnite,'',true],['前面オブジェクトで型抜き',ACT.pfMinus,'',true],['交差',ACT.pfInter,'',true],['中マド',ACT.pfExcl,'',true],null,['分割',ACT.pfDivide,'',true],['刈り込み',ACT.pfTrim,'',true],['背面オブジェクトで型抜き',ACT.pfMinusBack,'',true]]],
+      ['シンボル',null,'',true,false,[['シンボルに登録',symAdd,'',tops.length>0],['リンクを解除',symBreak,'',ts.some(o=>o.sy)],['シンボルの一覧',()=>showPanel('symbol'),'',true]]],
       null,['画像トレース…',ACT.trace,'',!!img],['アートボードを内容に合わせる',fitBoard,'',true]],
-    type:[['エリア内文字に変換',ACT.toArea,'',txt],['ポイント文字に変換',ACT.toPoint,'',txt],null,['アウトラインを作成',ACT.outline,'Ctrl+Shift+O',txt]],
+    type:[['エリア内文字に変換',ACT.toArea,'',txt],['ポイント文字に変換',ACT.toPoint,'',txt],null,['パス上文字にする',ACT.toPathText,'',has],['パス上文字を解除',fromPathText,'',selTp().length>0],null,['アウトラインを作成',ACT.outline,'Ctrl+Shift+O',txt]],
     select:[['すべてを選択',selectAll,'Ctrl+A',true],['選択を解除',deselect,'Ctrl+Shift+A',has],['選択範囲を反転',selectInverse,'',true],null,
       ['共通',null,'',has,false,[['塗りと線',ACT.sameFS,'',has],['塗りの色',ACT.sameF,'',has],['線の色',ACT.sameS,'',has],['線幅',ACT.sameW,'',has],['不透明度',ACT.sameO,'',has]]]],
     view:[['ズームイン',()=>$('zIn').click(),'Ctrl++',true],['ズームアウト',()=>$('zOut').click(),'Ctrl+-',true],['アートボードを全体表示',fitView,'Ctrl+0',true],['すべてのアートボードを全体表示',fitAll,'Ctrl+Alt+0',true],['100% 表示',()=>$('z100').click(),'Ctrl+1',true],null,
@@ -3970,7 +4031,7 @@ function menuDefs(name){
       ['グリッドを表示',()=>{ lsSet('showGrid',lsGet('showGrid')==='1'?'0':'1'); applyGrid(); syncSettingsUI(); },"Ctrl+'",true,on('showGrid')],null,
       ['スマートガイド',()=>toggleSnap('snapObj'),'Ctrl+U',true,on('snapObj')],['ポイントにスナップ',()=>toggleSnap('snapPt'),'',true,on('snapPt')],['グリッドにスナップ',()=>toggleSnap('snapGrid'),'',true,on('snapGrid')]],
     window:[['コントロール',()=>toggleBar('showCtrl'),'',true,lsGet('showCtrl')!=='0'],['ツール',()=>toggleBar('showTools'),'',true,lsGet('showTools')!=='0'&&!document.body.classList.contains('hideAll')],null,
-      pnl('color'),pnl('swatch'),null,pnl('prop'),pnl('layers'),pnl('board'),null,pnl('xf'),pnl('al'),pnl('pf'),null,
+      pnl('color'),pnl('swatch'),pnl('symbol'),null,pnl('prop'),pnl('layers'),pnl('board'),null,pnl('xf'),pnl('al'),pnl('pf'),null,
       ...(isPhone()?[]:[[dockSt.icon?'パネルを広げる':'パネルをアイコンにする',()=>$('dockMin').click(),'',true]]),['パネルをすべて隠す・出す',()=>togglePanels('all'),'Tab',true]],
     help:[['使い方',()=>{ $('helpDlg').hidden=false; },'',true],['更新を確認・バージョン情報',openSettings,'',true]],
   };
@@ -4157,6 +4218,8 @@ const TO_NOTE={polygon:'中心からドラッグ（ドラッグの向きで回�
   reflect:'クリックで基準点、ドラッグで軸を決めて反転（Shift で 45° ごと、Alt でコピー）。Alt+クリック・道具のダブルクリックで数値',
   scale:'クリックで基準点、ドラッグで拡大縮小（Shift で縦横比を保つ、Alt でコピー）。Alt+クリック・道具のダブルクリックで数値',
   eraser:'なぞった所を消します（［ ］キーで太さ。Shift でまっすぐ、Alt を押しながらドラッグで四角い範囲）。選んでいるものがあれば、その中だけ消します。塗りのある形は閉じた形のまま削れ、離れた部分は別の形になります',
+  dim:'図形の辺を押すか、測る2点をドラッグで結びます（Shift でまっすぐ）。図形の角・端・中央から引くとつながり、大きさを変えると数値も変わります。置いた後は選択ツールでドラッグして、離れを変えられます',
+  ptext:'線（パス・長方形・楕円の輪郭）を押すと、その線にそった文字を書けます。書いた後は選択ツールでドラッグすると、線にそって動きます',
   knife:'形の外から外まで横切るようになぞると、その線で閉じた形に切り分けます（Alt を押しながらだとまっすぐ、さらに Shift で 45° ごと）。選んでいるものがあれば、その中だけ切ります',
   scissors:'パスの線かアンカーポイントを押すと、そこで切ります（近くのアンカーに吸着）。「切ったパスごとに分ける」では、それぞれの塗りが端と端を結んだ直線まで塗られ、灰色の背景の上では切り口に細い境目が見えることがあります。気になるときは「後ろに1つの形で残す」に'};
 function syncToolOpt(){
@@ -4187,7 +4250,10 @@ function renderQA(ts,tops){
   if(isoId) out.push(B('isoExit','編集モード終了','グループ編集モードを終わる（Esc）'));
   if(objs.length===1&&objs[0].type==='image') out.push(B('trace','画像トレース','画像の形をなぞって、パス（SVG）に変換する'));
   if(ls.some(l=>l.type==='text')) out.push(B('outline','アウトライン','アウトラインを作成（Ctrl+Shift+O）：文字をパスにする（フォントの無いところでも同じ形。文字としては編集できなくなる）'));
-  if(ls.some(l=>l.type==='text'&&!isArea(l))) out.push(B('toArea','エリア内文字に','エリア内文字に変換：枠の幅で自動で折り返す文字にする（枠は選択ツールで大きさを変えられる）'));
+  if(ls.length===2&&ls.some(l=>l.type==='text'&&!l.dr)&&ls.some(l=>PATHY.includes(l.type))) out.push(B('toPathText','パス上文字に','文字を、一緒に選んだパスにそって並べる'));
+  if(ls.some(l=>l.tp)) out.push(B('fromPathText','パスから外す','パス上文字を普通の文字に戻す'));
+  if(ts.some(o=>o.sy)) out.push(B('symBreak','リンク解除','シンボルとのつながりを切って、普通のグループにする'));
+  if(ls.some(l=>l.type==='text'&&!isArea(l)&&!l.tp&&!l.dr)) out.push(B('toArea','エリア内文字に','エリア内文字に変換：枠の幅で自動で折り返す文字にする（枠は選択ツールで大きさを変えられる）'));
   if(ls.some(isArea)) out.push(B('toPoint','ポイント文字に','ポイント文字に変換：折り返しをやめ、今の折り返しの位置を改行にする'));
   if(ls.some(l=>l.type==='rect'||l.type==='ellipse')) out.push(B('toPath','パスに変換','長方形・楕円をパスに変換（アンカーを自由に動かせる）'));
   if(tops.length>1&&ls.every(l=>['path','rect','ellipse'].includes(l.type))) out.push(B('compound','複合パス','複合パスを作成（Ctrl+8）：重なった部分が穴になる1つのパスに'));
@@ -4236,9 +4302,10 @@ function syncPanel(){
   $('secPf').querySelectorAll('button').forEach(b=>b.disabled=tops.length<2); $('pfNote').hidden=tops.length>=2;
   $('bDsH').hidden=$('bDsV').hidden=(isD()?ts.length:tops.length)<3;
   if(has) renderQA(ts,tops);
-  $('propHead').textContent=ts.length?(ts.length===1?(TYPE_NAME[ts[0].type]||'')+(ts[0].name?`「${ts[0].name}」`:''):`${ts.length} 個を選択`)+'の設定':'何も選んでいません（次に描くものの設定）';
+  $('propHead').textContent=ts.length?(ts.length===1?(ts[0].dim?'寸法線':ts[0].sy?'シンボル':ts[0].tp?'パス上文字':TYPE_NAME[ts[0].type]||'')+(ts[0].name?`「${ts[0].name}」`:''):`${ts.length} 個を選択`)+'の設定':'何も選んでいません（次に描くものの設定）';
   setV('fK',s.fill.k); setV('fC',s.fill.c); setV('fC2',s.fill.c2||'#000000'); setV('fA',s.fill.a||0);
   const grad=s.fill.k==='lin'||s.fill.k==='rad'; $('fC2').hidden=true; $('fC').hidden=grad; $('gRow').hidden=!grad; $('fARow').hidden=s.fill.k!=='lin'; if(grad) syncGrad(s.fill);
+  syncDim(ts); { const T=selTp(); $('secTp').hidden=!T.length; if(T.length){ setV('tpS',f(T[0].tp.s)); setV('tpD',f(T[0].tp.dy)); $('tpOv').hidden=!T.some(o=>textLayout(o).over); } } renderSyms();
   // 効果
   $('secFx').hidden=!has; if(has){ const o0=ts[0], x=o0.fx||{}, h=x.sh; setV('xBm',o0.bm||''); setV('xSh',!!h); $('xShBox').hidden=!h; if(h){ setV('xX',f(h.x)); setV('xY',f(h.y)); setV('xB',f(h.b)); setV('xC',h.c); setV('xO',Math.round(h.o*100)); } setV('xBl',f(x.bl||0)); }
   setV('sK',s.stroke.k); setV('sC',s.stroke.c); setV('sW',f(s.sw));
@@ -4325,7 +4392,7 @@ $('footPop').addEventListener('click',e=>{ const sb=e.target.closest('button[dat
 $('footPop').addEventListener('contextmenu',e=>{ const b=e.target.closest('button[data-for="tgGuide"]'); if(b){ $('footPop').hidden=true; guideMenu(e); } });
 document.addEventListener('pointerdown',e=>{ const f=$('footPop'); if(!f.hidden&&!f.contains(e.target)&&e.target!==$('fZoom')&&e.target!==$('fSnap')&&e.target!==$('fPanel')) f.hidden=true; },true);
 // iPhone：下の帯の右端の「パネル」ボタン（シートが開いているときは ▾ で閉じる）
-const SHEETS=[['pg3','カラー・スウォッチ'],['pg1','プロパティ・レイヤー・アートボード'],['pg2','変形・整列・パスファインダー']];
+const SHEETS=[['pg3','カラー・スウォッチ・シンボル'],['pg1','プロパティ・レイヤー・アートボード'],['pg2','変形・整列・パスファインダー']];
 document.body.dataset.sheet=SHEETS.some(x=>x[0]===lsGet('sheetGrp'))?lsGet('sheetGrp'):'pg1';
 function setSheet(id,open){ document.body.dataset.sheet=id; lsSet('sheetGrp',id); if(open){ document.body.classList.remove('hideAll','hidePanel'); document.body.classList.add('panelOpen'); }
   if(dockSt[PGK[id][0]]){ dockSt[PGK[id][0]]=false; saveDock(); applyDock(); }   // 畳んであれば広げる
@@ -4518,7 +4585,7 @@ $('bSwap').onclick=swapColors; $('bDefC').onclick=defColors;
 // パネル：2つのまとまり（#pg1：プロパティ・レイヤー・アートボード、#pg2：変形・整列・パスファインダー）をタブで切り替える
 // 状態（たたんだまとまり・アイコンだけ）は localStorage の dock、選んだタブは panelTab・panelTab2 に覚える
 // まとまり → [たたむ状態のキー, 選んだタブを覚えるキー, タブ]
-const PGK={pg3:['c3','panelTab3',['color','swatch']],pg1:['c1','panelTab',['prop','layers','board']],pg2:['c2','panelTab2',['xf','al','pf']]};
+const PGK={pg3:['c3','panelTab3',['color','swatch','symbol']],pg1:['c1','panelTab',['prop','layers','board']],pg2:['c2','panelTab2',['xf','al','pf']]};
 const DOCK0={c1:false,c2:false,c3:false,icon:false};
 const dockSt=(()=>{ try{ return Object.assign({},DOCK0,JSON.parse(lsGet('dock')||'{}')); }catch(e){ return Object.assign({},DOCK0); } })();
 function saveDock(){ lsSet('dock',JSON.stringify(dockSt)); }
@@ -4551,7 +4618,7 @@ function showPanel(t){ const b=document.body; b.classList.remove('hideAll','hide
 document.querySelectorAll('.tabs button[data-tab]').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 /* ---------- レイヤー ---------- */
-function label(o){ if(o.name) return o.name; if(o.cm) return 'クリッピングパス'; if(clipOf(o)) return `クリップグループ（${o.children.length-1}）`; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; if(o.type==='path'&&KIND_NAME[o.kind]) return KIND_NAME[o.kind]; return TYPE_NAME[o.type]||o.type; }
+function label(o){ if(o.name) return o.name; if(o.cm) return 'クリッピングパス'; if(o.dim) return '寸法線「'+dimText(o.dim).slice(0,16)+'」'; if(o.sy){ const S=symOf(o.sy); return S?S.name:'グループ'; } if(o.dr) return {e:'引出線',l:'寸法線',t:'寸法の文字'}[o.dr]||'パス'; if(clipOf(o)) return `クリップグループ（${o.children.length-1}）`; if(o.type==='text') return 'テキスト「'+(o.text.split('\n')[0].slice(0,16)||' ')+'」'; if(o.type==='group') return `グループ（${o.children.length}）`; if(o.type==='path'&&KIND_NAME[o.kind]) return KIND_NAME[o.kind]; return TYPE_NAME[o.type]||o.type; }
 // 中身が変わったときだけ一覧を作り直す（選択・今のレイヤーが変わっただけなら印だけ変える。作り直すとダブルクリックが届かないため）
 let layersKey='', renaming=null; const lClosed=new Set(), gOpen=new Set();
 function layerRows(){
@@ -4559,7 +4626,7 @@ function layerRows(){
   const rows=[], EL=(o,eyeT,lockT,ph,pl)=>`<button class="lb${o.hidden?' off':ph?' inh':''}" data-l="eye" title="${o.hidden?'表示する':ph?'上の階層が隠れているため見えません（押すとこのものだけ隠す）':eyeT}">${icon('eye')}</button><button class="lb${o.locked?'':pl?' inh':' off'}" data-l="lock" title="${o.locked?'ロックを解除':pl?'上の階層がロックされています（押すとこのものだけロック）':lockT}">${icon('lock')}</button>`;
   const obj=(o,depth,ph,pl)=>{ const isG=o.type==='group', op=isG&&gOpen.has(o.id);
     rows.push(`<div class="lrow${o.hidden||ph?' hid':''}" data-id="${o.id}" draggable="true">${EL(o,'隠す','ロックする',ph,pl)}<span style="width:${depth*12}px;flex:none"></span>`
-      +`<span class="ltw"${isG?' data-l="tw" title="中を開く・閉じる"':''}>${isG?(op?'▾':'▸'):''}</span><span class="ltype">${clipOf(o)?'切抜':TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span><span class="lgrip" data-l="grip" title="ドラッグで並べ替え">≡</span></div>`);
+      +`<span class="ltw"${isG?' data-l="tw" title="中を開く・閉じる"':''}>${isG?(op?'▾':'▸'):''}</span><span class="ltype">${clipOf(o)?'切抜':o.dim?'寸法':o.sy?'記号':TYPE_SHORT[o.type]||''}</span><span class="lname" title="ダブルクリックで名前を変更">${esc(label(o))}</span><span class="lgrip" data-l="grip" title="ドラッグで並べ替え">≡</span></div>`);
     if(op) o.children.slice().reverse().forEach(c=>obj(c,depth+1,ph||!!o.hidden,pl||!!o.locked)); };
   doc.layers.slice().reverse().forEach(L=>{ const op=!lClosed.has(L.id), os=doc.objs.filter(o=>o.layer===L.id);
     rows.push(`<div class="lrow layer${L.hidden?' hid':''}" data-lid="${L.id}" draggable="true">${EL(L,'レイヤーを隠す','レイヤーをロックする')}`
@@ -4801,12 +4868,19 @@ function walkEls(list,m,out,root,depth){
       let begun=false;
       const walk=n=>{ for(const ch of n.childNodes){
         if(ch.nodeType===3){ const t=pre?ch.nodeValue:ch.nodeValue.replace(/\s+/g,' '); if(t.trim()||pre&&begun) { lines[lines.length-1]+=t; begun=true; } else if(begun) lines[lines.length-1]+=t; }
+        else if(ch.nodeType===1&&ch.localName==='textPath') walk(ch);
         else if(ch.nodeType===1&&ch.localName==='tspan'){ if(brk(ch)&&begun) lines.push(''); begun=true; walk(ch); } } };
       walk(c);
       for(let k=0;k<lines.length;k++){ if(!pre) lines[k]=lines[k].replace(/\s+/g,' ').trim(); else if(lines[k]===' ') lines[k]=''; }   // このエディタの書き出しでは空の行が「 」1つ
       let x=num(c,'x'), y=num(c,'y'); if(!c.hasAttribute('x')&&tsp[0]&&tsp[0].hasAttribute('x')){ x=num(tsp[0],'x'); y=num(tsp[0],'y'); }
-      const wgt=cs.fontWeight;
-      o={type:'text',x,y,text:lines.join('\n'),size:parseFloat(cs.fontSize)||16,font:cs.fontFamily||'sans-serif',bold:wgt==='bold'||+wgt>=600,italic:cs.fontStyle==='italic',anchor:['middle','end'].includes(cs.textAnchor)?cs.textAnchor:'start',lh:1.2};
+      const wgt=cs.fontWeight, tpe=c.querySelector('textPath'), rots=tsp.length&&tsp.every(t=>t.hasAttribute('rotate')&&t.hasAttribute('x'));
+      if(rots){ // 1文字ずつ向きの付いた文字（パス上文字の書き出しなど）：1文字ずつの文字にしてグループにまとめる
+        if(!st.fill||st.fill.k==='none') st.fill={k:'solid',c:'#000000',c2:'#000000',a:0}; const op=st.op; st.op=1;
+        const kids=tsp.map(t=>{ const r=num(t,'rotate')*Math.PI/180, k=Math.cos(r), q=Math.sin(r); return Object.assign({type:'text',x:0,y:0,text:t.textContent,size:parseFloat(cs.fontSize)||16,font:cs.fontFamily||'sans-serif',bold:wgt==='bold'||+wgt>=600,italic:cs.fontStyle==='italic',anchor:'start',lh:1.2,id:'',name:'',m:M.mul(cm,[k,q,-q,k,num(t,'x'),num(t,'y')])},clone(st)); });
+        out.push(Object.assign({id:'',type:'group',name:c.textContent.slice(0,20),m:M.I(),op,children:kids},fxFrom(c,cs,root,Math.sqrt(Math.abs(det(cm)))))); continue; }
+      let tp=null; if(tpe){ const hr=tpe.getAttribute('href')||tpe.getAttribute('xlink:href'), pe=hr&&hr[0]==='#'&&root.querySelector('#'+CSS.escape(hr.slice(1))), sb=pe&&pe.localName==='path'&&parsePathD(pe.getAttribute('d')||'').find(q=>q.nodes.length>1);
+        if(sb){ const m2=elMatrix(pe); sb.nodes.forEach(n=>tn(n,m2)); const so=tpe.getAttribute('startOffset')||'0', L=tpPoly({tp:{ns:sb.nodes,cl:sb.closed}}).L, an=getComputedStyle(tpe).textAnchor, v=/%/.test(so)?parseFloat(so)/100*L:parseFloat(so)||0; tp={ns:sb.nodes,cl:!!sb.closed,s:v-(an==='middle'?L/2:an==='end'?L:0),dy:-num(tsp[0]||tpe,'dy')||0,fl:false}; } }
+      o={type:'text',x,y,text:lines.join('\n'),size:parseFloat(cs.fontSize)||16,font:cs.fontFamily||'sans-serif',bold:wgt==='bold'||+wgt>=600,italic:cs.fontStyle==='italic',anchor:['middle','end'].includes(cs.textAnchor)?cs.textAnchor:'start',lh:1.2}; if(tp){ o.tp=tp; o.text=lines.join(''); o.anchor=['middle','end'].includes(getComputedStyle(tpe).textAnchor)?getComputedStyle(tpe).textAnchor:'start'; }
       if(!st.fill||st.fill.k==='none') st.fill={k:'solid',c:'#000000',c2:'#000000',a:0};
     }
     else if(tag==='image'){ const href=c.getAttribute('href')||c.getAttribute('xlink:href'); const w=num(c,'width'), h=num(c,'height'); if(href&&w>0&&h>0) o={type:'image',x:num(c,'x'),y:num(c,'y'),w,h,href}; }
@@ -5124,7 +5198,7 @@ function exportDialog(){ if(editingId) finishText(); const o=$('exRange').option
   if(o[$('exRange').selectedIndex].disabled) $('exRange').value='board'; o[0].textContent=doc.boards.length>1?'今のアートボード（'+B().name+'）':'アートボード'; $('exTrans').checked=!doc.bg; updExp(); $('expDlg').hidden=false; }
 function expBox(){ if($('exRange').value==='sel'&&selTops().length){ const b0=union(selTops().map(id=>wboxOf(get(id)))), b=b0&&fxGrow(selTops().map(get).filter(Boolean),b0); if(b&&b.w>0&&b.h>0) return {b,objs:selTops().map(get).filter(Boolean)}; } return {b:B(),objs:doc.objs}; }
 function updExp(){ const fm=$('exFmt').value, {b}=expBox(), sc=+$('exScale').value;
-  $('exScaleRow').hidden=fm==='svg'; $('exTransRow').hidden=fm!=='png';
+  $('exScaleRow').hidden=fm==='svg'||fm==='pdf'; $('exRange').options[2].textContent=fm==='pdf'?'すべてのアートボード（1つの PDF にまとめる）':'すべてのアートボード（別々のファイル）'; $('exPdfN').hidden=fm!=='pdf'; $('exTransRow').hidden=fm!=='png';
   $('exSize').textContent=`${Math.round(b.w*sc)} × ${Math.round(b.h*sc)} px`; }
 ['exFmt','exRange','exScale'].forEach(id=>$(id).addEventListener('change',updExp));
 $('bExport').onclick=exportDialog;
@@ -5158,7 +5232,229 @@ async function exportAll(fm){
     msg(`${n} 個のアートボードを書き出しました`+(dir?'（'+dir.name+'）':''));
   }catch(e){ msg('書き出せませんでした：'+e.message,true); }
 }
+let inSym=false; const inv=m=>M.inv(m);
+/* ---------- つながり（寸法線・パス上文字）とシンボル ----------
+   寸法線：group に dim を持たせ、中身（引出線・寸法線・文字。dr で見分ける）は dim から作る。
+     dim {a,b：測る2点, d：離れ, dir：a 平行／h 水平／v 垂直, k：倍率, dec：小数の桁, u：単位, pre：前に付ける文字, t：文字（空なら自動、* が数値）, e：両端の形, la,lb：つながっている形の点}
+   パス上文字：text に tp {ns：パスの節点, cl：閉じているか, s：位置, dy：線からの離れ, fl：反対側, lk：つながっているパスの id} を持たせる
+   つながっている相手が動いたら、render() の最初の linkSync() で合わせる */
+let ridMap=null, ridLinks=[];
+const linksOf=o=>o.dim?[o.dim.la,o.dim.lb].filter(Boolean):o.tp&&o.tp.lk?[o.tp]:[];
+const lkId=l=>l.lk||l.id;
+// 相手も一緒に変形しているか（選んでいるものに相手が入っている）
+function coMoves(o){ if(ridLinks.includes(o)) return true; const T=new Set(selTops()); return linksOf(o).some(l=>idx.has(lkId(l))&&T.has(topOf(lkId(l)))); }
+// つながっている点の今の位置（相手が無い・形が変わって分からないときは null）
+function linkPt(l,o){ if(!o) return null;
+  if(l.n!=null){ const s=o.type==='path'&&o.subs[l.s], n=s&&s.nodes[l.n]; return n?{x:n.x,y:n.y}:null; }
+  if(o.type==='rect'||o.type==='image') return M.ap(o.m,o.x+o.w*l.u,o.y+o.h*l.v);
+  if(o.type==='ellipse') return M.ap(o.m,o.cx+o.rx*(2*l.u-1),o.cy+o.ry*(2*l.v-1)); return null; }
+function linkSync(){
+  const sp=[], map=new Map(), w=o=>{ if(o.id) map.set(o.id,o); if(o.dim||o.tp) sp.push(o); if(o.type==='group') o.children.forEach(w); }; doc.objs.forEach(w);
+  if(ridLinks.length){ const go=l=>{ const id=lkId(l), v=ridMap&&ridMap.get(id); if(!v||!map.has(v)) return false; if(l.lk) l.lk=v; else l.id=v; return true; };   // 複製・貼り付け：相手も一緒に複製したときだけ、つながりを新しい方へ付け替える
+    ridLinks.forEach(o=>{ if(o.dim){ ['la','lb'].forEach(k=>{ if(o.dim[k]&&!go(o.dim[k])) delete o.dim[k]; }); } else if(o.tp&&o.tp.lk&&!go(o.tp)) delete o.tp.lk; }); ridLinks=[]; }
+  ridMap=null;
+  sp.forEach(o=>{ if(o.dim){ const D=o.dim; [['la','a'],['lb','b']].forEach(([k,p])=>{ if(!D[k]) return; const q=linkPt(D[k],map.get(D[k].id)); if(q) D[p]=q; else delete D[k]; }); dimBuild(o); }
+    else if(o.tp&&o.tp.lk){ const p=map.get(o.tp.lk); if(!p||!PATHY.includes(p.type)){ delete o.tp.lk; return; } const Q=(p.type==='path'?p:toPathObj(p)).subs, s=Q[o.tp.si]&&Q[o.tp.si].nodes.length>1?Q[o.tp.si]:Q.find(q=>q.nodes.length>1); if(!s) return; o.tp.ns=s.nodes; o.tp.cl=!!s.closed; o.tp=clone(o.tp); o.m=M.I();
+      // パスの長さが変わったら、文字の位置も同じ割合で動かす
+      const L=tpPoly(o).L; if(L>1e-3){ if(o.tp.L>1e-3&&Math.abs(o.tp.L-L)>1e-6*L) o.tp.s*=L/o.tp.L; o.tp.L=L; } } });
+}
+/* ---------- 寸法線 ---------- */
+const DIM0={dir:'a',d:24,k:1,dec:1,u:'',pre:'',t:'',e:'tri'};
+const dimLen=D=>D.dir==='h'?Math.abs(D.b.x-D.a.x):D.dir==='v'?Math.abs(D.b.y-D.a.y):Math.hypot(D.b.x-D.a.x,D.b.y-D.a.y);
+const dimVal=D=>String(+(dimLen(D)*D.k).toFixed(D.dec));
+const dimText=D=>D.t?D.t.replace(/\*/g,dimVal(D)):D.pre+dimVal(D)+(D.u?' '+D.u:'');
+function dimAxis(D){ if(D.dir==='h') return {x:0,y:-1}; if(D.dir==='v') return {x:1,y:0}; const L=Math.hypot(D.b.x-D.a.x,D.b.y-D.a.y)||1; return {x:(D.b.y-D.a.y)/L,y:-(D.b.x-D.a.x)/L}; }
+function dimEnds(D){ const n=dimAxis(D), P=p=>({x:p.x+n.x*D.d,y:p.y+n.y*D.d}), p0=P(D.a), p1=D.dir==='h'?{x:D.b.x,y:p0.y}:D.dir==='v'?{x:p0.x,y:D.b.y}:P(D.b); return {n,p0,p1}; }
+function dimBuild(g){
+  const D=g.dim, {p0,p1}=dimEnds(D), by=r=>g.children.find(c=>c.dr===r), E=by('e'), Ln=by('l'), T=by('t'), line=(a,b)=>({closed:false,nodes:[nd(a.x,a.y),nd(b.x,b.y)]});
+  const L=Math.hypot(p1.x-p0.x,p1.y-p0.y), t=L>1e-9?{x:(p1.x-p0.x)/L,y:(p1.y-p0.y)/L}:{x:1,y:0};
+  const ext=(a,p)=>{ const x=p.x-a.x, y=p.y-a.y, h=Math.hypot(x,y); if(h<1e-6) return null; const g0=Math.min(2,h/2); return line({x:a.x+x/h*g0,y:a.y+y/h*g0},{x:p.x+x/h*3,y:p.y+y/h*3}); };
+  const subs=[ext(D.a,p0),ext(D.b,p1)].filter(Boolean); let main=[line(p0,p1)], out=false;
+  if(Ln){ Ln.m=M.I(); const al=D.e==='tri'||D.e==='stealth'||D.e==='open'?arLen(Object.assign({arSc:100},Ln)):0; out=al>0&&L<al*2.6;   // 狭いときは、矢印を外側から内向きに
+    if(out){ const q=al*2; main=[line({x:p0.x-t.x*q,y:p0.y-t.y*q},p0),line({x:p1.x+t.x*q,y:p1.y+t.y*q},p1)]; if(L>1e-6) subs.push(line(p0,p1)); }
+    Ln.type='path'; Ln.subs=main; Ln.arE=D.e; Ln.arS=out?'':D.e; Ln.fill.k='none'; }
+  if(E){ E.m=M.I(); E.subs=subs.length?subs:[line(p0,p0)]; E.arS=E.arE=''; E.fill.k='none'; }
+  if(T){ let an=Math.atan2(t.y,t.x); if(an>Math.PI/2-1e-6) an-=Math.PI; else if(an<=-Math.PI/2-1e-6) an+=Math.PI; if(Math.abs(Math.abs(an)-Math.PI/2)<1e-6) an=-Math.PI/2;
+    const c=Math.cos(an), s=Math.sin(an), h=T.size*0.28+(Ln?Ln.sw/2:0); T.stroke.k='none'; delete T.tp; delete T.aw; delete T.ah; T.text=dimText(D); T.anchor='middle'; T.x=0; T.y=0; T.m=[c,s,-s,c,(p0.x+p1.x)/2+s*h,(p0.y+p1.y)/2-c*h]; }
+}
+function dimApply(g,Dm){ if(inSym){ const e=M.ap(Dm,...Object.values(dimEnds(g.dim).p0)), D=g.dim; D.a=M.ap(Dm,D.a.x,D.a.y); D.b=M.ap(Dm,D.b.x,D.b.y); const n=dimAxis(D); D.d=(e.x-D.a.x)*n.x+(e.y-D.a.y)*n.y; dimBuild(g); return; }
+  // 変形：つながっていないときは点も動かす。つながっていて寸法線だけを動かしたときは、離れだけを変える
+  const D=g.dim, ap=p=>M.ap(Dm,p.x,p.y), e=dimEnds(D).p0, linked=!!(D.la||D.lb), co=linked&&coMoves(g);
+  if(co&&!ridLinks.includes(g)){ return; }
+  const q=ap(e); if(!linked||co){ D.a=ap(D.a); D.b=ap(D.b); if(D.dir!=='a'&&Math.abs(Dm[0])<Math.abs(Dm[1])) D.dir=D.dir==='h'?'v':'h'; }
+  else { if(!D.la) D.a=ap(D.a); if(!D.lb) D.b=ap(D.b); }
+  const n=dimAxis(D); D.d=(q.x-D.a.x)*n.x+(q.y-D.a.y)*n.y; dimBuild(g);
+}
+// 測る点：近くの形の角・端・中央・アンカー（つながる）。無ければスナップした点
+function dimPt(w){
+  const tol=9*HT()/view.z; let best=null, bd=tol; const tryP=(p,l)=>{ const d=Math.hypot(p.x-w.x,p.y-w.y); if(d<bd-1e-9){ bd=d; best={x:p.x,y:p.y,l}; } };
+  const W=o=>{ if(o.hidden||hid(o)||o.dim||o.cm) return; if(o.type==='group'){ o.children.forEach(W); return; }
+    if(o.type==='path') o.subs.forEach((s,si)=>s.nodes.forEach((n,k)=>tryP(n,{id:o.id,s:si,n:k})));
+    else if(o.type!=='text') (o.type==='ellipse'?[[.5,0],[1,.5],[.5,1],[0,.5],[.5,.5]]:[[0,0],[1,0],[1,1],[0,1],[.5,0],[1,.5],[.5,1],[0,.5],[.5,.5]]).forEach(([u,v])=>{ const l={id:o.id,u,v}; tryP(linkPt(l,o),l); }); };
+  if(snapIsOn('snapPt')!==snapInv||snapIsOn('snapObj')!==snapInv) cont().forEach(W); if(best) return best; const q=smartPt(w,hoverCands(),[]); return {x:q.x,y:q.y}; }
+function dimMake(a,b,d,c0,dir){ // c0：測る形の中心（寸法線はその反対側へ出す）
+  const D=Object.assign(clone(DIM0),clone(toolOpt.dim||{}),{a:{x:a.x,y:a.y},b:{x:b.x,y:b.y}}); if(dir) D.dir=dir; if(a.l) D.la=clone(a.l); if(b.l) D.lb=clone(b.l); D.t=''; D.d=d!=null?d:Math.abs(D.d)||24;
+  if(c0){ const n=dimAxis(D); if((D.a.x-c0.x)*n.x+(D.a.y-c0.y)*n.y<-1e-6) D.d=-D.d; }
+  const col=defStyle.stroke.k!=='none'?defStyle.stroke.c:'#000000', st={fill:{k:'none',c:'#ffffff',c2:'#000000',a:0},stroke:{k:'solid',c:col},sw:1,op:1,dash:'',cap:'butt',join:'miter'};
+  const pth=r=>Object.assign(mk('path',{subs:[{closed:false,nodes:[nd(0,0),nd(1,1)]}],rule:''}),clone(st),{dr:r}), T=Object.assign(mk('text',Object.assign({x:0,y:0,text:''},clone(textDef))),{dr:'t',size:toolOpt.dimSize||12,fill:{k:'solid',c:col,c2:'#000000',a:0},stroke:{k:'none',c:'#000000'},sw:1,op:1});
+  const g={id:newId(),type:'group',name:'',m:M.I(),op:1,dim:D,children:[pth('e'),pth('l'),T]}; dimBuild(g); cont().push(g); sel=[g.id]; render(); selChanged(); commit(); return g; }
+const boxC=o=>{ const b=wboxOf(o); return b?{x:b.x+b.w/2,y:b.y+b.h/2}:null; };
+function finishDim(d){
+  const a=d.a, b=d.b; if(b&&Math.hypot(a.x-b.x,a.y-b.y)*view.z>=4){ const o=a.l&&get(a.l.id), o2=b.l&&get(b.l.id); let c=o&&o2===o?boxC(o):null;
+    const dv=(toolOpt.dim||DIM0).dir; if(dv==='h'&&Math.abs(a.x-b.x)<1e-6||dv==='v'&&Math.abs(a.y-b.y)<1e-6) dimMake(a,b,null,c,'a'); else dimMake(a,b,null,c); msg('寸法線を付けました（ドラッグで離れを変えられます'+(a.l||b.l?'。形を動かす・大きさを変えると数値も変わります':'')+'）'); return; }
+  // 押しただけ：その辺（楕円なら幅か高さ）の寸法
+  const h=scissorHit(d.w0), o=h&&get(h.id); if(!o||o.dim||(idx.get(o.id).parent||{}).dim){ drawUI(); msg('寸法線：測る2点をドラッグで結ぶか、図形の辺を押します'); return; }
+  const c=boxC(o), off=Math.abs((toolOpt.dim||DIM0).d)||24;
+  if(o.type==='ellipse'){ const q=M.ap(inv(o.m),d.w0.x,d.w0.y), hz=Math.abs((q.x-o.cx)/o.rx)<Math.abs((q.y-o.cy)/o.ry), sd=hz?(q.y<o.cy?1:-1):(q.x>o.cx?1:-1), L=(u,v)=>{ const l={id:o.id,u,v}; return Object.assign(linkPt(l,o),{l}); }; let A=hz?L(0,.5):L(.5,0), Z=hz?L(1,.5):L(.5,1); if(det(o.m)<0){ const t=A; A=Z; Z=t; }
+    dimMake(A,Z,((hz?o.ry:o.rx)+off)*sd,null,'a'); }
+  else { const P=o.type==='path'?o:toPathObj(o), ns=P.subs[h.si].nodes; let i=h.i!=null?h.i:h.k0, j=(i+1)%ns.length; const mkP=k=>{ const n=ns[k]; if(o.type==='path') return {x:n.x,y:n.y,l:{id:o.id,s:h.si,n:k}}; const q=M.ap(inv(o.m),n.x,n.y); return {x:n.x,y:n.y,l:{id:o.id,u:o.w?(q.x-o.x)/o.w:0,v:o.h?(q.y-o.y)/o.h:0}}; };
+    let A=mkP(i), Z=mkP(j); if(A.x>Z.x+1e-6||Math.abs(A.x-Z.x)<1e-6&&A.y<Z.y){ const t=A; A=Z; Z=t; } dimMake(A,Z,null,P.subs[h.si].closed?c:null,'a'); }
+  msg('寸法線を付けました（ドラッグで離れを変えられます。形の大きさを変えると数値も変わります）');
+}
+const selDims=()=>targets().flatMap(o=>{ const r=[], w=x=>{ if(x.dim) r.push(x); else if(x.type==='group') x.children.forEach(w); }; w(o); if(!r.length&&o.dr){ const q=idx.get(o.id); if(q&&q.parent&&q.parent.dim) r.push(q.parent); } return r; });
+function syncDim(ts){ const ds=selDims(), show=ds.length>0||tool==='dim'; $('secDim').hidden=!show; if(!show) return; const D=ds.length?ds[0].dim:Object.assign(clone(DIM0),toolOpt.dim||{});
+  setV('dmDir',D.dir); setV('dmD',f(D.d)); setV('dmK',+(+D.k).toPrecision(8)); setV('dmDec',D.dec); setV('dmPre',D.pre); setV('dmE',D.e); setV('dmT',D.t||''); setV('dmUn',D.u); $('dmTRow').hidden=!ds.length;
+  const T=ds.length&&ds[0].children.find(c=>c.dr==='t'); setV('dmS',f(T?T.size:toolOpt.dimSize||12)); $('dmLk').hidden=!ds.length; $('dmLk').textContent=ds.length?(ds[0].dim.la||ds[0].dim.lb?'図形につながっています（図形に合わせて変わる）':'図形につながっていません'):''; }
+function dimSet(k,v){ const ds=selDims(); if(ds.length){ ds.forEach(g=>{ g.dim[k]=v; if(k==='u'){ const q={px:1,mm:25.4/96,cm:2.54/96,m:.0254/96}[v]; if(q) g.dim.k=q; } }); render(); commit(); } if(k!=='t'&&k!=='d'||!ds.length){ toolOpt.dim=Object.assign(clone(DIM0),toolOpt.dim||{}); toolOpt.dim[k]=v; if(k==='u'){ const q={px:1,mm:25.4/96,cm:2.54/96,m:.0254/96}[v]; if(q) toolOpt.dim.k=q; } saveToolOpt(); } syncPanel(); }
+/* ---------- パス上文字 ---------- */
+function tpPoly(o){ const T=o.tp, P=flatSub({closed:T.cl,nodes:T.ns},5).P; if(T.fl){ P.reverse(); } const Q=T.cl?[...P,P[0]]:P, A=[0]; for(let i=1;i<Q.length;i++) A.push(A[i-1]+Math.hypot(Q[i].x-Q[i-1].x,Q[i].y-Q[i-1].y)); return {Q,A,L:A[A.length-1]}; }
+function tpAt(G,s){ const {Q,A}=G; let lo=0, hi=A.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(A[m]<=s) lo=m; else hi=m; } const a=Q[lo], b=Q[hi], h=(A[hi]-A[lo])||1, t=(s-A[lo])/h; return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,tx:(b.x-a.x)/h,ty:(b.y-a.y)/h}; }
+const SEG=window.Intl&&Intl.Segmenter?new Intl.Segmenter('ja',{granularity:'grapheme'}):null, graphs=s=>SEG?[...SEG.segment(s)].map(x=>x.segment):[...s];   // 絵文字・濁点などは1文字として扱う
+function tpLayout(o){
+  if(!o.tp.ns||o.tp.ns.length<2) return {lines:[],over:false}; const G=tpPoly(o), T=o.tp, mw=measurer(o), cs=graphs(String(o.text).replace(/\n/g,' ')), ws=cs.map(mw), W=ws.reduce((a,b)=>a+b,0), L=G.L; if(!(L>0)) return {lines:[],over:false};
+  let p=T.s+(o.anchor==='middle'?(L-W)/2:o.anchor==='end'?L-W:0); const lines=[]; let over=T.cl&&W>L+0.01;
+  cs.forEach((ch,i)=>{ const w=ws[i]; let c=p+w/2, first=c; p+=w; if(T.cl){ if(i&&over&&lines.length&&ws.slice(0,i+1).reduce((a,b)=>a+b,0)>L) return; c=((c%L)+L)%L; } else if(c<-1e-6||c>L+1e-6){ if(ch.trim()) over=true; return; } if(!ch.trim()) return;
+    // 文字の幅の前後の点から向きを決める（角でも急に回らない）
+    const q=tpAt(G,clamp(c,0,L)), h=Math.max(w/3,.01), g=v=>tpAt(G,T.cl?((v%L)+L)%L:clamp(v,0,L)), a=g(c-h), b=g(c+h); let tx=b.x-a.x, ty=b.y-a.y, d=Math.hypot(tx,ty); if(d<1e-9){ tx=q.tx; ty=q.ty; d=Math.hypot(tx,ty)||1; } tx/=d; ty/=d;
+    lines.push({t:ch,x:q.x-tx*w/2+ty*T.dy,y:q.y-ty*w/2-tx*T.dy,r:Math.atan2(ty,tx)*180/Math.PI}); });
+  return {lines,over};
+}
+// パスの上で q に一番近い所（始まりからの長さ）
+function tpNear(G,q){ let bd=Infinity, bs=0; for(let i=1;i<G.Q.length;i++){ const A=G.Q[i-1], Z=G.Q[i], x=Z.x-A.x, y=Z.y-A.y, h=x*x+y*y, t=h?clamp(((q.x-A.x)*x+(q.y-A.y)*y)/h,0,1):0, d=Math.hypot(q.x-A.x-x*t,q.y-A.y-y*t); if(d<bd-1e-9){ bd=d; bs=G.A[i-1]+(G.A[i]-G.A[i-1])*t; } } return bs; }
+function tpApply(o,D){ // 変形：つながっているときは、パスにそって位置をずらす（相手と一緒の変形なら相手に合わせるだけ）
+  if(inSym||!o.tp.lk||ridLinks.includes(o)){ o.m=M.mul(D,o.m); return; } if(coMoves(o)){ const k=Math.sqrt(Math.abs(det(D))); if(Math.abs(k-1)>1e-6){ o.size*=k; o.tp.dy*=k; } return; }
+  const G=tpPoly(o), k=Math.sqrt(Math.abs(det(D))), at=o.tp.s+(o.anchor==='middle'?G.L/2:o.anchor==='end'?G.L:0), s0=o.tp.cl?((at%G.L)+G.L)%G.L:clamp(at,0,G.L), a=tpAt(G,s0), q=M.ap(D,a.x,a.y), bs=tpNear(G,q);
+  o.tp.s+=bs-s0; if(Math.abs(k-1)>1e-6) o.size*=k; }
+function toPathText(at){
+  finishText(); if(penId) finishPen(); const ls=targets().flatMap(o=>leaves(o)).filter(l=>!l.dr), P=at?get(at.id):ls.find(l=>PATHY.includes(l.type)&&!l.cm), T=at?null:ls.find(l=>l.type==='text');
+  if(!P){ msg('文字とパス（線・長方形・楕円）を一緒に選んでから使います（パスだけなら、そのパスに新しい文字を書けます）'); return; }
+  const SB=(P.type==='path'?P:toPathObj(P)).subs, s=at?SB[at.si]:SB.find(q=>q.nodes.length>1); if(!s){ msg('このパスには文字を置けません'); return; }
+  const tp={ns:clone(s.nodes),cl:!!s.closed,s:0,dy:2,fl:false,lk:P.id,si:SB.indexOf(s)}; let o=T, nw=!T;
+  if(nw){ o=mk('text',Object.assign({x:0,y:0,text:''},clone(textDef))); o.fill={k:'solid',c:textColor(),c2:'#000000',a:0}; o.stroke={k:'none',c:'#000000'}; o.sw=1; cont().push(o); }
+  delete o.aw; delete o.ah; o.m=M.I(); o.tp=tp; const Q=flatSub(s,5).P;
+  if(tp.cl){ let A=0; Q.forEach((p,i)=>{ const q=Q[(i+1)%Q.length]; A+=p.x*q.y-q.x*p.y; }); tp.fl=A<0; const G=tpPoly(o); let k=0; G.Q.forEach((p,i)=>{ if(p.y<G.Q[k].y-1e-6) k=i; }); if(P.type==='rect'){ const b=boxOfPts(G.Q); let bd=1e9; for(let i=0;i<200;i++){ const q=tpAt(G,G.L*i/200), d=Math.hypot(q.x-b.x-b.w/2,q.y-b.y); if(d<bd){ bd=d; tp.s=G.L*i/200; } } } else tp.s=G.A[k]; tp.s-=G.L/2; o.anchor='middle'; }
+  else tp.fl=Q[Q.length-1].x<Q[0].x-1e-6;
+  if(at){ o.anchor='start'; tp.s=0; tp.s=tpNear(tpPoly(o),at); }
+  if(isD()) setTool('select'); sel=[o.id]; render(); selChanged(); if(nw){ editText(o,true); msg('パスの上の文字を入力してください'); return; }
+  commit(); msg('パス上文字にしました。文字をドラッグするとパスにそって動き、パスの形を変えると文字も付いていきます（パスは残っています）');
+}
+function fromPathText(){ const ts=targets().flatMap(o=>leaves(o)).filter(l=>l.type==='text'&&l.tp); if(!ts.length) return; let mkp=0;
+  ts.forEach(o=>{ const l=textLayout(o).lines[0], p=l?M.ap(o.m,l.x,l.y):M.ap(o.m,o.tp.ns[0].x,o.tp.ns[0].y), k=Math.sqrt(Math.abs(det(o.m)))||1;
+    if(!o.tp.lk){ const q=mk('path',{subs:[{closed:o.tp.cl,nodes:clone(o.tp.ns)}],rule:''},true); q.m=o.m.slice(); normalize(q); const r=idx.get(o.id), arr=r.parent?r.parent.children:doc.objs; if(o.layer) q.layer=o.layer; arr.splice(arr.indexOf(o),0,q); mkp++; }
+    delete o.tp; o.m=M.I(); o.size*=k; o.anchor='start'; o.x=p.x; o.y=p.y; }); render(); selChanged(); commit(); msg('パス上文字を解除しました（普通の文字に戻しました'+(mkp?'。パスは別の形として残しました':'')+'）'); }
+const selTp=()=>targets().flatMap(o=>leaves(o)).filter(l=>l.type==='text'&&l.tp);
+function tpSet(fn){ const ts=selTp(); if(!ts.length) return; ts.forEach(o=>fn(o.tp,o)); render(); commit(); }
+
+/* ---------- シンボル ----------
+   doc.syms：[{id,name,ch：中身}]。置いたものは group に sy（シンボルの id）・sm（元の形からの変形）・sk（線の幅の倍率）を持たせ、中身は写し。
+   どれか1つの中身を直すと commit() の symSync() が見つけて、シンボルと、ほかに置いたものすべてを合わせる */
+const symOf=id=>(doc.syms||[]).find(s=>s.id===id);
+const stripIds=o=>{ const c=clone(o), w=x=>{ delete x.layer; delete x.id; delete x.sy; delete x.sm; delete x.sk; if(x.dim){ delete x.dim.la; delete x.dim.lb; } if(x.tp) delete x.tp.lk; if(x.type==='group') x.children.forEach(w); }; w(c); return c; };
+function symMake(S,m,k){ const ch=clone(S.ch); ch.forEach(c=>{ const D=m; symXf(c,D,k); }); return ch; }
+// シンボルの中身の変形：線の幅は sm の拡大とは別に sk で変える
+function symXf(c,D,k){ const w=x=>{ if(x.type==='group') x.children.forEach(w); else if(x.type!=='text'&&x.type!=='image'&&x.sw) x.sw*=k; if(x.fx&&k!==1){ if(x.fx.bl) x.fx.bl*=k; if(x.fx.sh){ x.fx.sh.x*=k; x.fx.sh.y*=k; x.fx.sh.b*=k; } } }; if(k!==1) w(c); inSym=true; try{ applyD(c,D,false); } finally { inSym=false; } }
+const SKIPK=new Set(['id','layer','rot','la','lb','lk']);
+function symEq(a,b){ if(a===b) return true; if(typeof a==='number'&&typeof b==='number') return Math.abs(a-b)<=1e-4*(1+Math.abs(a)); if(!a||!b) return !a&&!b; if(typeof a!=='object'||typeof b!=='object') return a===b;
+  if(Array.isArray(a)) return Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>symEq(v,b[i])); for(const k of new Set([...Object.keys(a),...Object.keys(b)])) if(!SKIPK.has(k)&&!symEq(a[k],b[k])) return false; return true; }
+function insts(){ const out=[], w=(o,un)=>{ if(o.sy){ if(un){ delete o.sy; delete o.sm; delete o.sk; } else out.push(o); } if(o.type==='group') o.children.forEach(c=>w(c,un||!!o.sy)); }; doc.objs.forEach(o=>w(o,false)); return out; }
+// シンボルを変形したとき：元の形から作り直す（id と、寸法線・パス上文字のつながりは今のものを残す）
+function symRemake(o){ const S=symOf(o.sy); if(!S) return; const old=o.children||[]; o.children=symMake(S,o.sm,o.sk); const w=(a,b)=>{ a.id=b?b.id:newId(); if(b&&a.dim&&b.dim){ if(b.dim.la) a.dim.la=b.dim.la; if(b.dim.lb) a.dim.lb=b.dim.lb; } if(b&&a.tp&&b.tp&&b.tp.lk) a.tp.lk=b.tp.lk; if(a.type==='group') a.children.forEach((c,i)=>w(c,b&&b.children&&b.children[i])); }; o.children.forEach((c,i)=>w(c,old[i])); }
+// 貼り付け：コピーした後にシンボルを直していても、今のシンボルの形で貼る
+function symFresh(os){ const w=o=>{ if(o.sy&&symOf(o.sy)) symRemake(o); else if(o.type==='group') o.children.forEach(w); }; os.forEach(w); }
+function symSync(){
+  const all=insts(); if(!all.length) return false; const by=new Map(); let ch=false; all.forEach(o=>{ if(!symOf(o.sy)){ delete o.sy; delete o.sm; delete o.sk; ch=true; return; } if(!by.has(o.sy)) by.set(o.sy,[]); by.get(o.sy).push(o); });
+  for(const [id,os] of by){ const S=symOf(id), ed=os.filter(o=>!symEq(o.children,symMake(S,o.sm,o.sk))); if(!ed.length) continue;
+    const src=ed.find(o=>isoAnc&&isoAnc.has(o.id))||ed[0]; if(Math.abs(det(src.sm))<1e-9) continue; const iv=inv(src.sm); S.ch=src.children.map(stripIds); S.ch.forEach(c=>symXf(c,iv,1/(src.sk||1)));
+    os.forEach(o=>{ if(o===src) return; o.children=symMake(S,o.sm,o.sk); o.children.forEach(reid); }); ch=true; }
+  return ch;
+}
+function symAdd(){
+  const ids=selTops(), os=cont().filter(o=>ids.includes(o.id)); if(!os.length){ msg('シンボルにするものを選んでください'); return; }
+  if(os.some(o=>insts().some(i=>i===o||(o.type==='group'&&JSON.stringify(o).includes('"sy":'))))){ msg('シンボルの中にシンボルは入れられません（先にリンクを解除してください）'); return; } if(isoAnc&&insts().some(i=>isoAnc.has(i.id))){ msg('シンボルの中身を編集しているときは登録できません'); return; }
+  doc.syms=doc.syms||[]; let n=doc.syms.length+1; while(doc.syms.some(s=>s.name==='シンボル '+n)) n++;
+  const one=os.length===1&&os[0].type==='group'&&!os[0].clip&&!os[0].dim&&!os[0].fx&&!os[0].bm&&os[0].op===1, S={id:'S'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),name:os.length===1&&os[0].name||'シンボル '+n,ch:(one?os[0].children:os).map(stripIds)};
+  doc.syms.push(S); let g; if(one){ g=os[0]; g.name=''; } else { const arr=cont(), last=Math.max(...os.map(o=>arr.indexOf(o))); g={id:newId(),type:'group',name:'',m:M.I(),op:1,children:os}; keepLayer(arr[last],g); setCont(arr.flatMap((o,i)=>ids.includes(o.id)?(i===last?[g]:[]):[o])); }
+  g.sy=S.id; g.sm=M.I(); g.sk=1; delete g.rot; syPick=S.id; if(isD()) setTool('select'); sel=[g.id]; render(); selChanged(); commit(); msg('シンボルに登録しました。一覧を押すと同じものを置けます（どれか1つの中身を直すと、置いたものすべてが変わります）');
+}
+let syPick=null, syN=0;
+function symPlace(id){ const S=symOf(id); if(!S) return; if(isoAnc&&insts().some(i=>isoAnc.has(i.id))){ msg('シンボルの中には置けません（グループ編集モードを終わってから）'); return; } finishText(); if(penId) finishPen(); syPick=id;
+  const g={id:newId(),type:'group',name:'',m:M.I(),op:1,sy:id,sm:M.I(),sk:1,children:symMake(S,M.I(),1)}; g.children.forEach(reid); cont().push(g); if(tool!=='select') setTool('select'); render();
+  const b=wboxOf(g), c=w2(center()), k=(syN++%8)*12/view.z; if(b){ applyD(g,M.t(c.x+k-(b.x+b.w/2),c.y+k-(b.y+b.h/2)),false); } sel=[g.id]; render(); selChanged(); commit(); msg('シンボル「'+S.name+'」を置きました'); }
+function symBreak(){ let n=0; targets().forEach(o=>{ const w=x=>{ if(x.sy){ delete x.sy; delete x.sm; delete x.sk; n++; } if(x.type==='group') x.children.forEach(w); }; w(o); }); if(!n){ msg('シンボルのリンクがあるものを選んでください'); return; } render(); commit(); syncPanel(); msg('リンクを解除しました（普通のグループになり、シンボルを直しても変わりません）'); }
+function renderSyms(){ const L=doc.syms||[]; if(!L.some(s=>s.id===syPick)) syPick=L.length?L[0].id:null; const key=JSON.stringify([L,syPick]); if($('syList').dataset.k===key) return; $('syList').dataset.k=key;
+  $('syList').innerHTML=L.map(s=>{ const ch=clone(s.ch); let i=0; const w=o=>{ o.id='sy'+s.id+'_'+(i++); if(o.type==='group') o.children.forEach(w); }; ch.forEach(w); const b=union(ch.map(c=>{ const q=fxBox(c), g=fxPad(c); return q&&{x:q.x-g,y:q.y-g,w:q.w+2*g,h:q.h+2*g}; }))||{x:0,y:0,w:1,h:1}, d=[], h=ch.map(c=>svgOf(c,d,false)).join('');
+    return `<button class="syi${s.id===syPick?' on':''}" data-id="${esc(s.id)}" title="${esc(s.name)}：押すと画面の中央に置く"><svg xmlns="http://www.w3.org/2000/svg" viewBox="${f(b.x)} ${f(b.y)} ${f(Math.max(b.w,1))} ${f(Math.max(b.h,1))}"><defs>${d.join('')}</defs>${h.replace(/xlink:href=/g,'href=')}</svg><span>${esc(s.name)}</span></button>`; }).join('')||'<div class="note">まだありません</div>';
+  const S=symOf(syPick); $('syEdit').hidden=!S; if(S&&document.activeElement!==$('syName')) $('syName').value=S.name; }
+
+/* ---------- PDF の書き出し ----------
+   形・線・グラデーション・クリップ・不透明度・描画モードは PDF の図形のまま（拡大しても粗くならない）。文字はアウトラインにする。
+   影・ぼかしと、半透明の混ざったグラデーションだけは画像（3 倍の細かさ）にして入れる。1px＝0.75pt（96px＝1インチ） */
+const PDF_BM={multiply:'Multiply',screen:'Screen',overlay:'Overlay',darken:'Darken',lighten:'Lighten','color-dodge':'ColorDodge','color-burn':'ColorBurn','hard-light':'HardLight','soft-light':'SoftLight',difference:'Difference',exclusion:'Exclusion',hue:'Hue',saturation:'Saturation',color:'Color',luminosity:'Luminosity'};
+async function makePDF(pages,title){ // pages：[{objs,b,bg}]
+  const enc=new TextEncoder(), O=[], add=(dict,data)=>{ O.push({dict,data}); return O.length; }, n=v=>{ v=+v; return isFinite(v)?String(+v.toFixed(4)):'0'; }, rgb=c=>[1,3,5].map(i=>n(parseInt(c.substr(i,2),16)/255)).join(' ');
+  const zip=async u=>{ if(!window.CompressionStream) return {u,f:''}; const r=new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate'))); return {u:new Uint8Array(await r.arrayBuffer()),f:'/Filter/FlateDecode'}; };
+  const stream=async(dict,u)=>{ const z=await zip(u); return add(`<<${dict}${z.f}/Length ${z.u.length}>>`,z.u); };
+  const res={gs:new Map(),sh:[],xo:[]}, gsName=(a,bm)=>{ const k=n(a)+(bm||''); if(!res.gs.has(k)) res.gs.set(k,{nm:'G'+res.gs.size,id:add(`<</Type/ExtGState/ca ${n(a)}/CA ${n(a)}/BM/${PDF_BM[bm]||'Normal'}>>`)}); return res.gs.get(k).nm; };
+  const cm=m=>m.map(n).join(' ')+' cm\n';
+  const pathOps=subs=>subs.map(s=>{ const N=s.nodes; if(!N.length) return ''; let d=`${n(N[0].x)} ${n(N[0].y)} m\n`; const e=s.closed?N.length:N.length-1; for(let i=0;i<e;i++){ const a=N[i], b=N[(i+1)%N.length]; if(isLn(a,b)){ if(!(s.closed&&i===e-1)) d+=`${n(b.x)} ${n(b.y)} l\n`; } else d+=`${n(a.ox)} ${n(a.oy)} ${n(b.ix)} ${n(b.iy)} ${n(b.x)} ${n(b.y)} c\n`; } return d+(s.closed?'h\n':''); }).join('');
+  async function image(cv,jpg){ const w=cv.width, h=cv.height, px=cv.getContext('2d').getImageData(0,0,w,h).data, a=new Uint8Array(w*h); let op=true; for(let i=0;i<a.length;i++){ a[i]=px[i*4+3]; if(a[i]<255) op=false; }
+    let sm=''; if(!op) sm=`/SMask ${await stream(`/Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceGray/BitsPerComponent 8`,a)} 0 R`;
+    const hd=`/Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8${sm}`; let id;
+    if(op&&(jpg||!window.CompressionStream)){ const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.93)), u=new Uint8Array(await b.arrayBuffer()); id=add(`<<${hd}/Filter/DCTDecode/Length ${u.length}>>`,u); }
+    else { const u=new Uint8Array(w*h*3); for(let i=0,j=0;i<px.length;i+=4){ u[j++]=px[i]; u[j++]=px[i+1]; u[j++]=px[i+2]; } id=await stream(hd,u); }
+    const nm='X'+res.xo.length; res.xo.push({nm,id}); return nm; }
+  const toCv=async src=>{ const im=await loadImgEl(src), w=im.naturalWidth||im.width, h=im.naturalHeight||im.height, k=Math.min(1,4000/Math.max(w,h)), cv=document.createElement('canvas'); cv.width=Math.max(1,Math.round(w*k)); cv.height=Math.max(1,Math.round(h*k)); cv.getContext('2d',{willReadFrequently:true}).drawImage(im,0,0,cv.width,cv.height); return cv; };
+  async function form(body,b){ const nm='X'+res.xo.length, o={nm,id:0}; res.xo.push(o); o.id=-1; o.body=body; o.b=b; return nm; }
+  async function shade(p){ let a=gst(p).map(q=>({p:q.p,c:q.c})); if(a[0].p>0) a.unshift({p:0,c:a[0].c}); if(a[a.length-1].p<1) a.push({p:1,c:a[a.length-1].c}); const F=[],Bd=[]; let last=0;
+    for(let i=1;i<a.length;i++){ const e=i===a.length-1?1:a[i].p; if(e-last<1e-5&&i<a.length-1) continue; if(e-last<1e-5) { continue; } F.push(`<</FunctionType 2/Domain[0 1]/N 1/C0[${rgb(a[i-1].c)}]/C1[${rgb(a[i].c)}]>>`); if(i<a.length-1) Bd.push(e); last=e; }
+    if(Bd.length>=F.length) Bd.length=F.length-1; const fn=F.length===1?F[0]:`<</FunctionType 3/Domain[0 1]/Functions[${F.join('')}]/Bounds[${Bd.map(n).join(' ')}]/Encode[${F.map(()=>'0 1').join(' ')}]>>`, r=(p.a||0)*Math.PI/180, c=Math.cos(r)/2, s=Math.sin(r)/2;
+    const id=add(`<</ShadingType ${p.k==='rad'?3:2}/ColorSpace/DeviceRGB/Coords[${(p.k==='rad'?[.5,.5,0,.5,.5,.5]:[.5-c,.5-s,.5+c,.5+s]).map(n).join(' ')}]/Function ${fn}/Extend[true true]>>`), nm='S'+res.sh.length; res.sh.push({nm,id}); return nm; }
+  const grow=(o,b)=>{ const g=fxPad(o); return b&&{x:b.x-g,y:b.y-g,w:b.w+2*g,h:b.h+2*g}; };
+  async function raster(o){ const b=grow(o,fxBox(o)); if(!b||!(b.w>0&&b.h>0)) return ''; const k=clamp(Math.min(3,4000/Math.max(b.w,b.h)),.1,3), c=clone(o); delete c.bm; const bl=await rasterize([c],b,k,'image/png',true), u=URL.createObjectURL(bl); try{ const nm=await image(await toCv(u)); return `q ${o.bm?'/'+gsName(1,o.bm)+' gs ':''}${cm([b.w,0,0,-b.h,b.x,b.y+b.h])}/${nm} Do Q\n`; } finally { URL.revokeObjectURL(u); } }
+  // part：'fill'／'stroke' だけ描く（クリップグループのマスクの形）
+  async function draw(o,part){
+    if(hid(o)) return ''; if(!part&&o.fx) return raster(o); const al=o.op==null?1:o.op, bm=part?'':o.bm;
+    if(o.type==='group'){ let s=''; const cp=clipOf(o); if(cp){ const c=cp.type==='text'?outlineObj(cp,true):cp.type==='path'?cp:toPathObj(cp); let inn=''; for(const x of o.children) if(x!==cp) inn+=await draw(x); s=await draw(cp,'fill')+(c?`q\n${pathOps(c.subs)}${c.rule==='evenodd'?'W* n':'W n'}\n${inn}Q\n`:'')+await draw(cp,'stroke'); } else for(const x of o.children) s+=await draw(x);
+      if(al>=1&&!bm) return s; const nm=await form(s,grow(o,fxBox(o))); return `q /${gsName(al,bm)} gs /${nm} Do Q\n`; }
+    if(o.type==='image'){ let cv; try{ cv=await toCv(o.href); }catch(e){ return ''; } const nm=await image(cv,/^data:image\/jpe?g/i.test(o.href)); return `q ${al<1||bm?'/'+gsName(al,bm)+' gs ':''}${cm(o.m)}${cm([o.w,0,0,-o.h,o.x,o.y+o.h])}/${nm} Do Q\n`; }
+    const F=o.fill&&o.fill.k!=='none'&&part!=='stroke', G=F&&(o.fill.k==='lin'||o.fill.k==='rad'), St=o.stroke&&o.stroke.k!=='none'&&o.sw>0&&part!=='fill'; if(!F&&!St) return '';
+    if(G&&gst(o.fill).some(q=>q.o<1)) return part?'':raster(o);
+    const p=o.type==='text'?outlineObj(o,true):o.type==='path'?o:toPathObj(o); if(!p) return ''; const eo=p.rule==='evenodd', D=pathOps(p.subs); let s='';
+    if(F){ if(!G) s+=`${rgb(o.fill.c)} rg\n${D}${eo?'f*':'f'}\n`; else { let b, m=o.m; if(o.type==='text'){ b=lbox(o)||boxOfPts(p.subs.flatMap(q=>q.nodes)); if(!lbox(o)) m=M.I(); } else if(o.type==='rect') b=o; else if(o.type==='ellipse') b={x:o.cx-o.rx,y:o.cy-o.ry,w:2*o.rx,h:2*o.ry}; else { b=boxOfPts(p.subs.flatMap(q=>flatSub(q,3).P)); m=M.I(); }
+        if(b.w>1e-6&&b.h>1e-6) s+=`q\n${D}${eo?'W* n':'W n'}\n${cm(m)}${cm([b.w,0,0,b.h,b.x,b.y])}/${await shade(o.fill)} sh\nQ\n`; } }
+    if(St){ const k=o.type==='text'?Math.sqrt(Math.abs(det(o.m))):1, cap={round:1,square:2}[o.cap]||0, join={round:1,bevel:2}[o.join]||0, ds=String(o.dash||'').trim().split(/[\s,]+/).map(Number).filter(v=>isFinite(v)&&v>=0);
+      s+=`${rgb(o.stroke.c)} RG ${n(o.sw*k)} w ${cap} J ${join} j 4 M [${ds.some(v=>v>0)?ds.map(v=>n(v*k)).join(' '):''}] 0 d\n`;
+      if(!part&&hasArrow(o)){ const A=arrowParts(o); s+=pathOps(parsePathD(A.d))+'S\n[] 0 d\n'+A.heads.map(h=>h.fill?`${rgb(h.fill)} rg\n${pathOps(parsePathD(h.d))}f\n`:`${pathOps(parsePathD(h.d))}S\n`).join(''); } else s+=D+'S\n'; }
+    if(al>=1&&!bm) return `q\n${s}Q\n`; if(!(F&&St)&&!hasArrow(o)) return `q /${gsName(al,bm)} gs\n${s}Q\n`;
+    const nm=await form(`q\n${s}Q\n`,fxBox(o)); return `q /${gsName(al,bm)} gs /${nm} Do Q\n`; }
+  const pg=[]; for(const P of pages){ const b=P.b; let s=cm([.75,0,0,-.75,-b.x*.75,(b.y+b.h)*.75]); if(P.bg) s+=`${rgb(P.bg)} rg ${n(b.x)} ${n(b.y)} ${n(b.w)} ${n(b.h)} re f\n`; for(const o of P.objs) s+=await draw(o); pg.push({s,b}); }
+  const RID=add(''), box=b=>b?`[${n(b.x-2)} ${n(b.y-2)} ${n(b.x+b.w+2)} ${n(b.y+b.h+2)}]`:'[-100000 -100000 100000 100000]';
+  for(const x of res.xo) if(x.id===-1) x.id=await stream(`/Type/XObject/Subtype/Form/BBox${box(x.b)}/Group<</S/Transparency/I true/CS/DeviceRGB>>/Resources ${RID} 0 R`,enc.encode(x.body));
+  O[RID-1].dict=`<</ProcSet[/PDF/ImageB/ImageC]/ExtGState<<${[...res.gs.values()].map(g=>`/${g.nm} ${g.id} 0 R`).join('')}>>/Shading<<${res.sh.map(g=>`/${g.nm} ${g.id} 0 R`).join('')}>>/XObject<<${res.xo.map(g=>`/${g.nm} ${g.id} 0 R`).join('')}>>>>`;
+  const PID=add(''), kids=[]; for(const p of pg){ const c=await stream('',enc.encode(p.s)); kids.push(add(`<</Type/Page/Parent ${PID} 0 R/MediaBox[0 0 ${n(p.b.w*.75)} ${n(p.b.h*.75)}]/Resources ${RID} 0 R/Contents ${c} 0 R/Group<</S/Transparency/CS/DeviceRGB/I true>>>>`)); }
+  O[PID-1].dict=`<</Type/Pages/Kids[${kids.map(k=>k+' 0 R').join(' ')}]/Count ${kids.length}>>`; const cat=add(`<</Type/Catalog/Pages ${PID} 0 R>>`), inf=add(`<</Title<FEFF${[...Array(title.length)].map((_,i)=>title.charCodeAt(i).toString(16).padStart(4,'0')).join('').toUpperCase()}>/Producer(Vector Editor)>>`);
+  const out=[], off=[]; let pos=0; const w=u=>{ if(typeof u==='string') u=enc.encode(u); out.push(u); pos+=u.length; }; w('%PDF-1.7\n'); w(new Uint8Array([37,226,227,207,211,10]));
+  O.forEach((o,i)=>{ off.push(pos); w(`${i+1} 0 obj\n${o.dict}\n`); if(o.data){ w('stream\n'); w(o.data); w('\nendstream\n'); } w('endobj\n'); });
+  const x=pos; w(`xref\n0 ${O.length+1}\n0000000000 65535 f \n${off.map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<</Size ${O.length+1}/Root ${cat} 0 R/Info ${inf} 0 R>>\nstartxref\n${x}\n%%EOF\n`);
+  return new Blob(out,{type:'application/pdf'});
+}
+async function exportPDF(){
+  const r=$('exRange').value, {b,objs}=expBox(), all=r==='all'&&doc.boards.length>1, pages=all?doc.boards.map(x=>({objs:doc.objs,b:x,bg:doc.bg})):[{objs,b,bg:r==='sel'&&selTops().length?null:doc.bg}];
+  msg('PDF を作っています…'); const bl=await makePDF(pages,baseName()); await saveBlob(bl,baseName()+(r==='sel'?'-選択':!all&&doc.boards.length>1?'-'+B().name.replace(/[\\/:*?"<>|]+/g,'_'):'')+'.pdf','PDF ファイル','application/pdf','.pdf');
+}
+
 $('exGo').onclick=async()=>{
+  if($('exFmt').value==='pdf'){ $('expDlg').hidden=true; try{ await exportPDF(); }catch(e){ msg('PDF を作れませんでした：'+e.message,true); } return; }
   const fm=$('exFmt').value, {b,objs}=expBox(), sel1=$('exRange').value==='sel'?'-選択':doc.boards.length>1?'-'+B().name.replace(/[\\/:*?"<>|]+/g,'_'):'';
   $('expDlg').hidden=true;
   if($('exRange').value==='all'&&doc.boards.length>1){ exportAll(fm); return; }
@@ -5174,6 +5470,22 @@ document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{ if(
 $('zIn').onclick=()=>zoomAt(center(),view.z*1.25); $('zOut').onclick=()=>zoomAt(center(),view.z/1.25); $('zFit').onclick=fitView; $('z100').onclick=()=>zoomAt(center(),1);
 $('bHelp').onclick=()=>{ $('helpDlg').hidden=false; };
 window.addEventListener('resize',()=>{ drawUI(); drawRulers(); });
+
+// 寸法線・パス上文字・シンボルのパネル
+[['dmDir','dir'],['dmE','e'],['dmUn','u']].forEach(([id,k])=>onIn(id,'change',()=>dimSet(k,$(id).value)));
+[['dmPre','pre'],['dmT','t']].forEach(([id,k])=>onIn(id,'change',()=>dimSet(k,$(id).value.slice(0,200))));
+onIn('dmD','change',()=>{ const v=numIn('dmD'); if(v==null){ resetIn('dmD'); return; } dimSet('d',clamp(v,-1e5,1e5)); });
+onIn('dmK','change',()=>{ const v=numIn('dmK'); if(v==null||!(v>0)){ resetIn('dmK'); return; } dimSet('k',v); });
+onIn('dmDec','change',()=>dimSet('dec',clamp(Math.round(+$('dmDec').value||0),0,4)));
+onIn('dmS','change',()=>{ const v=numIn('dmS'); if(v==null||!(v>0)){ resetIn('dmS'); return; } const ds=selDims(); if(ds.length){ ds.forEach(g=>g.children.forEach(c=>{ if(c.dr==='t') c.size=v; })); render(); commit(); } toolOpt.dimSize=v; saveToolOpt(); syncPanel(); });
+onIn('tpS','change',()=>{ const v=numIn('tpS'); if(v==null){ resetIn('tpS'); return; } tpSet(t=>t.s=v); }); onIn('tpD','change',()=>{ const v=numIn('tpD'); if(v==null){ resetIn('tpD'); return; } tpSet(t=>t.dy=v); });
+$('tpF').onclick=()=>tpSet((t,o)=>{ const L=tpPoly(o).L, mw=measurer(o), W=graphs(String(o.text)).reduce((a,c)=>a+mw(c),0); t.fl=!t.fl; t.s=o.anchor==='middle'?-t.s:o.anchor==='end'?-t.s-L+W:L-t.s-W; if(t.cl) t.s=((t.s%L)+L)%L; });   // 同じ場所の反対側へ
+$('tpX').onclick=fromPathText;
+$('syAdd').onclick=symAdd; $('syPut').onclick=()=>symPlace(syPick);
+$('syList').addEventListener('click',e=>{ const b=e.target.closest('.syi'); if(b) symPlace(b.dataset.id); });
+$('syName').addEventListener('change',()=>{ const S=symOf(syPick), v=$('syName').value.trim(); if(S&&v){ S.name=v.slice(0,100); commit(); } layersKey=''; renderLayers(); syncPanel(); });
+$('sySel').onclick=()=>{ if(isoId) exitIso(); const os=insts().filter(o=>o.sy===syPick&&!off(o)); if(!os.length){ msg('このシンボルは置かれていません'); return; } if(tool!=='select') setTool('select'); sel=[...new Set(os.map(o=>topOf(o.id)))]; drawUI(); selChanged(); msg(`${sel.length} 個を選びました`); };
+$('syDel').onclick=()=>{ const S=symOf(syPick); if(!S) return; doc.syms=doc.syms.filter(s=>s!==S); commit(); render(); syncPanel(); msg('シンボル「'+S.name+'」を一覧から消しました（置いたものは普通のグループとして残ります。元に戻すで戻せます）'); };
 
 /* ---------- 全般の設定・テーマ ---------- */
 const THEME_MQ=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
