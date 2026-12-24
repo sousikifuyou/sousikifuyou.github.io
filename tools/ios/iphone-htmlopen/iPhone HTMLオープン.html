@@ -5,9 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <!-- 自動の更新確認：on／off。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる -->
 <meta name="auto-update-check" content="on">
-<title>HTMLオープン_R0.7.3</title>
+<title>HTMLオープン_R0.7.4</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.7.4", "date": "2026-12-24", "changes": [
+    "iPhone・iPad では、「自動の更新確認をオフにして保存」を「更新の確認」から外し、「このアプリを data URL にする」の保存ボタンの上に移した（PC は両方に出し、連動する）"
+  ] },
   { "version": "R0.7.3", "date": "2026-12-24", "changes": [
     "ZIP の中の別のページに移ったとき、前のページで変えた設定（localStorage・sessionStorage）を引き継ぐようにした"
   ] },
@@ -102,7 +105,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.7.3';
+  const VERSION = 'R0.7.4';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -408,6 +411,7 @@ body.wide.full #wrap{height:100%;margin:0}
     <summary>txt で保存・コピー</summary>
     <p>このアプリを、ショートカットから開ける data URL にします。公開ページを開けない iPhone・iPad で使うためのものです。公開ページを開けるなら、ホーム画面に追加したほうが、履歴や設定も残って便利です。</p>
     <div class="csum" id="appUrlMsg"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 4px;font-size:13.5px;cursor:pointer"><input type="checkbox" id="optAutoOff2" style="width:17px;height:17px;flex:none">自動の更新確認をオフにして作る</label>
     <div class="acts" style="margin:8px 0">
       <button class="act primary" id="appSave" disabled>data URL（txt）を保存</button>
       <button class="act" id="appCopy" style="grid-column:1/-1" disabled>data URL をコピー</button>
@@ -415,7 +419,6 @@ body.wide.full #wrap{height:100%;margin:0}
     <ul>
       <li><b>使えなくなるもの</b>：履歴、設定の保存、共有、更新の反映（新しい版は、data URL を作り直します）</li>
       <li><b>使えるもの</b>：HTML を開く、data URL への変換、変換した txt の保存（端末や iOS の版によっては保存できないことがあります。そのときはコピーを使ってください）</li>
-      <li>「自動の更新確認をオフにして保存」にチェックがあると、オフの版で作ります。</li>
     </ul>
   </details>
 
@@ -1678,9 +1681,10 @@ if (LIMITED) {
   ['#btnSaveHtml', '#pcNote', '#histSet', '#actShare'].forEach(q => $(q).classList.add('hidden'));
   $('#dataNote').classList.remove('hidden');
 }
-$('#autoOffRow').classList.remove('hidden');
+// HTML を保存するボタンが出るのは PC だけなので、そのそばのチェックも PC だけに出す（data URL の欄のチェックはいつも出す）
+$('#autoOffRow').classList.toggle('hidden', LIMITED || detectDev() !== 'pc');
 // オフの HTML から新しい版を保存するときは、オフを引き継ぐ
-$('#optAutoOff').checked = !AUTO_UPD;
+$('#optAutoOff').checked = $('#optAutoOff2').checked = !AUTO_UPD;
 $('#autoOffNote').classList.toggle('hidden', AUTO_UPD);
 
 /* このアプリ自体を data URL にする（試験中）。コピーは押した直後でないと許可されないため、開いた時点で作っておく */
@@ -1712,7 +1716,8 @@ async function buildAppUrl() {
   }
 }
 $('#appUrl').addEventListener('toggle', e => { if (e.target.open) buildAppUrl(); });
-$('#optAutoOff').addEventListener('change', () => { if ($('#appUrl').open) buildAppUrl(); });
+for (const [a, b] of [['#optAutoOff', '#optAutoOff2'], ['#optAutoOff2', '#optAutoOff']])   // 2か所のチェックは連動させる
+  $(a).addEventListener('change', e => { $(b).checked = e.target.checked; if ($('#appUrl').open) buildAppUrl(); });
 $('#appSave').onclick = () => { if (appData) { saveFile('HTMLオープン.txt', appData, 'text/plain;charset=utf-8'); savedToast('HTMLオープン.txt'); } };
 $('#appCopy').onclick = () => { if (appData) copyText(appData); };
 $('#btnSaveHtml').onclick = async () => {
