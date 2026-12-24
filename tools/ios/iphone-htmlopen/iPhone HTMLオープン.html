@@ -5,9 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <!-- 自動の更新確認：on／off。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる -->
 <meta name="auto-update-check" content="on">
-<title>HTMLオープン_R0.7.2</title>
+<title>HTMLオープン_R0.7.3</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.7.3", "date": "2026-12-24", "changes": [
+    "ZIP の中の別のページに移ったとき、前のページで変えた設定（localStorage・sessionStorage）を引き継ぐようにした"
+  ] },
   { "version": "R0.7.2", "date": "2026-12-24", "changes": [
     "広い画面と狭い画面を切り替えながら（iPad の回転など）別のファイルを開くと、前のファイルの変換結果が保存されることがあったのを直した",
     "名前に # が入ったファイルを開けなかったのを直した",
@@ -99,7 +102,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R0.7.2';
+  const VERSION = 'R0.7.3';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -441,7 +444,7 @@ body.wide.full #wrap{height:100%;margin:0}
     <summary>安全のための制限（できないこと）</summary>
     <p>読み込んだ HTML は、このサイトや他のツールのデータに触れられないよう、<b>隔離された環境（sandbox）</b>で動かしています。そのため、次のことはできません。</p>
     <ul>
-      <li><b>データの保存</b>：<code>localStorage</code>・<code>sessionStorage</code> は一時的な代わりのもので動きますが、閉じたり再読み込みすると消えます。<code>IndexedDB</code>・Cookie は使えません。</li>
+      <li><b>データの保存</b>：<code>localStorage</code>・<code>sessionStorage</code> は一時的な代わりのもので動きますが、閉じたり再読み込みすると消えます（ZIP の中のページを移ったときは引き継ぎます）。<code>IndexedDB</code>・Cookie は使えません。</li>
       <li>オフライン化（Service Worker）などのアプリ化の機能</li>
       <li>このアプリ本体の操作、アプリの外への画面移動（<code>target="_blank"</code> のリンクは新しいタブで開きます）</li>
       <li>ジャイロ・コンパス・カメラ・マイク・位置情報・フルスクリーン表示は、使えないことがあります</li>
@@ -892,7 +895,7 @@ function mem(){return ${SHIM}(new Map())}
 ['localStorage','sessionStorage'].forEach(function(n){try{window[n].getItem('_')}catch(e){try{Object.defineProperty(window,n,{value:mem(),configurable:true})}catch(e2){}}});
 function isRel(u){u=String(u==null?'':u).trim();return !!u&&u[0]!=='#'&&u.slice(0,2)!=='//'&&!SCH.test(u)}
 addEventListener('click',function(e){if(e.defaultPrevented)return;var a=e.target&&e.target.closest&&e.target.closest('a[href],area[href]');if(!a)return;var nav=a.getAttribute('data-hov-nav');if(nav){e.preventDefault();T.postMessage({hov:'nav',path:nav},'*');return}if(${ext ? 0 : 1}&&isRel(a.getAttribute('href'))){e.preventDefault();T.postMessage({hov:'missing',path:a.getAttribute('href')},'*')}});
-addEventListener('message',function(e){var d=e.data;if(e.source!==T||!d||d.hov!=='dump')return;var o={};try{var s=window.localStorage;for(var i=0;i<s.length;i++){var k=s.key(i);if(k!=null)o[k]=s.getItem(k)}}catch(x){}T.postMessage({hov:'dumpres',id:d.id,ls:o},'*')});
+addEventListener('message',function(e){var d=e.data;if(e.source!==T||!d||d.hov!=='dump')return;function all(n){var o={};try{var s=window[n];for(var i=0;i<s.length;i++){var k=s.key(i);if(k!=null)o[k]=s.getItem(k)}}catch(x){}return o}T.postMessage({hov:'dumpres',id:d.id,ls:all('localStorage'),ss:all('sessionStorage')},'*')});
 if(!F)return;
 var W=new Map(),seq=0;
 addEventListener('message',function(e){var d=e.data;if(e.source===T&&d&&d.hov==='res'&&W.has(d.id)){W.get(d.id)(d);W.delete(d.id)}});
@@ -1255,7 +1258,7 @@ function renderDevNote() {
   n.classList.toggle('hidden', !html);
 }
 /* ページの先頭に入れる処理：端末のふり（今の端末と違う種類のときだけ）と、引き継ぐ設定。変換には使わない */
-function envScript(type, seed) {
+function envScript(type, seed, sseed) {
   let js = '';
   if (type !== ownType) {
     const d = DEVS[S.dev];
@@ -1268,15 +1271,16 @@ function envScript(type, seed) {
       `f(navigator,'userAgent',${JSON.stringify(E[0])});f(navigator,'platform','${E[1]}');f(navigator,'maxTouchPoints',${E[2]});f(navigator,'vendor','${E[3]}');f(navigator,'userAgentData',undefined);` +
       `f(window,'devicePixelRatio',${d.dpr});f(screen,'width',${d.w});f(screen,'height',${d.h});`;
   }
-  if (seed && Object.keys(seed).length)
-    js += `try{Object.defineProperty(window,'localStorage',{value:${SHIM}(new Map(Object.entries(${JSON.stringify(seed).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}))),configurable:true})}catch(e){}`;
+  for (const [n, o] of [['localStorage', seed], ['sessionStorage', sseed]])
+    if (o && Object.keys(o).length)
+      js += `try{Object.defineProperty(window,'${n}',{value:${SHIM}(new Map(Object.entries(${JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}))),configurable:true})}catch(e){}`;
   return js ? `<script>(function(){${js}})();<\/script>` : '';
 }
 $('#devSel').onchange = e => { S.dev = e.target.value; saveS(); layoutDev(); };
 $('#btnRot').onclick = () => { S.rot = !S.rot; saveS(); layoutDev(); };
 $('#devNote').onclick = async e => {
   const n = e.target.dataset.n;
-  if (n === 'apply') { const c = cur, ls = await dumpStorage(); if (cur === c) openPage(cur.page, ls); }
+  if (n === 'apply') movePage(cur.page);
   else if (n === 'back' && cur && cur.back) {
     const { from, page, ls } = cur.back;
     cur = from; showCur(); openPage(page, ls);
@@ -1333,8 +1337,19 @@ async function openBuffer(name, buf, save, back) {
 
 let blobUrl = null;
 let frameReady = Promise.resolve();
-/* seed：開き直すときに引き継ぐ設定（localStorage の中身） */
-function openPage(target, seed) {
+/* 設定（localStorage・sessionStorage）を引き継いで、別のページに移る・開き直す。
+   今のページから読み取れないとき（外部のサイトに移っていたときなど）は、前に引き継いだ設定を使う */
+let moveSeq = 0;
+async function movePage(target) {
+  const my = ++moveSeq, c = cur, f = frame;
+  const d = await dumpStorage(true);
+  if (my !== moveSeq || cur !== c || frame !== f) return;   // 待っている間に別のものを開いた
+  const keep = d || c.keep || {};
+  openPage(target, keep.ls, keep.ss);
+  c.keep = keep;
+}
+/* seed・sseed：引き継ぐ設定（localStorage・sessionStorage の中身） */
+function openPage(target, seed, sseed) {
   if (!cur) return;
   // 「パス#見出し」に分ける。ファイル名にも # が入ることがあるので、実際にあるファイルになる所で区切る
   let path = cur.pack.find(target), hash = '';
@@ -1350,7 +1365,7 @@ function openPage(target, seed) {
   cur.page = path;
   layoutVp = readViewport(html);
   loadedType = devType();
-  const env = envScript(loadedType, seed);
+  const env = envScript(loadedType, seed, sseed);
   if (env) html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + env) : env + html;
   $('#pageSel').value = path;
   if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -1398,7 +1413,7 @@ function fromViewer(w) {
 addEventListener('message', e => {
   const d = e.data;
   if (!d || typeof d !== 'object' || typeof d.hov !== 'string' || !cur || !fromViewer(e.source)) return;
-  if (d.hov === 'nav') openPage(String(d.path));
+  if (d.hov === 'nav') movePage(String(d.path));
   else if (d.hov === 'missing') toast('リンク先のファイルがありません：' + d.path);
   else if (d.hov === 'get') {
     const x = cur.pack.resolve(String(d.path), '');
@@ -1483,8 +1498,8 @@ $('#btnClear').onclick = async () => {
   await histClear().catch(() => {}); renderHome();
 };
 $('#btnHome').onclick = showHome;
-$('#btnReload').onclick = () => { if (cur && cur.page) openPage(cur.page); };
-$('#pageSel').onchange = e => openPage(e.target.value);
+$('#btnReload').onclick = () => { if (cur && cur.page) { cur.keep = null; openPage(cur.page); } };
+$('#pageSel').onchange = e => movePage(e.target.value);
 $('#banner').onclick = e => {
   if (e.target.id === 'bnMore') { bannerOpen = !bannerOpen; updateBanner(); }
   else if (e.target.id === 'bnX') { bannerClosed = true; updateBanner(); }
@@ -1726,15 +1741,15 @@ const EXS_1 = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="view
 const EXS_2 = '");const L=JSON.parse(await d("';
 const EXS_3 = '"));let ok=false;try{const s=window.localStorage;s.getItem("_");ok=true;for(const k of Object.keys(L))if(s.getItem(k)===null)s.setItem(k,L[k]);}catch(e){}if(!ok){const st=' + SHIM + '(new Map(Object.entries(L)));try{Object.defineProperty(window,"localStorage",{value:st,configurable:true})}catch(e){}}try{sessionStorage.getItem("_")}catch(e){try{Object.defineProperty(window,"sessionStorage",{value:' + SHIM + '(new Map()),configurable:true})}catch(e){}}document.open();document.write(t);document.close();}catch(e){const m=document.getElementById("m");m.textContent="展開に失敗しました: "+(e&&e.message?e.message:e);m.style.color="#c00";}})();<\/script></body></html>';
 const gzip = async u8 => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-/* 表示中のページ（ビューアの iframe）の localStorage を取り出す */
-function dumpStorage() {
+/* 表示中のページ（ビューアの iframe）の localStorage を取り出す。both のときは { ls, ss }（ss は sessionStorage） */
+function dumpStorage(both) {
   return new Promise(res => {
     if (!frame || !frame.contentWindow) { res(null); return; }
     const id = Date.now() + Math.random();
     const on = e => {
       const d = e.data;
       if (e.source !== frame.contentWindow || !d || d.hov !== 'dumpres' || d.id !== id) return;
-      removeEventListener('message', on); clearTimeout(tm); res(d.ls || {});
+      removeEventListener('message', on); clearTimeout(tm); res(both ? { ls: d.ls || {}, ss: d.ss || {} } : d.ls || {});
     };
     const tm = setTimeout(() => { removeEventListener('message', on); res(null); }, 1500);
     addEventListener('message', on);
