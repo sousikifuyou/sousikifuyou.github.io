@@ -18,10 +18,13 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.11.1</title>
+<title>Multi Tool_R0.11.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.2", "date": "2026-12-24", "changes": [
+    "油圧機器のしくみ：画像の保存で、部品・ポートの名前を入れるか選べるようにした（「表示・画像保存」の「PNG 画像に部品・ポートの名前を入れる」。初めはオフ）"
+  ] },
   { "version": "R0.11.1", "date": "2026-12-24", "changes": [
     "油圧機器のしくみ：自動で動いている間に変えた値（傾転角・設定圧力・荷重など）が保存されず、開き直すと元に戻っていたのを修正。3D 建機でも、動かした直後に閉じると位置や姿勢が残らなかったのを修正",
     "油圧機器のしくみ：「初期の状態に戻す」で、ケースの選択欄だけ前の表示のまま残るのを修正。絞りの開き・偏心量の欄は小数点以下 2 桁で表示",
@@ -403,7 +406,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.11.1</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.11.2</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -648,6 +651,7 @@ button{touch-action:manipulation}
     <label class="full mach-only"><input type="checkbox" id="ex-follow" checked data-persist> カメラを機体に追従</label>
     <label>保存倍率</label>
     <select id="ex-scale" data-persist><option>1</option><option selected>2</option><option>3</option><option>4</option></select><span class="u">× 画面</span>
+    <label class="full hyd-only"><input type="checkbox" id="ex-png-lab" data-persist> PNG 画像に部品・ポートの名前を入れる</label>
    </div>
    <div class="row" style="margin-top:6px"><button class="btn pri" id="ex-png">PNG 画像を保存</button></div>
    <p class="note">真横・真上の図は右上の「左側面」「上面」などで平行投影に切替えて保存してください。</p>
@@ -734,7 +738,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.11.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.11.2';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -3872,7 +3876,7 @@ function exPng(){
   let w=Math.round(cv.clientWidth*sc), h=Math.round(cv.clientHeight*sc);
   const lim=Math.min(RD.maxTex,8192); if(w>lim||h>lim){ const f=lim/Math.max(w,h); w=Math.floor(w*f); h=Math.floor(h*f); }
   exDraw(w,h,sc);
-  const url=cv.toDataURL('image/png');
+  const lab=MC.labels&&$('ex-png-lab').checked, url=(lab?labPng(cv,w,h,w/cv.clientWidth):cv).toDataURL('image/png');
   redraw();
   const bin=atob(url.split(',')[1]), u8=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
   download(`${MACH_FILE[MC.id]}_${EX.cam.view||'view'}_${$('ex-mode').value}_${stamp()}.png`,new Blob([u8],{type:'image/png'}));
@@ -4347,15 +4351,30 @@ function enter3D(tab){
 }
 tabHooks.ex=()=>enter3D('ex'); tabHooks.hyd=()=>enter3D('hyd');
 // 部品・ポートの名前（MC.labels()＝[[模型の座標],文字]）を 3D 画面に重ねる
+function labPlace(L,w,h,size){ // w×h の画面での置き場所 [中心 x, 中心 y, 見えるか, 幅]。size(i)＝i 番目の名前の [幅, 高さ]
+  const c=camMake(w,h), VP=M4.mul(c.P,c.V), R=pumpRoot(MC.st,MC.model.H,MC.flip), done=[];   // 先に置いた名前と重なるものは隠す（大事なものほど先に並べる）
+  return L.map(([q],i)=>{ const [x,y,z]=M4.xp(R,...q), k=VP[3]*x+VP[7]*y+VP[11]*z+VP[15], [bw,bh]=size(i), hw=bw/2;
+    const sx=((VP[0]*x+VP[4]*y+VP[8]*z+VP[12])/k+1)/2*w, sy=(1-(VP[1]*x+VP[5]*y+VP[9]*z+VP[13])/k)/2*h;
+    const hit=done.some(d=>Math.abs(d[0]-sx)<d[2]+hw&&Math.abs(d[1]-sy)<bh*0.9); if(!hit) done.push([sx,sy,hw]);
+    return [sx,sy,k>0&&!hit,bw]; });
+}
 function labDraw(){
   const el=$('ex-lab'), L=MC.labels&&$('ex-lab-on').checked?MC.labels():[]; if(!L.length){ if(el.firstChild) el.textContent=''; return; }
-  const cv=$('ex-canvas'), w=cv.clientWidth, h=cv.clientHeight, c=camMake(w,h), VP=M4.mul(c.P,c.V), R=pumpRoot(MC.st,MC.model.H,MC.flip);
+  const cv=$('ex-canvas');
   while(el.children.length>L.length) el.lastChild.remove(); while(el.children.length<L.length) el.append(document.createElement('span'));
-  const done=[];   // 先に置いた名前と重なるものは隠す（大事なものほど先に並べる）
-  L.forEach(([q,t],i)=>{ const [x,y,z]=M4.xp(R,...q), k=VP[3]*x+VP[7]*y+VP[11]*z+VP[15], e=el.children[i];
-    const sx=((VP[0]*x+VP[4]*y+VP[8]*z+VP[12])/k+1)/2*w+cv.offsetLeft, sy=(1-(VP[1]*x+VP[5]*y+VP[9]*z+VP[13])/k)/2*h+cv.offsetTop;
-    if(e.textContent!==t) e.textContent=t; e.style.transform=`translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-50%)`; const hw=e.offsetWidth/2, hit=done.some(d=>Math.abs(d[0]-sx)<d[2]+hw&&Math.abs(d[1]-sy)<e.offsetHeight*0.9); if(!hit) done.push([sx,sy,hw]);
-    e.style.visibility=k>0&&!hit?'':'hidden'; });
+  L.forEach(([,t],i)=>{ if(el.children[i].textContent!==t) el.children[i].textContent=t; });
+  labPlace(L,cv.clientWidth,cv.clientHeight,i=>[el.children[i].offsetWidth,el.children[i].offsetHeight]).forEach(([x,y,on],i)=>{ const e=el.children[i];
+    e.style.transform=`translate(${(x+cv.offsetLeft).toFixed(1)}px,${(y+cv.offsetTop).toFixed(1)}px) translate(-50%,-50%)`; e.style.visibility=on?'':'hidden'; });
+}
+// PNG 用：3D の画像の上に名前を描いた canvas を返す（色はテーマに関係なく白地に黒）。k＝画面の何倍の大きさか
+function labPng(cv,w,h,k){
+  const o=document.createElement('canvas'); o.width=w; o.height=h; const g=o.getContext('2d'); g.drawImage(cv,0,0,w,h);
+  const L=MC.labels(), bh=17*k; g.font=`${11*k}px ${getComputedStyle(document.body).fontFamily}`; g.textAlign='center'; g.textBaseline='middle'; g.lineWidth=k;
+  labPlace(L,w,h,i=>[g.measureText(L[i][1]).width+10*k,bh]).forEach(([x,y,on,bw],i)=>{ if(!on||x<0||x>w||y<0||y>h) return;
+    x=clamp(x,bw/2+k,w-bw/2-k); y=clamp(y,bh/2+k,h-bh/2-k);   // 端の名前が切れないように内側へ寄せる
+    g.beginPath(); if(g.roundRect) g.roundRect(x-bw/2,y-bh/2,bw,bh,4*k); else g.rect(x-bw/2,y-bh/2,bw,bh);
+    g.fillStyle='rgba(255,255,255,0.92)'; g.fill(); g.strokeStyle='#aab2bd'; g.stroke(); g.fillStyle='#1b2430'; g.fillText(L[i][1],x,y+0.5*k); });
+  return o;
 }
 
 /* ---------- 起動 ---------- */
