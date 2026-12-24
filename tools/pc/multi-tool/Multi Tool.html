@@ -18,10 +18,13 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.10.1</title>
+<title>Multi Tool_R0.10.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.2", "date": "2026-12-24", "changes": [
+    "iPhone で、3D の視点を指で回せなくなることがあるのを修正（指を離した合図が一度抜けると、その後の 1 本指の操作がすべて拡大縮小として扱われていた）"
+  ] },
   { "version": "R0.10.1", "date": "2026-12-24", "changes": [
     "油圧機器のしくみ：ケースの表示に「透過」を追加。ケースを付けたまま、中の動きと油の流れが透けて見える。C キーで 断面→透過→外す→全体 と切り替わる",
     "設定の一番上でケースの表示を直接選べるようにした。「透過の濃さ」も変えられる",
@@ -385,7 +388,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.10.1</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.10.2</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -716,7 +719,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.10.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.10.2';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -3906,38 +3909,47 @@ function exInit(){
   try{ if(!rdInit(cv)) throw new Error('WebGL2 が利用できません'); MC.build(); EX.ok=true; }
   catch(err){ console.error(err); $('ex-err').style.display='flex'; $('ex-err').textContent='3D 表示を初期化できませんでした：'+(err.message||err); return; }
   exBuildForms(); exBuildPads(); exViewBtns(); exAttUI(''); exLeverUI();
-  let drag=null, pinch=null; const ptrs=new Map();
-  const pinchState=()=>{ const [a,b]=[...ptrs.values()]; return {d:Math.hypot(a.x-b.x,a.y-b.y)||1,x:(a.x+b.x)/2,y:(a.y+b.y)/2}; };
   const panBy=(dx,dy)=>{ const c=EX.cam, {u,r}=camBasis(), k=2*c.dist*Math.tan(FOV/2)/Math.max(1,cv.clientHeight);
     setTarget(V3.add(camTarget(),V3.add(V3.mul(r,-dx*k),V3.mul(u,dy*k)))); };
+  const turnBy=(dx,dy)=>{ const c=EX.cam; c.yaw=(c.yaw+dx*0.35+540)%360-180; c.pitch=clamp(c.pitch+dy*0.35,-89.99,89.99); c.view=''; exViewBtns(); };
   cv.addEventListener('contextmenu',e=>e.preventDefault());
+  /* マウス・ペン：ポインターイベント。タッチは下のタッチイベントで扱う（ここでは図を重ねてなぞる操作だけ） */
+  let drag=null, trTouch=false;
   cv.addEventListener('pointerdown',e=>{
     if(document.activeElement&&document.activeElement!==cv) document.activeElement.blur();
     cv.focus({preventScroll:true}); closeMobilePanels();
-    if(ptrs.size===0&&trDown(e)){ cv.setPointerCapture(e.pointerId); return; }   // 図を重ねてなぞる：基準点の指定・印のドラッグ
-    // ダブルタップで全体表示（タッチの既定動作を止めているので自前で判定）
-    if(e.pointerType==='touch'&&ptrs.size===0){ const t=performance.now(), lt=cv._lastTap;
-      if(lt&&t-lt.t<320&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<30){ cv._lastTap=null; exFit(); redraw(); } else cv._lastTap={t,x:e.clientX,y:e.clientY}; }
-    cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(ptrs.size===1){ drag={x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey}; pinch=null; }
-    else { drag=null; pinch=pinchState(); }
+    const touch=e.pointerType==='touch';
+    if((e.isPrimary||!touch)&&trDown(e)){ trTouch=touch; cv.setPointerCapture(e.pointerId); return; }   // 図を重ねてなぞる：基準点の指定・印のドラッグ
+    if(touch) return;
+    cv.setPointerCapture(e.pointerId); drag={id:e.pointerId,x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey};
   });
   cv.addEventListener('pointermove',e=>{
     if(TR.drag&&TR.drag.id===e.pointerId){ trMove(e); return; }
-    if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if(ptrs.size>=2){ const st=pinchState();
-      if(pinch){ EX.cam.dist=clamp(EX.cam.dist*pinch.d/st.d,0.5,400); panBy(st.x-pinch.x,st.y-pinch.y); }
-      pinch=st; redraw(); return; }
-    if(!drag) return; const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
-    const c=EX.cam;
-    if(drag.pan) panBy(dx,dy);
-    else { c.yaw=(c.yaw+dx*0.35+540)%360-180; c.pitch=clamp(c.pitch+dy*0.35,-89.99,89.99); c.view=''; exViewBtns(); }
+    if(!drag||drag.id!==e.pointerId) return;
+    if(!e.buttons){ drag=null; saveCam(); return; }   // 離した合図が届かなかったとき
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y; drag.x=e.clientX; drag.y=e.clientY;
+    if(drag.pan) panBy(dx,dy); else turnBy(dx,dy);
     redraw();
   });
-  const endDrag=e=>{ if(TR.drag&&TR.drag.id===e.pointerId){ trUp(); return; } ptrs.delete(e.pointerId);
-    if(ptrs.size===1){ const [q]=[...ptrs.values()]; drag={x:q.x,y:q.y,pan:false}; pinch=null; }   // 2本指→1本指：続けて回転
-    else if(ptrs.size===0){ drag=null; pinch=null; saveCam(); } };
+  const endDrag=e=>{ if(TR.drag&&TR.drag.id===e.pointerId){ trUp(); return; } if(drag&&drag.id===e.pointerId){ drag=null; saveCam(); } };
   cv.addEventListener('pointerup',endDrag); cv.addEventListener('pointercancel',endDrag);
+  /* タッチ：1 本指 回転、2 本指 拡大縮小・移動。触れている指は毎回 targetTouches から読む
+     （自分で本数を数えると、離した合図が一度抜けただけで「指が残っている」扱いになり、以後 1 本指で回せなくなる） */
+  let tc=null, lastTap=null;   // tc＝前回の指の状態 {n,x,y,d}
+  const touchState=e=>{ const t=e.targetTouches; if(!t.length) return null; const a=t[0], b=t[1];
+    return b?{n:2,x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1}:{n:1,x:a.clientX,y:a.clientY}; };
+  cv.addEventListener('touchstart',e=>{ if(trTouch&&e.targetTouches.length>1) return;
+    if(!TR.drag&&e.targetTouches.length===1&&!trTouch){   // ダブルタップで全体表示（タッチの既定動作を止めているので自前で判定）
+      const t=performance.now(), q=e.targetTouches[0];
+      if(lastTap&&t-lastTap.t<320&&Math.hypot(q.clientX-lastTap.x,q.clientY-lastTap.y)<30){ lastTap=null; exFit(); redraw(); } else lastTap={t,x:q.clientX,y:q.clientY}; }
+    tc=touchState(e); });
+  cv.addEventListener('touchmove',e=>{ if(trTouch) return; const st=touchState(e); if(!st) return;
+    if(tc&&tc.n===st.n){
+      if(st.n===2){ EX.cam.dist=clamp(EX.cam.dist*tc.d/st.d,0.5,400); panBy(st.x-tc.x,st.y-tc.y); } else turnBy(st.x-tc.x,st.y-tc.y);
+      redraw(); }
+    tc=st; });
+  const touchEnd=e=>{ tc=touchState(e); if(!tc){ if(trTouch&&TR.drag) trUp(); trTouch=false; saveCam(); } };   // 2 本指→1 本指：続けて回転
+  cv.addEventListener('touchend',touchEnd); cv.addEventListener('touchcancel',touchEnd);
   cv.addEventListener('wheel',e=>{ e.preventDefault(); EX.cam.dist=clamp(EX.cam.dist*Math.exp(e.deltaY*0.0012),0.5,400); saveCam(); redraw(); },{passive:false});
   cv.addEventListener('dblclick',()=>{ exFit(); redraw(); });
   window.addEventListener('keydown',e=>{
