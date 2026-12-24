@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,10 +18,15 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.10.0</title>
+<title>Multi Tool_R0.10.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.10.1", "date": "2026-12-24", "changes": [
+    "油圧機器のしくみ：ケースの表示に「透過」を追加。ケースを付けたまま、中の動きと油の流れが透けて見える。C キーで 断面→透過→外す→全体 と切り替わる",
+    "設定の一番上でケースの表示を直接選べるようにした。「透過の濃さ」も変えられる",
+    "iPhone で入力欄を選んだときに画面が拡大しないようにした"
+  ] },
   { "version": "R0.10.0", "date": "2026-12-24", "changes": [
     "新しいタブ「油圧機器のしくみ」を追加。前の版で「3D 建機」の機種に入れていた斜軸式ピストンポンプ・外接ギヤポンプは、このタブに移した",
     "ポンプを追加：斜板式ピストンポンプ（斜板の傾きを変えられる）、ベーンポンプ（可変容量形。カムリングの偏心を変えられる）",
@@ -380,7 +385,7 @@ button{touch-action:manipulation}
 </head>
 <body>
 <header>
-  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.10.0</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
+  <h1><button id="appset" title="全般の設定">Multi Tool<small>R0.10.1</small><span class="gear">⚙</span><span class="caret">▾</span><span class="dot"></span></button></h1>
   <span id="curtab"></span>
   <nav class="tabs" id="tabs">
     <button data-tab="ex">3D 建機</button>
@@ -555,7 +560,10 @@ button{touch-action:manipulation}
 <!-- ================= 3D 建機 ================= -->
 <section class="panel" id="tab-ex">
  <div id="ex-side">
-  <div class="card hyd-only"><div class="form"><label for="ex-dev"><b>機器</b></label><select id="ex-dev" style="grid-column:2/4" data-persist><optgroup label="ポンプ"><option value="bp">斜軸式ピストンポンプ</option><option value="sp">斜板式ピストンポンプ</option><option value="gp">外接ギヤポンプ</option><option value="vp">ベーンポンプ（可変容量形）</option></optgroup><optgroup label="バルブ"><option value="dv">方向切換弁（シリンダ付き）</option><option value="rv">リリーフ弁（直動形）</option><option value="pc">パイロットチェック弁</option></optgroup></select></div></div>
+  <div class="card hyd-only"><div class="form"><label for="ex-dev"><b>機器</b></label><select id="ex-dev" style="grid-column:2/4" data-persist><optgroup label="ポンプ"><option value="bp">斜軸式ピストンポンプ</option><option value="sp">斜板式ピストンポンプ</option><option value="gp">外接ギヤポンプ</option><option value="vp">ベーンポンプ（可変容量形）</option></optgroup><optgroup label="バルブ"><option value="dv">方向切換弁（シリンダ付き）</option><option value="rv">リリーフ弁（直動形）</option><option value="pc">パイロットチェック弁</option></optgroup></select>
+   <label for="ex-cs">ケース</label><select id="ex-cs" style="grid-column:2/4"><option value="0">断面（手前半分を外す）</option><option value="3">透過</option><option value="1">外す</option><option value="2">全体</option></select>
+   <label for="ex-alpha">透過の濃さ</label><input type="range" id="ex-alpha" min="0.05" max="0.8" step="0.05" value="0.25" data-persist style="grid-column:2/4;width:100%">
+  </div></div>
   <div class="card">
    <h3 data-hyd="操作">機種・操作</h3>
    <div class="form">
@@ -708,7 +716,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.10.0';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.10.1';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -1495,7 +1503,7 @@ in vec3 aP; in vec3 aN; uniform mat4 uM,uV,uP; out vec3 vN; out vec3 vV; out vec
 void main(){ vec4 w=uM*vec4(aP,1.), v=uV*w; vW=w.xyz; vV=v.xyz; vN=mat3(uV)*mat3(uM)*aN; gl_Position=uP*v; }`,
 fsS:`#version 300 es
 precision highp float;
-in vec3 vN; in vec3 vV; in vec3 vW; uniform vec3 uCol; uniform float uId; uniform int uFlat; uniform int uOrtho; uniform vec4 uClip;
+in vec3 vN; in vec3 vV; in vec3 vW; uniform vec3 uCol; uniform float uId; uniform int uFlat; uniform int uOrtho; uniform vec4 uClip; uniform float uAlpha;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
 void main(){
   if(dot(vec4(vW,1.),uClip)>0.) discard;   // 断面表示：クリップ面の手前を描かない（uClip＝(0,0,0,-1) で無効）
@@ -1503,7 +1511,7 @@ void main(){
   vec3 c=uCol;
   if(uFlat==0){ vec3 L=normalize(vec3(-0.35,0.65,0.68)); float d=max(dot(n,L),0.); float h=0.5+0.5*n.y;
     c=uCol*(0.30+0.18*h+0.62*d)+vec3(0.10)*pow(max(dot(reflect(-L,n),vd),0.),24.); }
-  oC=vec4(c,1.); oN=vec4(n*.5+.5,uId/255.);
+  oC=vec4(c*uAlpha,uAlpha); oN=vec4(n*.5+.5,uId/255.);
 }`,
 vsG:`#version 300 es
 in vec3 aP; uniform mat4 uVP; void main(){ gl_Position=uVP*vec4(aP,1.); }`,
@@ -1513,14 +1521,15 @@ vsC:`#version 300 es
 void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(p*2.-1.,0.,1.); }`,
 fsC:`#version 300 es
 precision highp float; precision highp int;
-uniform sampler2D uC,uN,uD; uniform int uSS,uR,uLineOn,uOrtho; uniform ivec2 uSize;
+uniform sampler2D uC,uN,uD,uN2,uD2; uniform int uGlass,uSS,uR,uLineOn,uOrtho; uniform ivec2 uSize;
 uniform vec4 uBg; uniform vec3 uLine; uniform float uNear,uFar,uPx,uCrease;
 out vec4 o;
 float lin(float z){ return uOrtho==1 ? uNear+z*(uFar-uNear) : (2.*uNear*uFar)/(uFar+uNear-(2.*z-1.)*(uFar-uNear)); }
-vec4 Nt(ivec2 p){ return texelFetch(uN,clamp(p,ivec2(0),uSize-1),0); }
-float Dt(ivec2 p){ float d=lin(texelFetch(uD,clamp(p,ivec2(0),uSize-1),0).r); return uOrtho==1?d:1./d; }
+#define Nt(p) texelFetch(tN,clamp(p,ivec2(0),uSize-1),0)
+float Dz(sampler2D tD,ivec2 p){ float d=lin(texelFetch(tD,clamp(p,ivec2(0),uSize-1),0).r); return uOrtho==1?d:1./d; }
 float idOf(vec4 n){ return floor(n.a*255.+.5); }
-float edge(ivec2 p){
+#define Dt(p) Dz(tD,p)
+float edge(sampler2D tN,sampler2D tD,ivec2 p){
   vec4 c=Nt(p); float ic=idOf(c);
   ivec2 dx=ivec2(uR,0), dy=ivec2(0,uR);
   vec4 a=Nt(p+dx), b=Nt(p-dx), e=Nt(p+dy), f=Nt(p-dy);
@@ -1539,8 +1548,8 @@ void main(){
   ivec2 base=ivec2(gl_FragCoord.xy)*uSS; vec4 acc=vec4(0.);
   for(int j=0;j<uSS;j++) for(int i=0;i<uSS;i++){
     ivec2 p=base+ivec2(i,j); vec4 c=texelFetch(uC,p,0);
-    vec4 q=vec4(c.rgb*c.a,c.a)+vec4(uBg.rgb*uBg.a,uBg.a)*(1.-c.a);
-    if(uLineOn==1) q=mix(q,vec4(uLine,1.),edge(p));
+    vec4 q=c+vec4(uBg.rgb*uBg.a,uBg.a)*(1.-c.a);
+    if(uLineOn==1){ float e=edge(uN,uD,p); if(uGlass==1) e=max(e,edge(uN2,uD2,p)); q=mix(q,vec4(uLine,1.),e); }
     acc+=q;
   }
   o=acc/float(uSS*uSS);
@@ -1582,8 +1591,8 @@ function freeMesh(m){ const gl=RD.gl; m.bufs.forEach(b=>gl.deleteBuffer(b)); gl.
 function rdTargets(w,h){
   if(RD.fw===w&&RD.fh===h) return;
   const gl=RD.gl;
-  [RD.tC,RD.tN,RD.tD].forEach(t=>t&&gl.deleteTexture(t)); if(RD.fbo) gl.deleteFramebuffer(RD.fbo);
-  const tex=(ifmt,fmt,type)=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
+  [RD.tC,RD.tN,RD.tD,RD.tN2,RD.tD2].forEach(t=>t&&gl.deleteTexture(t)); [RD.fbo,RD.fbo2].forEach(f=>f&&gl.deleteFramebuffer(f)); RD.fbo2=RD.tN2=RD.tD2=null;
+  const tex=RD.tex=(ifmt,fmt,type)=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
     gl.texImage2D(gl.TEXTURE_2D,0,ifmt,w,h,0,fmt,type,null);
     [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST));
     [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)); return t; };
@@ -1595,7 +1604,14 @@ function rdTargets(w,h){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   RD.fw=w; RD.fh=h;
 }
-// items: [{mesh,m,col,id}]  o: 描画オプション
+// 透ける部品用：色は共通、法線・奥行きは別に持つ（不透明な部品の輪郭線を残すため）。使うときに初めて作る
+function rdGlassTargets(){
+  if(RD.fbo2) return; const gl=RD.gl;
+  RD.tN2=RD.tex(gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE); RD.tD2=RD.tex(gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT);
+  RD.fbo2=gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER,RD.fbo2);
+  [[gl.COLOR_ATTACHMENT0,RD.tC],[gl.COLOR_ATTACHMENT1,RD.tN2],[gl.DEPTH_ATTACHMENT,RD.tD2]].forEach(([a,t])=>gl.framebufferTexture2D(gl.FRAMEBUFFER,a,gl.TEXTURE_2D,t,0));
+}
+// items: [{mesh,m,col,id,clip,alpha,ord}]  o: 描画オプション。alpha＜1 の部品は不透明な部品の後に ord の順（内側から外側へ）で重ねる
 function rdRender(items,cam,o){
   const gl=RD.gl, fw=o.w*o.ss, fh=o.h*o.ss;
   rdTargets(fw,fh);
@@ -1607,10 +1623,12 @@ function rdRender(items,cam,o){
   const p=RD.pS; gl.useProgram(p);
   gl.uniformMatrix4fv(U(p,'uV'),false,cam.V); gl.uniformMatrix4fv(U(p,'uP'),false,cam.P);
   gl.uniform1i(U(p,'uFlat'),o.fill?1:0); gl.uniform1i(U(p,'uOrtho'),cam.ortho?1:0);
-  for(const it of items){
+  const glass=o.solid?[]:items.filter(it=>it.alpha<1).sort((a,b)=>a.ord-b.ord), draw=it=>{
     gl.uniformMatrix4fv(U(p,'uM'),false,it.m); gl.uniform3fv(U(p,'uCol'),o.fill||it.col); gl.uniform1f(U(p,'uId'),it.id); gl.uniform4fv(U(p,'uClip'),it.clip||[0,0,0,-1]);
     gl.bindVertexArray(it.mesh.vao); gl.drawArrays(gl.TRIANGLES,0,it.mesh.count);
-  }
+  };
+  gl.uniform1f(U(p,'uAlpha'),1);
+  for(const it of items) if(o.solid||!(it.alpha<1)) draw(it);
   if(o.grid){
     gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.NONE]); gl.depthMask(false);
     const q=RD.pG; gl.useProgram(q); gl.uniformMatrix4fv(U(q,'uVP'),false,M4.mul(cam.P,cam.V));
@@ -1618,10 +1636,21 @@ function rdRender(items,cam,o){
     gl.uniform4fv(U(q,'uCol'),o.gridCol[1]); gl.bindVertexArray(RD.gridMajor.vao); gl.drawArrays(gl.LINES,0,RD.gridMajor.count);
     gl.depthMask(true);
   }
+  if(glass.length){
+    rdGlassTargets();
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER,RD.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,RD.fbo2); gl.blitFramebuffer(0,0,fw,fh,0,0,fw,fh,gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,RD.fbo2); gl.useProgram(p);
+    gl.drawBuffers([gl.NONE,gl.COLOR_ATTACHMENT1]); gl.clearBufferfv(gl.COLOR,1,[0.5,0.5,1,0]);
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    for(const it of glass){   // 部品ごとに、奥行きを先に描いてから色を重ねる＝一番手前の面だけが透けて見える
+      gl.drawBuffers([gl.NONE,gl.COLOR_ATTACHMENT1]); gl.uniform1f(U(p,'uAlpha'),1); draw(it);
+      gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.NONE]); gl.uniform1f(U(p,'uAlpha'),it.alpha); gl.enable(gl.BLEND); draw(it); gl.disable(gl.BLEND);
+    }
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null); gl.viewport(0,0,o.w,o.h); gl.disable(gl.DEPTH_TEST);
   const c=RD.pC; gl.useProgram(c);
-  [[RD.tC,'uC'],[RD.tN,'uN'],[RD.tD,'uD']].forEach(([t,n],i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,t); gl.uniform1i(U(c,n),i); });
-  gl.uniform1i(U(c,'uSS'),o.ss); gl.uniform1i(U(c,'uR'),o.r); gl.uniform1i(U(c,'uLineOn'),o.line?1:0); gl.uniform1i(U(c,'uOrtho'),cam.ortho?1:0);
+  [[RD.tC,'uC'],[RD.tN,'uN'],[RD.tD,'uD'],[glass.length?RD.tN2:RD.tN,'uN2'],[glass.length?RD.tD2:RD.tD,'uD2']].forEach(([t,n],i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,t); gl.uniform1i(U(c,n),i); });
+  gl.uniform1i(U(c,'uGlass'),glass.length?1:0); gl.uniform1i(U(c,'uSS'),o.ss); gl.uniform1i(U(c,'uR'),o.r); gl.uniform1i(U(c,'uLineOn'),o.line?1:0); gl.uniform1i(U(c,'uOrtho'),cam.ortho?1:0);
   gl.uniform2i(U(c,'uSize'),fw,fh); gl.uniform4fv(U(c,'uBg'),o.bg); gl.uniform3fv(U(c,'uLine'),o.line||[0,0,0]);
   gl.uniform1f(U(c,'uNear'),cam.near); gl.uniform1f(U(c,'uFar'),cam.far);
   gl.uniform1f(U(c,'uPx'),cam.ortho?2*cam.halfH/fh:2*Math.tan(cam.fov/2)/fh); gl.uniform1f(U(c,'uCrease'),Math.cos(40*Math.PI/180));
@@ -2791,7 +2820,7 @@ ${(()=>{ const c=this.collide(s); return this.blocked?`⚠ 干渉のため停止
 /* ==================================================================
    油圧機器のしくみの模型（「油圧機器のしくみ」タブ）：斜軸式ピストンポンプ／外接ギヤポンプ
    寸法は実物の mm。3D 画面のカメラ・地面グリッドが建機向けの大きさなので、表示は 10 倍にする
-   ケースの表示（st.cs）：0＝断面（手前半分を外す）、1＝ケースを外す、2＝全体
+   ケースの表示（st.cs）：0＝断面（手前半分を外す）、1＝ケースを外す、2＝全体、3＝透過（ケースと、中の部品を隠す油を透かす）
    油の色：青＝吸込み側（低圧）、赤＝吐出し側（高圧）。黄色の印は 1 本目のピストン・1 枚目の歯
    ================================================================== */
 const PCOL={case:[0.60,0.64,0.70],case2:[0.50,0.55,0.62],steel:[0.74,0.76,0.80],dark:[0.32,0.34,0.37],brass:[0.82,0.64,0.32],
@@ -2806,7 +2835,10 @@ const arrowX=(L,r)=>latheX([[0,0],[r,0],[r,L*0.6],[r*2.4,L*0.6],[0,L]],20);   //
 const tubeZ=(ri,ro,z0,z1,seg=28)=>lathe([[ri,z0],[ro,z0],[ro,z1],[ri,z1],[ri,z0]],seg);   // 中空の管（Z 軸）
 function pumpRoot(s,H,flip){ return M4.chain(M4.T(s.x,0,s.z),M4.RY(s.h*DEG+(flip?Math.PI:0)),M4.S(0.001*PUMP_SC),M4.T(0,H,0)); }   // flip：手前の画面で右が ＋x になる向き
 function pumpClip(root,flip){ const o=M4.xp(root,0,0,0), n=V3.norm(M4.xd(root,0,0,flip?1:-1)); return [n[0],n[1],n[2],-V3.dot(n,o)]; }   // 模型の z＜0（手前。flip では z＞0）を外す
-const PUMP_CS=['断面（手前半分を外す）','ケースを外す','全体'];
+const PUMP_CS=['断面（手前半分を外す）','ケースを外す','全体','透過'], CS_ORD=[0,3,1,2];   // CS_ORD＝C キーで切り替わる順
+// 透過で透かす部品：名前→重ねる順（内側から）。1＝油（濃さは一定）、2＝シリンダブロック、3＝ケース
+const GLASS={chT1:1,chP:1,chT2:1,gr0:1,gr1:1,gr2:1,gr3:1,gr4:1,oCap:1,oRod:1,oP:1,oT:1,oTp:1,oV1:1,oV2:1,oPi:1,oPp:1,oDr:1,pipeA:1,pipeB:1,pipeP:1,pipeT:1,pipe1:1,pipe2:1,pipeX:1,
+  block:2, vplate:3,ecap:3,caseA:3,caseB:3,casing:3,coverF:3,coverB:3,pipes:3,body:3,barrel:3};
 // 画面の切替ボタン（再生／停止・ケース）：素早く押しても 1 回で効くよう、押した時に切り替える
 document.addEventListener('pointerdown',e=>{ const b=e.target.closest&&e.target.closest('#ex-pads [data-pact]'); if(b&&MC.pact){ e.preventDefault(); MC.pact(b.dataset.pact); } });
 // 油圧機器の模型で共通の部分
@@ -2826,18 +2858,18 @@ function pumpMachine(o){ return Object.assign({
     if(this.upd&&this.upd(dt,K,sp)) moved=true;
     return moved;
   },
-  pact(a){ const s=this.st; if(a==='run') s.run=s.run?0:1; else if(a==='cs') s.cs=((s.cs||0)+1)%3; savePose(); redraw(); },   // 切替の操作（画面のボタンは押した時に 1 回）
+  pact(a){ const s=this.st; if(a==='run') s.run=s.run?0:1; else if(a==='cs') s.cs=CS_ORD[(CS_ORD.indexOf(s.cs||0)+1)%4]; csSync(); savePose(); redraw(); },   // 切替の操作（画面のボタンは押した時に 1 回）
   pads(){ return `<div class="crawl"><div class="ttl">回転</div><button data-pact="run">Space<br>再生／停止</button><button data-pact="cs">C<br>ケース 切替</button>
     <button data-key="KeyA">A<br>逆に回す</button><button data-key="KeyD">D<br>回す</button></div>`+(this.padsX||''); },
-  help(){ return `<span class="kbd">Space</span>再生／停止 <span class="kbd">A</span>/<span class="kbd">D</span>押している間 逆に／正に回す <span class="kbd">C</span>ケースの表示（断面／外す／全体）${this.helpX||''}<br>
+  help(){ return `<span class="kbd">Space</span>再生／停止 <span class="kbd">A</span>/<span class="kbd">D</span>押している間 逆に／正に回す <span class="kbd">C</span>ケースの表示（断面／透過／外す／全体）${this.helpX||''}<br>
     油の色：<b style="color:#2f7ae5">青</b>＝吸込み側（低圧） <b style="color:#e0392b">赤</b>＝吐出し側（高圧）。黄色の印は 1 本目のピストン・1 枚目の歯（動きを追う目印）。逆に回すと、吸込み側と吐出し側が入れ替わります。表示は実物の 10 倍の大きさです。`; },
   saveExtra(){}, loadExtra(){},
   frames(){ return {}; },
   keyPoints(){ const r=pumpRoot(this.st,this.model.H,this.flip); return this.model.box.map(q=>M4.xp(r,...q)); },
   mkMesh(M){ if(this.model) Object.values(this.model.mesh).forEach(freeMesh); const mesh={}; Object.entries(M).forEach(([k,g])=>{ if(g.p.length) mesh[k]=mkMesh(g); }); return mesh; },
   items(){ // 描画リストの作り方
-    const s=this.st, root=pumpRoot(s,this.model.H,this.flip), clip=pumpClip(root,this.flip), m=this.model.mesh, items=[]; let id=1;
-    const put=(n,mat,col,c)=>{ if(!m[n]) return; items.push({mesh:m[n],m:M4.mul(root,mat),col,id,clip:c?clip:null}); id=id%254+1; };
+    const s=this.st, root=pumpRoot(s,this.model.H,this.flip), clip=pumpClip(root,this.flip), m=this.model.mesh, items=[], ga=clamp(num('ex-alpha')||0.25,0.05,0.9); let id=1;
+    const put=(n,mat,col,c)=>{ if(!m[n]) return; const k=s.cs===3?GLASS[n]:0; items.push({mesh:m[n],m:M4.mul(root,mat),col,id,clip:c&&s.cs!==3?clip:null,alpha:!k?1:k===1?0.45:ga,ord:k}); id=id%254+1; };
     return {put,cs:s.cs||0,items};
   },
 },o); }
@@ -2911,7 +2943,7 @@ const BPC=pumpMachine({
       put('head',M4.mul(M4.T(...Hh),Y),i===0?PCOL.mark:PCOL.steel);
       const ol=g.bot-(u+g.Lp/2); if(ol>0.5) put('oil',M4.chain(M4.T(...V3.add(C,V3.mul(a,u+g.Lp/2))),Y,Sx(ol)),hi?PCOL.high:PCOL.low);
     }
-    if(cs<2){ put('kidL',Y,cL); put('kidH',Y,cH); put('pOilL',Y,cL); put('pOilH',Y,cH); }
+    if(cs!==2){ put('kidL',Y,cL); put('kidH',Y,cH); put('pOilL',Y,cL); put('pOilH',Y,cH); }
     const AR=rev?M4.chain(Y,M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):Y; put('arrowL',AR,PCOL.low); put('arrowH',AR,PCOL.high);
     if(cs!==1){ put('vplate',Y,PCOL.case2,cs===0); put('ecap',Y,PCOL.case,cs===0); put('caseA',M4.id(),PCOL.case,cs===0); put('caseB',Y,PCOL.case,cs===0); put('stand',M4.id(),PCOL.case2,cs===0); }
     return {items,info:{nH}};
@@ -3096,7 +3128,7 @@ const SPC=pumpMachine({
       const B=M4.T(xb,y,zz); put('ball',B,PCOL.steel); put('shoe',M4.chain(B,M4.RZ(-al),M4.T(-g.hs,0,0)),PCOL.brass); put('piston',B,i===0?PCOL.mark:PCOL.steel);
       const ol=g.bot-(xb+g.Lp); if(ol>0.3) put('oil',M4.chain(M4.T(xb+g.Lp,y,zz),Sx(ol)),hi?PCOL.high:PCOL.low); }
     const cL=rev?PCOL.high:PCOL.low, cH=rev?PCOL.low:PCOL.high;
-    if(cs<2){ put('kidL',I,cL); put('kidH',I,cH); put('pOilL',I,cL); put('pOilH',I,cH); }
+    if(cs!==2){ put('kidL',I,cL); put('kidH',I,cH); put('pOilL',I,cL); put('pOilH',I,cH); }
     const AR=rev?M4.chain(M4.T(g.px,0,0),M4.RY(Math.PI),M4.T(-g.px,0,0)):I; put('arrowL',AR,PCOL.low); put('arrowH',AR,PCOL.high);
     if(cs!==1){ put('vplate',I,PCOL.case2,cs===0); put('ecap',I,PCOL.case,cs===0); put('casing',I,PCOL.case,cs===0); put('stand',I,PCOL.case2,cs===0); }
     return {items,info:{nH}};
@@ -3167,7 +3199,7 @@ const VPC=pumpMachine({
     put('rotor',Rm,PCOL.gear2); put('shaft',Rm,PCOL.steel); put('mark',M4.mul(Rm,M4.RZ(step/2)),PCOL.mark);
     for(let k=0;k<g.n;k++){ const f=th+step*k; put('vane',M4.mul(M4.RZ(f),M4.T(vpRho(e,g.rc,f)-0.1,0,0)),k===0?PCOL.mark:PCOL.steel); }
     put('chL',I,cD); put('chH',I,cU); put('ring',M4.T(e,0,0),PCOL.brass);
-    if(cs<2){ put('oilL',I,cD); put('oilH',I,cU); }
+    if(cs!==2){ put('oilL',I,cD); put('oilH',I,cU); }
     const xl=e-g.rg, sl=xl+g.Wc; put('spring',M4.mul(M4.T(-g.Wc,0,0),Sx(sl)),PCOL.dark); put('adj',M4.T(e+g.rg,0,0),PCOL.steel);
     const zm=rev?M4.chain(M4.T(0,0,g.zc),M4.RZ(Math.PI),M4.T(0,0,-g.zc)):I; put('arrowL',zm,PCOL.low); put('arrowH',zm,PCOL.high);
     if(cs!==1){ put('casing',I,PCOL.case,cs===0); put('coverB',I,PCOL.case2); put('pipes',I,PCOL.case2,false); put('coverF',I,PCOL.case2,cs===0); }
@@ -3190,7 +3222,7 @@ const VPC=pumpMachine({
 // 回転の代わりに step(dt,K,sp) で動かす。keysTxt：画面のボタンの名前
 function valveMachine(o){ const m=pumpMachine({camOff:[0,0.9,0],flip:true,rot:false,...o});
   m.pads=function(){ const t=this.keysTxt; return `<div class="crawl"><div class="ttl">${t.ttl}</div><button data-pact="run">Space<br>自動／停止</button><button data-pact="cs">C<br>ケース 切替</button><button data-key="KeyA">A<br>${t.A}</button><button data-key="KeyD">D<br>${t.D}</button></div>`+(t.W?`<div class="crawl"><div class="ttl">${t.ttl2}</div><button data-key="KeyW">W<br>${t.W}</button>${t.S?`<button data-key="KeyS">S<br>${t.S}</button>`:''}</div>`:''); };
-  m.help=function(){ const k=c=>`<span class="kbd">${c}</span>`, t=this.keysTxt; return `${k('Space')}自動で動かす／停止 ${k('A')}${t.A} ${k('D')}${t.D} ${t.W?k('W')+t.W+' ':''}${t.S?k('S')+t.S+' ':''}${k('C')}ケースの表示（断面／外す／全体）<br>
+  m.help=function(){ const k=c=>`<span class="kbd">${c}</span>`, t=this.keysTxt; return `${k('Space')}自動で動かす／停止 ${k('A')}${t.A} ${k('D')}${t.D} ${t.W?k('W')+t.W+' ':''}${t.S?k('S')+t.S+' ':''}${k('C')}ケースの表示（断面／透過／外す／全体）<br>
     油の色：<b style="color:#e0392b">赤</b>＝圧力の高い油 <b style="color:#2f7ae5">青</b>＝圧力の低い油（タンク側）${this.colX||''}。白い粒は油の流れ。表示は実物の 10 倍の大きさです。`; };
   return m; }
 const near=(a,b,k)=>{ const d=b-a; return Math.abs(d)<0.004?b:a+d*Math.min(1,k); };
@@ -3483,7 +3515,7 @@ function exOpts(w,h,pr){
   o.ss=(w*h*4<=17e6&&w*2<=RD.maxTex&&h*2<=RD.maxTex&&pr<2)?2:1;
   const lw=clamp(num('ex-lw')||1.25,0.5,4);
   o.r=Math.max(1,Math.round(lw*pr*o.ss/2));
-  o.fill=null; o.line=null;
+  o.fill=null; o.line=null; o.solid=mode==='black'||mode==='blackw';   // 黒塗りでは透かさない
   if(mode==='colorline') o.line=[0.08,0.08,0.1];
   else if(mode==='line'){ o.fill=[1,1,1]; o.line=[0,0,0]; }
   else if(mode==='gray'){ o.fill=[0.80,0.81,0.83]; o.line=[0,0,0]; }
@@ -3552,7 +3584,9 @@ function exBuildForms(){
   $('ex-pose').innerHTML=MC.poseFields.filter(f=>!f[3]||MC.p[f[3]]).map(([k,n,u])=>`<label>${n}</label><input type="number" step="1" data-k="${k}" value="${(+MC.st[k]||0).toFixed(1)}"><span class="u">${u||'°'}</span>`).join('');
   $('ex-posenote').textContent=MC.poseNote; $('ex-dimnote').textContent=MC.dimNote;
 }
+function csSync(){ $('ex-cs').value=String(MC.st.cs||0); }
 function exBuildPads(){
+  csSync();
   $('ex-pads').innerHTML=typeof MC.pads==='function'?MC.pads():MC.pads; $('ex-help').innerHTML=typeof MC.help==='function'?MC.help():MC.help;
   $('ex-attcard').style.display=MC.id==='ex'?'':'none'; $('ex-levercard').style.display=MC.id==='ex'?'':'none';
   document.querySelectorAll('#ex-pads [data-key]').forEach(b=>{
@@ -3920,6 +3954,8 @@ function exInit(){
   document.querySelectorAll('#ex-views [data-view]').forEach(b=>b.addEventListener('click',()=>{ setView(b.dataset.view); redraw(); }));
   ['ex-mach','ex-dev'].forEach(id=>$(id).addEventListener('change',()=>exSelectMachine($(id).value)));
   $('ex-lab-on').addEventListener('change',redraw);
+  $('ex-cs').addEventListener('change',()=>{ MC.st.cs=+$('ex-cs').value; savePose(); redraw(); });
+  $('ex-alpha').addEventListener('input',()=>{ if(MC.tab==='hyd'&&MC.st.cs!==3){ MC.st.cs=3; csSync(); savePose(); } redraw(); });
   $('ex-proj').addEventListener('change',()=>{ EX.cam.ortho=$('ex-proj').value==='ortho'; saveCam(); redraw(); });
   ['ex-mode','ex-lw','ex-bg','ex-grid','ex-jack','ex-coll'].forEach(id=>{ $(id).addEventListener('change',redraw); $(id).addEventListener('input',redraw); });
   $('ex-color').addEventListener('input',()=>{ setBodyColor($('ex-color').value); redraw(); });
