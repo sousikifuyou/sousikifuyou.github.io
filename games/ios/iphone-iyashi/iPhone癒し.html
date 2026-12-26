@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.16</title>
+<title>いやしの小箱_R0.2.17</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.17", "date": "2026-12-26", "changes": [
+    "吹き出し（雪の設定・景色・音量・お休みモード）を開いている間は、全画面にならないようにした"
+  ] },
   { "version": "R0.2.16", "date": "2026-12-26", "changes": [
     "景色のボタンの幅をそろえ、景色を替えても右のボタンの位置が動かないようにした"
   ] },
@@ -90,7 +93,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.16';
+  const VERSION = 'R0.2.17';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -1365,9 +1368,10 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   let bare = false, bareTap = false;
   function setBare(on){ if (bare === on) return; bare = on; calm = false; document.body.classList.toggle('bare', on); barColor(); }
   function poke(){ if (!running || sleepAt) return; setBare(false); clearTimeout(idleT); idleT = setTimeout(goBare, 7000); }
+  const popOpen = () => ['moon', 'sg-snow', 'sg-views', 'sg-vol'].some(id => $(id) && !$(id).hidden);  // 吹き出しを足したらここにも足す
   function goBare(){
-    if (!running || !R) return; if (!$('moon').hidden || drag) return poke();
-    if ($('sg-hint').textContent !== WAIT || !Sound.waiting) hideHint(); closePops(); setBare(true);
+    if (!running || !R) return; if (popOpen() || drag) return poke();  // 吹き出しを開いている間は全画面にしない
+    if ($('sg-hint').textContent !== WAIT || !Sound.waiting) hideHint(); setBare(true);
   }
   function watchTouch(){
     headH = document.querySelector('header').offsetHeight || headH;
@@ -1537,7 +1541,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     onKey(e){ if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); shakeButton(); }
       const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) { cam.yaw += a; calm = false; } },
     sleep(on, dark){
-      if (!R) return; sleepAt = on ? performance.now() : 0; sleepDark = !!dark; calm = false; if (on) { clearTimeout(idleT); setBare(true); } else poke();
+      if (!R) return; sleepAt = on ? performance.now() : 0; sleepDark = !!dark; calm = false; if (on) { clearTimeout(idleT); closePops(); setBare(true); } else poke();
       if (canMotion && S.motion) { listen(!on); if (!on) seen = granted; }
       cancelAnimationFrame(raf); last = performance.now(); if (running) raf = requestAnimationFrame(loop);
     },
