@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R3.1.0</title>
+<title>いやしの小箱_R3.1.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R3.1.1", "date": "2026-12-27", "changes": ["焚き火の環境音で、「薪のはぜる音」と「川の音」（森では「燃える音」）の音量を別々に変えられるようにしました（環境音のボタンの長押しか、設定の「音」）", "川辺のテントが水に浸かっていたのを直しました。岸から離れた、少し高い所へ移しました"] },
   { "version": "R3.1.0", "date": "2026-12-27", "changes": ["焚き火に、場所の「川辺」を追加しました（左のボタンか設定で、森と川辺を選べます）。川の流れる音も聞こえます", "焚き火の「薪をくべる」のボタンを、ほかのモードと同じ絵だけの形にしました", "焚き火の森で、風のように聞こえていた低い音を小さくしました"] },
   { "version": "R3.0.0", "date": "2026-12-27", "changes": ["雨の窓辺が完成しました（部屋・車・電車・船の窓と雷）", "音量を上げて雨・音楽・雷が重なったときに、音が割れることがあったのを直しました", "お休みモードから戻ったときに、音のない雷が光ることがあったのを直しました", "全画面のとき、車の上端の帯の色が天井の色と合っていなかったのを直しました", "iPhone の「視差効果を減らす」がオンのときは、雷をまたたかせず、やわらかく1度だけ光らせるようにしました"] },
   { "version": "R2.3.9", "date": "2026-12-27", "changes": ["雨の窓辺で、流れる水滴が進む方向を向くようにしました（車のフロントガラスなど）", "波線ボタンの長押しの設定を、雨の強さ・雷・くもりの順にしました"] },
@@ -163,7 +164,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R3.1.0';
+  const VERSION = 'R3.1.1';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   if('standalone' in navigator) document.documentElement.classList.add("ios");
@@ -225,6 +226,8 @@
   @media (max-width:360px){ .row > .seg button{ padding:8px 5px; } .sec > .seg button{ white-space:nowrap; font-size:12px; } }
   .row.wide{ display:block; } .row.wide > .lb{ display:block; margin-bottom:6px; } .row.wide > .seg button{ padding:8px 4px; }
   .row.vol .lb{ flex:none; width:3.6em; padding:8px 0; } .row.vol input[type=range]{ flex:1; min-width:0; } .row.vol input[type=checkbox]{ width:22px; height:22px; accent-color:var(--accent); flex:none; }
+  .row[hidden]{ display:none; } #fire-vols .row.vol{ padding-left:14px; } #fire-vols .lb{ width:4.4em; font-size:13px; } #fire-vols input{ margin-right:32px; }   /* 上の行のチェックの幅だけ空けて、右端をそろえる */
+  .sec:has(#fire-vols:not([hidden])) input[data-set=volAmb][aria-label^="環境音"]{ visibility:hidden; }     /* 焚き火では、下の2つのバーで変える */
   .help{ font-size:12.5px; color:var(--sub); border-top:1px solid var(--line); margin-top:4px; } .help summary{ padding:11px 0 5px; cursor:pointer; } .help p{ margin:4px 0 6px; }
   label.sw{ display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:14px; min-height:44px; }
   label.sw input{ width:22px; height:22px; accent-color:var(--accent); flex:none; }
@@ -310,7 +313,7 @@
     .ctl{ align-items:flex-end; } .pills,.views{ width:100%; } .snowbox:not([hidden]) ~ .pills{ display:none; } .snowbox,.volbox:has(div:not([hidden]) > .r){ width:min(340px, calc(100vw - 28px)); }
     .views{ flex-wrap:wrap; border-radius:20px; } .views button{ flex:1 1 40%; min-height:36px; }
   }
-  @media (max-height:320px) and (orientation:landscape){ .volbox:not([hidden]):has(div:not([hidden]) > .r) ~ .pills{ display:none; } }   /* とても低い画面で、環境音の吹き出しがヘッダーに重ならないように */
+  @media (max-height:320px) and (orientation:landscape){ .volbox:not([hidden]):has(div:not([hidden]) > .r, div:not([hidden]) > input) ~ .pills{ display:none; } }   /* とても低い画面で、環境音の吹き出しがヘッダーに重ならないように */
 </style>
 </head>
 <body>
@@ -384,6 +387,11 @@
     <h2>音</h2>
     <div class="row vol"><label class="lb" for="set-music">音楽</label><input type="range" min="0" max="1" step="0.05" data-set="volMusic" aria-label="音楽の音量"><input type="checkbox" id="set-music" data-set="music"></div>
     <div class="row vol"><label class="lb" for="set-wind">環境音</label><input type="range" min="0" max="1" step="0.05" data-set="volAmb" aria-label="環境音の音量"><input type="checkbox" id="set-wind" data-set="wind"></div>
+    <div data-scene="campfire" id="fire-vols" hidden>
+      <div class="row vol"><span class="lb">はぜる音</span><input type="range" min="0" max="1" step="0.05" data-set="volAmb" aria-label="薪のはぜる音の音量"></div>
+      <div class="row vol" data-place="forest"><span class="lb">燃える音</span><input type="range" min="0" max="1" step="0.05" data-set="volBurn" aria-label="燃える音の音量"></div>
+      <div class="row vol" data-place="river"><span class="lb">川の音</span><input type="range" min="0" max="1" step="0.05" data-set="volRiver" aria-label="川の音の音量"></div>
+    </div>
     <div class="row" data-scene="rain" hidden><span class="lb">雷</span><div class="seg" data-set="bolt"><button data-v="off">なし</button><button data-v="soft">弱め</button><button data-v="mid">ふつう</button><button data-v="strong">強め</button></div></div>
     <p class="note">消音モードのときは鳴りません。</p>
   </div>
@@ -420,7 +428,7 @@ const CUR_VERSION = VERSION_HISTORY[0].version;
 const IS_FILE = !/^https?:$/.test(location.protocol);
 const PUBLIC_HTML = 'https://sousikifuyou.github.io/games/ios/iphone-iyashi/iPhone%E7%99%92%E3%81%97.html';
 
-const DEFAULTS = { theme:'system', music:false, wind:false, volMusic:.6, volAmb:.6, time:'theme', view:'forest', amount:'mid', fall:'shake', speed:'mid', spin:false, fire:'mid', sparks:'mid', place:'forest', rain:'mid', mist:'thin', pane:'home', bolt:'off', awake:false, motion:false, sleepLook:'dim', sleepAuto:'5', sleepTimer:'30', ambOn:false, sgOn:false, modes:{} };
+const DEFAULTS = { theme:'system', music:false, wind:false, volMusic:.6, volAmb:.6, time:'theme', view:'forest', amount:'mid', fall:'shake', speed:'mid', spin:false, fire:'mid', sparks:'mid', place:'forest', volBurn:.6, volRiver:.6, rain:'mid', mist:'thin', pane:'home', bolt:'off', awake:false, motion:false, sleepLook:'dim', sleepAuto:'5', sleepTimer:'30', ambOn:false, sgOn:false, modes:{} };
 const FIRST_ON = { snowglobe:['music', 'wind'], campfire:['wind'], rain:['wind'] };      // 初めからオンにする音（music＝音楽、wind＝環境音）。そのあとは最後の設定を使う
 const MODE_KEYS = ['time', 'music', 'wind', 'volMusic', 'volAmb']; let modeOf = 'snowglobe', inMode = false;   // inMode：内容の画面か、その内容の設定を開いている間（音を鳴らしてよい間）
 const S = (() => { let o = {}; try{ o = JSON.parse(localStorage.getItem('iyashi.settings')) || {}; }catch(e){} delete o.out; if (o.thunder === true && o.bolt == null) o.bolt = 'soft';     /* R2.3.2 までの雷はオンとオフだけで、今の「弱め」と同じ大きさ */ if (o.volume != null) { o = { volMusic:o.volume, volAmb:o.volume, ...o }; delete o.volume; }   // R0.2.2 までは音量が1つだった
@@ -429,6 +437,8 @@ const S = (() => { let o = {}; try{ o = JSON.parse(localStorage.getItem('iyashi.
   // 昼夜と音の設定は内容ごと。R1.1.1 まではまとめて1つだったので、その値を今ある内容に引き継ぐ
   s.modes = Object.fromEntries(['snowglobe', 'campfire', 'rain'].map(id => [id, Object.fromEntries(MODE_KEYS.map(k => { const v = o.modes?.[id]?.[k]; return [k, typeof v === typeof DEFAULTS[k] ? v : old[k]]; }))]));
   // R2.1.0 までは初めがオフで、触っていなくても「オフ」と保存されていた。R2.1.1 で開いたとき1度だけオンにする（ambOn＝済みの印）
+  // 焚き火の音量は、R3.1.0 まで1つだった。燃える音と川の音は、その値から始める
+  for (const k of ['volBurn', 'volRiver']) if (o[k] == null) s[k] = s.modes.campfire.volAmb;
   if (!s.ambOn) { for (const id of ['campfire', 'rain']) s.modes[id].wind = true; s.ambOn = true; }
   if (!s.sgOn) { s.modes.snowglobe.music = s.modes.snowglobe.wind = true; s.sgOn = true; }      // スノードームは R2.2.0 から
   // S.music などは、今の内容（modeOf）の値を読み書きする
@@ -452,6 +462,7 @@ function syncSettings(){
     else if (el.type === 'range') el.value = v;
     else el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
   });
+  document.querySelectorAll('[data-place]').forEach(e => { e.hidden = e.dataset.place !== S.place; });
   syncMoon();
   $('moon-note').textContent = !S.awake ? '画面が自動で消えると、音も止まります' : +S.sleepTimer ? `${S.sleepTimer}分後に、音と画面が消えます` : '音も画面も、つけたままにします';
 }
@@ -476,8 +487,8 @@ function slidePick(pop, id, x0, y0){
   let hot = null, far = false, grab = null; const mark = el => { if (el === hot) return; hot?.classList.remove('hot'); hot = el; hot?.classList.add('hot'); };
   const move = e => {
     if (e.pointerId !== id) return; if (!far && Math.hypot(e.clientX-x0, e.clientY-y0) < 12) return; far = true;   // 滑らせずに離しただけでは選ばない
-    const at = pop.hidden ? null : document.elementFromPoint(e.clientX, e.clientY), el = at && pop.contains(at) ? at : null, bar = pop.hidden ? null : pop.querySelector('input[type=range]');
-    if (bar) { if (!grab && el) grab = [e.clientX, +bar.value]; else if (grab) { const v = clamp(grab[1]+(e.clientX-grab[0])/(bar.offsetWidth-24)*(bar.max-bar.min), +bar.min, +bar.max); if (Math.abs(v-bar.value) >= bar.step/2) { bar.value = v; bar.dispatchEvent(new Event('input')); } } }
+    const at = pop.hidden ? null : document.elementFromPoint(e.clientX, e.clientY), el = at && pop.contains(at) ? at : null, bars = pop.hidden ? [] : [...pop.querySelectorAll('input[type=range]')].filter(b => b.offsetWidth), off = b => { const q = b.getBoundingClientRect(); return Math.abs(q.top+q.height/2-e.clientY); }, bar = grab ? grab[2] : bars.sort((a, b) => off(a)-off(b))[0];     // バーが2つあるときは、指に近いほう
+    if (bar) { if (!grab && el) grab = [e.clientX, +bar.value, bar]; else if (grab) { const v = clamp(grab[1]+(e.clientX-grab[0])/(bar.offsetWidth-24)*(bar.max-bar.min), +bar.min, +bar.max); if (Math.abs(v-bar.value) >= bar.step/2) { bar.value = v; bar.dispatchEvent(new Event('input')); } } }
     else mark(el && el.closest('button,label.sw'));
   };
   const end = e => { if (e.pointerId !== id) return; for (const [k, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) removeEventListener(k, f, true); if (e.type === 'pointerup') move(e); const el = hot; mark(null); if (el && e.type === 'pointerup') el.click(); };
@@ -563,7 +574,7 @@ const Sleep = {
    旋律は、決めた和音や音階の中からそのつど選ぶ。桜と神社だけは日本古謡の「さくらさくら」（著作権の切れた曲） */
 const Sound = (() => {
   let lastBolt = 0;     // 前の雷の鳴り方
-  let ac = null, master, out, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, nextFar = 0, farN = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
+  let ac = null, master, out, rev, windGain, windVol, windFilter, mus = null, amb = null, wild = null, timer = 0, next = 0, nextEv = 0, nextFar = 0, farN = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
   let broken = false, checking = false, fails = 0, ir = null, conv = null, shut = false, ranAt = -1, sink = null, el = null, layers = {};
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
@@ -597,12 +608,14 @@ const Sound = (() => {
     shut = false; echo(); buses(true); const g = master.gain; g.cancelScheduledValues(0); g.value = 0; g.setValueAtTime(0, now); g.setTargetAtTime(1, now+.1, .35); master.connect(out); return true;
   }
   const musVol = () => S.music ? MOODS[id].vol*S.volMusic**2 : 0, ambVol = () => S.wind ? S.volAmb**2 : 0;
+  // 焚き火だけは、薪のはぜる音（volAmb）と、後ろで続く音（bg：燃える音か川の音）の音量が別。虫の声は、2つのうち大きいほうに合わせる
+  const bgVol = () => MOODS[id].bg && S.wind ? S[MOODS[id].bg]**2 : ambVol(), wildVol = () => Math.max(ambVol(), bgVol());
   const rub = () => night ? 1.25 : 1;             // 夜の見た目のときは、音楽の間隔をこの倍率で延ばす
   // 音楽と環境音の通り道。景色を替えたら新しい道に移し、前の音は余韻を残して消す
   function buses(cut){
-    const t = ac.currentTime, old = [mus, amb]; for (const g of old) if (g) { if (cut) { g.disconnect(); continue; } g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .35); setTimeout(() => g.disconnect(), 3000); }
+    const t = ac.currentTime, old = [mus, amb, wild]; for (const g of old) if (g) { if (cut) { g.disconnect(); continue; } g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .35); setTimeout(() => g.disconnect(), 3000); }
     const mk = (send, on) => { const g = ac.createGain(), s = ac.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(on, t+.3, .4); s.gain.value = send; g.connect(master); g.connect(s).connect(rev); return g; };
-    mus = mk(MOODS[id].send, musVol()); amb = mk(.5, ambVol()); next = t + .8; nextEv = t + 2; nextFar = t + 4; if (!cut) evN = step = 0;
+    mus = mk(MOODS[id].send, musVol()); amb = mk(.5, ambVol()); wild = mk(.5, wildVol()); next = t + .8; nextEv = t + 2; nextFar = t + 4; if (!cut) evN = step = 0;
   }
   // 倍音を重ねた音。parts＝[倍率, 強さ, 消えるまでの秒数]
   function tone(out, f, t, vel, parts, att = .004, type = 'sine'){
@@ -773,7 +786,7 @@ const Sound = (() => {
         return 14+R()*8;
       } },
     /* 焚き火：ゆっくりしたギターのような弦と、薪のはぜる音 */
-    fire: { music:'ギター', amb:'焚き火の音', send:.30, vol:1.7, wind:[230,150,160,.25,.50],      // 炎の低い「ゴー」。大きいと風に聞こえる（本人の指摘）ので、無音が目立たない程度に
+    fire: { music:'ギター', amb:'焚き火の音', part:'薪のはぜる音', bg:'volBurn', bgName:'燃える音', send:.30, vol:1.7, wind:[230,150,160,.25,.50],      // 炎の低い「ゴー」。大きいと風に聞こえる（本人の指摘）ので、無音が目立たない程度に
       tune(t){
         const CH = [[0,7,12,16,19,24],[-1,7,14,19,23,26],[-3,4,12,16,19,24],[5,12,16,19,24,28],[0,7,12,16,19,23],[2,9,12,17,21,24],[5,12,17,21,24,29],[-5,7,14,17,19,23]], SC = [12,14,16,19,21,24,26,28,31];
         const s = step%8, bar = step>>3, ch = CH[bar%8], f = x => hz(130.81, x), v = .20+R()*.03;
@@ -791,7 +804,7 @@ const Sound = (() => {
       far(t){
         if (!night) return 3;
         const bell = farN++%2 === 0, n = bell ? 3+R()*3|0 : 4+R()*4|0, f = bell ? 3950+R()*250 : 3150+R()*350, g = (bell ? .045 : .050)*(.7+R()*.5), gap = bell ? 1.25 : .62, side = R()*1.4-.7;
-        for (let i = 0; i < n; i++) insect(amb, t+i*gap*(1+R()*.04), f, g*Math.sin((i+.7)/(n+.4)*3.14159), bell, side);
+        for (let i = 0; i < n; i++) insect(wild, t+i*gap*(1+R()*.04), f, g*Math.sin((i+.7)/(n+.4)*3.14159), bell, side);
         return n*gap+2.5+R()*5;
       } },
     /* 雨の窓辺：ゆっくりしたエレクトリックピアノと、窓を打つ雨・軒のしずく・濡れた道を行く車 */
@@ -820,7 +833,7 @@ const Sound = (() => {
   };
   // 焚き火のほかの場所と、雨の窓辺のほかの窓。音楽は同じで、環境音だけ替える
   Object.assign(MOODS, {
-    river: { ...MOODS.fire, amb:'焚き火と川の音', wind:[230,150,160,0,.50], bed:['river',1.3,5200] },
+    river: { ...MOODS.fire, amb:'焚き火と川の音', bg:'volRiver', bgName:'川の音', wind:[230,150,160,0,.50], bed:['river',1.3,5200] },
     car: { ...MOODS.rain, amb:'車の屋根に当たる雨の音', wind:[150,60,60,.22,.13], rain:['roof',2.4,2600,3600],
       // ときどき、木の枝にたまった雨がまとめて屋根へ落ちる「バラバラッ」
       ev(t){ const n = R() < .45 ? 7+R()*12|0 : 1+R()*2|0; for (let i = 0; i < n; i++) { const g = .35+R()*.65; snap(amb, t+(n > 3 ? R()**1.5*.8 : i*.2), 260+R()*420, .85*g, .014+R()*.014, .7); } return 2.5+R()*6; } },
@@ -841,7 +854,7 @@ const Sound = (() => {
       } }
   });
   // 止まったままになった音の装置を捨てる（次に作り直す）
-  function drop(){ clearInterval(timer); playing = broken = shut = false; const a = ac; ac = mus = amb = conv = sink = null; layers = {}; if (el) { el.pause(); el.srcObject = null; el = null; } strings.clear(); try{ a?.close().catch(() => {}); }catch(e){} }
+  function drop(){ clearInterval(timer); playing = broken = shut = false; const a = ac; ac = mus = amb = wild = conv = sink = null; layers = {}; if (el) { el.pause(); el.srcObject = null; el = null; } strings.clear(); try{ a?.close().catch(() => {}); }catch(e){} }
   function tick(){
     if (!playing || (shut && !reopen())) return;
     const now = ac.currentTime, M = MOODS[id];
@@ -872,7 +885,7 @@ const Sound = (() => {
           // 鳴らし始め・戻ったとき：止める前の音の残りを捨て、少し待ってからゆっくり大きくする（変な音の切れはしを聞かせない）
           buses(true); master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); master.gain.setTargetAtTime(1, t+.35, .3);
         }
-        mus.gain.setTargetAtTime(musVol(), t, .15); for (const g of [amb, windVol]) g.gain.setTargetAtTime(ambVol(), t, .15);
+        mus.gain.setTargetAtTime(musVol(), t, .15); for (const [g, v] of [[amb, ambVol()], [windVol, bgVol()], [wild, wildVol()]]) g.gain.setTargetAtTime(v, t, .15);
         if (!S.wind) windGain.gain.setTargetAtTime(0, t, .4);
         if (!playing) { playing = true; timer = setInterval(tick, 250); }
         tick();
@@ -1010,7 +1023,10 @@ function makeDeck(h){
   let hintT = 0;
   function hint(t, ms = 5000){ const e = q('hint'); if (!e) return; clearTimeout(hintT); e.textContent = t; e.hidden = false; e.style.opacity = ''; if (t !== WAIT) hintT = setTimeout(() => { e.style.opacity = 0; hintT = setTimeout(hideHint, 700); }, ms); poke(); }
   function hideHint(){ const e = q('hint'); clearTimeout(hintT); if (e) { e.hidden = true; e.style.opacity = ''; } }
-  function showVol(){ const v = S[volOf.vol]; q('vol-r').value = v; q('vol').querySelector('span').textContent = Sound.names()[volOf.name] + 'の音量'; q('vol').querySelector('output').textContent = Math.round(v*100) + '%'; if (q('vol-x')) q('vol-x').hidden = volOf !== SND.wind; poke(); }
+  function showVol(){
+    const n = Sound.names(), wind = volOf === SND.wind, b = wind && n.bg, put = (r, l, name, v) => { q(r).value = v; q(l).firstChild.textContent = name + 'の音量'; q(l).lastChild.textContent = Math.round(v*100) + '%'; };
+    put('vol-r', 'vol-l', wind && n.part || n[volOf.name], S[volOf.vol]); if (b) put('vol-r2', 'vol-l2', n.bgName, S[b]); q('vol-2').hidden = !b; if (q('vol-x')) q('vol-x').hidden = !wind; poke();
+  }
   function openVol(o){ closePops(); volOf = o; hideHint(); q('vol').hidden = false; showVol(); }
   function closeVol(){ const o = !!volOf; volOf = null; if (q('vol')) q('vol').hidden = true; return o; }
   function closePops(){ let o = closeVol(); for (const id of h.pops) if ($(id) && !$(id).hidden) { $(id).hidden = true; o = true; } h.onClose?.(); return o; }
@@ -1030,12 +1046,12 @@ function makeDeck(h){
     // 音のボタン：押すとオン・オフ、長押しで音量のスライダー
     bindSound(){
       for (const [k, s] of Object.entries(SND)) longPress(q(k), h.id + '-vol', () => openVol(s), () => { setOpt(s.on, !S[s.on]); hint(`${Sound.names()[s.name]}：${S[s.on] ? 'オン（長押しで音量）' : 'オフ'}`, 2000); });
-      q('vol-r').oninput = e => { if (!volOf) return; S[volOf.on] = true; setOpt(volOf.vol, +e.target.value); sync(); showVol(); };
+      for (const [r, key] of [['vol-r', () => volOf.vol], ['vol-r2', () => Sound.names().bg]]) q(r).oninput = e => { if (!volOf) return; S[volOf.on] = true; setOpt(key(), +e.target.value); sync(); showVol(); };
       // 吹き出しは外側に触れると閉じる。h.keep は、触れても閉じない所
       addEventListener('pointerdown', e => { if (!e.target.closest(`#${h.id}-vol`)) { closeVol(); if (!e.target.closest(h.keep)) closePops(); } });
     },
     hintHtml:`<div class="hint" id="${h.id}-hint" role="status" hidden></div>`,
-    volHtml:`<div class="volbox" id="${h.id}-vol" hidden><label for="${h.id}-vol-r"><span></span><output></output></label><input type="range" id="${h.id}-vol-r" min="0" max="1" step="0.05">${h.ambHtml ? `<div id="${h.id}-vol-x">${h.ambHtml}</div>` : ''}</div>`,
+    volHtml:`<div class="volbox" id="${h.id}-vol" hidden><label for="${h.id}-vol-r" id="${h.id}-vol-l"><span></span><output></output></label><input type="range" id="${h.id}-vol-r" min="0" max="1" step="0.05"><div id="${h.id}-vol-2" hidden><label for="${h.id}-vol-r2" id="${h.id}-vol-l2"><span></span><output></output></label><input type="range" id="${h.id}-vol-r2" min="0" max="1" step="0.05"></div>${h.ambHtml ? `<div id="${h.id}-vol-x">${h.ambHtml}</div>` : ''}</div>`,
     soundHtml:`<button class="pill" id="${h.id}-music"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></button>
             <button class="pill" id="${h.id}-wind"><svg class="i" viewBox="0 0 24 24"><path d="M3 9h11a2.700 2.700 0 1 0-2.600-3.500M3 13h15.500a2.500 2.500 0 1 1-2.400 3.300M3 17h7.500a2 2 0 1 1-1.900 2.600"/></svg></button>`
   };
@@ -1911,7 +1927,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       deck.waitHint();
     },
     stop(){ closePops(); running = false; deck.off(); Sound.gust(0); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
-    onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
+    onSetting(k){ if (!cv || /^vol/.test(k)) return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
     release(){ if (R && R.tex) resize(true); },
     hint, sounding:deck.sounding, closePop:closePops,
     onKey(e){ if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); shakeButton(); }
@@ -2090,10 +2106,11 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
   // 川の座標：X＝流れに沿った向き（下流が正）、Z＝流れを横切る向き（火の側が正）。rv() は世界の座標との行き来で、2度かけると元に戻る
   const RV = [-Math.sin(.20), Math.cos(.20)], rv = (a, b) => [RV[0]*a+RV[1]*b, RV[1]*a-RV[0]*b];
   const WY = -.19, ss = x => { x = clamp(x, 0, 1); return x*x*(3-2*x); };
-  const midZ = x => -2.92+.10*Math.sin(x*.9)+1.55*ss((-x-1.6)/5.5)-1.5*ss((-x-9)/9), halfW = x => 1.72+.10*Math.sin(x*.6+1)+.95*ss((-x-1.5)/5)+clamp(Math.abs(x)/14, 0, 1)*.3;     // 火の奥で広がってから、右奥へ曲がっていく
+  const midZ = x => -2.92+.10*Math.sin(x*.9)+1.75*ss((-x-5.2)/6)-1.6*ss((-x-11)/9), halfW = x => 1.72+.10*Math.sin(x*.6+1)+.95*ss((-x-4.6)/6)+clamp(Math.abs(x)/14, 0, 1)*.3;     // テントの奥まで離れて流れ、その先で広がって右奥へ曲がっていく（テントは岸から1m以上離す）
   const bank = (X, Z) => Math.abs(Z-midZ(X))-halfW(X), shore = (x, z) => bank(...rv(x, z));       // 岸からの距離（川の中は負）
+  const CAMP = [1.95, -3.1];     // 川辺のテントの場所。水がつかないよう、まわりより少し高くする
   const gndR = (x, z) => { const [X, Z] = rv(x, z), d = bank(X, Z), r = Math.hypot(x, z), k = ss(d/1.2)*clamp((r-1)/3, 0, 1);
-    return (d < 0 ? WY-.40*ss(-d/1.0) : Z > midZ(X) ? WY*(1-ss(d/.52)) : WY+.40*ss(d/1.8)) + k*(.10*Math.sin(x*.9+1)*Math.cos(z*.8)+.05*Math.sin(x*2.1+z*1.7)) + clamp((r-7)/14, 0, 1)*.9*ss(d/3) + (r > .9 ? .010*Math.sin(x*7)*Math.sin(z*6+1) : 0); };
+    return (d < 0 ? WY-.40*ss(-d/1.0) : Z > midZ(X) ? WY*(1-ss(d/.52)) : WY+.40*ss(d/1.8)) + k*(.10*Math.sin(x*.9+1)*Math.cos(z*.8)+.05*Math.sin(x*2.1+z*1.7)) + clamp((r-7)/14, 0, 1)*.9*ss(d/3) + (r > .9 ? .010*Math.sin(x*7)*Math.sin(z*6+1) : 0) + .13*(1-ss((Math.hypot(x-CAMP[0], z-CAMP[1])-1.4)/1.0)); };
   const gndF = (x, z) => { const r = Math.hypot(x, z), k = clamp((r-1)/3, 0, 1); return k*(.10*Math.sin(x*.9+1)*Math.cos(z*.8)+.05*Math.sin(x*2.1+z*1.7)) + clamp((r-7)/14, 0, 1)*.9 + .012*Math.sin(x*7)*Math.sin(z*6+1); };
   // a から b へ向けた、y 方向に長い物の置き方
   function along(a, b){ const d = b.map((x, i) => x-a[i]), l = Math.hypot(...d), y = d.map(x => x/l); let x = Math.abs(y[1]) > .9 ? [1,0,0] : [y[2],0,-y[0]]; const dt = x.reduce((s, v, i) => s+v*y[i], 0); x = x.map((v, i) => v-dt*y[i]); const xl = Math.hypot(...x); x = x.map(v => v/xl);
@@ -2111,7 +2128,7 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
   const mulberry = a => () => { a |= 0; a = a+0x6D2B79F5|0; let t = Math.imul(a^a>>>15, 1|a); t = t+Math.imul(t^t>>>7, 61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
   function build(place){
     const m = new Mesh(), rn = mulberry(11), riv = place === 'river', gnd = riv ? gndR : gndF, gravel = (x, z) => { const [X, Z] = rv(x, z), d = bank(X, Z), g = Z > midZ(X) ? 2.6 : .7; return clamp(1.1-(d-g+.5*Math.sin(x*1.3)+.3*Math.sin(x*3.1+z))/.9, 0, 1); };
-    SEAT = []; TENT = riv ? { x:1.72, z:-3.35, turn:-.45, w:.92, l:.95 } : { x:-1.15, z:-3.3, turn:.42, w:.92, l:.95 };
+    SEAT = []; TENT = riv ? { x:CAMP[0], z:CAMP[1], turn:-.5, w:.92, l:.95 } : { x:-1.15, z:-3.3, turn:.42, w:.92, l:.95 };
     m.set([1,1,1], 0).surf(riv ? 200 : 120, riv ? 84 : 60, (u, v) => { const a = -u*TAU, r = Math.pow(1-v, 2.6)*30, x = Math.cos(a)*r, z = Math.sin(a)*r; return [x, gnd(x, z), z]; }, riv && ((u, v, p) => [gravel(p[0], p[2]), 0, 0]));
     // 火を囲む石
     STN = []; const NS = 11; for (let i = 0; i < NS; i++) { const a = i/NS*TAU+(rn()-.5)*.16, r = .122+rn()*.040, D = .63+rn()*.035, x = Math.cos(a)*D, z = Math.sin(a)*D, y = r*.48, ph = rn()*9, sx = 1.12+rn()*.22, sy = .74+rn()*.16, t = .40+rn()*.16;
@@ -2395,7 +2412,7 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
     start(){ if (running) return; tune(); setPlace(); running = true; last = performance.now(); if (R) raf = requestAnimationFrame(loop); poke(); deck.waitHint(); },
     stop(){ closePops(); running = false; deck.off(); cancelAnimationFrame(raf); pts.clear(); later.length = 0; drag = null; },
     release(){ if (R && R.fm) resize(true); },
-    onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'place') setPlace(); tune(); },
+    onSetting(k){ if (!cv || /^vol/.test(k)) return; if (k === 'place') setPlace(); tune(); },
     hint, sounding:deck.sounding, closePop:closePops,
     pop(sec, big){ if (running && !sleepAt && later.length < 12) later.push({ t:sec, big }); },
     onKey(e){ if (e.target.closest('button,input')) return; if (e.code === 'Space') { e.preventDefault(); throwLog(); } const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) cam.yaw += a; },
@@ -2887,7 +2904,7 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
     start(){ if (running) return; tune(); if (shown !== S.pane) setPane(); running = true; thunder(); last = performance.now(); if (R) raf = requestAnimationFrame(loop); poke(); deck.waitHint(); },
     stop(){ closePops(); running = false; clearTimeout(boltT); deck.off(); cancelAnimationFrame(raf); fingers.clear(); },
     release(){ if (R && R.tg) resize(true); },
-    onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'pane') setPane(); if (k === 'bolt') { thunder(); if (BOLT[S.bolt] && running) { clearTimeout(boltT); boltT = setTimeout(() => { bolt(); thunder(); }, 1500); } } tune(); },
+    onSetting(k){ if (!cv || /^vol/.test(k)) return; if (k === 'pane') setPane(); if (k === 'bolt') { thunder(); if (BOLT[S.bolt] && running) { clearTimeout(boltT); boltT = setTimeout(() => { bolt(); thunder(); }, 1500); } } tune(); },
     // 音に合わせた動き（踏切・波しぶき）。wait 秒後に起こす
     cue(k, wait){ if (sleepAt || !raf) return; if (k === 'cross') crossAt = simT+wait; if (k === 'splash') splashAt = simT+wait; },
     hint, sounding:deck.sounding, closePop:closePops,
