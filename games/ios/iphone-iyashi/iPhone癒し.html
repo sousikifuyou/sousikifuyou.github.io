@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.3</title>
+<title>いやしの小箱_R0.2.4</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.4", "date": "2026-12-26", "changes": [
+    "音をオンにしたまま開いたとき、「画面に触れると音が鳴ります」と知らせるように（iPhone などでは、最初に触れるまで音を出せない決まりのため）",
+    "音が止まったままになったとき、画面に触れるとつなぎ直すように",
+    "開いたときの案内を、実際の操作に合わせて「なぞると回り、ボタンで雪が舞います」に直した"
+  ] },
   { "version": "R0.2.3", "date": "2026-12-26", "changes": [
     "桜と神社の音楽を、琴で弾く日本古謡「さくらさくら」にした",
     "夜の見た目のとき、音楽のテンポをゆっくりにした",
@@ -45,7 +50,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.3';
+  const VERSION = 'R0.2.4';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -322,6 +327,7 @@ const Sleep = {
    旋律は、決めた和音や音階の中からそのつど選ぶ。桜と神社だけは日本古謡の「さくらさくら」（著作権の切れた曲） */
 const Sound = (() => {
   let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
+  let unlocked = false, broken = false, checking = false, fails = 0;
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
     // 消音スイッチに従い、ほかのアプリの音楽を止めない
@@ -448,6 +454,8 @@ const Sound = (() => {
         return 18+R()*20;
       } }
   };
+  // 止まったままになった音の装置を捨てる（次に作り直す）
+  function drop(){ clearInterval(timer); playing = broken = false; const a = ac; ac = mus = amb = null; strings.clear(); try{ a?.close().catch(() => {}); }catch(e){} }
   function tick(){
     if (!playing) return;
     const now = ac.currentTime, M = MOODS[id];
@@ -465,7 +473,9 @@ const Sound = (() => {
     // ブラウザの決まりで、最初の1回は操作の中で呼ぶ必要がある
     apply(){
       const want = !!active && !document.hidden && !Sleep.over && (S.music || S.wind);
-      if (!ac) { if (!want || !(navigator.userActivation ? navigator.userActivation.isActive : true)) return; init(); }
+      const act = navigator.userActivation ? navigator.userActivation.isActive : true;
+      if (ac && want && broken && act) drop();
+      if (!ac) { if (!want || !act) return; init(); }
       const t = ac.currentTime;
       if (want) {
         if (ac.state !== 'running') ac.resume().catch(() => {});
@@ -478,9 +488,20 @@ const Sound = (() => {
         playing = false; clearInterval(timer);
         const slow = Sleep.over && !document.hidden;      // お休みタイマーで止めるときは、ゆっくり小さくする
         master.gain.setTargetAtTime(0, t, slow ? 3 : .08);
-        setTimeout(() => { if (!playing) ac.suspend().catch(() => {}); }, slow ? 14000 : 450);
+        const a = ac; setTimeout(() => { if (!playing && a === ac) a.suspend().catch(() => {}); }, slow ? 14000 : 450);
       }
     },
+    // 画面に触れたとき：音の時計が進んでいるかを見て、止まったままなら次に触れたときに作り直す
+    check(){
+      if (!playing || checking) return; const a = ac, t0 = a.currentTime; checking = true;
+      setTimeout(() => {
+        checking = false; if (a !== ac || !playing || document.hidden) return;
+        if (a.state === 'running' && a.currentTime > t0) { broken = false; fails = 0; if (!unlocked) { unlocked = true; active?.sounding?.(); } return; }
+        broken = true; if (++fails > 1) active?.hint?.(`音を出せていません（${a.state}）。もう一度画面に触れてください`);
+      }, 700);
+    },
+    // 音がオンなのに、まだ一度も鳴らせていない（iPhone などは、最初に触れるまで音を出せない）
+    get waiting(){ return (S.music || S.wind) && !unlocked && !(ac && ac.state === 'running'); },
     gust(v){ gust = v; },
     // 景色に合わせて音を替える（夜かどうかで、テンポと、鳥・虫の声が変わる）
     mood(m, dark){ m = MOODS[m] ? m : 'forest'; const ch = m !== id; id = m; night = dark; if (ac && ch) { buses(); this.apply(); } },
@@ -488,7 +509,8 @@ const Sound = (() => {
   };
 })();
 for (const ev of ['pointerdown', 'pointermove', 'keydown']) addEventListener(ev, () => Sleep.touch(), { passive:true });
-for (const ev of ['pointerup', 'keydown']) addEventListener(ev, () => { if (active && (S.music || S.wind)) Sound.apply(); });
+// iPhone で音を始める許可が下りるのは touchend と click なので、両方で試す
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => { if (active && (S.music || S.wind)) { Sound.apply(); Sound.check(); } });
 
 /* ================= 3D の部品 ================= */
 const M4 = {
@@ -1272,7 +1294,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
 
   /* ---- 操作 ---- */
   let drag = null; const pts = new Map(); let idleT = 0;
-  function poke(){ if (!$('sg-ctl')) return; $('sg-ctl').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { $('sg-ctl')?.classList.add('idle'); hideHint(); closeVol(); }, 7000); }
+  function poke(){ if (!$('sg-ctl')) return; $('sg-ctl').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { $('sg-ctl')?.classList.add('idle'); if ($('sg-hint')?.textContent !== WAIT || !Sound.waiting) hideHint(); closeVol(); }, 7000); }
   function hideHint(){ const h = $('sg-hint'); if (h) h.hidden = true; }
   function onDown(e){ cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { t:e.timeStamp, sp:0 }; cam.vyaw = 0; poke(); }
   function onMove(e){
@@ -1341,7 +1363,8 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     $('sg-views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.view));
     Sound.mood(S.view, wantNight()); const n = Sound.names(); for (const [b, t] of [['sg-music', n.music], ['sg-wind', n.amb]]) { $(b).title = t; $(b).setAttribute('aria-label', t); }
   }
-  const firstHint = () => hint((matchMedia('(pointer:coarse)').matches ? '指' : 'マウス') + 'でさっとなぞると' + V.stuff + 'が舞います');
+  const WAIT = '画面に触れると音が鳴ります';
+  const firstHint = () => hint(Sound.waiting ? WAIT : `なぞると回り、ボタンで${V.stuff}が舞います`);
   // 景色を替える：いったん暗くしてから入れ替え、ひと舞いさせる
   let swap = 0;
   function changeView(){
@@ -1408,6 +1431,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     },
     stop(){ closeVol(); running = false; cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
     onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
+    hint, sounding(){ if ($('sg-hint')?.textContent === WAIT) firstHint(); },
     closePop(){ const o = !!volOf; closeVol(); return o; },
     onKey(e){ if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); shakeButton(); }
       const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) { cam.yaw += a; calm = false; } },
