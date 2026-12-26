@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.7</title>
+<title>いやしの小箱_R1.1.8</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.8", "date": "2026-12-26", "changes": ["右上のボタン（月・太陽）の長押しで、画面のテーマも切り替えられるようにしました"] },
   { "version": "R1.1.7", "date": "2026-12-26", "changes": ["焚き火：ダークテーマのとき、「薪をくべる」の塗りつぶしを暗めの色にしました"] },
   { "version": "R1.1.6", "date": "2026-12-26", "changes": ["焚き火：薪をくべたあと、ボタンが左から塗りつぶされ、いっぱいになると次の薪をくべられるようにしました", "ホーム画面のアイコンから開くと、最後に開いていた画面（スノードーム・焚き火・最初の画面）から始まるようにしました"] },
   { "version": "R1.1.5", "date": "2026-12-26", "changes": ["焚き火：炎の明るさはそのままに、空・森・地面などの暗い所をより暗くしました", "焚き火：「薪をくべる」を続けて押すと画面が固まる不具合を直しました（薪は1.5秒に1本までにしました）", "焚き火：火が大きいほど、ぱちぱちとはぜる音が増えるようにしました"] },
@@ -140,7 +141,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.7';
+  const VERSION = 'R1.1.8';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -260,6 +261,7 @@
   #moon .btn{ width:100%; min-height:46px; display:flex; align-items:center; justify-content:center; gap:8px; } #moon .btn svg{ width:19px; height:19px; }
   #moon label.sw{ min-height:36px; } #moon .note{ margin:0 0 11px; }
   @media (max-height:440px) and (min-width:560px){ #moon{ width:min(560px, calc(100vw - 20px)); display:grid; grid-template-columns:1fr 1fr; gap:0 18px; } #moon .seg:last-child{ margin-bottom:0; } }
+  @media (max-height:300px){ #moon .note{ display:none; } }
   .fail{ position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; }
   @media (max-width:380px){ .pill{ padding:0 12px; font-size:13px; } #sg-view{ --pad:24px; } #sg-shake{ padding:0 8px; } .pills{ gap:6px; } .views button{ padding:0 9px; font-size:13px; } }
   @media (orientation:landscape) and (max-height:520px){
@@ -277,18 +279,20 @@
   <span class="icon-btn" id="back-sp" aria-hidden="true"></span>
   <span class="icon-btn" id="sleep-sp" aria-hidden="true" hidden></span>
   <h1 id="htitle">いやしの小箱</h1>
-  <button class="icon-btn" id="open-moon" aria-label="時間とお休みモード" title="時間とお休みモード" aria-expanded="false" aria-controls="moon" hidden><svg class="i" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></button>
+  <button class="icon-btn" id="open-moon" aria-label="時間・テーマ・お休みモード" title="時間とお休みモード" aria-expanded="false" aria-controls="moon" hidden><svg class="i" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></button>
   <button class="icon-btn" id="open-settings" aria-label="設定"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
   <span class="icon-btn" id="set-sp" aria-hidden="true" hidden></span>
   <!-- 月のボタンの吹き出し -->
-  <div id="moon" role="group" aria-label="時間とお休みモード" hidden>
+  <div id="moon" role="group" aria-label="時間・テーマ・お休みモード" hidden>
     <div>
       <span class="lb">時間</span>
       <div class="seg" data-set="time"><button data-v="day">昼</button><button data-v="night">夜</button><button data-v="theme">テーマに連動</button></div>
-      <span class="lb">お休みタイマー</span>
-      <div class="seg" data-set="sleepTimer"><button data-v="15">15分</button><button data-v="30">30分</button><button data-v="60">60分</button><button data-v="0">止めない</button></div>
+      <span class="lb">画面のテーマ</span>
+      <div class="seg" data-set="theme"><button data-v="light">ライト</button><button data-v="dark">ダーク</button><button data-v="system">OS に合わせる</button></div>
     </div>
     <div>
+      <span class="lb">お休みタイマー</span>
+      <div class="seg" data-set="sleepTimer"><button data-v="15">15分</button><button data-v="30">30分</button><button data-v="60">60分</button><button data-v="0">止めない</button></div>
       <label class="sw">画面を消さない<input type="checkbox" data-set="awake"></label>
       <p class="note" id="moon-note"></p>
     <button class="btn" id="go-sleep"><svg class="i" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg>お休みモードにする</button>
