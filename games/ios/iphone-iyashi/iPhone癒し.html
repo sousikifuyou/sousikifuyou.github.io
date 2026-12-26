@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.0</title>
+<title>いやしの小箱_R0.2.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.1", "date": "2026-12-26", "changes": [
+    "右上の月のボタンで吹き出しを開き、時間（昼・夜）の切り替え、お休みタイマー、お休みモードの開始ができるように"
+  ] },
   { "version": "R0.2.0", "date": "2026-12-26", "changes": [
     "スノードームに景色を3つ追加：桜と神社（花びらが舞い、夜は灯籠の明かり）、海の中（魚・クラゲ・泡）、冬の街（窓の灯りと広場のツリー）",
     "画面の「景色」ボタンと設定で切り替えられる（選んだ景色は次回も使う）",
@@ -33,7 +36,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.0';
+  const VERSION = 'R0.2.1';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -126,6 +129,11 @@
   #sleep.dim{ opacity:.80; } #sleep.black{ opacity:1; }
   #sleep-hint{ color:#c9c4b8; text-align:center; font-size:17px; line-height:2; transition:opacity 2.5s; } #sleep-hint small{ font-size:13px; } #sleep-hint.off{ opacity:0; }
   body.sleeping{ background:#000; } body.sleeping .ctl{ opacity:0; }
+  #moon{ position:absolute; top:calc(100% + 8px); right:calc(10px + var(--sr)); width:min(300px, calc(100vw - 20px)); padding:12px 14px 14px; border-radius:18px; background:var(--card); box-shadow:0 8px 28px rgba(0,0,0,.28); }
+  #moon::before{ content:""; position:absolute; top:-7px; right:57px; width:16px; height:16px; background:var(--card); transform:rotate(45deg); border-radius:3px 0 0 0; }
+  #moon .lb{ display:block; font-size:13px; color:var(--sub); margin:0 0 5px; } #moon .seg{ margin-bottom:12px; } #moon .seg button{ min-height:40px; white-space:nowrap; }
+  #moon .btn{ width:100%; min-height:46px; display:flex; align-items:center; justify-content:center; gap:8px; } #moon .btn svg{ width:19px; height:19px; }
+  @media (max-height:360px){ #moon{ padding:8px 12px 10px; } #moon .seg{ margin-bottom:7px; } #moon .seg button{ min-height:34px; padding:4px; } }
   .fail{ position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; }
   @media (max-width:380px){ .pill,.pill.main{ padding:0 12px; font-size:13px; } .pills{ gap:6px; } .views button{ padding:0 9px; font-size:13px; } }
   @media (orientation:landscape) and (max-height:520px){
@@ -142,9 +150,17 @@
   <span class="icon-btn" id="back-sp" aria-hidden="true"></span>
   <span class="icon-btn" id="sleep-sp" aria-hidden="true" hidden></span>
   <h1 id="htitle">いやしの小箱</h1>
-  <button class="icon-btn" id="go-sleep" aria-label="お休みモード" title="お休みモード" hidden><svg class="i" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></button>
+  <button class="icon-btn" id="open-moon" aria-label="時間とお休みモード" title="時間とお休みモード" aria-expanded="false" aria-controls="moon" hidden><svg class="i" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg></button>
   <button class="icon-btn" id="open-settings" aria-label="設定"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg></button>
   <span class="icon-btn" id="set-sp" aria-hidden="true" hidden></span>
+  <!-- 月のボタンの吹き出し -->
+  <div id="moon" role="group" aria-label="時間とお休みモード" hidden>
+    <span class="lb">時間</span>
+    <div class="seg" data-set="time"><button data-v="day">昼</button><button data-v="night">夜</button><button data-v="theme">テーマに連動</button></div>
+    <span class="lb">お休みタイマー（音を止めるまで）</span>
+    <div class="seg" data-set="sleepTimer"><button data-v="15">15分</button><button data-v="30">30分</button><button data-v="60">60分</button><button data-v="0">止めない</button></div>
+    <button class="btn" id="go-sleep"><svg class="i" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg>お休みモードにする</button>
+  </div>
 </header>
 
 <main class="page" id="home">
@@ -190,7 +206,7 @@
   </div>
   <div class="sec">
     <h2>お休みモード</h2>
-    <p class="note" style="margin:0 0 4px">画面右上の月のボタンで始まり、画面に触れると戻ります。動きが落ち着くと描画を止めるので、電池と熱を抑えられます。</p>
+    <p class="note" style="margin:0 0 4px">画面右上の月のボタンから始められ、画面に触れると戻ります。動きが落ち着くと描画を止めるので、電池と熱を抑えられます。</p>
     <div class="row"><span class="lb">お休み中の画面</span><div class="seg" data-set="sleepLook"><button data-v="dim">暗くする</button><button data-v="black">真っ暗</button></div></div>
     <div class="row"><span class="lb">触らないと自動で始める</span><div class="seg" data-set="sleepAuto"><button data-v="0">しない</button><button data-v="1">1分</button><button data-v="5">5分</button><button data-v="15">15分</button></div></div>
     <div class="row"><span class="lb">お休みタイマー（音をゆっくり止める）</span><div class="seg" data-set="sleepTimer"><button data-v="0">止めない</button><button data-v="15">15分</button><button data-v="30">30分</button><button data-v="60">60分</button></div></div>
@@ -273,7 +289,7 @@ const Sleep = {
   on:false, over:false, idle:0, timer:0, hintT:0,
   touch(){ clearTimeout(this.idle); if (active && !this.on && !document.hidden && +S.sleepAuto) this.idle = setTimeout(() => this.enter(), +S.sleepAuto*60e3); },
   enter(){
-    if (this.on || !active) return; this.on = true; clearTimeout(this.idle);
+    if (this.on || !active) return; moonMenu(false); this.on = true; clearTimeout(this.idle);
     const v = $('sleep'), dark = S.sleepLook === 'black'; v.hidden = false; v.className = ''; v.offsetWidth; v.className = dark ? 'black' : 'dim'; document.body.classList.add('sleeping');
     $('sleep-hint').classList.remove('off'); clearTimeout(this.hintT); this.hintT = setTimeout(() => $('sleep-hint').classList.add('off'), 4000);
     document.querySelector('meta[name="theme-color"]').content = '#000000';
@@ -1313,7 +1329,7 @@ function route(){
   if (active && active !== sc) { active.stop(); active = null; }
   document.body.classList.toggle('scene', !!sc);
   $('home').hidden = !home; $('settings').hidden = !set; $('stage').hidden = !sc;
-  $('back').hidden = home; $('back-sp').hidden = !home; $('open-settings').hidden = set; $('set-sp').hidden = !set; $('go-sleep').hidden = $('sleep-sp').hidden = !sc;
+  $('back').hidden = home; $('back-sp').hidden = !home; $('open-settings').hidden = set; $('set-sp').hidden = !set; $('open-moon').hidden = $('sleep-sp').hidden = !sc; moonMenu(false);
   $('htitle').textContent = sc ? sc.title : set ? '設定' : 'いやしの小箱';
   scrollTo(0, 0);
   if (sc) {
@@ -1323,11 +1339,15 @@ function route(){
   }
   Sound.apply(); updateAwake(); Sleep.touch();
 }
-$('go-sleep').onclick = () => Sleep.enter();
+// 月のボタンの吹き出し。外側に触れるか Esc で閉じる
+function moonMenu(on){ $('moon').hidden = !on; $('open-moon').setAttribute('aria-expanded', on); }
+$('open-moon').onclick = () => moonMenu($('moon').hidden);
+addEventListener('pointerdown', e => { if (!$('moon').hidden && !e.target.closest('#moon,#open-moon')) moonMenu(false); });
+$('go-sleep').onclick = () => { moonMenu(false); Sleep.enter(); };
 $('sleep').onclick = () => Sleep.leave();
 $('sleep').onkeydown = e => { e.stopPropagation(); e.preventDefault(); Sleep.leave(); };
 addEventListener('hashchange', () => { Sleep.leave(); route(); });
-addEventListener('keydown', e => { if (e.key === 'Escape' && location.hash.length > 2) goBack(); else active?.onKey?.(e); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('moon').hidden) { moonMenu(false); $('open-moon').focus(); } else if (e.key === 'Escape' && location.hash.length > 2) goBack(); else active?.onKey?.(e); });
 
 /* ================= 更新の確認 ================= */
 function parseVer(v){ const m = String(v || '').match(/R?(\d+)\.(\d+)\.(\d+)/); return m ? [+m[1], +m[2], +m[3]] : null; }
