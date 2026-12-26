@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.13</title>
+<title>いやしの小箱_R0.2.14</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.14", "date": "2026-12-26", "changes": [
+    "「雪を舞わせる」のボタンをアイコンだけにし、景色のボタンには景色の名前を表示するように"
+  ] },
   { "version": "R0.2.13", "date": "2026-12-26", "changes": [
     "画面の下のボタンを1行にまとめた（景色・雪を舞わせる・音楽・環境音）",
     "「雪を舞わせる」を長押しすると、量・降り方・落ちる速さ・振る操作を変えられる吹き出しが出るように。アイコンも iPhone を振る絵に変更",
@@ -81,7 +84,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.13';
+  const VERSION = 'R0.2.14';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -165,7 +168,7 @@
   .pills{ display:flex; gap:8px; justify-content:center; align-items:center; }
   .pill{ border:0; border-radius:24px; min-height:48px; padding:0 16px; background:var(--pill); font-size:14px; display:flex; align-items:center; gap:7px; white-space:nowrap; }
   .pill svg{ width:20px; height:20px; flex:none; }
-  .pill.main{ font-weight:600; padding:0 18px; } .pill.main svg{ width:25px; height:25px; }
+  #sg-shake{ padding:0 13px; } #sg-shake svg{ width:26px; height:26px; }
   .pill[aria-pressed=true]{ background:var(--accent); color:var(--on-accent); }
   .views{ display:flex; gap:4px; padding:4px; border-radius:24px; background:var(--pill); }
   .views button{ border:0; background:none; border-radius:20px; min-height:42px; padding:0 13px; font-size:14px; white-space:nowrap; }
@@ -187,11 +190,11 @@
   #moon label.sw{ min-height:36px; } #moon .note{ margin:0 0 11px; }
   @media (max-height:440px) and (min-width:560px){ #moon{ width:min(560px, calc(100vw - 20px)); display:grid; grid-template-columns:1fr 1fr; gap:0 18px; } #moon .seg:last-child{ margin-bottom:0; } }
   .fail{ position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; }
-  @media (max-width:380px){ .pill,.pill.main{ padding:0 12px; font-size:13px; } .pills{ gap:6px; } .views button{ padding:0 9px; font-size:13px; } }
+  @media (max-width:380px){ .pill{ padding:0 12px; font-size:13px; } #sg-shake{ padding:0 9px; } .pills{ gap:6px; } .views button{ padding:0 9px; font-size:13px; } }
   @media (orientation:landscape) and (max-height:520px){
     .ctl{ left:auto; top:50px; width:200px; justify-content:center; align-items:stretch; padding-bottom:var(--sb); }
     .ctl{ gap:6px; width:212px; } .pill{ min-height:42px; justify-content:center; }
-    .pills{ flex-wrap:wrap; gap:6px; } .pills .pill{ flex:1 1 40%; } .pills .pill:not(.main){ flex-basis:28%; } .pills .main{ flex-basis:100%; } .pills .main{ order:-1; }
+    .pills{ flex-wrap:wrap; gap:6px; } .pills .pill{ flex:1 1 40%; } .pills .pill{ flex-basis:28%; } .pills #sg-view{ flex-basis:100%; }
     .ctl{ align-items:flex-end; } .pills,.views{ width:100%; } .snowbox:not([hidden]) ~ .pills{ display:none; } .snowbox{ width:min(340px, calc(100vw - 28px)); }
     .views{ flex-wrap:wrap; border-radius:20px; } .views button{ flex:1 1 40%; min-height:36px; }
   }
@@ -1431,7 +1434,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   function syncMotion(){ const b = $('sg-motion'); if (b) { b.hidden = !canMotion; b.lastElementChild.checked = motionLive(); } }
   function syncView(){
     if (!$('sg-view')) return; const v = VIEWS[S.view] || VIEWS.forest;
-    $('sg-view').title = '景色：' + v.name; $('sg-view').setAttribute('aria-label', '景色：' + v.name); $('sg-amt').textContent = v.stuff + 'の量'; $('sg-shake').lastChild.textContent = v.stuff + 'を舞わせる'; cv.setAttribute('aria-label', v.name + 'が入ったスノードーム');
+    $('sg-view').lastChild.textContent = v.name; $('sg-view').setAttribute('aria-label', '景色：' + v.name); $('sg-amt').textContent = v.stuff + 'の量'; $('sg-shake').title = v.stuff + 'を舞わせる'; $('sg-shake').setAttribute('aria-label', v.stuff + 'を舞わせる'); cv.setAttribute('aria-label', v.name + 'が入ったスノードーム');
     $('sg-views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.view));
     Sound.mood(S.view, wantNight()); const n = Sound.names(); for (const [b, t] of [['sg-music', n.music], ['sg-wind', n.amb]]) { $(b).title = t; $(b).setAttribute('aria-label', t); }
   }
@@ -1480,8 +1483,8 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
             <label class="sw" id="sg-motion">iPhone を振る・傾けて舞わせる<input type="checkbox" data-set="motion"></label>
           </div>
           <div class="pills">
-            <button class="pill" id="sg-view" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M4 16l4.500-4.500 3.500 3.500 3-3 5 5"/><circle cx="15.500" cy="9" r="1.200"/></svg></button>
-            <button class="pill main" id="sg-shake"><svg class="i" viewBox="0 0 24 24"><g transform="rotate(-15 12 12)"><rect x="8" y="4.500" width="8" height="15" rx="2"/><path d="M11 17h2"/></g><path d="M4.800 8.200a8 8 0 0 0-.6 5.600M2 9.400a9 9 0 0 0 0 3.400M19.200 15.800a8 8 0 0 0 .6-5.600M22 14.600a9 9 0 0 0 0-3.400"/></svg><span></span></button>
+            <button class="pill" id="sg-view" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M4 16l4.500-4.500 3.500 3.500 3-3 5 5"/><circle cx="15.500" cy="9" r="1.200"/></svg><span></span></button>
+            <button class="pill" id="sg-shake"><svg class="i" viewBox="0 0 24 24"><g transform="rotate(-15 12 12)"><rect x="8" y="4.500" width="8" height="15" rx="2"/><path d="M11 17h2"/></g><path d="M4.800 8.200a8 8 0 0 0-.6 5.600M2 9.400a9 9 0 0 0 0 3.400M19.200 15.800a8 8 0 0 0 .6-5.600M22 14.600a9 9 0 0 0 0-3.400"/></svg></button>
             <button class="pill" id="sg-music" aria-label="オルゴール" title="オルゴール"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></button>
             <button class="pill" id="sg-wind" aria-label="風の音" title="風の音"><svg class="i" viewBox="0 0 24 24"><path d="M3 9h11a2.700 2.700 0 1 0-2.600-3.500M3 13h15.500a2.500 2.500 0 1 1-2.400 3.300M3 17h7.500a2 2 0 1 1-1.900 2.600"/></svg></button>
           </div>
