@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.18</title>
+<title>いやしの小箱_R0.2.19</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.19", "date": "2026-12-26", "changes": [
+    "景色のボタンは、押すと一覧が開くように戻した（誤って触れても景色が替わらないように。長押しでも開く）"
+  ] },
   { "version": "R0.2.18", "date": "2026-12-26", "changes": [
     "ボタンの操作を「押すと切り替え、長押しで設定」にそろえた",
     "右上のボタンは、押すと昼と夜が切り替わり、長押しで時間とお休みモードの吹き出しが出る。絵は今の時間に合わせて太陽か月になる",
@@ -98,7 +101,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.18';
+  const VERSION = 'R0.2.19';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -1477,7 +1480,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   const SWAY = '<path d="M3.400 8.400a8.500 8.500 0 0 0 0 7.200M20.600 8.400a8.500 8.500 0 0 1 0 7.200"/>';
   function syncView(){
     if (!$('sg-view')) return; const v = VIEWS[S.view] || VIEWS.forest;
-    $('sg-view').lastChild.textContent = v.name; $('sg-view').title = '次の景色へ（長押しで選ぶ）'; $('sg-view').setAttribute('aria-label', '景色：' + v.name + '。押すと次の景色、長押しで選ぶ'); $('sg-amt').textContent = v.stuff + 'の量'; $('sg-shake').firstChild.innerHTML = (ICON[S.view] || ICON.snow) + SWAY; $('sg-shake').title = v.stuff + 'を舞わせる'; $('sg-shake').setAttribute('aria-label', v.stuff + 'を舞わせる'); cv.setAttribute('aria-label', v.name + 'が入ったスノードーム');
+    $('sg-view').lastChild.textContent = v.name; $('sg-view').title = '景色を選ぶ'; $('sg-view').setAttribute('aria-label', '景色：' + v.name); $('sg-amt').textContent = v.stuff + 'の量'; $('sg-shake').firstChild.innerHTML = (ICON[S.view] || ICON.snow) + SWAY; $('sg-shake').title = v.stuff + 'を舞わせる'; $('sg-shake').setAttribute('aria-label', v.stuff + 'を舞わせる'); cv.setAttribute('aria-label', v.name + 'が入ったスノードーム');
     $('sg-views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.view));
     Sound.mood(S.view, wantNight()); const n = Sound.names(); for (const [b, t] of [['sg-music', n.music], ['sg-wind', n.amb]]) { $(b).title = t; $(b).setAttribute('aria-label', t); }
   }
@@ -1537,7 +1540,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       cv.addEventListener('webglcontextrestored', () => { initGL(); if (running) { last = performance.now(); raf = requestAnimationFrame(loop); } });
       try{ initGL(); }catch(e){ console.error(e); el.innerHTML = '<div class="fail">この端末では 3D の表示（WebGL2）が使えないため、スノードームを表示できません。</div>'; return false; }
       n = AMOUNT[S.amount]; night = wantNight() ? 1 : 0; syncButtons(); syncView();
-      longPress($('sg-view'), () => openViews(true), () => { if (!$('sg-views').hidden) return openViews(false); const k = Object.keys(VIEWS); setOpt('view', k[(k.indexOf(S.view)+1) % k.length]); poke(); });
+      longPress($('sg-view'), () => openViews(true), () => openViews($('sg-views').hidden));  // 誤タップで景色が替わらないよう、押しても一覧を開くだけ
       $('sg-views').onclick = e => { const b = e.target.closest('button'); if (!b) return; openViews(false); if (b.dataset.v !== S.view) setOpt('view', b.dataset.v); };
       setTimeout(() => { if (running) stir(.95, .9, .65); }, 700);
       return true;
