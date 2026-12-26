@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.21</title>
+<title>いやしの小箱_R0.2.22</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.22", "date": "2026-12-26", "changes": [
+    "長押しを待たなくても、ボタンから吹き出しの方へ滑らせる（下のボタンは上へ、右上のボタンは下へ）と吹き出しが開き、そのまま離した所で選べるように",
+    "音量は、滑らせた分だけ左右に変わるように（指が触れた所へ急に飛ばない）",
+    "舞わせるボタンを押したときのドームの揺れを、小さくゆっくりに"
+  ] },
   { "version": "R0.2.21", "date": "2026-12-26", "changes": [
     "ほかのアプリから戻ったときに、前の音の切れはしが一瞬鳴るのを改善（離れるときに音の出口を切り離し、戻って落ち着いてから新しく鳴らし始める）",
     "ダブルタップしてそのまま押さえると、画面の文字が選択されてコピーのメニューが出るのを修正（設定画面の文字は選べる）"
@@ -108,7 +113,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.21';
+  const VERSION = 'R0.2.22';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -359,25 +364,28 @@ function barColor(){
   document.querySelector('meta[name="theme-color"]').content = Sleep.on ? '#000000' : document.body.classList.contains('bare') && active?.topColor?.() || getComputedStyle(document.documentElement).getPropertyValue('--header').trim();
 }
 // 押すと click、長押し（パソコンでは右クリックも）で open
-// 長押しで開いた吹き出し（pop）の中を、指を離さずに滑らせて選ぶ。離した所のボタンやチェックを押し、音量は滑らせた位置に合わせる
+// 長押しやスワイプで開いた吹き出し（pop）の中を、指を離さずに滑らせて選ぶ。離した所のボタンやチェックを押し、音量は左右に滑らせた分だけ変える
 function slidePick(pop, id, x0, y0){
-  let hot = null, far = false; const mark = el => { if (el === hot) return; hot?.classList.remove('hot'); hot = el; hot?.classList.add('hot'); };
+  let hot = null, far = false, grab = null; const mark = el => { if (el === hot) return; hot?.classList.remove('hot'); hot = el; hot?.classList.add('hot'); };
   const move = e => {
     if (e.pointerId !== id) return; if (!far && Math.hypot(e.clientX-x0, e.clientY-y0) < 12) return; far = true;   // 滑らせずに離しただけでは選ばない
-    const at = pop.hidden ? null : document.elementFromPoint(e.clientX, e.clientY), el = at && pop.contains(at) ? at : null, bar = el && pop.querySelector('input[type=range]');
-    if (bar) { const q = bar.getBoundingClientRect(), v = clamp((e.clientX-q.left-12)/(q.width-24), 0, 1); bar.value = +bar.min + v*(bar.max-bar.min); bar.dispatchEvent(new Event('input')); }
+    const at = pop.hidden ? null : document.elementFromPoint(e.clientX, e.clientY), el = at && pop.contains(at) ? at : null, bar = pop.hidden ? null : pop.querySelector('input[type=range]');
+    if (bar) { if (!grab && el) grab = [e.clientX, +bar.value]; else if (grab) { const v = clamp(grab[1]+(e.clientX-grab[0])/(bar.offsetWidth-24)*(bar.max-bar.min), +bar.min, +bar.max); if (Math.abs(v-bar.value) >= bar.step/2) { bar.value = v; bar.dispatchEvent(new Event('input')); } } }
     else mark(el && el.closest('button,label.sw'));
   };
   const end = e => { if (e.pointerId !== id) return; for (const [k, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) removeEventListener(k, f, true); if (e.type === 'pointerup') move(e); const el = hot; mark(null); if (el && e.type === 'pointerup') el.click(); };
   addEventListener('pointermove', move, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);   // 吹き出しを開くとボタンが隠れる画面（横向き）もあるので window で受ける
 }
+// 押すと click、長押し（パソコンでは右クリックも）か、吹き出しの方へのスワイプで open
 function longPress(b, pop, open, click){
+  const dir = pop === 'moon' ? 1 : -1;   // 吹き出しは、右上のボタンでは下、ほかは上に出る
   b.style.touchAction = 'none';
   let t = 0, held = false, x = 0, y = 0, t0 = 0, moved = false; const cancel = () => clearTimeout(t);
-  b.addEventListener('pointerdown', e => { held = moved = false; t0 = e.timeStamp; x = e.clientX; y = e.clientY; cancel(); const id = e.pointerId; if (e.button === 0) t = setTimeout(() => { held = true; open(); slidePick($(pop), id, x, y); }, 450); });
-  b.addEventListener('pointermove', e => { if (Math.hypot(e.clientX-x, e.clientY-y) > 12) { moved = true; cancel(); } });
+  b.addEventListener('pointerdown', e => { held = moved = false; t0 = e.timeStamp; x = e.clientX; y = e.clientY; cancel(); const id = pid = e.pointerId; if (e.button === 0) t = setTimeout(() => { held = true; open(); slidePick($(pop), id, x, y); }, 450); });
+  let pid = -1; addEventListener('pointermove', e => { if (t0 && e.pointerId === pid && Math.hypot(e.clientX-x, e.clientY-y) > 12) { if (!held && !moved && (e.clientY-y)*dir > 10) { held = true; open(); slidePick($(pop), e.pointerId, x, y); } moved = true; cancel(); } });
   // 景色の読み込みなどで処理が詰まるとタイマーが遅れるので、離したときにも押していた長さで判定する（長押しが「押す」にならないように）
   b.addEventListener('pointerup', e => { cancel(); if (!held && !moved && t0 && e.button === 0 && e.timeStamp - t0 >= 450) { held = true; open(); } t0 = 0; });
+  addEventListener('pointerup', e => { if (e.pointerId === pid) t0 = 0; }); addEventListener('pointercancel', e => { if (e.pointerId === pid) t0 = 0; });
   for (const ev of ['pointercancel', 'pointerleave']) b.addEventListener(ev, cancel);
   b.addEventListener('contextmenu', e => { e.preventDefault(); open(); });
   b.onclick = () => { if (held) held = false; else click(); };
@@ -1264,7 +1272,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
 
   /* ---- 描画 ---- */
   let el, cv, gl, R = null, raf = 0, last = 0, acc = 0, scale = 1, slow = 0, frames = 0, running = false;
-  const cam = { yaw:0, pitch:.15, zoom:1, vyaw:0, roll:0, vroll:0, tx:0, ty:0, gx:0, gy:0 };
+  const cam = { yaw:0, pitch:.15, zoom:1, vyaw:0, roll:0, vroll:0, kick:0, tx:0, ty:0, gx:0, gy:0 };
   let night = 0, calm = false, paints = 0, headH = 50;     // headH：絵の上に重なるヘッダーの高さ
 
   function prog(vs, fs){
@@ -1396,7 +1404,8 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   function advance(dt){
     const nt = wantNight() ? 1 : 0; night += (nt-night)*(1-Math.exp(-dt*2.2)); if (Math.abs(nt-night) < .003) night = nt;
     if (!drag) { cam.yaw += cam.vyaw*dt; cam.vyaw *= Math.exp(-dt*2.2); swirl = clamp(swirl - cam.vyaw*dt*.8, -3.2, 3.2); if (Math.abs(cam.vyaw) < .003) cam.vyaw = 0; if (S.spin && !sleepAt) cam.yaw += dt*.09; }
-    cam.vroll += (-cam.roll*140 - cam.vroll*9)*dt; cam.roll = clamp(cam.roll + cam.vroll*dt, -.14, .14);
+    // 揺れ：kick を少しずつ伝えて、急に傾き始めないようにする
+    cam.vroll += (cam.kick*8 - cam.roll*56 - cam.vroll*6)*dt; cam.kick *= Math.exp(-dt*8); if (Math.abs(cam.kick) < .002) cam.kick = 0; cam.roll = clamp(cam.roll + cam.vroll*dt, -.14, .14);
     cam.tx += (cam.gx-cam.tx)*(1-Math.exp(-dt*4)); cam.ty += (cam.gy-cam.ty)*(1-Math.exp(-dt*4));
     if (Math.abs(cam.gx-cam.tx) < .003) cam.tx = cam.gx; if (Math.abs(cam.gy-cam.ty) < .003) cam.ty = cam.gy;
     if (Math.abs(cam.roll) < 2e-4 && Math.abs(cam.vroll) < 2e-3) cam.roll = cam.vroll = 0;
@@ -1457,7 +1466,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     if (drag.sp > 1.1) { stir(Math.min(.10, (drag.sp-1.1)*.03), 0, Math.min(.05,(drag.sp-1.1)*.02)); hideHint(); }
   }
   function onUp(e){ pts.delete(e.pointerId); if (e.type === 'pointercancel' || (drag && e.timeStamp-drag.t > 90)) cam.vyaw = 0; if (!pts.size) drag = null; }
-  function shakeButton(){ stir(1.05, (Math.random() < .5 ? -1 : 1)*(1 + Math.random()*.6), .75); cam.vroll += (Math.random() < .5 ? -1 : 1)*1.5; hideHint(); poke(); }
+  function shakeButton(){ stir(1.05, (Math.random() < .5 ? -1 : 1)*(1 + Math.random()*.6), .75); cam.kick = clamp(cam.kick + (Math.random() < .5 ? -1 : 1)*.62, -.8, .8); hideHint(); poke(); }
 
   /* iPhone を振る・傾ける */
   const canMotion = typeof DeviceMotionEvent !== 'undefined' && (navigator.maxTouchPoints || 0) > 0;
