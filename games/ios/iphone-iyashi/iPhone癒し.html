@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.11</title>
+<title>いやしの小箱_R1.1.12</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.12", "date": "2026-12-26", "changes": ["焚き火：全画面のとき、画面の一番上の色が空の色と合うように直しました", "焚き火：何時間も眺めていても、炎の動きが粗くならないようにしました", "設定で音量を動かすと、その音がオンになるようにしました"] },
   { "version": "R1.1.11", "date": "2026-12-26", "changes": ["右上のボタンの長押しの吹き出しで、画面のテーマを一番上にしました"] },
   { "version": "R1.1.10", "date": "2026-12-26", "changes": ["焚き火：炎や薪の上からスワイプしても、火のまわりを見回せるようにしました（火の粉も舞います）"] },
   { "version": "R1.1.9", "date": "2026-12-26", "changes": ["焚き火：見回してテントが焚き火の手前に来ると、テントが透けて火が見えるようにしました"] },
@@ -144,7 +145,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.11';
+  const VERSION = 'R1.1.12';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -407,7 +408,7 @@ const bindSet = root => root.querySelectorAll('[data-set]').forEach(el => {
   const k = el.dataset.set;
   if (k === 'motion') el.onchange = () => el.checked ? SnowGlobe.motionStart() : (setOpt(k, false), SnowGlobe.motionStop());
   else if (el.type === 'checkbox') el.onchange = () => setOpt(k, el.checked);
-  else if (el.type === 'range') el.oninput = () => setOpt(k, +el.value);
+  else if (el.type === 'range') el.oninput = () => { S[k === 'volMusic' ? 'music' : 'wind'] = true; setOpt(k, +el.value); };     // 音量を動かしたら、その音もオンにする（音のボタンの吹き出しと同じ）
   else el.onclick = e => { const b = e.target.closest('button'); if (b) setOpt(k, b.dataset.v); };
 });
 bindSet(document);
@@ -447,7 +448,7 @@ const wantNight = () => S.time === 'theme' ? isDark() : S.time === 'night';
 function syncMoon(){
   const n = wantNight(), b = $('open-moon');
   b.firstChild.innerHTML = n ? '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>' : '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>';
-  b.title = n ? (SCENES.find(s => s.id === modeOf)?.dayName || '昼') + 'にする（長押しで時間とお休みモード）' : '夜にする（長押しで時間とお休みモード）'; b.setAttribute('aria-label', b.title);
+  b.title = n ? (SCENES.find(s => s.id === modeOf)?.dayName || '昼') + 'にする（長押しでテーマ・時間・お休みモード）' : '夜にする（長押しでテーマ・時間・お休みモード）'; b.setAttribute('aria-label', b.title);
 }
 function applyTheme(){
   const dark = S.theme === 'dark' || (S.theme === 'system' && mqDark.matches);
@@ -1959,7 +1960,8 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
   const wob = (t, s) => Math.sin(t*1.9+s)*.4+Math.sin(t*4.7+s*2.3)*.3+Math.sin(t*9.1+s*4.1)*.18+Math.sin(t*15.7+s)*.12;   // -1〜1 のゆらぎ
   function draw(){
     resize(); tex(7, gl.TEXTURE_3D, R.noise); gl.activeTexture(gl.TEXTURE0);
-    const W = view(), t = simT, F = Math.max(fire, 0), at = p => { const q = [0,1,3].map(i => W.PV[i]*p[0]+W.PV[4+i]*p[1]+W.PV[8+i]*p[2]+W.PV[12+i]); return [q[0]/q[2]*.5+.5, q[1]/q[2]*.5+.5, q[2]]; };
+    // tm＝シェーダーに渡す時間。何時間も眺めると桁が増えて炎の動きが粗くなるので、模様がちょうど一回りする 640 秒で戻す（速さ×640 が模様の幅 32 の倍数になるため、つなぎ目は出ない）
+    const W = view(), t = simT, tm = t%640, F = Math.max(fire, 0), at = p => { const q = [0,1,3].map(i => W.PV[i]*p[0]+W.PV[4+i]*p[1]+W.PV[8+i]*p[2]+W.PV[12+i]); return [q[0]/q[2]*.5+.5, q[1]/q[2]*.5+.5, q[2]]; };
     const key = W.PV.join(); if (dirty || R.key !== key || R.night !== night) { R.key = key; R.night = night; dirty = false; paint(W); }
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(R.empty);
     // 炎（火のある所だけ）
@@ -1967,12 +1969,12 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
     const bx = [0,1].map(i => [Math.min(...pts.map(p => p[i])), Math.max(...pts.map(p => p[i]))]), X0 = clamp(bx[0][0]*R.fw|0, 0, R.fw), X1 = clamp(Math.ceil(bx[0][1]*R.fw), 0, R.fw), Y0 = clamp(bx[1][0]*R.fh|0, 0, R.fh), Y1 = clamp(Math.ceil(bx[1][1]*R.fh), 0, R.fh);
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.tg[3][1]); gl.viewport(0,0,R.fw,R.fh); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT);
     if (F > .03) { const f = R.fl, w = Math.pow(F, .40), lo = [[0,0,.23,1],[.13,.05,.15,.72],[-.14,.03,.155,.80],[.02,-.13,.15,.66],[-.03,.15,.13,.56],[.21,-.06,.09,.42]].map(([x, z, r, h], i) => [x*w+.02*wob(t*.6,i*3), z*w+.02*wob(t*.6,i*5+1), r*w*(1+.08*wob(t*.9,i)), H*h*(1+.20*wob(t*.75,i*2.7))]);
-      gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, Math.max(X1-X0, 0), Math.max(Y1-Y0, 0)); gl.useProgram(f.p); gl.uniform1i(f.u.uN, 7); tex(0, gl.TEXTURE_2D, R.tg[1][0]); gl.uniform1i(f.u.uD, 0); rays(f.u, W); gl.uniform1f(f.u.uTm, t); gl.uniform1f(f.u.uH, top); gl.uniform4fv(f.u.uLo, lo.flat()); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); }
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(X0, Y0, Math.max(X1-X0, 0), Math.max(Y1-Y0, 0)); gl.useProgram(f.p); gl.uniform1i(f.u.uN, 7); tex(0, gl.TEXTURE_2D, R.tg[1][0]); gl.uniform1i(f.u.uD, 0); rays(f.u, W); gl.uniform1f(f.u.uTm, tm); gl.uniform1f(f.u.uH, top); gl.uniform4fv(f.u.uLo, lo.flat()); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); }
     // 混ぜる
     const c = R.co, u = c.u, P = .10+1.05*F, fc = at([0,.05,0]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0,0,R.w,R.h); gl.useProgram(c.p); gl.uniform1i(u.uN, 7);
     [['uA',0],['uB1',1],['uB2',2],['uFl',3]].forEach(([k, i]) => { tex(i, gl.TEXTURE_2D, R.tg[i][0]); gl.uniform1i(u[k], i); });
     const px = 1/(W.ty*2*fc[2]);                                  // 1メートルが画面の高さの何倍か
-    gl.uniform2f(u.uW, P*(.5+.16*wob(t,0)+.05*wob(t*2.1,2)), P*(.5+.16*wob(t,3.3)+.05*wob(t*2.3,5))); gl.uniform2f(u.uAsp, W.asp, 1); gl.uniform4f(u.uC, fc[0], fc[1], px, .34*Math.sqrt(F)); gl.uniform1f(u.uTm, t); gl.uniform1f(u.uEm, .62+.42*Math.min(F, 1.3)); gl.uniform1f(u.uNight, night); gl.uniform1f(u.uHz, Math.min(F, 1)); gl.uniform1f(u.uGl, F*(1+.10*wob(t,1)));
+    gl.uniform2f(u.uW, P*(.5+.16*wob(t,0)+.05*wob(t*2.1,2)), P*(.5+.16*wob(t,3.3)+.05*wob(t*2.3,5))); gl.uniform2f(u.uAsp, W.asp, 1); gl.uniform4f(u.uC, fc[0], fc[1], px, .34*Math.sqrt(F)); gl.uniform1f(u.uTm, tm); gl.uniform1f(u.uEm, .62+.42*Math.min(F, 1.3)); gl.uniform1f(u.uNight, night); gl.uniform1f(u.uHz, Math.min(F, 1)); gl.uniform1f(u.uGl, F*(1+.10*wob(t,1)));
     gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (nSpk) { const s = R.sp; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(s.p); gl.uniformMatrix4fv(s.u.uPV, false, W.PV); gl.uniform2f(s.u.uRes, R.w, R.h); gl.uniform1f(s.u.uPx, R.h/2/W.ty); gl.bindVertexArray(R.spark.a); gl.bindBuffer(gl.ARRAY_BUFFER, R.spark.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, SPK, 0, nSpk*8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nSpk); gl.disable(gl.BLEND); }
   }
@@ -2085,7 +2087,7 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
     pop(sec, big){ if (running && !sleepAt && later.length < 12) later.push({ t:sec, big }); },
     onKey(e){ if (e.target.closest('button,input')) return; if (e.code === 'Space') { e.preventDefault(); throwLog(); } const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) cam.yaw += a; },
     sleep(on, dark){ if (!R) return; sleepAt = on ? performance.now() : 0; sleepDark = !!dark; if (on) { deck.off(true); closePops(); } else poke(); cancelAnimationFrame(raf); last = performance.now(); if (running) raf = requestAnimationFrame(loop); },
-    topColor:() => wantNight() ? '#161c2f' : '#7b5c80',
+    topColor:() => wantNight() ? '#141a24' : '#5a414f',
     // 表示の確認用
     _step(sec, o = {}){ running = false; cancelAnimationFrame(raf); if (o.fire != null) fire = o.fire; for (let t = 0; t < sec; t += 1/30) advance(1/30); draw(); }, _cam:cam, _log:addLog, _raf:() => raf, _bare:on => deck.bare(on), _state:() => ({ fire, logs:logs.length, sparks:sparks.length, paints, scale, night })
   };
