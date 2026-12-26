@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.12</title>
+<title>いやしの小箱_R0.2.13</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.13", "date": "2026-12-26", "changes": [
+    "画面の下のボタンを1行にまとめた（景色・雪を舞わせる・音楽・環境音）",
+    "「雪を舞わせる」を長押しすると、量・降り方・落ちる速さ・振る操作を変えられる吹き出しが出るように。アイコンも iPhone を振る絵に変更",
+    "ほかのアプリへ切り替えるとき・戻るときに、一瞬変な音が鳴るのを抑えた"
+  ] },
   { "version": "R0.2.12", "date": "2026-12-26", "changes": [
     "月の吹き出しの説明を短くし、1行に収まるように（「30分後に、音と画面が消えます」など）"
   ] },
@@ -76,7 +81,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.12';
+  const VERSION = 'R0.2.13';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -160,7 +165,7 @@
   .pills{ display:flex; gap:8px; justify-content:center; align-items:center; }
   .pill{ border:0; border-radius:24px; min-height:48px; padding:0 16px; background:var(--pill); font-size:14px; display:flex; align-items:center; gap:7px; white-space:nowrap; }
   .pill svg{ width:20px; height:20px; flex:none; }
-  .pill.main{ font-weight:600; padding:0 20px; }
+  .pill.main{ font-weight:600; padding:0 18px; } .pill.main svg{ width:25px; height:25px; }
   .pill[aria-pressed=true]{ background:var(--accent); color:var(--on-accent); }
   .views{ display:flex; gap:4px; padding:4px; border-radius:24px; background:var(--pill); }
   .views button{ border:0; background:none; border-radius:20px; min-height:42px; padding:0 13px; font-size:14px; white-space:nowrap; }
@@ -168,6 +173,8 @@
   #stage canvas{ transition:opacity .35s; } #stage canvas.fade{ opacity:0; }
   .volbox{ width:min(290px, 100%); padding:9px 16px 7px; border-radius:20px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.24); font-size:13px; }
   .volbox label{ display:flex; justify-content:space-between; gap:8px; } .volbox output{ color:var(--sub); font-variant-numeric:tabular-nums; }
+  .snowbox{ width:min(340px, 100%); padding:8px 14px; border-radius:20px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.24); font-size:13px; }
+  .snowbox .r{ display:grid; grid-template-columns:5.2em 1fr; align-items:center; gap:8px; margin:5px 0; } .snowbox .seg button{ min-height:36px; padding:4px 2px; white-space:nowrap; } .snowbox label.sw{ min-height:40px; font-size:13px; }
   .hint{ font-size:13px; background:var(--pill); border-radius:14px; padding:6px 14px; text-align:center; pointer-events:none; }
   #sleep{ position:fixed; inset:0; z-index:50; background:#000; opacity:0; transition:opacity 3s; outline:none; display:grid; place-items:center; cursor:none; }
   #sleep.dim{ opacity:.80; } #sleep.black{ opacity:1; }
@@ -184,9 +191,9 @@
   @media (orientation:landscape) and (max-height:520px){
     .ctl{ left:auto; top:50px; width:200px; justify-content:center; align-items:stretch; padding-bottom:var(--sb); }
     .ctl{ gap:6px; width:212px; } .pill{ min-height:42px; justify-content:center; }
-    .pills{ flex-wrap:wrap; gap:6px; } .pills .pill{ flex:1 1 40%; } .pills #sg-view,.pills #sg-motion,.pills .main{ flex-basis:100%; } .pills .main{ order:-1; }
-    .ctl:has(.volbox:not([hidden])) .views + .pills{ display:none; }
-    .views{ flex-wrap:wrap; border-radius:20px; } .views button{ flex:1 1 40%; min-height:36px; } .views:not([hidden]) + .pills{ display:none; }
+    .pills{ flex-wrap:wrap; gap:6px; } .pills .pill{ flex:1 1 40%; } .pills .pill:not(.main){ flex-basis:28%; } .pills .main{ flex-basis:100%; } .pills .main{ order:-1; }
+    .ctl{ align-items:flex-end; } .pills,.views{ width:100%; } .snowbox:not([hidden]) ~ .pills{ display:none; } .snowbox{ width:min(340px, calc(100vw - 28px)); }
+    .views{ flex-wrap:wrap; border-radius:20px; } .views button{ flex:1 1 40%; min-height:36px; }
   }
 </style>
 </head>
@@ -308,13 +315,14 @@ function syncSettings(){
   });
   $('moon-note').textContent = !S.awake ? '画面が自動で消えると、音も止まります' : +S.sleepTimer ? `${S.sleepTimer}分後に、音と画面が消えます` : '音も画面も、つけたままにします';
 }
-document.querySelectorAll('[data-set]').forEach(el => {
+const bindSet = root => root.querySelectorAll('[data-set]').forEach(el => {
   const k = el.dataset.set;
   if (k === 'motion') el.onchange = () => el.checked ? SnowGlobe.motionStart() : (setOpt(k, false), SnowGlobe.motionStop());
   else if (el.type === 'checkbox') el.onchange = () => setOpt(k, el.checked);
   else if (el.type === 'range') el.oninput = () => setOpt(k, +el.value);
   else el.onclick = e => { const b = e.target.closest('button'); if (b) setOpt(k, b.dataset.v); };
 });
+bindSet(document);
 // 画面の一番上（ステータスバー）の色。全画面のときは絵の上端の色に合わせる
 function barColor(){
   document.querySelector('meta[name="theme-color"]').content = Sleep.on ? '#000000' : document.body.classList.contains('bare') && active?.topColor?.() || getComputedStyle(document.documentElement).getPropertyValue('--header').trim();
@@ -389,10 +397,10 @@ const Sound = (() => {
   const musVol = () => S.music ? MOODS[id].vol*S.volMusic**2 : 0, ambVol = () => S.wind ? S.volAmb**2 : 0;
   const rub = () => night ? 1.25 : 1;             // 夜の見た目のときは、音楽の間隔をこの倍率で延ばす
   // 音楽と環境音の通り道。景色を替えたら新しい道に移し、前の音は余韻を残して消す
-  function buses(){
-    const t = ac.currentTime, old = [mus, amb]; for (const g of old) if (g) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .35); setTimeout(() => g.disconnect(), 3000); }
+  function buses(cut){
+    const t = ac.currentTime, old = [mus, amb]; for (const g of old) if (g) { if (cut) { g.disconnect(); continue; } g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .35); setTimeout(() => g.disconnect(), 3000); }
     const mk = (send, on) => { const g = ac.createGain(), s = ac.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(on, t+.3, .4); s.gain.value = send; g.connect(master); g.connect(s).connect(rev); return g; };
-    mus = mk(MOODS[id].send, musVol()); amb = mk(.5, ambVol()); next = t + .8; nextEv = t + 2; evN = 0; step = 0;
+    mus = mk(MOODS[id].send, musVol()); amb = mk(.5, ambVol()); next = t + .8; nextEv = t + 2; if (!cut) evN = step = 0;
   }
   // 倍音を重ねた音。parts＝[倍率, 強さ, 消えるまでの秒数]
   function tone(out, f, t, vel, parts, att = .004, type = 'sine'){
@@ -520,14 +528,22 @@ const Sound = (() => {
       const t = ac.currentTime;
       if (want) {
         if (ac.state !== 'running') ac.resume().catch(() => {});
-        master.gain.setTargetAtTime(1, t, .15);
+        if (!playing) {
+          // 鳴らし始め・戻ったとき：止める前の音の残りを捨て、少し待ってからゆっくり大きくする（変な音の切れはしを聞かせない）
+          buses(true); master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); master.gain.setTargetAtTime(1, t+.35, .3);
+        }
         mus.gain.setTargetAtTime(musVol(), t, .15); for (const g of [amb, windVol]) g.gain.setTargetAtTime(ambVol(), t, .15);
         if (!S.wind) windGain.gain.setTargetAtTime(0, t, .4);
         if (!playing) { playing = true; timer = setInterval(tick, 250); }
         tick();
+      } else if (document.hidden) {
+        // ほかのアプリへ移るとき：iPhone に途中で切られて雑音にならないよう、すぐ無音にして止める
+        if (!playing && ac.state !== 'running') return;
+        playing = false; clearInterval(timer); const g = master.gain, v = g.value, a = ac; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0, t+.02);
+        setTimeout(() => { if (!playing && a === ac) a.suspend().catch(() => {}); }, 60);
       } else if (playing) {
         playing = false; clearInterval(timer);
-        const slow = Sleep.over && !document.hidden;      // お休みタイマーで止めるときは、ゆっくり小さくする
+        const slow = Sleep.over;      // お休みタイマーで止めるときは、ゆっくり小さくする
         master.gain.setTargetAtTime(0, t, slow ? 3 : .08);
         const a = ac; setTimeout(() => { if (!playing && a === ac) a.suspend().catch(() => {}); }, slow ? 14000 : 450);
       }
@@ -1341,7 +1357,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   function poke(){ if (!running || sleepAt) return; setBare(false); clearTimeout(idleT); idleT = setTimeout(goBare, 7000); }
   function goBare(){
     if (!running || !R) return; if (!$('moon').hidden || drag) return poke();
-    if ($('sg-hint').textContent !== WAIT || !Sound.waiting) hideHint(); closeVol(); $('sg-views').hidden = true; $('sg-view').setAttribute('aria-expanded', false); setBare(true);
+    if ($('sg-hint').textContent !== WAIT || !Sound.waiting) hideHint(); closePops(); setBare(true);
   }
   function watchTouch(){
     headH = document.querySelector('header').offsetHeight || headH;
@@ -1412,10 +1428,10 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   function motionStop(){ listen(false); tiltTo = 0; calm = false; syncMotion(); }
   function hint(t){ const h = $('sg-hint'); if (!h) return; h.textContent = t; h.hidden = false; poke(); }
   const motionLive = () => S.motion && (!needAsk || granted || seen);
-  function syncMotion(){ const b = $('sg-motion'); if (b) { b.hidden = !canMotion; b.setAttribute('aria-pressed', motionLive()); b.lastChild.textContent = '振る・傾ける：' + (motionLive() ? 'オン' : 'オフ'); } }
+  function syncMotion(){ const b = $('sg-motion'); if (b) { b.hidden = !canMotion; b.lastElementChild.checked = motionLive(); } }
   function syncView(){
     if (!$('sg-view')) return; const v = VIEWS[S.view] || VIEWS.forest;
-    $('sg-view').lastChild.textContent = v.name; $('sg-shake').lastChild.textContent = v.stuff + 'を舞わせる'; cv.setAttribute('aria-label', v.name + 'が入ったスノードーム');
+    $('sg-view').title = '景色：' + v.name; $('sg-view').setAttribute('aria-label', '景色：' + v.name); $('sg-amt').textContent = v.stuff + 'の量'; $('sg-shake').lastChild.textContent = v.stuff + 'を舞わせる'; cv.setAttribute('aria-label', v.name + 'が入ったスノードーム');
     $('sg-views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.view));
     Sound.mood(S.view, wantNight()); const n = Sound.names(); for (const [b, t] of [['sg-music', n.music], ['sg-wind', n.amb]]) { $(b).title = t; $(b).setAttribute('aria-label', t); }
   }
@@ -1426,19 +1442,25 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     if (!R || VIEWS[S.view] === V) return; clearTimeout(swap); cv.classList.add('fade');
     swap = setTimeout(() => { useView(); if (R) loadView(); energy = 0; if (running) { advance(1/60); draw(); stir(.9, .8, .6); calm = false; } cv.classList.remove('fade'); }, running ? 360 : 0);
   }
-  // 音のボタン：押すとオン・オフ、長押し（パソコンでは右クリックも）で音量のスライダー
+  // 音のボタン：押すとオン・オフ、長押しで音量のスライダー
   let volOf = null;
   function showVol(){ const v = S[volOf.vol]; $('sg-vol-r').value = v; $('sg-vol').querySelector('span').textContent = Sound.names()[volOf.name] + 'の音量'; $('sg-vol').querySelector('output').textContent = Math.round(v*100) + '%'; poke(); }
-  function openVol(o){ volOf = o; hideHint(); $('sg-views').hidden = true; $('sg-view').setAttribute('aria-expanded', false); $('sg-vol').hidden = false; showVol(); }
+  function openVol(o){ closePops(); volOf = o; hideHint(); $('sg-vol').hidden = false; showVol(); }
   function closeVol(){ volOf = null; if ($('sg-vol')) $('sg-vol').hidden = true; }
-  function soundButton(id, on, vol, name){
-    const b = $(id), o = { on, vol, name }; let t = 0, held = false, x = 0, y = 0;
-    const cancel = () => clearTimeout(t);
-    b.addEventListener('pointerdown', e => { held = false; x = e.clientX; y = e.clientY; cancel(); if (e.button === 0) t = setTimeout(() => { held = true; openVol(o); }, 450); });
+  function openSnow(){ closePops(); hideHint(); $('sg-snow').hidden = false; syncSettings(); syncMotion(); poke(); }
+  function openViews(on){ if (on) closePops(); $('sg-views').hidden = !on; $('sg-view').setAttribute('aria-expanded', on); poke(); }
+  function closePops(){ closeVol(); if (!$('sg-snow')) return false; const o = !$('sg-snow').hidden || !$('sg-views').hidden; $('sg-snow').hidden = $('sg-views').hidden = true; $('sg-view').setAttribute('aria-expanded', false); return o; }
+  // 押すと click、長押し（パソコンでは右クリックも）で open
+  function longPress(b, open, click){
+    let t = 0, held = false, x = 0, y = 0; const cancel = () => clearTimeout(t);
+    b.addEventListener('pointerdown', e => { held = false; x = e.clientX; y = e.clientY; cancel(); if (e.button === 0) t = setTimeout(() => { held = true; open(); }, 450); });
     b.addEventListener('pointermove', e => { if (Math.hypot(e.clientX-x, e.clientY-y) > 12) cancel(); });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, cancel);
-    b.addEventListener('contextmenu', e => { e.preventDefault(); openVol(o); });
-    b.onclick = () => { if (held) { held = false; return; } setOpt(on, !S[on]); hint(`${Sound.names()[name]}：${S[on] ? 'オン（長押しで音量）' : 'オフ'}`); };
+    b.addEventListener('contextmenu', e => { e.preventDefault(); open(); });
+    b.onclick = () => { if (held) held = false; else click(); };
+  }
+  function soundButton(id, on, vol, name){
+    longPress($(id), () => openVol({ on, vol, name }), () => { setOpt(on, !S[on]); hint(`${Sound.names()[name]}：${S[on] ? 'オン（長押しで音量）' : 'オフ'}`); });
   }
   function syncButtons(){ $('sg-music').setAttribute('aria-pressed', S.music); $('sg-wind').setAttribute('aria-pressed', S.wind); }
 
@@ -1450,32 +1472,36 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
         <div class="ctl" id="sg-ctl">
           <div class="hint" id="sg-hint" role="status" hidden></div>
           <div class="views" id="sg-views" hidden>${Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}">${v.name}</button>`).join('')}</div>
-          <div class="pills">
-          <button class="pill" id="sg-view" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M4 16l4.500-4.500 3.500 3.500 3-3 5 5"/><circle cx="15.500" cy="9" r="1.200"/></svg><span></span></button>
-          <button class="pill" id="sg-motion" hidden><svg class="i" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.500 8v8M19.500 8v8"/></svg><span></span></button>
-          </div>
           <div class="volbox" id="sg-vol" hidden><label for="sg-vol-r"><span></span><output></output></label><input type="range" id="sg-vol-r" min="0" max="1" step="0.05"></div>
+          <div class="snowbox" id="sg-snow" role="group" aria-label="雪の設定" hidden>
+            <div class="r"><span id="sg-amt"></span><div class="seg" data-set="amount"><button data-v="low">少なめ</button><button data-v="mid">ふつう</button><button data-v="high">多め</button></div></div>
+            <div class="r"><span>降り方</span><div class="seg" data-set="fall"><button data-v="shake">舞わせたときだけ</button><button data-v="always">ずっと降る</button></div></div>
+            <div class="r"><span>落ちる速さ</span><div class="seg" data-set="speed"><button data-v="slow">ゆっくり</button><button data-v="mid">ふつう</button><button data-v="fast">はやめ</button></div></div>
+            <label class="sw" id="sg-motion">iPhone を振る・傾けて舞わせる<input type="checkbox" data-set="motion"></label>
+          </div>
           <div class="pills">
+            <button class="pill" id="sg-view" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M4 16l4.500-4.500 3.500 3.500 3-3 5 5"/><circle cx="15.500" cy="9" r="1.200"/></svg></button>
+            <button class="pill main" id="sg-shake"><svg class="i" viewBox="0 0 24 24"><g transform="rotate(-15 12 12)"><rect x="8" y="4.500" width="8" height="15" rx="2"/><path d="M11 17h2"/></g><path d="M4.800 8.200a8 8 0 0 0-.6 5.600M2 9.400a9 9 0 0 0 0 3.400M19.200 15.800a8 8 0 0 0 .6-5.600M22 14.600a9 9 0 0 0 0-3.400"/></svg><span></span></button>
             <button class="pill" id="sg-music" aria-label="オルゴール" title="オルゴール"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></button>
-            <button class="pill main" id="sg-shake"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500"/></svg><span></span></button>
             <button class="pill" id="sg-wind" aria-label="風の音" title="風の音"><svg class="i" viewBox="0 0 24 24"><path d="M3 9h11a2.700 2.700 0 1 0-2.600-3.500M3 13h15.500a2.500 2.500 0 1 1-2.400 3.300M3 17h7.500a2 2 0 1 1-1.900 2.600"/></svg></button>
           </div>
         </div>`;
       cv = $('sg-cv'); watchTouch();
-      $('sg-shake').onclick = shakeButton; $('sg-motion').onclick = e => { e.stopPropagation(); if (motionLive()) { setOpt('motion', false); hint('振る・傾ける操作をオフにしました'); } else motionStart(); };
+      longPress($('sg-shake'), openSnow, shakeButton); bindSet(el); syncSettings();
       // 前にオンにしていて iOS の許可が切れているときは、最初のタップで許可を取り直す
-      el.onclick = () => { if (S.motion && !motionLive()) motionStart(true); };
+      el.onclick = e => { if (!e.target.closest('#sg-snow') && S.motion && !motionLive()) motionStart(true); };
       soundButton('sg-music', 'music', 'volMusic', 'music'); soundButton('sg-wind', 'wind', 'volAmb', 'amb');
       $('sg-vol-r').oninput = e => { const { on, vol } = volOf; S[on] = true; setOpt(vol, +e.target.value); syncButtons(); showVol(); };
-      addEventListener('pointerdown', e => { if (volOf && !e.target.closest('#sg-vol')) closeVol(); });
+      // 吹き出しは外側に触れると閉じる。雪の設定は、舞わせながら試せるように「舞わせる」では閉じない
+      addEventListener('pointerdown', e => { if (volOf && !e.target.closest('#sg-vol')) closeVol(); if (!e.target.closest('#sg-snow,#sg-shake,#sg-views,#sg-view')) closePops(); });
       cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
       cv.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = clamp(cam.zoom*Math.exp(e.deltaY*.001), .55, 1.3); calm = false; }, { passive:false });
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); R = null; });
       cv.addEventListener('webglcontextrestored', () => { initGL(); if (running) { last = performance.now(); raf = requestAnimationFrame(loop); } });
       try{ initGL(); }catch(e){ console.error(e); el.innerHTML = '<div class="fail">この端末では 3D の表示（WebGL2）が使えないため、スノードームを表示できません。</div>'; return false; }
       n = AMOUNT[S.amount]; night = wantNight() ? 1 : 0; syncButtons(); syncView();
-      $('sg-view').onclick = () => { const p = $('sg-views'); p.hidden = !p.hidden; $('sg-view').setAttribute('aria-expanded', !p.hidden); poke(); };
-      $('sg-views').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('sg-views').hidden = true; $('sg-view').setAttribute('aria-expanded', false); if (b.dataset.v !== S.view) setOpt('view', b.dataset.v); poke(); };
+      $('sg-view').onclick = () => openViews($('sg-views').hidden);
+      $('sg-views').onclick = e => { const b = e.target.closest('button'); if (!b) return; openViews(false); if (b.dataset.v !== S.view) setOpt('view', b.dataset.v); };
       setTimeout(() => { if (running) stir(.95, .9, .65); }, 700);
       return true;
     },
@@ -1486,10 +1512,10 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       // 開いてすぐは音の準備中なので、少し待っても鳴っていないときだけ知らせる
       setTimeout(() => { if (running && !sleepAt && Sound.waiting) hint(WAIT); }, 1000);
     },
-    stop(){ closeVol(); running = false; clearTimeout(idleT); setBare(false); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
+    stop(){ closePops(); running = false; clearTimeout(idleT); setBare(false); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
     onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
     hint, sounding(){ if ($('sg-hint')?.textContent === WAIT) hideHint(); },
-    closePop(){ const o = !!volOf; closeVol(); return o; },
+    closePop(){ const o = !!volOf; return closePops() || o; },
     onKey(e){ if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); shakeButton(); }
       const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) { cam.yaw += a; calm = false; } },
     sleep(on, dark){
