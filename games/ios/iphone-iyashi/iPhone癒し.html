@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.1</title>
+<title>いやしの小箱_R1.1.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.2", "date": "2026-12-26", "changes": ["音楽・環境音のオンとオフ、音量と、昼夜の切り替えを、スノードームと焚き火で別々に覚えるようにしました", "焚き火：縦向きのとき、火の位置を少し上にしました"] },
   { "version": "R1.1.1", "date": "2026-12-26", "changes": ["設定画面を整理しました。最初の画面から開くと共通の設定だけ、スノードームや焚き火の画面から開くと、その設定が一番上に出ます"] },
   { "version": "R1.1.0", "date": "2026-12-26", "changes": [
     "第2弾「焚き火」を追加しました。森の中の焚き火を、夕暮れか夜の景色で眺められます",
@@ -134,7 +135,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.1';
+  const VERSION = 'R1.1.2';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -312,6 +313,14 @@
     <div class="row"><span class="lb">火の粉</span><div class="seg" data-set="sparks"><button data-v="few">少なめ</button><button data-v="mid">ふつう</button><button data-v="many">多め</button></div></div>
     <p class="note">お休みモードにすると、火がゆっくり静まって熾（おき）だけになります。</p>
   </div>
+  <div class="sec" data-scene="snowglobe campfire" hidden>
+    <h2>音</h2>
+    <label class="sw">音楽<input type="checkbox" data-set="music"></label>
+    <div class="row"><span class="lb" id="vol-m">音楽の音量</span><input type="range" min="0" max="1" step="0.05" data-set="volMusic" aria-labelledby="vol-m"></div>
+    <label class="sw">環境音（風・波・焚き火など）<input type="checkbox" data-set="wind"></label>
+    <div class="row"><span class="lb" id="vol-a">環境音の音量</span><input type="range" min="0" max="1" step="0.05" data-set="volAmb" aria-labelledby="vol-a"></div>
+    <p class="note">音の設定は、スノードームと焚き火で別々に覚えます。夜の見た目のときは、音楽がゆっくりになります。音量は、音のボタンの長押しでも変えられます。iPhone が消音モードのときは鳴りません。</p>
+  </div>
   <div class="sec">
     <h2>更新の確認</h2>
     <div>使用中の版：<b id="cur-ver"></b></div>
@@ -322,14 +331,6 @@
   <div class="sec">
     <h2>テーマ</h2>
     <div class="seg" data-set="theme"><button data-v="system">OS に合わせる</button><button data-v="light">ライト</button><button data-v="dark">ダーク</button></div>
-  </div>
-  <div class="sec">
-    <h2>音</h2>
-    <label class="sw">音楽<input type="checkbox" data-set="music"></label>
-    <div class="row"><span class="lb" id="vol-m">音楽の音量</span><input type="range" min="0" max="1" step="0.05" data-set="volMusic" aria-labelledby="vol-m"></div>
-    <label class="sw">環境音（風・波・焚き火など）<input type="checkbox" data-set="wind"></label>
-    <div class="row"><span class="lb" id="vol-a">環境音の音量</span><input type="range" min="0" max="1" step="0.05" data-set="volAmb" aria-labelledby="vol-a"></div>
-    <p class="note">音楽と環境音は、景色に合わせて変わります。夜の見た目のときは、音楽がゆっくりになります。音量は、それぞれの画面で音のボタンを長押ししても変えられます。音は内容を開いている間だけ鳴ります。iPhone が消音モードのときは鳴りません。</p>
   </div>
   <div class="sec">
     <h2>お休みモード</h2>
@@ -361,10 +362,16 @@ const CUR_VERSION = VERSION_HISTORY[0].version;
 const IS_FILE = !/^https?:$/.test(location.protocol);
 const PUBLIC_HTML = 'https://sousikifuyou.github.io/games/ios/iphone-iyashi/iPhone%E7%99%92%E3%81%97.html';
 
-const DEFAULTS = { theme:'system', music:false, wind:false, volMusic:.6, volAmb:.6, time:'theme', view:'forest', amount:'mid', fall:'shake', speed:'mid', spin:false, fire:'mid', sparks:'mid', awake:false, motion:false, sleepLook:'dim', sleepAuto:'5', sleepTimer:'30' };
+const DEFAULTS = { theme:'system', music:false, wind:false, volMusic:.6, volAmb:.6, time:'theme', view:'forest', amount:'mid', fall:'shake', speed:'mid', spin:false, fire:'mid', sparks:'mid', awake:false, motion:false, sleepLook:'dim', sleepAuto:'5', sleepTimer:'30', modes:{} };
+const MODE_KEYS = ['time', 'music', 'wind', 'volMusic', 'volAmb']; let modeOf = 'snowglobe';
 const S = (() => { let o = {}; try{ o = JSON.parse(localStorage.getItem('iyashi.settings')) || {}; }catch(e){} delete o.out; if (o.volume != null) { o = { volMusic:o.volume, volAmb:o.volume, ...o }; delete o.volume; }   // R0.2.2 までは音量が1つだった
   for (const k in o) if (typeof o[k] !== typeof DEFAULTS[k]) delete o[k];      // 壊れた値や、なくなった設定は使わない
-  return { ...DEFAULTS, ...o }; })();
+  const s = { ...DEFAULTS, ...o }, old = {}; for (const k of MODE_KEYS) { old[k] = s[k]; delete s[k]; }
+  // 昼夜と音の設定は内容ごと。R1.1.1 まではまとめて1つだったので、その値を今ある内容に引き継ぐ
+  s.modes = Object.fromEntries(['snowglobe', 'campfire'].map(id => [id, Object.fromEntries(MODE_KEYS.map(k => { const v = o.modes?.[id]?.[k]; return [k, typeof v === typeof DEFAULTS[k] ? v : old[k]]; }))]));
+  // S.music などは、今の内容（modeOf）の値を読み書きする
+  for (const k of MODE_KEYS) Object.defineProperty(s, k, { get:() => (s.modes[modeOf] ||= Object.fromEntries(MODE_KEYS.map(q => [q, DEFAULTS[q]])))[k], set(v){ this[k]; s.modes[modeOf][k] = v; } });
+  return s; })();
 const mqDark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 
@@ -428,7 +435,7 @@ const wantNight = () => S.time === 'theme' ? isDark() : S.time === 'night';
 function syncMoon(){
   const n = wantNight(), b = $('open-moon');
   b.firstChild.innerHTML = n ? '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>' : '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>';
-  b.title = n ? '昼にする（長押しで時間とお休みモード）' : '夜にする（長押しで時間とお休みモード）'; b.setAttribute('aria-label', b.title);
+  b.title = n ? (SCENES.find(s => s.id === modeOf)?.dayName || '昼') + 'にする（長押しで時間とお休みモード）' : '夜にする（長押しで時間とお休みモード）'; b.setAttribute('aria-label', b.title);
 }
 function applyTheme(){
   const dark = S.theme === 'dark' || (S.theme === 'system' && mqDark.matches);
@@ -1901,7 +1908,7 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
   // 見る向きから、投影の行列と光線の向きを作る
   function view(){
     const hf = 48/cv.clientHeight, asp = R.w/R.h, tall = asp < .9, tx = tall ? clamp(.285/Math.min(1, asp/.46), .26, .40) : .36*Math.max(1, asp*.75), ty = tx/asp;
-    const dist = 3.35*cam.zoom, tgt = [0, tall ? .60 : .52, 0], cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), c = [tgt[0]+Math.sin(cam.yaw)*cp*dist, tgt[1]+sp*dist, tgt[2]+Math.cos(cam.yaw)*cp*dist], oy = tall ? -.30 : -.07-hf*.4;
+    const dist = 3.35*cam.zoom, tgt = [0, tall ? .60 : .52, 0], cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch), c = [tgt[0]+Math.sin(cam.yaw)*cp*dist, tgt[1]+sp*dist, tgt[2]+Math.cos(cam.yaw)*cp*dist], oy = tall ? -.08 : -.07-hf*.4;
     const F = [-Math.sin(cam.yaw)*cp, -sp, -Math.cos(cam.yaw)*cp], X = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)], Y = [-Math.sin(cam.yaw)*sp, cp, -Math.cos(cam.yaw)*sp];
     const V = new Float32Array([X[0],Y[0],-F[0],0, X[1],Y[1],-F[1],0, X[2],Y[2],-F[2],0, -(X[0]*c[0]+X[1]*c[1]+X[2]*c[2]), -(Y[0]*c[0]+Y[1]*c[1]+Y[2]*c[2]), F[0]*c[0]+F[1]*c[1]+F[2]*c[2], 1]);
     return { PV:M4.mul(M4.persp(ty, asp, .2, 60, oy), V), c, X, Y, F, tx, ty, oy, asp };
@@ -2014,7 +2021,7 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
   function tune(){ Sound.mood('fire', wantNight()); deck.sync(); }
 
   return {
-    id:'campfire', title:'焚き火', desc:'薪をくべて、ゆれる炎を眺める。',
+    id:'campfire', title:'焚き火', dayName:'夕暮れ', desc:'薪をくべて、ゆれる炎を眺める。',
     mount(root){
       el = root;
       el.innerHTML = `<canvas role="img" aria-label="森の中の焚き火"></canvas>
@@ -2075,10 +2082,11 @@ function route(){
   if (going) { going = false; try{ history.replaceState({ depth:depth+1 }, ''); }catch(e){} }
   depth = home ? 0 : history.state?.depth || 0;
   if (active && active !== sc) { active.stop(); active = null; }
+  modeOf = sc ? sc.id : SCENES.some(s => s.id === of) ? of : modeOf; syncSettings(); document.querySelector('#moon [data-set=time] [data-v=day]').textContent = sc?.dayName || '昼';
   document.body.classList.toggle('scene', !!sc);
   $('home').hidden = !home; $('settings').hidden = !set; $('stage').hidden = !sc;
   $('back').hidden = home; $('back-sp').hidden = !home; $('open-settings').hidden = set; $('set-sp').hidden = !set; $('open-moon').hidden = $('sleep-sp').hidden = !sc; moonMenu(false);
-  if (set) document.querySelectorAll('#settings [data-scene]').forEach(e => e.hidden = e.dataset.scene !== of);
+  if (set) document.querySelectorAll('#settings [data-scene]').forEach(e => e.hidden = !e.dataset.scene.split(' ').includes(of));
   $('htitle').textContent = sc ? sc.title : set ? '設定' : 'いやしの小箱';
   scrollTo(0, 0);
   if (sc) {
