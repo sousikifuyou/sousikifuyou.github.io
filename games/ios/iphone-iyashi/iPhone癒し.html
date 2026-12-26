@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.9</title>
+<title>いやしの小箱_R1.1.10</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.10", "date": "2026-12-26", "changes": ["焚き火：炎や薪の上からスワイプしても、火のまわりを見回せるようにしました（火の粉も舞います）"] },
   { "version": "R1.1.9", "date": "2026-12-26", "changes": ["焚き火：見回してテントが焚き火の手前に来ると、テントが透けて火が見えるようにしました"] },
   { "version": "R1.1.8", "date": "2026-12-26", "changes": ["右上のボタン（月・太陽）の長押しで、画面のテーマも切り替えられるようにしました"] },
   { "version": "R1.1.7", "date": "2026-12-26", "changes": ["焚き火：ダークテーマのとき、「薪をくべる」の塗りつぶしを暗めの色にしました"] },
@@ -142,7 +143,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.9';
+  const VERSION = 'R1.1.10';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -2035,8 +2036,8 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
     if (!pts.has(e.pointerId) || !drag) return; const old = pts.get(e.pointerId), all = [...pts.values()], w = Math.min(cv.clientWidth, cv.clientHeight), before = pts.size > 1 ? Math.hypot(all[0][0]-all[1][0], all[0][1]-all[1][1]) : 0, dx = (e.clientX-old[0])/w, dy = (e.clientY-old[1])/w; pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (Math.hypot(e.clientX-drag.x, e.clientY-drag.y) > 8) drag.far = true;
     if (pts.size > 1) { const a = [...pts.values()], d = Math.hypot(a[0][0]-a[1][0], a[0][1]-a[1][1]); if (d > 10 && before > 10) cam.zoom = clamp(cam.zoom*before/d, .58, 1.25); return; }
-    // 炎をなぞると火の粉が舞い、ほかの場所をなぞると、火のまわりを見回す
-    if (drag.poke) { drag.len += Math.hypot(dx, dy); if (drag.len > .07) { drag.len = 0; if (onFire(e.clientX, e.clientY)) { spark(3*FLY[S.sparks]+1, undefined, 1); fire = Math.min(fire+.012, 2.1); hideHint(); } } return; }
+    // どこをなぞっても、火のまわりを見回す。炎の上からなぞり始めたときは、火の粉も舞う
+    if (drag.poke) { drag.len += Math.hypot(dx, dy); if (drag.len > .07) { drag.len = 0; if (onFire(e.clientX, e.clientY)) { spark(3*FLY[S.sparks]+1, undefined, 1); fire = Math.min(fire+.012, 2.1); hideHint(); } } }
     const dt = Math.max(.004, (e.timeStamp-drag.t)/1000); drag.t = e.timeStamp; cam.yaw -= dx*2.0; cam.pitch = clamp(cam.pitch+dy*.9, .07, .62); cam.vyaw += (clamp(-dx*2.0/dt, -3.5, 3.5)-cam.vyaw)*.3;
   }
   function onUp(e){ pts.delete(e.pointerId); if (drag && e.type === 'pointerup' && !drag.far && drag.poke && e.timeStamp-drag.t0 < 400) { crackle(true); Sound.hit(true); hideHint(); }
