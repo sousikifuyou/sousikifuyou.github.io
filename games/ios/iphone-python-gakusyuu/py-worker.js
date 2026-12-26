@@ -33,7 +33,7 @@ self.__pyErr = t => write('err', t);
 self.__pyIn = t => write('in', t);
 
 const SETUP = String.raw`
-import sys, builtins, traceback, io
+import sys, builtins, traceback, io, re, tokenize, unicodedata
 
 class _W(io.TextIOBase):
     def __init__(self, fn): self._fn = fn
@@ -98,6 +98,33 @@ def _line_of(e):
 
 class _Stop(Exception): pass
 
+def _look(v):
+    """見た目がほぼ同じ文字をそろえる（全角・半角、× と x、記号の前後のスペースなど）。リストなどは中の文字も"""
+    if isinstance(v, str):
+        s = unicodedata.normalize('NFKC', v).replace('×', 'x').replace('−', '-').replace('\ufeff', '')
+        s = re.sub(r'\s+', ' ', s).strip()
+        return re.sub(r' ?([^\w\s]) ?', r'\1', s)
+    if isinstance(v, (list, tuple)):
+        return type(v)(_look(x) for x in v)
+    if isinstance(v, dict):
+        return {_look(k): _look(x) for k, x in v.items()}
+    return v
+
+def _bare(code):
+    """コードからコメントとスペースを除く（書き方の確認用）"""
+    skip = (tokenize.COMMENT, tokenize.NL, tokenize.INDENT, tokenize.DEDENT, tokenize.ENDMARKER)
+    try:
+        toks = [t for t in tokenize.generate_tokens(io.StringIO(code).readline) if t.type not in skip]
+    except Exception:
+        return code
+    out, prev = [], ''
+    for t in toks:
+        if prev and t.string and (prev[-1].isalnum() or prev[-1] == '_') and (t.string[0].isalnum() or t.string[0] == '_'):
+            out.append(' ')
+        out.append(t.string)
+        prev = t.string
+    return ''.join(out)
+
 def _run(code, lines, check, check_lines):
     """code を実行し、check があれば答え合わせ。結果は dict で返す"""
     global _lines
@@ -142,8 +169,19 @@ def _run(code, lines, check, check_lines):
             if ok:
                 results.append([True, str(label) + ' → ' + repr(v)])
             else:
-                results.append([False, str(label) + ' → ' + repr(v) + '（正しくは ' + repr(expected) + '）'])
+                near = '。見た目は似ていますが、全角・半角やスペースなどが違います' if _look(v) == _look(expected) and v != expected else ''
+                results.append([False, str(label) + ' → ' + repr(v) + '（正しくは ' + repr(expected) + near + '）'])
             return ok
+        def shown(fn, expected, label):
+            """画面に表示した文字の答え合わせ。全角・半角などの見た目だけの違いは合格にする"""
+            try:
+                v = fn()
+            except Exception:
+                return eq(fn, expected, label)
+            if v != expected and _look(v) == _look(expected):
+                results.append([True, str(label) + ' → ' + repr(v) + '（お手本とは全角・半角やスペースなどが少し違いますが、合格です）'])
+                return True
+            return eq(v, expected, label)
         def out_lines(s=None):
             s = ns['__out__'] if s is None else s
             return [l.rstrip() for l in s.strip().splitlines()]
@@ -167,6 +205,9 @@ def _run(code, lines, check, check_lines):
             return ''.join(q.buf)
         ns['check'] = chk
         ns['eq'] = eq
+        ns['shown'] = shown
+        ns['look'] = _look
+        ns['__bare__'] = _bare(code)
         ns['out_lines'] = out_lines
         ns['last_line'] = last_line
         ns['run_again'] = run_again
