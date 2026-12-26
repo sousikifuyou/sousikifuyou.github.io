@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.12</title>
+<title>いやしの小箱_R2.0.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R2.0.0", "date": "2026-12-26", "changes": ["焚き火が完成しました", "焚き火：夜の環境音に、遠くの虫の声（鈴虫とコオロギ）を足しました", "焚き火：夜空に、数分に一度だけ流れ星が流れるようにしました（お休みモード中は流れません）"] },
   { "version": "R1.1.12", "date": "2026-12-26", "changes": ["焚き火：全画面のとき、画面の一番上の色が空の色と合うように直しました", "焚き火：何時間も眺めていても、炎の動きが粗くならないようにしました", "設定で音量を動かすと、その音がオンになるようにしました"] },
   { "version": "R1.1.11", "date": "2026-12-26", "changes": ["右上のボタンの長押しの吹き出しで、画面のテーマを一番上にしました"] },
   { "version": "R1.1.10", "date": "2026-12-26", "changes": ["焚き火：炎や薪の上からスワイプしても、火のまわりを見回せるようにしました（火の粉も舞います）"] },
@@ -145,7 +146,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.12';
+  const VERSION = 'R2.0.0';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -491,10 +492,10 @@ const Sleep = {
 };
 
 /* ================= 音（すべてその場で合成する） =================
-   MOODS の1つ1つが景色に合わせた音。wind＝風や波の土台の音、tune(t) は次の音を予約して次までの秒数を返す、ev(t) は鳥・泡・鐘などを鳴らして次までの秒数を返す。
+   MOODS の1つ1つが景色に合わせた音。wind＝風や波の土台の音、tune(t) は次の音を予約して次までの秒数を返す、ev(t) は鳥・泡・鐘などを鳴らして次までの秒数を返す。far(t) は ev と重ねて鳴らす遠くの音。
    旋律は、決めた和音や音階の中からそのつど選ぶ。桜と神社だけは日本古謡の「さくらさくら」（著作権の切れた曲） */
 const Sound = (() => {
-  let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
+  let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, nextFar = 0, farN = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
   let broken = false, checking = false, fails = 0, ir = null, conv = null, shut = false, ranAt = -1, sink = null, el = null;
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
@@ -531,7 +532,7 @@ const Sound = (() => {
   function buses(cut){
     const t = ac.currentTime, old = [mus, amb]; for (const g of old) if (g) { if (cut) { g.disconnect(); continue; } g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .35); setTimeout(() => g.disconnect(), 3000); }
     const mk = (send, on) => { const g = ac.createGain(), s = ac.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(on, t+.3, .4); s.gain.value = send; g.connect(master); g.connect(s).connect(rev); return g; };
-    mus = mk(MOODS[id].send, musVol()); amb = mk(.5, ambVol()); next = t + .8; nextEv = t + 2; if (!cut) evN = step = 0;
+    mus = mk(MOODS[id].send, musVol()); amb = mk(.5, ambVol()); next = t + .8; nextEv = t + 2; nextFar = t + 4; if (!cut) evN = step = 0;
   }
   // 倍音を重ねた音。parts＝[倍率, 強さ, 消えるまでの秒数]
   function tone(out, f, t, vel, parts, att = .004, type = 'sine'){
@@ -546,6 +547,13 @@ const Sound = (() => {
     const o = ac.createOscillator(), a = ac.createGain(); o.type = type; a.gain.setValueAtTime(0, t); o.frequency.setValueAtTime(pts[0][1], t);
     for (const [s, f, g] of pts) { o.frequency.exponentialRampToValueAtTime(f, t+s+.001); a.gain.linearRampToValueAtTime(g, t+s+.001); }
     const e = t+pts[pts.length-1][0]; a.gain.linearRampToValueAtTime(0, e+.04); o.connect(a).connect(out); o.start(t); o.stop(e+.08);
+  }
+  // 虫の一声。音は1つだけ鳴らし、強さの曲線で細かくふるわせる（bell：鈴虫は長くふるえて消え、コオロギは4つに区切れる）
+  function insect(out, t, f, g, bell, side){
+    const d = bell ? .95 : .26, N = Math.ceil(d*400), c = new Float32Array(N), o = ac.createOscillator(), a = ac.createGain();
+    for (let i = 0; i < N; i++) { const u = i/(N-1); c[i] = bell ? g*Math.sin(Math.PI*Math.pow(u, .55))*(.62+.38*Math.cos(u*d*2*Math.PI*27)) : g*Math.sin(Math.PI*u)**.6*Math.max(0, Math.sin(u*Math.PI*8-.0001))**2; }
+    c[0] = c[N-1] = 0; a.gain.setValueAtTime(0, t); a.gain.setValueCurveAtTime(c, t, d); o.frequency.setValueAtTime(f*1.004, t); o.frequency.linearRampToValueAtTime(f*.994, t+d);
+    const p = ac.createStereoPanner?.(); o.connect(a); if (p) { p.pan.value = side; a.connect(p).connect(out); } else a.connect(out); o.start(t); o.stop(t+d+.05);
   }
   // はぜる音：ごく短い雑音を、高さの違う筒に通したような音
   function snap(out, t, f, vel, dec, q = 2.2){
@@ -652,6 +660,13 @@ const Sound = (() => {
         const n = 1+R()*R()*7|0, big = R() < .10; for (let i = 0; i < n; i++) { const d = R()*.8, g = .35+R()*R()*R()*2.6; snap(amb, t+d, 1100+R()*3600, g, .010+R()*.030); if (g > 1.1) active?.pop?.(t+d-ac.currentTime, false); }
         if (big) { const d = R()*.5; snap(amb, t+d, 750+R()*500, 3.4, .055, 1.2); snap(amb, t+d+.012, 2300, 2.2, .03); glide(amb, t+d, [[.006,240,.20],[.07,120,.04]]); active?.pop?.(t+d-ac.currentTime, true); }
         return .35+R()*.75;
+      },
+      // 夜だけ、遠くの虫の声。鈴虫（リーン、リーン）とコオロギ（コロコロ）が、間を置きながら左右のどこかで鳴く
+      far(t){
+        if (!night) return 3;
+        const bell = farN++%2 === 0, n = bell ? 3+R()*3|0 : 4+R()*4|0, f = bell ? 3950+R()*250 : 3150+R()*350, g = (bell ? .045 : .050)*(.7+R()*.5), gap = bell ? 1.25 : .62, side = R()*1.4-.7;
+        for (let i = 0; i < n; i++) insect(amb, t+i*gap*(1+R()*.04), f, g*Math.sin((i+.7)/(n+.4)*3.14159), bell, side);
+        return n*gap+2.5+R()*5;
       } }
   };
   // 止まったままになった音の装置を捨てる（次に作り直す）
@@ -664,6 +679,7 @@ const Sound = (() => {
       windGain.gain.setTargetAtTime((.35 + .35 * w + gust * .7) * g, now, .8);
       windFilter.frequency.setTargetAtTime(f0 + f1 * w + gust * fg, now, .8);
       if (M.ev) { if (nextEv < now) nextEv = now + .1; if (nextEv < now + 1) nextEv += M.ev(nextEv)/(id === 'fire' ? .6+gust : 1); }     // 焚き火は、火が大きいほどよくはぜる
+      if (M.far) { if (nextFar < now) nextFar = now + .1; if (nextFar < now + 1) nextFar += M.far(nextFar); }
     }
     if (!S.music) return;
     if (next < now) next = now + .15;
@@ -1773,7 +1789,7 @@ void main(){
     vec3 fc=vec3(1.,.43,.135); x=alb*fc*nl*shade(vP+N*.004,self)*3.4/(r2+.10);
     vec3 H=normalize(normalize(d)+V); if(mt==1) x+=fc*pow(max(dot(N,H),0.),18.)*.05/(r2+.2)*nl; }
   float dist=length(uCam-vP), fg=1.-exp(-max(dist-5.,0.)*.055); if(uPass==0) x=mix(x,uFog,fg); else x*=1.-fg*.6;
-  o=vec4(sqrt(x/(1.+x)),uPass==0?clamp(em,0.,1.):clamp(dist/10.,0.,1.));
+  o=vec4(sqrt(x/(1.+x)),uPass==0?clamp(em,0.,1.):min(dist/10.,.96));   // 熾の光／炎のための奥行き。1 は空だけ（流れ星を木やテントの後ろに隠すのに使う）
 }`;
   const Q_VS = `#version 300 es
 out vec2 q; void main(){ q=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); gl_Position=vec4(q,.9999,1.); }`;
@@ -1837,6 +1853,14 @@ void main(){ vec2 c=vec2(float(gl_VertexID&1)*2.-1.,float(gl_VertexID>>1)*2.-1.)
   const SP_FS = `#version 300 es
 precision highp float; in vec2 vQ; in float vT, vL; out vec4 o;
 void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r*9.)+.20*max(1.-r,0.); vec3 c=mix(vec3(1.,.13,.02),vec3(1.,.66,.26),smoothstep(.25,.9,vT)); o=vec4(c*g*min(vT*1.8,1.),0.); }`;
+
+  // 流れ星：頭から尾へ細くなる線。空の所（uD の a が 1）にだけ描く
+  const ST_VS = `#version 300 es
+uniform vec2 uA, uB, uRes; uniform float uW; out vec2 vQ;
+void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)*2.-1.), A=uA*uRes*.5, B=uB*uRes*.5, d=B-A; float l=max(length(d),.01); d/=l; vec2 m=mix(A-d*uW,B,c.x)+vec2(-d.y,d.x)*c.y*uW; vQ=vec2(c.x*(l+uW)/uW-1.,c.y); gl_Position=vec4(m/(uRes*.5),0.,1.); }`;
+  const ST_FS = `#version 300 es
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uD; uniform vec2 uRes; uniform float uK, uLen;
+void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min(vQ.x,0.),vQ.y)), g=exp(-r*r/(w*w))*pow(1.-u,1.7)+.16*exp(-dot(vec2(vQ.x*.55,vQ.y),vec2(vQ.x*.55,vQ.y))*5.); float s=smoothstep(.975,1.,texture(uD,gl_FragCoord.xy/uRes).a); o=vec4(mix(vec3(.95,.98,1.),vec3(.50,.68,1.),u)*g*uK*s,0.); }`;
 
   /* ---- 形 ---- */
   let gl = null, R = null, cv = null, STN = [];
@@ -1910,7 +1934,7 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
   function initGL(){
     gl = cv.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' }); if (!gl) throw new Error('WebGL2 が使えません');
     const data = initGL.data ||= build();
-    R = { sc:prog(SC_VS,SC_FS), sky:prog(Q_VS,SKY_FS), fl:prog(Q_VS,FL_FS), co:prog(Q_VS,CO_FS), sp:prog(SP_VS,SP_FS), empty:gl.createVertexArray(), scene:vao(data,[3,3,3,2],11), w:0, h:0 };
+    R = { sc:prog(SC_VS,SC_FS), sky:prog(Q_VS,SKY_FS), fl:prog(Q_VS,FL_FS), co:prog(Q_VS,CO_FS), sp:prog(SP_VS,SP_FS), st:prog(ST_VS,ST_FS), empty:gl.createVertexArray(), scene:vao(data,[3,3,3,2],11), w:0, h:0 };
     R.log = [0,1,2,3].map(i => vao(logMesh(1, .10, 20+i, i%2 === 1), [3,3,3,2], 11));
     R.spark = vao(SPK, [3,3,2], 8, gl.DYNAMIC_DRAW, 1);
     // つなぎ目のない立体の乱れ模様（炎・石・樹皮の元）
@@ -1976,7 +2000,29 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
     const px = 1/(W.ty*2*fc[2]);                                  // 1メートルが画面の高さの何倍か
     gl.uniform2f(u.uW, P*(.5+.16*wob(t,0)+.05*wob(t*2.1,2)), P*(.5+.16*wob(t,3.3)+.05*wob(t*2.3,5))); gl.uniform2f(u.uAsp, W.asp, 1); gl.uniform4f(u.uC, fc[0], fc[1], px, .34*Math.sqrt(F)); gl.uniform1f(u.uTm, tm); gl.uniform1f(u.uEm, .62+.42*Math.min(F, 1.3)); gl.uniform1f(u.uNight, night); gl.uniform1f(u.uHz, Math.min(F, 1)); gl.uniform1f(u.uGl, F*(1+.10*wob(t,1)));
     gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (star) drawStar(W);
     if (nSpk) { const s = R.sp; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(s.p); gl.uniformMatrix4fv(s.u.uPV, false, W.PV); gl.uniform2f(s.u.uRes, R.w, R.h); gl.uniform1f(s.u.uPx, R.h/2/W.ty); gl.bindVertexArray(R.spark.a); gl.bindBuffer(gl.ARRAY_BUFFER, R.spark.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, SPK, 0, nSpk*8); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nSpk); gl.disable(gl.BLEND); }
+  }
+
+  /* ---- 流れ星 ---- */
+  // 夜空に、2〜5分に一度。向きは空に固定する（見回している途中でも一緒に動く）
+  let star = null, starT = 40+Math.random()*50;
+  function newStar(){
+    if (!R || !R.fm) return false; const W = view(), px = new Uint8Array(4), dir = (x, y) => { const v = W.F.map((f, i) => f+W.X[i]*x*W.tx+W.Y[i]*(y-W.oy)*W.ty), l = Math.hypot(...v); return v.map(k => k/l); };
+    // 木やテントに隠れない通り道を探す。見つからない（空がほとんど見えていない）ときは出さない
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.tg[1][1]); const sky = (x, y) => { gl.readPixels((x*.5+.5)*R.w|0, (y*.5+.5)*R.h|0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return px[3] > 252; };
+    for (let i = 0; i < 16; i++) {
+      const s = Math.random() < .5 ? -1 : 1, x = Math.random()*1.8-.9, y = .40+Math.random()*.42, X = x+s*(.24+Math.random()*.16)/clamp(W.asp, .5, 2), Y = y-.12-Math.random()*.12; if (Math.abs(X) > .95) continue;
+      let n = 0; for (let k = 0; k < 5; k++) n += sky(x+(X-x)*k/4, y+(Y-y)*k/4); if (n < 4) continue;
+      star = { a:dir(x, y), b:dir(X, Y), t:0, d:.75+Math.random()*.45 }; return true;
+    }
+    return false;
+  }
+  function drawStar(W){
+    const at = k => { const v = star.a.map((x, i) => x+(star.b[i]-x)*k), w = v[0]*W.F[0]+v[1]*W.F[1]+v[2]*W.F[2]; return w > .05 ? [(v[0]*W.X[0]+v[1]*W.X[1]+v[2]*W.X[2])/w/W.tx, (v[0]*W.Y[0]+v[1]*W.Y[1]+v[2]*W.Y[2])/w/W.ty+W.oy] : null; };
+    const u = star.t/star.d, h = at(u), e = at(Math.max(u-.55, 0)); if (!h || !e) return; const s = R.st, w = Math.max(3.2*R.h/cv.clientHeight, 3);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(s.p); tex(0, gl.TEXTURE_2D, R.tg[1][0]); gl.uniform1i(s.u.uD, 0); gl.uniform2f(s.u.uA, ...h); gl.uniform2f(s.u.uB, ...e); gl.uniform2f(s.u.uRes, R.w, R.h); gl.uniform1f(s.u.uW, w);
+    gl.uniform1f(s.u.uLen, Math.max(Math.hypot((h[0]-e[0])*R.w, (h[1]-e[1])*R.h)/2/w, .01)); gl.uniform1f(s.u.uK, .7*night*Math.min(u*6, 1)*Math.min((1-u)*2.5, 1)); gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disable(gl.BLEND);
   }
 
   /* ---- 火の粉 ---- */
@@ -2019,12 +2065,13 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
     if ((popT -= dt) < 0) { popT = .5+Math.random()*1.6; if (!(S.wind && !Sound.waiting)) crackle(Math.random() < .12); }
     if (!sleepAt && Math.random() < dt*1.6*fire*FLY[S.sparks]) spark(1, undefined, .6);
     flySparks(dt); Sound.gust(Math.min(1, fire*.45));
+    if (star) { if ((star.t += dt) >= star.d) star = null; } else if (night > .9 && !sleepAt && (starT -= dt) < 0) starT = newStar() ? 120+Math.random()*180 : 20;
   }
   function loop(ts){
     if (!running || !R) return;
     // お休み中：炎が静まり、熾（おき）だけになったら描くのをやめ、最後の絵を残す
     if (sleepAt && ts-sleepAt > (sleepDark ? 3500 : fire < .07 ? 5000 : 60000)) { raf = 0; return; }
-    raf = requestAnimationFrame(loop); const e = ts-last; if (e < (drag ? 14 : sleepAt ? 60 : 30)) return; last = ts; if (e > 1000) return draw();
+    raf = requestAnimationFrame(loop); const e = ts-last; if (e < (drag || star ? 14 : sleepAt ? 60 : 30)) return; last = ts; if (e > 1000) return draw();
     advance(Math.min(e/1000, .1)); draw();
     if (!sleepAt) { frames++; if (e > 55) slow++; if (frames >= 90) { if (slow > 45 && scale > .55) scale = Math.max(.55, scale-.15); frames = slow = 0; } }      // 描画が追いつかないときは、細かさを少し下げる
   }
@@ -2089,7 +2136,7 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
     sleep(on, dark){ if (!R) return; sleepAt = on ? performance.now() : 0; sleepDark = !!dark; if (on) { deck.off(true); closePops(); } else poke(); cancelAnimationFrame(raf); last = performance.now(); if (running) raf = requestAnimationFrame(loop); },
     topColor:() => wantNight() ? '#141a24' : '#5a414f',
     // 表示の確認用
-    _step(sec, o = {}){ running = false; cancelAnimationFrame(raf); if (o.fire != null) fire = o.fire; for (let t = 0; t < sec; t += 1/30) advance(1/30); draw(); }, _cam:cam, _log:addLog, _raf:() => raf, _bare:on => deck.bare(on), _state:() => ({ fire, logs:logs.length, sparks:sparks.length, paints, scale, night })
+    _step(sec, o = {}){ running = false; cancelAnimationFrame(raf); if (o.fire != null) fire = o.fire; for (let t = 0; t < sec; t += 1/30) advance(1/30); draw(); }, _cam:cam, _log:addLog, _star:k => { star = null; newStar(); if (star) star.t = k*star.d; return !!star; }, _raf:() => raf, _bare:on => deck.bare(on), _state:() => ({ fire, logs:logs.length, sparks:sparks.length, paints, scale, night })
   };
 })();
 
