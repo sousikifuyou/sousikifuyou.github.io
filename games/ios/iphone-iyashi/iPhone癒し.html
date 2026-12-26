@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.10</title>
+<title>いやしの小箱_R0.2.11</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.11", "date": "2026-12-26", "changes": [
+    "開いたときの操作の案内（「なぞると回り、ボタンで雪が舞います」）をなくした"
+  ] },
   { "version": "R0.2.10", "date": "2026-12-26", "changes": [
     "月のボタンの吹き出しに「画面を消さない」を追加し、今の設定で画面と音がどうなるかを1行で表示",
     "お休みタイマーで音が止まったら、画面も真っ暗にするように（そのあと iPhone の自動ロックで画面が消える）"
@@ -70,7 +73,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.10';
+  const VERSION = 'R0.2.11';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -1414,7 +1417,6 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     Sound.mood(S.view, wantNight()); const n = Sound.names(); for (const [b, t] of [['sg-music', n.music], ['sg-wind', n.amb]]) { $(b).title = t; $(b).setAttribute('aria-label', t); }
   }
   const WAIT = 'タップで音を再生';
-  const firstHint = () => hint(`なぞると回り、ボタンで${V.stuff}が舞います`);
   // 景色を替える：いったん暗くしてから入れ替え、ひと舞いさせる
   let swap = 0;
   function changeView(){
@@ -1443,7 +1445,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       el = root;
       el.innerHTML = `<canvas id="sg-cv" role="img" aria-label="スノードーム"></canvas>
         <div class="ctl" id="sg-ctl">
-          <div class="hint" id="sg-hint" role="status"></div>
+          <div class="hint" id="sg-hint" role="status" hidden></div>
           <div class="views" id="sg-views" hidden>${Object.entries(VIEWS).map(([k, v]) => `<button data-v="${k}">${v.name}</button>`).join('')}</div>
           <div class="pills">
           <button class="pill" id="sg-view" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="3.500" y="5" width="17" height="14" rx="2.500"/><path d="M4 16l4.500-4.500 3.500 3.500 3-3 5 5"/><circle cx="15.500" cy="9" r="1.200"/></svg><span></span></button>
@@ -1468,7 +1470,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       cv.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf); R = null; });
       cv.addEventListener('webglcontextrestored', () => { initGL(); if (running) { last = performance.now(); raf = requestAnimationFrame(loop); } });
       try{ initGL(); }catch(e){ console.error(e); el.innerHTML = '<div class="fail">この端末では 3D の表示（WebGL2）が使えないため、スノードームを表示できません。</div>'; return false; }
-      n = AMOUNT[S.amount]; night = wantNight() ? 1 : 0; syncButtons(); syncView(); firstHint();
+      n = AMOUNT[S.amount]; night = wantNight() ? 1 : 0; syncButtons(); syncView();
       $('sg-view').onclick = () => { const p = $('sg-views'); p.hidden = !p.hidden; $('sg-view').setAttribute('aria-expanded', !p.hidden); poke(); };
       $('sg-views').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('sg-views').hidden = true; $('sg-view').setAttribute('aria-expanded', false); if (b.dataset.v !== S.view) setOpt('view', b.dataset.v); poke(); };
       setTimeout(() => { if (running) stir(.95, .9, .65); }, 700);
@@ -1483,7 +1485,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     },
     stop(){ closeVol(); running = false; clearTimeout(idleT); setBare(false); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
     onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
-    hint, sounding(){ if ($('sg-hint')?.textContent === WAIT) firstHint(); },
+    hint, sounding(){ if ($('sg-hint')?.textContent === WAIT) hideHint(); },
     closePop(){ const o = !!volOf; closeVol(); return o; },
     onKey(e){ if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); shakeButton(); }
       const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) { cam.yaw += a; calm = false; } },
