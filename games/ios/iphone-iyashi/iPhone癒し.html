@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.19</title>
+<title>いやしの小箱_R0.2.20</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.20", "date": "2026-12-26", "changes": [
+    "ボタンを長押しして吹き出しを開いたあと、指を離さずに滑らせ、選びたいものの上で離すと選べるように（景色・時間・雪の設定など。音量は滑らせた位置に変わる）"
+  ] },
   { "version": "R0.2.19", "date": "2026-12-26", "changes": [
     "景色のボタンは、押すと一覧が開くように戻した（誤って触れても景色が替わらないように。長押しでも開く）"
   ] },
@@ -101,7 +104,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.19';
+  const VERSION = 'R0.2.20';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -176,6 +179,7 @@
   /* 角の丸みは、不透明な四角が canvas に重なると Chrome で canvas の下端が同じ高さだけ欠けるのを避けるため */
   body.scene header{ position:fixed; left:0; right:0; border-radius:0 0 1px 1px; transition:opacity .7s, visibility .7s; }
   body.scene.bare header{ opacity:0; visibility:hidden; pointer-events:none; }
+  .hot{ outline:2.5px solid var(--accent); outline-offset:-1px; } label.sw.hot{ border-radius:10px; outline-offset:3px; }
   #open-moon{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #stage{ position:relative; flex:1; min-height:0; overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
@@ -351,9 +355,22 @@ function barColor(){
   document.querySelector('meta[name="theme-color"]').content = Sleep.on ? '#000000' : document.body.classList.contains('bare') && active?.topColor?.() || getComputedStyle(document.documentElement).getPropertyValue('--header').trim();
 }
 // 押すと click、長押し（パソコンでは右クリックも）で open
-function longPress(b, open, click){
+// 長押しで開いた吹き出し（pop）の中を、指を離さずに滑らせて選ぶ。離した所のボタンやチェックを押し、音量は滑らせた位置に合わせる
+function slidePick(pop, id, x0, y0){
+  let hot = null, far = false; const mark = el => { if (el === hot) return; hot?.classList.remove('hot'); hot = el; hot?.classList.add('hot'); };
+  const move = e => {
+    if (e.pointerId !== id) return; if (!far && Math.hypot(e.clientX-x0, e.clientY-y0) < 12) return; far = true;   // 滑らせずに離しただけでは選ばない
+    const at = pop.hidden ? null : document.elementFromPoint(e.clientX, e.clientY), el = at && pop.contains(at) ? at : null, bar = el && pop.querySelector('input[type=range]');
+    if (bar) { const q = bar.getBoundingClientRect(), v = clamp((e.clientX-q.left-12)/(q.width-24), 0, 1); bar.value = +bar.min + v*(bar.max-bar.min); bar.dispatchEvent(new Event('input')); }
+    else mark(el && el.closest('button,label.sw'));
+  };
+  const end = e => { if (e.pointerId !== id) return; for (const [k, f] of [['pointermove', move], ['pointerup', end], ['pointercancel', end]]) removeEventListener(k, f, true); if (e.type === 'pointerup') move(e); const el = hot; mark(null); if (el && e.type === 'pointerup') el.click(); };
+  addEventListener('pointermove', move, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', end, true);   // 吹き出しを開くとボタンが隠れる画面（横向き）もあるので window で受ける
+}
+function longPress(b, pop, open, click){
+  b.style.touchAction = 'none';
   let t = 0, held = false, x = 0, y = 0, t0 = 0, moved = false; const cancel = () => clearTimeout(t);
-  b.addEventListener('pointerdown', e => { held = moved = false; t0 = e.timeStamp; x = e.clientX; y = e.clientY; cancel(); if (e.button === 0) t = setTimeout(() => { held = true; open(); }, 450); });
+  b.addEventListener('pointerdown', e => { held = moved = false; t0 = e.timeStamp; x = e.clientX; y = e.clientY; cancel(); const id = e.pointerId; if (e.button === 0) t = setTimeout(() => { held = true; open(); slidePick($(pop), id, x, y); }, 450); });
   b.addEventListener('pointermove', e => { if (Math.hypot(e.clientX-x, e.clientY-y) > 12) { moved = true; cancel(); } });
   // 景色の読み込みなどで処理が詰まるとタイマーが遅れるので、離したときにも押していた長さで判定する（長押しが「押す」にならないように）
   b.addEventListener('pointerup', e => { cancel(); if (!held && !moved && t0 && e.button === 0 && e.timeStamp - t0 >= 450) { held = true; open(); } t0 = 0; });
@@ -397,7 +414,7 @@ const Sleep = {
   on:false, over:false, idle:0, timer:0, hintT:0,
   touch(){ clearTimeout(this.idle); if (active && !this.on && !document.hidden && +S.sleepAuto) this.idle = setTimeout(() => this.enter(), +S.sleepAuto*60e3); },
   enter(){
-    if (this.on || !active) return; moonMenu(false); this.on = true; clearTimeout(this.idle);
+    if (this.on || !active) return; moonMenu(false); this.on = true; this.at = performance.now(); clearTimeout(this.idle);
     const v = $('sleep'), dark = S.sleepLook === 'black'; v.hidden = false; v.className = ''; v.offsetWidth; v.className = dark ? 'black' : 'dim'; document.body.classList.add('sleeping');
     $('sleep-hint').classList.remove('off'); clearTimeout(this.hintT); this.hintT = setTimeout(() => $('sleep-hint').classList.add('off'), 4000);
     barColor(); active.sleep?.(true, dark);
@@ -1500,7 +1517,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   function openViews(on){ if (on) closePops(); $('sg-views').hidden = !on; $('sg-view').setAttribute('aria-expanded', on); poke(); }
   function closePops(){ closeVol(); if (!$('sg-snow')) return false; const o = !$('sg-snow').hidden || !$('sg-views').hidden; $('sg-snow').hidden = $('sg-views').hidden = true; $('sg-view').setAttribute('aria-expanded', false); return o; }
   function soundButton(id, on, vol, name){
-    longPress($(id), () => openVol({ on, vol, name }), () => { setOpt(on, !S[on]); hint(`${Sound.names()[name]}：${S[on] ? 'オン（長押しで音量）' : 'オフ'}`); });
+    longPress($(id), 'sg-vol', () => openVol({ on, vol, name }), () => { setOpt(on, !S[on]); hint(`${Sound.names()[name]}：${S[on] ? 'オン（長押しで音量）' : 'オフ'}`); });
   }
   function syncButtons(){ $('sg-music').setAttribute('aria-pressed', S.music); $('sg-wind').setAttribute('aria-pressed', S.wind); }
 
@@ -1527,7 +1544,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
           </div>
         </div>`;
       cv = $('sg-cv'); watchTouch();
-      longPress($('sg-shake'), openSnow, shakeButton); bindSet(el); syncSettings();
+      longPress($('sg-shake'), 'sg-snow', openSnow, shakeButton); bindSet(el); syncSettings();
       // 前にオンにしていて iOS の許可が切れているときは、最初のタップで許可を取り直す
       el.onclick = e => { if (!e.target.closest('#sg-snow') && S.motion && !motionLive()) motionStart(true); };
       soundButton('sg-music', 'music', 'volMusic', 'music'); soundButton('sg-wind', 'wind', 'volAmb', 'amb');
@@ -1540,7 +1557,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       cv.addEventListener('webglcontextrestored', () => { initGL(); if (running) { last = performance.now(); raf = requestAnimationFrame(loop); } });
       try{ initGL(); }catch(e){ console.error(e); el.innerHTML = '<div class="fail">この端末では 3D の表示（WebGL2）が使えないため、スノードームを表示できません。</div>'; return false; }
       n = AMOUNT[S.amount]; night = wantNight() ? 1 : 0; syncButtons(); syncView();
-      longPress($('sg-view'), () => openViews(true), () => openViews($('sg-views').hidden));  // 誤タップで景色が替わらないよう、押しても一覧を開くだけ
+      longPress($('sg-view'), 'sg-views', () => openViews(true), () => openViews($('sg-views').hidden));  // 誤タップで景色が替わらないよう、押しても一覧を開くだけ
       $('sg-views').onclick = e => { const b = e.target.closest('button'); if (!b) return; openViews(false); if (b.dataset.v !== S.view) setOpt('view', b.dataset.v); };
       setTimeout(() => { if (running) stir(.95, .9, .65); }, 700);
       return true;
@@ -1603,10 +1620,10 @@ function route(){
 }
 // 右上のボタン：押すと昼と夜の切り替え、長押しで吹き出し。外側に触れるか Esc で閉じる
 function moonMenu(on){ $('moon').hidden = !on; $('open-moon').setAttribute('aria-expanded', on); }
-longPress($('open-moon'), () => moonMenu(true), () => { if (!$('moon').hidden) moonMenu(false); else setOpt('time', wantNight() ? 'day' : 'night'); });
+longPress($('open-moon'), 'moon', () => moonMenu(true), () => { if (!$('moon').hidden) moonMenu(false); else setOpt('time', wantNight() ? 'day' : 'night'); });
 addEventListener('pointerdown', e => { if (!$('moon').hidden && !e.target.closest('#moon,#open-moon')) moonMenu(false); });
 $('go-sleep').onclick = () => { moonMenu(false); Sleep.enter(); };
-$('sleep').onclick = () => Sleep.leave();
+$('sleep').onclick = () => { if (performance.now()-Sleep.at > 400) Sleep.leave(); };   // 滑らせて始めたときの指離しで、すぐ戻らないように
 $('sleep').onkeydown = e => { e.stopPropagation(); e.preventDefault(); Sleep.leave(); };
 addEventListener('hashchange', () => { Sleep.leave(); route(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('moon').hidden) { moonMenu(false); $('open-moon').focus(); } else if (e.key === 'Escape' && active?.closePop?.()) return; else if (e.key === 'Escape' && location.hash.length > 2) goBack(); else active?.onKey?.(e); });
