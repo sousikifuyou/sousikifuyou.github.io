@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.5</title>
+<title>いやしの小箱_R1.1.6</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.6", "date": "2026-12-26", "changes": ["焚き火：薪をくべたあと、ボタンが左から塗りつぶされ、いっぱいになると次の薪をくべられるようにしました", "ホーム画面のアイコンから開くと、最後に開いていた画面（スノードーム・焚き火・最初の画面）から始まるようにしました"] },
   { "version": "R1.1.5", "date": "2026-12-26", "changes": ["焚き火：炎の明るさはそのままに、空・森・地面などの暗い所をより暗くしました", "焚き火：「薪をくべる」を続けて押すと画面が固まる不具合を直しました（薪は1.5秒に1本までにしました）", "焚き火：火が大きいほど、ぱちぱちとはぜる音が増えるようにしました"] },
   { "version": "R1.1.4", "date": "2026-12-26", "changes": ["スノードームや焚き火の設定を開いている間も、音が鳴り続けるようにしました。音量や景色を、聴きながら選べます", "音のボタンを押したときの表示が、約2秒で消えるようにしました"] },
   { "version": "R1.1.3", "date": "2026-12-26", "changes": ["設定画面を整理しました。よく使う順に並べ、長い説明と更新履歴はたたみました。テーマと更新の確認は、最初の画面の設定にまとめました"] },
@@ -138,7 +139,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.5';
+  const VERSION = 'R1.1.6';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -242,7 +243,10 @@
   .volbox label{ display:flex; justify-content:space-between; gap:8px; } .volbox output{ color:var(--sub); font-variant-numeric:tabular-nums; }
   .snowbox{ width:min(340px, 100%); padding:8px 14px; border-radius:20px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.24); font-size:13px; }
   .snowbox .r{ display:grid; grid-template-columns:5.2em 1fr; align-items:center; gap:8px; margin:5px 0; } .snowbox .seg button{ min-height:36px; padding:4px 2px; white-space:nowrap; } .snowbox label.sw{ min-height:40px; font-size:13px; }
-  #cf-log > *{ transition:opacity .25s; } #cf-log.wait > *{ opacity:.4; }
+  /* 薪をくべたあとの待ち時間：左から塗りつぶし、いっぱいになったら押せる（transform だけを動かすので、描画の負担は小さい） */
+  #cf-log{ position:relative; overflow:hidden; } #cf-log > *{ position:relative; transition:opacity .25s; } #cf-log.wait > *{ opacity:.5; }
+  #cf-log::before{ content:''; position:absolute; inset:0; background:var(--accent); opacity:0; transform-origin:0 50%; transition:opacity .3s; }
+  #cf-log.wait::before{ opacity:.42; transition:none; animation:fill var(--gap) linear both; } @keyframes fill{ from{ transform:scaleX(0); } }
   .hint{ font-size:13px; background:var(--pill); border-radius:14px; padding:6px 14px; text-align:center; pointer-events:none; }
   #sleep{ position:fixed; inset:0; z-index:50; background:#000; opacity:0; transition:opacity 3s; outline:none; display:grid; place-items:center; cursor:none; }
   #sleep.dim{ opacity:.80; } #sleep.black{ opacity:1; }
@@ -2020,9 +2024,9 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
   function onUp(e){ pts.delete(e.pointerId); if (drag && e.type === 'pointerup' && !drag.far && drag.poke && e.timeStamp-drag.t0 < 400) { crackle(true); Sound.hit(true); hideHint(); }
     if (e.type === 'pointercancel' || (drag && e.timeStamp-drag.t > 90)) cam.vyaw = 0; if (!pts.size) drag = null; }
   function openFire(){ closePops(); hideHint(); $('cf-fire').hidden = false; syncSettings(); poke(); }
-  // 続けて押しても、薪は LOG_GAP 秒に1本だけ（描き直しが重なって固まるのを防ぐ）。待つ間はボタンを薄くする
+  // 続けて押しても、薪は LOG_GAP 秒に1本だけ（描き直しが重なって固まるのを防ぐ）。待つ間はボタンを左から塗りつぶす
   const LOG_GAP = 1.5; let logAt = -9;
-  function throwLog(){ if (!R || performance.now()-logAt < LOG_GAP*1e3) return; logAt = performance.now(); const b = $('cf-log'); b.classList.add('wait'); setTimeout(() => b.classList.remove('wait'), LOG_GAP*1e3); addLog(); hideHint(); poke(); }
+  function throwLog(){ if (!R || performance.now()-logAt < LOG_GAP*1e3) return; logAt = performance.now(); const b = $('cf-log'); b.style.setProperty('--gap', LOG_GAP+'s'); b.classList.add('wait'); setTimeout(() => b.classList.remove('wait'), LOG_GAP*1e3); addLog(); hideHint(); poke(); }
   function tune(){ Sound.mood('fire', wantNight()); deck.sync(); }
 
   return {
@@ -2102,6 +2106,7 @@ function route(){
     if (!mounted.has(sc) && sc.mount(box) !== false) mounted.add(sc);
     active = sc; if (mounted.has(sc) && !document.hidden) sc.start();
   }
+  try{ localStorage.setItem('iyashi.last', inMode ? modeOf : ''); }catch(e){}
   tuneSound(); Sound.apply(); updateAwake(); Sleep.touch();
 }
 // 右上のボタン：押すと昼と夜の切り替え、長押しで吹き出し。外側に触れるか Esc で閉じる
@@ -2148,6 +2153,9 @@ $('do-update').onclick = async () => {
 $('cur-ver').textContent = CUR_VERSION;
 $('history-list').innerHTML = VERSION_HISTORY.map(histHtml).join('');
 $('motion-row').hidden = $('motion-note').hidden = !SnowGlobe.canMotion;
+// ホーム画面のアプリは、アイコンを追加したときに開いていた画面の URL から始まる。起動したときは、最後に開いていた内容（無ければ最初の画面）に替える
+// 起動し直しかどうかは sessionStorage で見分ける（「更新する」などの読み込み直しでは、今の画面のまま）
+try{ if (document.documentElement.classList.contains('standalone') && !sessionStorage.getItem('iyashi.on')) { const l = localStorage.getItem('iyashi.last'); history.replaceState(null, '', '#/' + (SCENES.some(s => s.id === l) ? l : '')); } sessionStorage.setItem('iyashi.on', 1); }catch(e){}
 syncSettings(); applyTheme(); route(); checkUpdate(false);
 let lastCheck = Date.now();
 document.addEventListener('visibilitychange', () => {
