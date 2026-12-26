@@ -67,7 +67,9 @@
     - ホーム画面用：`apple-touch-icon.png`、`sw.js`（ネットワーク優先・4秒でキャッシュ、https のときだけ登録）、`theme-color` はテーマに合わせて書き換え。iPhone では保存・書き出しを共有シート（`navigator.share` にファイル、使えなければダウンロード）
   - **ショートカット**（R0.8.0 で Illustrator に合わせて追加）：Ctrl+2／Ctrl+Alt+2（ロック／すべてロック解除）、Ctrl+3／Ctrl+Alt+3（隠す／すべて表示）、Ctrl+F／Ctrl+B／Ctrl+Shift+V（前面・背面・同じ位置に貼り付け、`pasteSpecial`）、Ctrl+5（選んだものからガイド）、Ctrl+Alt+;（ガイドをロック）、Ctrl+K（設定）、Ctrl+Alt+E（書き出し）、Ctrl+Alt+N（新規。Ctrl+N はブラウザが使う）、Ctrl+Shift+7（JIS の Ctrl+' ＝グリッドの表示）、Tab／Shift+Tab（パネルを隠す）。R0.8.1 で Ctrl+; を Illustrator と同じ「ガイドを隠す・表示」に（拡大は Ctrl++、日本語キーボードでは Ctrl+Shift+;）。Ctrl+Y はやり直しのまま（Illustrator ではアウトライン表示。ユーザーの判断でそのまま）
   - テーマ（`vectorEditor.v1.theme`）、「更新を確認」（タイトルを押した全般の設定。ルートの `CLAUDE.md` のとおり）、「この版の HTML を保存」、設定の書き出し・読み込み・フォルダへの自動保存（`SETTING_KEYS`：uiMode・theme・showGrid・gridSize・snapGrid・snapObj・snapPt・alTo・scaleStroke・nudge・defStyle・panelTab・textDef・toolOpt・refPt・swatches・recentColors・panelTab2・panelTab3・colorMode・uiScalePc・uiScaleTouch・dock・showCtrl・showTools・toolGrp、ファイル名 `vector-editor-settings.json`）
-- **今の状態**（2026-12-24 時点）：R1.5.0
+- **今の状態**（2026-12-26 時点）：R1.6.0
+  - **矢印**：形は絵のボタン（`.arPick`、`arIcon`・`arMark`）で選ぶ。大きさは始点 `arSc`・終点 `arScE`（無ければ `arSc`）。反転 `arFS`・`arFE` は、`arrowParts` が先端の位置をそのままに外側から内向きの矢じりと引き出し線を描く（向きのある `tri`・`stealth`・`open` だけ。`arDir`）。書き出し・コピーの範囲は `fxGrow` が `arPad` の分だけ広げる
+  - **寸法線の反転**：`dim.fa`・`dim.fb`（無し＝自動で狭いときだけ外側、`in`・`out`）。`dimFlips` が今の向きを返す。右クリック・長押しの「矢印を反転」は `ctxAt`（押した所）に近い方
   - **つながり**：相手が動いたら `render()` の最初の `linkSync()` で合わせる。複製・貼り付けは `reid` が新旧の id を `ridMap`・`ridLinks` に覚え、次の `linkSync()` で「相手も一緒に複製したときだけ」新しい方へ付け替える
   - **寸法線**：`group` に `dim`（`{a,b,d,dir,k,dec,u,pre,t,e,la,lb}`）。中身は `dr`（`e` 引出線・`l` 寸法線・`t` 文字）で見分け、`dimBuild` が毎回作る（色・線幅・文字の大きさは残る）。`la`・`lb` は図形の点（`{id,u,v}` か、パスは `{id,s,n}`）。変形は `dimApply`（つながっているときは離れだけ変える）
   - **パス上文字**：`text` に `tp`（`{ns：節点,cl,s：位置,dy,fl,lk：パスの id,si,L：長さ}`）。`textLayout` が `tpLayout` で1文字ずつ `{t,x,y,r}` を返し、`tspan` の `rotate` で描く。取り込みは `textPath` と、1文字ずつ `rotate` の付いた `tspan` に対応
