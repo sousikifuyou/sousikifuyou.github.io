@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.22</title>
+<title>いやしの小箱_R0.2.23</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.23", "date": "2026-12-26", "changes": [
+    "ほかのアプリへ切り替える瞬間に「ブー」と鳴ることがあるのを抑えるため、iPhone が音を止め始めたら、すぐに絵の描画も止めるように（実機で確認中）"
+  ] },
   { "version": "R0.2.22", "date": "2026-12-26", "changes": [
     "長押しを待たなくても、ボタンから吹き出しの方へ滑らせる（下のボタンは上へ、右上のボタンは下へ）と吹き出しが開き、そのまま離した所で選べるように",
     "音量は、滑らせた分だけ左右に変わるように（指が触れた所へ急に飛ばない）",
@@ -113,7 +116,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.22';
+  const VERSION = 'R0.2.23';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -445,13 +448,12 @@ const Sleep = {
 const Sound = (() => {
   let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
   let broken = false, checking = false, fails = 0, ir = null, conv = null, shut = false, ranAt = -1;
-  const phone = matchMedia('(pointer:coarse)').matches;
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
-    // 消音スイッチに従い、ほかのアプリの音楽を止めない
-    try{ if (navigator.audioSession) navigator.audioSession.type = 'ambient'; }catch(e){}
+    // 消音スイッチに従い、ほかのアプリの音楽を止めない（?oto=c は、切り替え時の雑音を比べるための試し用）
+    try{ if (navigator.audioSession) navigator.audioSession.type = /[?&]oto=c/i.test(location.search) ? 'playback' : 'ambient'; }catch(e){}
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    const me = ac; ac.onstatechange = () => { if (me !== ac) return; if (me.state === 'running') active?.sounding?.(); else if (playing) cut(); };   // 鳴っている途中で iPhone に止められた（電話など）ときも出口を切り離す
+    const me = ac; ac.onstatechange = () => { if (me !== ac) return; if (me.state === 'running') active?.sounding?.(); else if (playing) { cut(); active?.hold?.(); } };   // 隠れた合図より約0.1秒早く届く。 鳴っている途中で iPhone に止められた（電話など）ときも出口を切り離す
     master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
     const len = ac.sampleRate * 6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     let b = 0; for (let i = 0; i < len; i++) { b = b * .97 + (R() * 2 - 1) * .12; d[i] = b; }
@@ -618,9 +620,9 @@ const Sound = (() => {
         // ほかのアプリへ移るとき：iPhone に途中で切られて雑音にならないよう、すぐ無音にして止める
         if (!playing && shut) return;
         playing = false; clearInterval(timer);
-        const end = a => { if (!playing && a === ac) { cut(); a.suspend().catch(() => {}); } };
+        // 止められた（interrupted）あとに suspend すると、戻ったとき再開できなくなるので、動いているときだけ止める
+        const end = a => { if (playing || a !== ac) return; cut(); if (a.state === 'running') a.suspend().catch(() => {}); };
         if (ac.state !== 'running') return cut();
-        if (phone) return end(ac);     // このあと処理がいつ止められるか分からないので、待たずに切り離す（音は duck と iPhone 側で小さくなっている）
         const g = master.gain, v = g.value, a = ac; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0, t+.02); setTimeout(end, 60, a);
       } else if (playing) {
         playing = false; clearInterval(timer);
@@ -629,8 +631,6 @@ const Sound = (() => {
         const a = ac; setTimeout(() => { if (!playing && a === ac) a.suspend().catch(() => {}); }, slow ? 14000 : 450);
       }
     },
-    // アプリの切り替えが始まった合図（blur）で、隠れるのを待たずに小さくしておく。戻ったら元の大きさへ
-    duck(on){ if (!ac || !playing || shut) return; const t = ac.currentTime, g = master.gain, v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setTargetAtTime(on ? 0 : 1, t, on ? .04 : .3); },
     // 画面に触れたとき：音の時計が進んでいるかを見て、止まったままなら次に触れたときに作り直す
     check(){
       if (!playing || checking) return; const a = ac, t0 = a.currentTime; checking = true;
@@ -1595,6 +1595,8 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       // 開いてすぐは音の準備中なので、少し待っても鳴っていないときだけ知らせる
       setTimeout(() => { if (running && !sleepAt && Sound.waiting) hint(WAIT); }, 1000);
     },
+    // 音が止められ始めたとき（アプリの切り替えなど）は、先に描画を休む。隠れなければ少しして続ける
+    hold(){ cancelAnimationFrame(raf); setTimeout(() => { if (running && R && !document.hidden) { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop); } }, 800); },
     stop(){ closePops(); running = false; clearTimeout(idleT); setBare(false); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
     onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
     hint, sounding(){ if ($('sg-hint')?.textContent === WAIT) hideHint(); },
@@ -1690,11 +1692,6 @@ $('history-list').innerHTML = VERSION_HISTORY.map(histHtml).join('');
 $('motion-row').hidden = $('motion-note').hidden = !SnowGlobe.canMotion;
 syncSettings(); applyTheme(); route(); checkUpdate(false);
 let lastCheck = Date.now();
-if (matchMedia('(pointer:coarse)').matches) {
-  let ducked = false, back = 0; const up = () => { clearTimeout(back); if (ducked) { ducked = false; Sound.duck(false); } };
-  addEventListener('blur', () => { ducked = true; Sound.duck(true); clearTimeout(back); back = setTimeout(up, 1500); });   // 隠れなかったとき（コントロールセンターなど）は戻す
-  addEventListener('focus', up); addEventListener('pointerdown', up, true);
-}
 document.addEventListener('visibilitychange', () => {
   // 画面を閉じている間は、描画も音も止める
   if (active && mounted.has(active)) document.hidden ? active.stop() : active.start();
