@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.5</title>
+<title>いやしの小箱_R0.2.6</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.6", "date": "2026-12-26", "changes": [
+    "冬の街を開いたときの向きを少し回し、ツリーと教会が重ならないように。景色を替えたときは、その景色の初めの向きに戻すように"
+  ] },
   { "version": "R0.2.5", "date": "2026-12-26", "changes": [
     "7秒ほど触れずにいると、上のヘッダーとボタンが消えて、ドームが画面いっぱいに表示されるように（画面に触れると戻る）",
     "冬の街の鐘の音を、環境音をオンにしてすぐ1回鳴らし、回数と音量も少し上げて聞こえやすくした"
@@ -54,7 +57,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.5';
+  const VERSION = 'R0.2.6';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -1015,7 +1018,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       lights(){ return { l:[[-.35,-.22,-.05,.012, .25,.80,1],[.42,-.22,-.05,.012, .75,.45,1],[.05,.10,.10,.012, .35,.75,1]], g:[] }; },
       day:{ sky:[[.12,.47,.60],[.50,.84,.88]], sun:[1.05,1.20,1.10], amb:[.34,.58,.66], gnd:[.20,.32,.34], cover:[.80,.74,.58], grain:[1,.96,.82], fog:[.16,.52,.64] },
       night:{ sky:[[.025,.10,.20],[.05,.21,.36]], sun:[.10,.20,.32], amb:[.055,.12,.20], gnd:[.03,.06,.11], cover:[.80,.74,.58], grain:[.60,.86,.98], fog:[.03,.12,.23] }, glow:[.3,.7,1] },
-    town: { name:'冬の街', stuff:'雪', ground:townGround, build:buildTown, grain:{ shape:0, size:1, fall:1, rest:.5, sway:0 },
+    town: { name:'冬の街', yaw:-.38, stuff:'雪', ground:townGround, build:buildTown, grain:{ shape:0, size:1, fall:1, rest:.5, sway:0 },
       solid:(x, z) => Math.hypot(x, z) > .46 && z < .15,
       lights(){ const L = LAMPS.map(([x, z]) => [x, ground(x,z)+.215, z]); return { l:[[TREE.x,-.22,TREE.z+.20,.016, 1,.60,.26],[...L[0],.008, 1,.56,.22],[...L[1],.008, 1,.56,.22],[0,-.36,-.30,.024, 1,.52,.20]], g:[...L.flatMap(p => [...p,.26,.55]), TREE.x,ground(TREE.x,TREE.z)+.54,TREE.z,.22,.5, TREE.x,-.30,TREE.z,.62,.16] }; },
       day:{ sky:[[.80,.85,.90],[.42,.58,.74]], sun:[1.12,1.02,.90], amb:[.46,.56,.70], gnd:[.32,.35,.42], cover:[.86,.90,.96], grain:[1,1,1] },
@@ -1160,7 +1163,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   }
   // 景色は初めて開いたときに作ってためておき、切り替えたら形・高さの表・灯りを入れ替える
   let sceneData = null; const BUILT = {};
-  function useView(){
+  function useView(){ cam.yaw = VIEWS[S.view]?.yaw || 0; cam.vyaw = 0;
     const id = VIEWS[S.view] ? S.view : 'forest'; V = VIEWS[id]; ground = V.ground;
     if (!BUILT[id]) { const d = buildScene(V); d.hm = heightMap(d.data, d.inner); d.gh = new Float32Array(HN*HN); for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) d.gh[j*HN+i] = ground((i+.5)/HN*2-1, (j+.5)/HN*2-1); d.lights = V.lights(); d.dyn = V.dyn ? V.dyn() : null; BUILT[id] = d; }
     sceneData = BUILT[id]; HM = sceneData.hm; GH = sceneData.gh; piled = 0; initSnow();
