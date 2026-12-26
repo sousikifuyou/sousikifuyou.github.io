@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.9</title>
+<title>いやしの小箱_R0.2.10</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.10", "date": "2026-12-26", "changes": [
+    "月のボタンの吹き出しに「画面を消さない」を追加し、今の設定で画面と音がどうなるかを1行で表示",
+    "お休みタイマーで音が止まったら、画面も真っ暗にするように（そのあと iPhone の自動ロックで画面が消える）"
+  ] },
   { "version": "R0.2.9", "date": "2026-12-26", "changes": [
     "音が鳴っているのに「画面に触れると音が鳴ります」と出ることがあったのを修正。本当に鳴っていないときだけ「タップで音を再生」と出すように"
   ] },
@@ -66,7 +70,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.9';
+  const VERSION = 'R0.2.10';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -167,7 +171,8 @@
   #moon::before{ content:""; position:absolute; top:-7px; right:57px; width:16px; height:16px; background:var(--card); transform:rotate(45deg); border-radius:3px 0 0 0; }
   #moon .lb{ display:block; font-size:13px; color:var(--sub); margin:0 0 5px; } #moon .seg{ margin-bottom:12px; } #moon .seg button{ min-height:40px; white-space:nowrap; }
   #moon .btn{ width:100%; min-height:46px; display:flex; align-items:center; justify-content:center; gap:8px; } #moon .btn svg{ width:19px; height:19px; }
-  @media (max-height:360px){ #moon{ padding:8px 12px 10px; } #moon .seg{ margin-bottom:7px; } #moon .seg button{ min-height:34px; padding:4px; } }
+  #moon label.sw{ min-height:36px; } #moon .note{ margin:0 0 11px; min-height:3.4em; }
+  @media (max-height:440px) and (min-width:560px){ #moon{ width:min(560px, calc(100vw - 20px)); display:grid; grid-template-columns:1fr 1fr; gap:0 18px; } #moon .seg:last-child{ margin-bottom:0; } }
   .fail{ position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; }
   @media (max-width:380px){ .pill,.pill.main{ padding:0 12px; font-size:13px; } .pills{ gap:6px; } .views button{ padding:0 9px; font-size:13px; } }
   @media (orientation:landscape) and (max-height:520px){
@@ -190,11 +195,17 @@
   <span class="icon-btn" id="set-sp" aria-hidden="true" hidden></span>
   <!-- 月のボタンの吹き出し -->
   <div id="moon" role="group" aria-label="時間とお休みモード" hidden>
-    <span class="lb">時間</span>
-    <div class="seg" data-set="time"><button data-v="day">昼</button><button data-v="night">夜</button><button data-v="theme">テーマに連動</button></div>
-    <span class="lb">お休みタイマー（音を止めるまで）</span>
-    <div class="seg" data-set="sleepTimer"><button data-v="15">15分</button><button data-v="30">30分</button><button data-v="60">60分</button><button data-v="0">止めない</button></div>
+    <div>
+      <span class="lb">時間</span>
+      <div class="seg" data-set="time"><button data-v="day">昼</button><button data-v="night">夜</button><button data-v="theme">テーマに連動</button></div>
+      <span class="lb">お休みタイマー</span>
+      <div class="seg" data-set="sleepTimer"><button data-v="15">15分</button><button data-v="30">30分</button><button data-v="60">60分</button><button data-v="0">止めない</button></div>
+    </div>
+    <div>
+      <label class="sw">画面を消さない<input type="checkbox" data-set="awake"></label>
+      <p class="note" id="moon-note"></p>
     <button class="btn" id="go-sleep"><svg class="i" viewBox="0 0 24 24"><path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/></svg>お休みモードにする</button>
+    </div>
   </div>
 </header>
 
@@ -246,7 +257,7 @@
     <div class="row"><span class="lb">お休み中の画面</span><div class="seg" data-set="sleepLook"><button data-v="dim">暗くする</button><button data-v="black">真っ暗</button></div></div>
     <div class="row"><span class="lb">触らないと自動で始める</span><div class="seg" data-set="sleepAuto"><button data-v="0">しない</button><button data-v="1">1分</button><button data-v="5">5分</button><button data-v="15">15分</button></div></div>
     <div class="row"><span class="lb">お休みタイマー（音をゆっくり止める）</span><div class="seg" data-set="sleepTimer"><button data-v="0">止めない</button><button data-v="15">15分</button><button data-v="30">30分</button><button data-v="60">60分</button></div></div>
-    <p class="note">下の「画面を消さない」がオフのときは、iPhone の自動ロックで画面が消え、音も止まります。音を流しながら眠るときはオンにしてください。タイマーの時間が来ると、そのあとは iPhone の自動ロックに任せます。</p>
+    <p class="note">下の「画面を消さない」がオフのときは、iPhone の自動ロックで画面が消え、音も止まります。音を流しながら眠るときはオンにしてください。タイマーの時間が来ると音が止まって画面が真っ暗になり、そのあと iPhone の自動ロックで画面が消えます（iPhone の設定で自動ロックが「なし」のときは、真っ暗のままで消えません）。</p>
   </div>
   <div class="sec">
     <h2>画面</h2>
@@ -289,6 +300,7 @@ function syncSettings(){
     else if (el.type === 'range') el.value = v;
     else el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
   });
+  $('moon-note').textContent = !S.awake ? '画面が自動で消えると、音も止まります' : +S.sleepTimer ? `お休みモードの${S.sleepTimer}分後に、音が止まり画面も消えます` : '音も画面も、つけたままにします';
 }
 document.querySelectorAll('[data-set]').forEach(el => {
   const k = el.dataset.set;
@@ -334,7 +346,7 @@ const Sleep = {
     const v = $('sleep'), dark = S.sleepLook === 'black'; v.hidden = false; v.className = ''; v.offsetWidth; v.className = dark ? 'black' : 'dim'; document.body.classList.add('sleeping');
     $('sleep-hint').classList.remove('off'); clearTimeout(this.hintT); this.hintT = setTimeout(() => $('sleep-hint').classList.add('off'), 4000);
     barColor(); active.sleep?.(true, dark);
-    if (+S.sleepTimer) this.timer = setTimeout(() => { this.over = true; Sound.apply(); updateAwake(); }, +S.sleepTimer*60e3);
+    if (+S.sleepTimer) this.timer = setTimeout(() => { this.over = true; Sound.apply(); updateAwake(); $('sleep').className = 'black'; active?.sleep?.(true, true); }, +S.sleepTimer*60e3);
     $('sleep').focus({ preventScroll:true });
   },
   leave(){
@@ -1567,7 +1579,7 @@ let lastCheck = Date.now();
 document.addEventListener('visibilitychange', () => {
   // 画面を閉じている間は、描画も音も止める
   if (active && mounted.has(active)) document.hidden ? active.stop() : active.start();
-  if (!document.hidden && Sleep.on) active.sleep?.(true, S.sleepLook === 'black'); else Sleep.touch();
+  if (!document.hidden && Sleep.on) active.sleep?.(true, Sleep.over || S.sleepLook === 'black'); else Sleep.touch();
   Sound.apply(); updateAwake();
   if (!document.hidden && Date.now()-lastCheck > 30*60e3) { lastCheck = Date.now(); checkUpdate(false); }
 });
