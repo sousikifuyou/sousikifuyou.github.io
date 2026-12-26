@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R2.3.7</title>
+<title>いやしの小箱_R2.3.8</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R2.3.8", "date": "2026-12-27", "changes": ["雨の窓辺の「雨の強さ」と「雷」を、環境音のボタンと波線のボタンのどちらの長押しからも変えられるようにしました"] },
   { "version": "R2.3.7", "date": "2026-12-27", "changes": ["水滴がつながると、ぷるんと揺れて少し大きな1つの水滴になるようにしました", "雨の窓辺の雷の設定を、環境音のボタンの長押しと、設定の「音」に移しました", "雷の音が毎回少し違う響きになるようにし、光も音の大きさに合わせて明るさと点滅の回数が変わるようにしました", "車のダッシュボードとドアが車の外まで続いて見えたのを直し、サイドガラスに三角窓と角度をつけました"] },
   { "version": "R2.3.6", "date": "2026-12-27", "changes": ["雨の窓辺の車を、昔の小さな英国車のような内装にしました（木のハンドルと計器のパネル、メッキのふち、丸いドアミラー、緑の車体）", "縦画面の車は、横画面の右側だけを写し、斜めの柱が見えるようにしました", "雷の「ふつう」「強め」をさらに強くし、強いほど間隔も短くしました"] },
   { "version": "R2.3.5", "date": "2026-12-27", "changes": ["雨の窓辺の車で、ダッシュボードを低くして窓を広くし、フロントガラスが手前から奥へ寝ているように見せました（柱・ワイパー・ボンネット・ドアミラーを追加し、雨粒は奥ほど小さく）", "雷の「弱め」を強さが選べるようになる前の大きさにし、「ふつう」「強め」はもっと強くしました", "雪・薪・くもらせるボタンは、設定の吹き出しが出ているときに押すと、吹き出しを閉じるだけにしました"] },
@@ -159,7 +160,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R2.3.7';
+  const VERSION = 'R2.3.8';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   if('standalone' in navigator) document.documentElement.classList.add("ios");
@@ -272,8 +273,8 @@
   .volbox{ width:min(290px, 100%); padding:9px 16px 7px; border-radius:20px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.24); font-size:13px; }
   .volbox label{ display:flex; justify-content:space-between; gap:8px; } .volbox output{ color:var(--sub); font-variant-numeric:tabular-nums; }
   .snowbox{ width:min(340px, 100%); padding:8px 14px; border-radius:20px; background:var(--card); box-shadow:0 6px 22px rgba(0,0,0,.24); font-size:13px; }
-  .volbox:has(.r:not([hidden])){ width:min(320px, 100%); } .volbox .r{ grid-template-columns:2em 1fr !important; }
-  .snowbox .r,.volbox .r{ display:grid; grid-template-columns:5.2em 1fr; align-items:center; gap:8px; margin:5px 0; } .volbox .r[hidden]{ display:none; } .snowbox .seg button,.volbox .seg button{ min-height:36px; padding:4px 2px; white-space:nowrap; } .snowbox label.sw{ min-height:40px; font-size:13px; }
+  .volbox:has(div:not([hidden]) > .r){ width:min(340px, 100%); }
+  .snowbox .r,.volbox .r{ display:grid; grid-template-columns:5.2em 1fr; align-items:center; gap:8px; margin:5px 0; } .snowbox .seg button,.volbox .seg button{ min-height:36px; padding:4px 2px; white-space:nowrap; } .snowbox label.sw{ min-height:40px; font-size:13px; }
   /* 薪をくべたあとの待ち時間：左から塗りつぶし、いっぱいになったら押せる（transform だけを動かすので、描画の負担は小さい） */
   #cf-log{ position:relative; overflow:hidden; } #cf-log > *{ position:relative; transition:opacity .25s; } #cf-log.wait > *{ opacity:.5; }
   #cf-log::before{ content:''; position:absolute; inset:0; background:var(--accent); opacity:0; transform-origin:0 50%; transition:opacity .3s; }
@@ -303,7 +304,7 @@
     .ctl{ left:auto; top:50px; width:200px; justify-content:center; align-items:stretch; padding-bottom:var(--sb); }
     .ctl{ gap:6px; width:212px; } .pill{ min-height:42px; justify-content:center; }
     .pills{ flex-wrap:wrap; gap:6px; } .pills .pill{ flex:1 1 40%; } .pills .pill{ flex-basis:28%; } .pills #sg-view, .pills .wide{ flex-basis:100%; }
-    .ctl{ align-items:flex-end; } .pills,.views{ width:100%; } .snowbox:not([hidden]) ~ .pills{ display:none; } .snowbox{ width:min(340px, calc(100vw - 28px)); }
+    .ctl{ align-items:flex-end; } .pills,.views{ width:100%; } .snowbox:not([hidden]) ~ .pills{ display:none; } .snowbox,.volbox:has(div:not([hidden]) > .r){ width:min(340px, calc(100vw - 28px)); }
     .views{ flex-wrap:wrap; border-radius:20px; } .views button{ flex:1 1 40%; min-height:36px; }
   }
 </style>
@@ -1013,7 +1014,7 @@ function makeDeck(h){
       addEventListener('pointerdown', e => { if (!e.target.closest(`#${h.id}-vol`)) { closeVol(); if (!e.target.closest(h.keep)) closePops(); } });
     },
     hintHtml:`<div class="hint" id="${h.id}-hint" role="status" hidden></div>`,
-    volHtml:`<div class="volbox" id="${h.id}-vol" hidden><label for="${h.id}-vol-r"><span></span><output></output></label><input type="range" id="${h.id}-vol-r" min="0" max="1" step="0.05">${h.ambHtml ? `<div class="r" id="${h.id}-vol-x">${h.ambHtml}</div>` : ''}</div>`,
+    volHtml:`<div class="volbox" id="${h.id}-vol" hidden><label for="${h.id}-vol-r"><span></span><output></output></label><input type="range" id="${h.id}-vol-r" min="0" max="1" step="0.05">${h.ambHtml ? `<div id="${h.id}-vol-x">${h.ambHtml}</div>` : ''}</div>`,
     soundHtml:`<button class="pill" id="${h.id}-music"><svg class="i" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/></svg></button>
             <button class="pill" id="${h.id}-wind"><svg class="i" viewBox="0 0 24 24"><path d="M3 9h11a2.700 2.700 0 1 0-2.600-3.500M3 13h15.500a2.500 2.500 0 1 1-2.400 3.300M3 17h7.500a2 2 0 1 1-1.900 2.600"/></svg></button>`
   };
@@ -2737,7 +2738,7 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
   }
 
   /* ---- 操作 ---- */
-  const deck = makeDeck({ id:'rw', ambHtml:'<span>雷</span><div class="seg" data-set="bolt"><button data-v="off">なし</button><button data-v="soft">弱め</button><button data-v="mid">ふつう</button><button data-v="strong">強め</button></div>', pops:['rw-rain', 'rw-panes'], keep:'#rw-rain,#rw-blow,#rw-panes,#rw-pane', onClose:() => $('rw-pane')?.setAttribute('aria-expanded', false), el:() => cv, live:() => running && !!R, asleep:() => !!sleepAt, busy:() => fingers.size > 0 });
+  const deck = makeDeck({ id:'rw', ambHtml:'<div class="r"><span>雨の強さ</span><div class="seg" data-set="rain"><button data-v="few">小雨</button><button data-v="mid">ふつう</button><button data-v="many">本降り</button></div></div><div class="r"><span>雷</span><div class="seg" data-set="bolt"><button data-v="off">なし</button><button data-v="soft">弱め</button><button data-v="mid">ふつう</button><button data-v="strong">強め</button></div></div>', pops:['rw-rain', 'rw-panes'], keep:'#rw-rain,#rw-blow,#rw-panes,#rw-pane', onClose:() => $('rw-pane')?.setAttribute('aria-expanded', false), el:() => cv, live:() => running && !!R, asleep:() => !!sleepAt, busy:() => fingers.size > 0 });
   const { poke, hint, hideHint, closePops } = deck;
   // 指でなぞった所のくもりを拭う。離すと、線の下の端から しずくが垂れることがある
   function rub(x0, y0, x1, y1, r = 15){ const n = Math.max(1, Math.ceil(Math.hypot(x1-x0, y1-y0)/(r*.22))); for (let i = 1; i <= n; i++) rubs.push([x0+(x1-x0)*i/n, y0+(y1-y0)*i/n, r, 0, 1, 0]); }
@@ -2768,6 +2769,7 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
           <div class="snowbox" id="rw-rain" role="group" aria-label="雨の設定" hidden>
             <div class="r"><span>雨の強さ</span><div class="seg" data-set="rain"><button data-v="few">小雨</button><button data-v="mid">ふつう</button><button data-v="many">本降り</button></div></div>
             <div class="r"><span>くもり</span><div class="seg" data-set="mist"><button data-v="none">なし</button><button data-v="thin">うすく</button><button data-v="thick">濃く</button></div></div>
+            <div class="r"><span>雷</span><div class="seg" data-set="bolt"><button data-v="off">なし</button><button data-v="soft">弱め</button><button data-v="mid">ふつう</button><button data-v="strong">強め</button></div></div>
           </div>
           <div class="pills">
             <button class="pill wide" id="rw-pane" title="窓を選ぶ" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3.500" width="16" height="17" rx="1.500"/><path d="M12 3.500v17M4 12h16"/></svg><span></span></button>
