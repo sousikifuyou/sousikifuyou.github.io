@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.6</title>
+<title>いやしの小箱_R0.2.7</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.7", "date": "2026-12-26", "changes": [
+    "縦向きで全画面になるとき、ドームの位置を動かさず、ヘッダーとボタンだけが消えるように"
+  ] },
   { "version": "R0.2.6", "date": "2026-12-26", "changes": [
     "冬の街を開いたときの向きを少し回し、ツリーと教会が重ならないように。景色を替えたときは、その景色の初めの向きに戻すように"
   ] },
@@ -57,7 +60,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.6';
+  const VERSION = 'R0.2.7';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -1284,7 +1287,8 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     if (Math.abs(cam.roll) < 2e-4 && Math.abs(cam.vroll) < 2e-3) cam.roll = cam.vroll = 0;
     let dt_ = tiltTo - tilt; dt_ -= Math.round(dt_/6.28319)*6.28319; tilt += dt_*(1-Math.exp(-dt*5));
     const sn = Math.sin(tilt); G[0] = Math.cos(cam.yaw)*sn; G[1] = -Math.cos(tilt); G[2] = Math.sin(cam.yaw)*sn;
-    const bt = bare ? 0 : 1; bar += (bt-bar)*(1-Math.exp(-dt*5)); if (Math.abs(bt-bar) < .002) bar = bt;
+    const bt = bare && cv.clientWidth > cv.clientHeight ? 0 : 1;   // 縦向きではドームを動かさない
+    bar += (bt-bar)*(1-Math.exp(-dt*5)); if (Math.abs(bt-bar) < .002) bar = bt;
     const moving = sim(dt); sceneData.dyn?.step(dt); Sound.gust(Math.min(1, energy));
     calm = !drag && !moving && !V.dyn && Math.abs(dt_) < .01 && night === nt && bar === bt && Math.abs(cam.vyaw) < .01 && Math.abs(cam.vroll) < .01 && (!S.spin || !!sleepAt);
   }
@@ -1472,7 +1476,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     topColor:() => wantNight() ? '#1a1925' : '#b0c0c9',
     canMotion, motionStart, motionStop,
     // 表示の確認用：時間を進めて1枚描く
-    _step(sec){ running = false; cancelAnimationFrame(raf); for (let t = 0; t < sec; t += 1/60) advance(1/60); draw(); }, _stir:stir, _tilt:a => { tiltTo = a; }, _cam:cam, _raf:() => raf, _bare:on => { clearTimeout(idleT); setBare(on); bar = on ? 0 : 1; }, _view:id => { S.view = id; useView(); loadView(); syncView(); }, _state:() => ({ energy, swirl, n, rest:Rest.slice(0,n).reduce((a,b)=>a+(b>0),0), kinds:[1,2,3].map(k => Rest.slice(0,n).filter(x => x === k).length), scale, calm, night, paints })
+    _step(sec){ running = false; cancelAnimationFrame(raf); for (let t = 0; t < sec; t += 1/60) advance(1/60); draw(); }, _stir:stir, _tilt:a => { tiltTo = a; }, _cam:cam, _raf:() => raf, _bare:on => { clearTimeout(idleT); setBare(on); bar = on && cv.clientWidth > cv.clientHeight ? 0 : 1; }, _view:id => { S.view = id; useView(); loadView(); syncView(); }, _state:() => ({ energy, swirl, n, rest:Rest.slice(0,n).reduce((a,b)=>a+(b>0),0), kinds:[1,2,3].map(k => Rest.slice(0,n).filter(x => x === k).length), scale, calm, night, paints })
   };
 })();
 
