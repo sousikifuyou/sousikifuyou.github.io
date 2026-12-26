@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.8</title>
+<title>いやしの小箱_R1.1.9</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.9", "date": "2026-12-26", "changes": ["焚き火：見回してテントが焚き火の手前に来ると、テントが透けて火が見えるようにしました"] },
   { "version": "R1.1.8", "date": "2026-12-26", "changes": ["右上のボタン（月・太陽）の長押しで、画面のテーマも切り替えられるようにしました"] },
   { "version": "R1.1.7", "date": "2026-12-26", "changes": ["焚き火：ダークテーマのとき、「薪をくべる」の塗りつぶしを暗めの色にしました"] },
   { "version": "R1.1.6", "date": "2026-12-26", "changes": ["焚き火：薪をくべたあと、ボタンが左から塗りつぶされ、いっぱいになると次の薪をくべられるようにしました", "ホーム画面のアイコンから開くと、最後に開いていた画面（スノードーム・焚き火・最初の画面）から始まるようにしました"] },
@@ -141,7 +142,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.8';
+  const VERSION = 'R1.1.9';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -1870,12 +1871,14 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
     // 腰かけの丸太
     for (const [a, D, L] of [[-2.25,1.72,1.35],[-.62,1.85,1.15]]) { const x = Math.cos(a)*D, z = Math.sin(a)*D, t = a+TAU/4, dx = Math.cos(t)*L/2, dz = Math.sin(t)*L/2, y = gnd(x, z)+.135, M = along([x-dx,y,z-dz], [x+dx,y,z+dz]), v = logMesh(L, .15, 5+a*10|0, false);
       for (let i = 0; i < v.length; i += 11) { const p = [v[i],v[i+1],v[i+2]], n = [v[i+3],v[i+4],v[i+5]]; for (let k = 0; k < 3; k++) { v[i+k] = M[k]*p[0]+M[4+k]*p[1]+M[8+k]*p[2]+M[12+k]; v[i+3+k] = M[k]*n[0]+M[4+k]*n[1]+M[8+k]*n[2]; } } for (const q of v) m.v.push(q); SEAT.push([x-dx,y,z-dz,.14, x+dx,y,z+dz]); }
-    // テント（中に小さな灯り）
+    // テント（中に小さな灯り）。焚き火の手前に来たら透かすので、頂点の範囲を覚えておく
+    TENT.from = m.v.length/11;
     { const T = M4.chain(M4.t(-1.15, gnd(-1.15,-3.3), -3.3), M4.ry(.42)), W = .92, H = 1.22, L = 1.9, sag = (u, v) => .05*Math.sin(u*Math.PI)*Math.sin(v*Math.PI);
       m.at(T); for (const s of [1,-1]) m.set([.86,.76,.60], 5, .55).surf(14, 14, (u, v) => { const k = v; return [s*(W*(1-k)-sag(u,v)*1.3), H*k-sag(u,v)+.0, (s > 0 ? .5-u : u-.5)*L]; });
       for (const e of [1,-1]) for (const s of e > 0 ? [1,-1] : [0]) { if (e > 0) m.set([.92,.80,.60], 5, 1.).surf(10, 10, (u, v) => { const w = W*(1-v), o = .50*(1-v)*(1-v); return [s*(s > 0 ? o+(w-o)*u : w+(o-w)*u)*.99, H*v, L/2-.03-.07*(1-u)*(1-v)]; }); else m.set([.84,.74,.58], 5, .7).surf(8, 8, (u, v) => [(.5-u)*2*W*(1-v), H*v, -L/2+.02]); }
       m.set([1,.72,.36], 8, .75).at(T, M4.t(0,.30,.1)).ball(.085, 14, 1.2); m.set([.36,.27,.2], 6); for (const s of [1,-1]) m.at(T, M4.t(s*.03,H-.06,L/2), M4.rz(s*-.32)).cyl(.016,.012,.24,6);
       m.set([.30,.22,.16], 8, .16).at(T).surf(6, 1, (u, v) => [(u-.5)*2*W*.98, .012, (v-.5)*L*.98]); }
+    TENT.to = m.v.length/11;
     // 木立
     const pine = (x, z, h) => { const y = gnd(x, z)-.05, n = 11, ph = rn()*6, g = .8+rn()*.4; m.set([.30,.23,.18], 2).at(M4.t(x,y,z)).cyl(h*.020, h*.008, h*.95, 7);
       for (let i = 0; i < n; i++) { const f = i/n, y0 = h*(.16+f*.76), r = h*(.205*Math.pow(1-f, .82)+.012), hh = h*(.16-f*.06), o = ph+i*2.1, N = 26; m.set([.20*g,.29*g,.215*g], 4);
@@ -1883,7 +1886,13 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
     for (let i = 0; i < 54; i++) { const a = i/54*TAU+(rn()-.5)*.13, D = 8.2+rn()*7; pine(Math.cos(a)*D, Math.sin(a)*D, 3.2+rn()*rn()*4.6); }
     return new Float32Array(m.v);
   }
-  const SEAT = [];
+  const SEAT = [], TENT = { x:-1.15, z:-3.3, turn:.42, w:.92, l:.95 };
+  // テントの濃さ：カメラと火を結ぶ線にテントが近いほど透かす（火に重なる前に透け終わる）
+  function tentAlpha(c){
+    const cs = Math.cos(TENT.turn), sn = Math.sin(TENT.turn); let d = 9;
+    for (let i = 0; i <= 24; i++) { const k = i/24, x = c[0]*k-TENT.x, z = c[2]*k-TENT.z, a = Math.abs(x*cs-z*sn)-TENT.w, b = Math.abs(x*sn+z*cs)-TENT.l; d = Math.min(d, Math.hypot(Math.max(a, 0), Math.max(b, 0))); }
+    const t = clamp((d-.45)/.5, 0, 1); return .42+.58*t*t*(3-2*t);
+  }
   const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); } gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p)); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k.replace('[0]', '')] = gl.getUniformLocation(p, k); } return { p, u }; };
   function vao(data, attrs, stride, usage = gl.STATIC_DRAW, div = 0){ const a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, usage); let o = 0; attrs.forEach((s, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, stride*4, o*4); if (div) gl.vertexAttribDivisor(i, div); o += s; }); gl.bindVertexArray(null); return { a, b, n:data.length/stride }; }
@@ -1929,16 +1938,19 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
   const tex = (unit, target, t) => { gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(target, t); };
   function rays(u, W){ gl.uniform3fv(u.uCam, W.c); gl.uniform3fv(u.uR, W.X); gl.uniform3fv(u.uU, W.Y); gl.uniform3fv(u.uF, W.F); gl.uniform2f(u.uT, W.tx, W.ty); gl.uniform1f(u.uOy, W.oy); }
   function paint(W){
-    paints++; const N = night, mix = (a, b) => a.map((x, i) => x+(b[i]-x)*N), s = R.sc, u = s.u, live = logs.filter(l => l.k > .02).sort((p, q) => q.k-p.k).slice(0, 14-SEAT.length);   // シェーダーの uLa は14本まで（腰かけの丸太を含む）。あふれたら消えかけの薪から省く
+    paints++; const N = night, mix = (a, b) => a.map((x, i) => x+(b[i]-x)*N), s = R.sc, u = s.u, ta = tentAlpha(W.c), live = logs.filter(l => l.k > .02).sort((p, q) => q.k-p.k).slice(0, 14-SEAT.length);   // シェーダーの uLa は14本まで（腰かけの丸太を含む）。あふれたら消えかけの薪から省く
     const st = new Float32Array(56), la = new Float32Array(56), lb = new Float32Array(42); STN.forEach((v, i) => st.set(v, i*4)); live.forEach((l, i) => { la.set([...l.pa, l.r*l.k], i*4); lb.set(l.pb, i*3); }); let no = live.length; for (const q of SEAT) { la.set(q.slice(0, 4), no*4); lb.set(q.slice(4), no*3); no++; }
     for (let k = 0; k < 3; k++) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, R.fm); gl.viewport(0,0,R.w,R.h); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.clearColor(0,0,0,k ? 1 : 0); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.useProgram(s.p); gl.uniform1i(u.uN, 7); gl.uniform1i(u.uPass, k ? 1 : 0); gl.uniformMatrix4fv(u.uPV, false, W.PV); gl.uniform3fv(u.uCam, W.c); gl.uniform3fv(u.uL, k === 1 ? [.10,.36,.05] : [-.10,.42,-.05]);
       gl.uniform3fv(u.uAmb, mix([.24,.22,.34],[.030,.040,.068])); gl.uniform3fv(u.uAmbG, mix([.16,.11,.11],[.010,.012,.016])); gl.uniform3fv(u.uMoon, mix([.34,.20,.16],[.040,.052,.085])); gl.uniform3fv(u.uFog, mix([.21,.115,.14],[.0085,.014,.026]));
       gl.uniform4fv(u.uSt, st); gl.uniform1i(u.uNs, STN.length); gl.uniform4fv(u.uLa, la); gl.uniform3fv(u.uLb, lb); gl.uniform1i(u.uNo, no);
-      gl.uniform1f(u.uLogOn, 0); gl.uniform1f(u.uChar, 0); gl.uniform1i(u.uSelf, -1); gl.uniformMatrix4fv(u.uM, false, M4.t(0,0,0)); gl.bindVertexArray(R.scene.a); gl.drawArrays(gl.TRIANGLES, 0, R.scene.n);
+      gl.uniform1f(u.uLogOn, 0); gl.uniform1f(u.uChar, 0); gl.uniform1i(u.uSelf, -1); gl.uniformMatrix4fv(u.uM, false, M4.t(0,0,0)); gl.bindVertexArray(R.scene.a); if (ta > .995) gl.drawArrays(gl.TRIANGLES, 0, R.scene.n); else { gl.drawArrays(gl.TRIANGLES, 0, TENT.from); gl.drawArrays(gl.TRIANGLES, TENT.to, R.scene.n-TENT.to); }
       gl.uniform1f(u.uLogOn, 1); live.forEach((l, i) => { const g = R.log[l.mesh], t = l.r/.10*l.k; gl.uniform1i(u.uSelf, i); gl.uniform1f(u.uChar, l.char); gl.uniformMatrix4fv(u.uM, false, M4.chain(along(l.pa, l.pb), M4.ry(l.spin), M4.s(t, l.len, t))); gl.bindVertexArray(g.a); gl.drawArrays(gl.TRIANGLES, 0, g.n); });
       if (!k) { const q = R.sky; gl.useProgram(q.p); gl.uniform1i(q.u.uN, 7); rays(q.u, W); gl.uniform1f(q.u.uNight, N); gl.uniform1f(q.u.uPx, 2*W.ty/R.h*(R.h/cv.clientHeight > 1.5 ? 1.5 : 1)); gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      // 透けたテント：先に奥行きだけ描いて一番手前の面を決め、その面だけを薄く重ねる。alpha（熾の光・奥行き）は後ろの物のまま残し、炎が隠れないようにする
+      if (ta <= .995) { gl.useProgram(s.p); gl.uniform1f(u.uLogOn, 0); gl.uniform1i(u.uSelf, -1); gl.uniformMatrix4fv(u.uM, false, M4.t(0,0,0)); gl.bindVertexArray(R.scene.a); const tent = () => gl.drawArrays(gl.TRIANGLES, TENT.from, TENT.to-TENT.from);
+        gl.colorMask(false, false, false, false); tent(); gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, ta); gl.blendFuncSeparate(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA, gl.ZERO, gl.ONE); tent(); gl.disable(gl.BLEND); }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, R.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.tg[k][1]); gl.blitFramebuffer(0,0,R.w,R.h,0,0,R.w,R.h,gl.COLOR_BUFFER_BIT,gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     }
   }
