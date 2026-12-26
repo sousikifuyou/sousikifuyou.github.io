@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R2.3.8</title>
+<title>いやしの小箱_R2.3.9</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R2.3.9", "date": "2026-12-27", "changes": ["雨の窓辺で、流れる水滴が進む方向を向くようにしました（車のフロントガラスなど）", "波線ボタンの長押しの設定を、雨の強さ・雷・くもりの順にしました"] },
   { "version": "R2.3.8", "date": "2026-12-27", "changes": ["雨の窓辺の「雨の強さ」と「雷」を、環境音のボタンと波線のボタンのどちらの長押しからも変えられるようにしました"] },
   { "version": "R2.3.7", "date": "2026-12-27", "changes": ["水滴がつながると、ぷるんと揺れて少し大きな1つの水滴になるようにしました", "雨の窓辺の雷の設定を、環境音のボタンの長押しと、設定の「音」に移しました", "雷の音が毎回少し違う響きになるようにし、光も音の大きさに合わせて明るさと点滅の回数が変わるようにしました", "車のダッシュボードとドアが車の外まで続いて見えたのを直し、サイドガラスに三角窓と角度をつけました"] },
   { "version": "R2.3.6", "date": "2026-12-27", "changes": ["雨の窓辺の車を、昔の小さな英国車のような内装にしました（木のハンドルと計器のパネル、メッキのふち、丸いドアミラー、緑の車体）", "縦画面の車は、横画面の右側だけを写し、斜めの柱が見えるようにしました", "雷の「ふつう」「強め」をさらに強くし、強いほど間隔も短くしました"] },
@@ -160,7 +161,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R2.3.8';
+  const VERSION = 'R2.3.9';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   if('standalone' in navigator) document.documentElement.classList.add("ios");
@@ -2405,13 +2406,13 @@ void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; vP=c
 precision highp float; in vec2 vP; in vec4 vC; out vec4 o; uniform float uSoft; void main(){ float r=length(vP); float k=mix(smoothstep(1.,.86,r)*(.8+.2*r*r),exp(-r*r*4.)*smoothstep(1.,.8,r),max(uSoft,vC.a)); o=vec4(vC.rgb*k,1.); }`;
   // 雨粒：向き（rg）・濃さ（a）。粒どうしが近づくと濃さが足され、くっついた形になる
   const DR_VS = `#version 300 es
-layout(location=0) in vec4 a; layout(location=1) in vec2 b; uniform vec2 uRes, uDir; out vec2 vP; out vec2 vB;
-void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; vP=c*1.3; vB=b; float x=c.x*1.3*a.z, y=-c.y*1.3*a.z*(1.+a.w)-a.w*a.z*.75; vec2 p=a.xy+x*vec2(uDir.y,-uDir.x)+y*uDir; gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0.,1.); }`;
+layout(location=0) in vec4 a; layout(location=1) in vec2 b; layout(location=2) in float g; uniform vec2 uRes, uDir; out vec2 vP; out vec2 vB; flat out vec2 vD;
+void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; vP=c*1.3; vB=b; float x=c.x*1.3*a.z, y=-c.y*1.3*a.z*(1.+a.w)-a.w*a.z*.75; float cg=cos(g), sg=sin(g); vD=vec2(cg*uDir.x-sg*uDir.y,sg*uDir.x+cg*uDir.y); vec2 p=a.xy+x*vec2(vD.y,-vD.x)+y*vD; gl_Position=vec4(p.x/uRes.x*2.-1.,1.-p.y/uRes.y*2.,0.,1.); }`;
   const DR_FS = `#version 300 es
-precision highp float; in vec2 vP; in vec2 vB; out vec4 o; uniform float uErase; uniform vec2 uDir;
+precision highp float; in vec2 vP; in vec2 vB; flat in vec2 vD; out vec4 o; uniform float uErase;
 void main(){ vec2 p=vP; float s=vB.x, t=vB.y; p.x*=1.+max(p.y,0.)*.38*t; float an=atan(p.y,p.x); p/=1.+(sin(an*2.+s)*.075+sin(an*3.+s*2.7)*.055+sin(an*5.+s*4.3)*.025)*(1.-.6*t); float r=length(p); if(r>1.25) discard;
   if(uErase>.5){ o=vec4(0.,0.,0.,smoothstep(1.2,.7,r)); return; }
-  float a=smoothstep(1.24,.76,r); p=vec2(p.x*uDir.y-p.y*uDir.x,p.x*uDir.x+p.y*uDir.y); o=vec4((clamp(p,-1.,1.)*.5+.5)*a,min(r,1.)*a,a); }`;
+  float a=smoothstep(1.24,.76,r); p=vec2(p.x*vD.y-p.y*vD.x,p.x*vD.x+p.y*vD.y); o=vec4((clamp(p,-1.,1.)*.5+.5)*a,min(r,1.)*a,a); }`;
   // くもり：指で拭う・息をかける・少しずつ戻す
   const FG_VS = `#version 300 es
 layout(location=0) in vec4 a; layout(location=1) in vec2 b; uniform vec2 uRes; out vec2 vP; out float vK; void main(){ vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.; vP=c; vK=b.x; vec2 p=(a.xy+c*a.z)/uRes; gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.); }`;
@@ -2565,11 +2566,11 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
   let gl = null, R = null, cv = null, el = null, dirty = true, night = 1, simT = 0, scale = 1, paints = 0, Wd = 1, Ht = 1;
   const prog = (v, f) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]) { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(sh)); gl.attachShader(p, sh); } gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p)); const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); } return { p, u }; };
-  const MAXI = 4096, buf = new Float32Array(MAXI*6), MAXL = 160, lbuf = new Float32Array(MAXL*8);
+  const MAXI = 4096, buf = new Float32Array(MAXI*7), MAXL = 160, lbuf = new Float32Array(MAXL*8);
   function insts(size, attrs, n){ const a = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, n*size*4, gl.DYNAMIC_DRAW); let o = 0; attrs.forEach((s, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, size*4, o*4); gl.vertexAttribDivisor(i, 1); o += s; }); gl.bindVertexArray(null); return { a, b }; }
   function initGL(){
     gl = cv.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' }); if (!gl) throw new Error('WebGL2 が使えません');
-    R = { room:[], move:[], city:prog(Q_VS,CITY_FS), blur:prog(Q_VS,BLUR_FS), copy:prog(Q_VS,COPY_FS), lt:prog(LT_VS,LT_FS), dr:prog(DR_VS,DR_FS), fg:prog(FG_VS,FG_FS), co:prog(Q_VS,CO_FS), empty:gl.createVertexArray(), drops:insts(6,[4,2],MAXI), lights:insts(8,[4,4],MAXL), w:0, h:0 }; dirty = true;
+    R = { room:[], move:[], city:prog(Q_VS,CITY_FS), blur:prog(Q_VS,BLUR_FS), copy:prog(Q_VS,COPY_FS), lt:prog(LT_VS,LT_FS), dr:prog(DR_VS,DR_FS), fg:prog(FG_VS,FG_FS), co:prog(Q_VS,CO_FS), empty:gl.createVertexArray(), drops:insts(7,[4,2,1],MAXI), lights:insts(8,[4,4],MAXL), w:0, h:0 }; dirty = true;
   }
   function target(w, h, fmt, mip){ const t = gl.createTexture(), f = gl.createFramebuffer(); w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, mip ? Math.floor(Math.log2(Math.max(w, h)))+1 : 1, fmt, w, h);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER,mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -2636,21 +2637,21 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
     const b = simT%7, f = Math.exp(-((b-1)**2)*9)+.7*Math.exp(-((b-2.1)**2)*9); put(230, 38, 900, 7, 7, [1,.93,.78], f*.95*N, 0); put(230, -46, 900, 9, 52, [1,.93,.78], f*.24*N, 1);
     const x = ((simT*3.2+300)%1100)-550; for (const [dx, y, c] of [[-16,9,WARM],[-4,9,WARM],[9,17,[1,.95,.85]],[17,8,[1,.12,.07]]]) put(x*.8+dx, y, 520, 2.6, 2.6, c, .62*N*(.3+.7*night), 0); put(x*.8-4, -20, 520, 14, 20, WARM, .13*N*(.3+.7*night), 1);
   }
-  // 粒を描く。list＝[x, y, 半径, 縦の伸び, 形の種, しずくらしさ]
+  // 粒を描く。list＝[x, y, 半径, 縦の伸び, 形の種, しずくらしさ, 向き（flow からの角度。無ければ0）]
   function stamp(t, list, erase){
     const s = R.dr; into(t); gl.useProgram(s.p); gl.uniform2f(s.u.uRes, Wd, Ht); gl.uniform2f(s.u.uDir, flow[0], flow[1]); gl.uniform1f(s.u.uErase, erase ? 1 : 0); gl.enable(gl.BLEND); gl.blendFunc(erase ? gl.ZERO : gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(R.drops.a); gl.bindBuffer(gl.ARRAY_BUFFER, R.drops.b);
-    for (let i = 0; i < list.length; i += MAXI) { const n = Math.min(MAXI, list.length-i); for (let k = 0; k < n; k++) buf.set(list[i+k], k*6); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, n*6); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); } gl.disable(gl.BLEND);
+    for (let i = 0; i < list.length; i += MAXI) { const n = Math.min(MAXI, list.length-i); for (let k = 0; k < n; k++) { buf.set(list[i+k], k*7); buf[k*7+6] = list[i+k][6] || 0; } gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, n*7); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); } gl.disable(gl.BLEND);
   }
   function drawFog(){
     if (!rubs.length && !puffs.length && refog < 1) return; const s = R.fg; into(R.tg.fog); gl.useProgram(s.p); gl.uniform2f(s.u.uRes, Wd, Ht); gl.enable(gl.BLEND); gl.bindVertexArray(R.drops.a); gl.bindBuffer(gl.ARRAY_BUFFER, R.drops.b);
-    const run = (list, soft) => { const n = Math.min(MAXI, list.length); for (let k = 0; k < n; k++) buf.set(list[k], k*6); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, n*6); gl.uniform1f(s.u.uSoft, soft); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); list.length = 0; };
+    const run = (list, soft) => { const n = Math.min(MAXI, list.length); for (let k = 0; k < n; k++) { buf.set(list[k], k*7); buf[k*7+6] = list[k][6] || 0; } gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, n*7); gl.uniform1f(s.u.uSoft, soft); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); list.length = 0; };
     if (refog >= 1) { const k = Math.floor(refog); refog -= k; gl.enable(gl.SCISSOR_TEST); gl.disable(gl.SCISSOR_TEST); gl.blendFunc(gl.ONE, gl.ONE); puffs.push([Wd/2, Ht/2, Math.max(Wd, Ht)*40, 0, k/255, 0]); }
     if (puffs.length) { gl.blendFunc(gl.ONE, gl.ONE); run(puffs, 1); } if (rubs.length) { gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); run(rubs, 0); } gl.disable(gl.BLEND);
   }
   function draw(){
     resize(); const T = R.tg; if (!T) return; if (dirty) { dirty = false; paintRoom(); } if (R.painted < 0 || Math.abs(R.painted-night) > .09 || (R.painted !== night && (night === 0 || night === 1))) paintCity();
     if (!pane().eye) paintMove(); lights(); if (wipes.length) stamp(T.dew, wipes, true); if (dews.length) stamp(T.dew, dews, false); wipes.length = dews.length = 0; drawFog();
-    into(T.wet); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); stamp(T.wet, drops.map(d => { const w = d.wob < 1 ? Math.cos(d.wob*17)*Math.exp(-d.wob*4.5)*d.wa : 0; return [d.x, d.y, d.rr*near(d.x, d.y)*(1-w*.25), (pil ? d.st-.16 : d.st)+w, d.s, d.st > .05 ? Math.min(1, d.st*1.6) : 0]; }).concat(joins.map(j => { const k = 1-j.t*j.t*(3-2*j.t); return [j.d.x+j.dx*k, j.d.y+j.dy*k, j.r*(.35+.65*k), 0, j.s, 0]; })), false);
+    into(T.wet); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); stamp(T.wet, drops.map(d => { const w = d.wob < 1 ? Math.cos(d.wob*17)*Math.exp(-d.wob*4.5)*d.wa : 0; return [d.x, d.y, d.rr*near(d.x, d.y)*(1-w*.25), (pil ? d.st-.16 : d.st)+w, d.s, d.st > .05 ? Math.min(1, d.st*1.6) : 0, d.an]; }).concat(joins.map(j => { const k = 1-j.t*j.t*(3-2*j.t); return [j.d.x+j.dx*k, j.d.y+j.dy*k, j.r*(.35+.65*k), 0, j.s, 0]; })), false);
     const s = R.co, u = s.u, L = layout(); into(null); gl.useProgram(s.p); [['uB',T.B],['uS',T.S],['uF',T.F],['uWet',T.wet],['uDew',T.dew],['uFog',T.fog],['uL1',T.L1],['uL2',T.L2]].forEach(([k, t], i) => { tex(i, t); gl.uniform1i(u[k], i); });
     gl.uniform2f(u.uPx, 1/Wd, 1/Ht); gl.uniform1f(u.uAsp, L.asp); gl.uniform1f(u.uN, night); gl.uniform1f(u.uTm, simT%600); gl.uniform1f(u.uFk, FOG[S.mist]); gl.uniform1f(u.uBr, breath); gl.uniform1f(u.uLamp, pane().lamp[0]-pane().lamp[1]*night); gl.uniform1f(u.uRain, pour); gl.uniform1f(u.uSl, pane().sl || 0); gl.uniform2f(u.uFl, flash()*(.27+.15*(1-night)), boltX);
     // 湯気の置き場所：カップの口（ガラスより手前にある分だけ大きく見える）
@@ -2664,8 +2665,10 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
   const gx = () => G[0]+rnd()*(G[2]-G[0]), gy = () => G[1]+rnd()*(G[3]-G[1]);
   // 車のガラス。寝かせたフロントガラスは、上ほど近く、下ほど遠い（粒の大きさと流れる速さに掛ける）。柱の外のサイドガラスは、立っているのでほぼ同じ大きさで、まっすぐ下へ流れる
   const side = (x, y) => !!pil && Math.abs((x/Wd-.5)*pil[0]+pil[1]) > pil[2]+(pil[3]-y/Ht)*pil[4], near = (x, y) => !pil ? 1 : side(x, y) ? .85 : 1.5-.95*clamp((y-G[1])/(G[3]-G[1]), 0, 1);
+  // 粒が流れる向きの傾き（flow からの角度）。寝かせた車のガラスでは、奥の一点へ集まるように斜めに流れる
+  const lean = (x, y) => pil && !side(x, y) ? Math.atan((x-Wd*vx)*.95/(G[3]-G[1])) : 0;
   const newDew = (x = gx(), y = gy(), r = .55+rnd()*rnd()*1.5) => [x, y, r*near(x, y), rnd()*.15, rnd()*TAU, 0];
-  function addDrop(x, y, r, v = 0){ if (drops.length > 900) return null; const d = { x, y, px:x, py:y, r, v, st:0, s:rnd()*TAU, go:v > 0, gap:12, rest:0, ph:rnd()*TAU, rr:r, wob:9 }; drops.push(d); return d; }
+  function addDrop(x, y, r, v = 0){ if (drops.length > 900) return null; const d = { x, y, px:x, py:y, r, v, st:0, s:rnd()*TAU, go:v > 0, gap:12, rest:0, ph:rnd()*TAU, rr:r, wob:9, an:lean(x, y) }; drops.push(d); return d; }
   // 粒どうしの合体：小さいほうが吸い寄せられて首でつながり、大きいほうは ぷるんと揺れながら少し大きな1つの粒になる（rr＝今見えている半径、wob＝合体してからの秒数、eat＝吸い込まれる先）
   const joins = [];
   function merge(d, e){ e.dead = true; const z = near(d.x, d.y); if (e.r > 1.3) { joins.push({ d, x:e.x, y:e.y, dx:e.x-d.x, dy:e.y-d.y, r:e.rr*near(e.x, e.y), s:e.s, t:0 }); if (e.r > d.r*.3) { d.wob = 0; d.wa = Math.min(.30, .42*e.r/d.r); } }
@@ -2680,7 +2683,7 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
       // 流れる粒：ときどき止まりかけ、また走る。通ったあとに小さな粒を残して細くなる
       if (d.rest > 0) d.rest -= dt; else if (rnd() < .55/fast*dt) d.rest = .3+rnd()*1.4;
       const goal = d.rest > 0 ? 3 : Math.max(0, d.r-(fast > 1 ? 1.9 : 2.8))*fast*(23+14*Math.sin((d.x*ux+d.y*uy)*.045+d.ph)); d.v += (goal-d.v)*(1-Math.exp(-dt*(goal > d.v ? 1.7 : 4)));
-      const z = near(d.x, d.y), dy = d.v*dt*z, go = d.x*ux+d.y*uy, sd = (Math.sin(go*.061+d.ph)*.22+Math.sin(go*.023+d.ph*2)*.20)*dy*.55; d.x += ux*dy+uy*sd; d.y += uy*dy-ux*sd; if (pil && !side(d.x, d.y)) d.x -= (d.x-Wd*vx)*.95*dy/(G[3]-G[1]);     /* 遠くへ向かって集まる */ d.st += (Math.min(.75, d.v/115)-d.st)*(1-Math.exp(-dt*6));
+      const X0 = d.x, Y0 = d.y, z = near(d.x, d.y), dy = d.v*dt*z, go = d.x*ux+d.y*uy, sd = (Math.sin(go*.061+d.ph)*.22+Math.sin(go*.023+d.ph*2)*.20)*dy*.55; d.x += ux*dy+uy*sd; d.y += uy*dy-ux*sd; if (pil && !side(d.x, d.y)) d.x -= (d.x-Wd*vx)*.95*dy/(G[3]-G[1]); { const mx = d.x-X0, my = d.y-Y0; if (dy > .02) { let a = Math.atan2(my, mx)-Math.atan2(uy, ux); a = Math.atan2(Math.sin(a), Math.cos(a)); d.an += (a-d.an)*(1-Math.exp(-dy/(d.r*1.2)-dt*2)); } }     /* 遠くへ向かって集まり、しずくを進む向きへ傾ける */ d.st += (Math.min(.75, d.v/115)-d.st)*(1-Math.exp(-dt*6));
       for (let q = 0, m = Math.ceil(dy/(d.r*.5)); q < m; q++) wipes.push([d.px+(d.x-d.px)*q/m-ux*d.r*.3, d.py+(d.y-d.py)*q/m-uy*d.r*.3, d.r*.92*z, 0, d.s, 0]); if (dy > .15) rubs.push([d.x-ux*d.r*.4, d.y-uy*d.r*.4, d.r*1.05*z, 0, .42, 0]);
       if ((d.gap -= dy) < 0) { d.gap = d.r*(1.6+rnd()*5); const t = d.r*(.16+rnd()*rnd()*.30), sd = (rnd()-.5)*d.r*.7, bk = d.r*(1.6+d.st*2), x = d.x+uy*sd-ux*bk, y = d.y-ux*sd-uy*bk; if (t < 1.5) dews.push(newDew(x, y, t)); else addDrop(x, y, t); d.r = Math.cbrt(Math.max(d.r**3-t**3*1.15, 1)); }
       if (d.r < (fast > 1 ? 2.2 : 2.9)) { d.go = false; d.v = 0; } if (d.y-d.r*2 > G[3]+Ht*.07 || d.x < G[0]-20 || d.x > G[2]+20 || d.y < G[1]-20) { d.dead = true; continue; }
@@ -2768,8 +2771,8 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
           <div class="views" id="rw-panes" hidden>${Object.entries(PANES).map(([k, v]) => `<button data-v="${k}">${v.name}</button>`).join('')}</div>
           <div class="snowbox" id="rw-rain" role="group" aria-label="雨の設定" hidden>
             <div class="r"><span>雨の強さ</span><div class="seg" data-set="rain"><button data-v="few">小雨</button><button data-v="mid">ふつう</button><button data-v="many">本降り</button></div></div>
-            <div class="r"><span>くもり</span><div class="seg" data-set="mist"><button data-v="none">なし</button><button data-v="thin">うすく</button><button data-v="thick">濃く</button></div></div>
             <div class="r"><span>雷</span><div class="seg" data-set="bolt"><button data-v="off">なし</button><button data-v="soft">弱め</button><button data-v="mid">ふつう</button><button data-v="strong">強め</button></div></div>
+            <div class="r"><span>くもり</span><div class="seg" data-set="mist"><button data-v="none">なし</button><button data-v="thin">うすく</button><button data-v="thick">濃く</button></div></div>
           </div>
           <div class="pills">
             <button class="pill wide" id="rw-pane" title="窓を選ぶ" aria-expanded="false"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="3.500" width="16" height="17" rx="1.500"/><path d="M12 3.500v17M4 12h16"/></svg><span></span></button>
