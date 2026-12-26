@@ -30,7 +30,7 @@
 | 漢字etcゲーム | `games/ios/iphone-kanjietcgames/` | 文字遊び（もじMRI） |
 | 生成AI 学習ノート | `games/ios/iphone-ai-gakusyuu/` | 生成AIのしくみ・ナレッジ活用・プロンプトの作り方を模擬体験で学ぶ教材 |
 | Python 学習ノート | `games/ios/iphone-python-gakusyuu/` | Python をその場で実行しながら学ぶ教材（入門・応用・練習問題、課題の自動の答え合わせ） |
-| いやしの小箱 | `games/ios/iphone-iyashi/` | 癒し系の内容を集めたアプリ（1つの HTML に足していく）。第1弾は 3D のスノードーム（振る・なぞる・ボタンで雪が舞う） |
+| いやしの小箱 | `games/ios/iphone-iyashi/` | 癒し系の内容を集めたアプリ（1つの HTML に足していく）。第1弾は 3D のスノードーム（雪の森・桜と神社・海の中・冬の街、振る・なぞる・ボタンで舞う、お休みモード） |
 
 ## フォルダ構成
 
