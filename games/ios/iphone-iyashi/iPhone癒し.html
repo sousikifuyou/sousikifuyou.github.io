@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.3</title>
+<title>いやしの小箱_R1.1.4</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.4", "date": "2026-12-26", "changes": ["スノードームや焚き火の設定を開いている間も、音が鳴り続けるようにしました。音量や景色を、聴きながら選べます", "音のボタンを押したときの表示が、約2秒で消えるようにしました"] },
   { "version": "R1.1.3", "date": "2026-12-26", "changes": ["設定画面を整理しました。よく使う順に並べ、長い説明と更新履歴はたたみました。テーマと更新の確認は、最初の画面の設定にまとめました"] },
   { "version": "R1.1.2", "date": "2026-12-26", "changes": ["音楽・環境音のオンとオフ、音量と、昼夜の切り替えを、スノードームと焚き火で別々に覚えるようにしました", "焚き火：縦向きのとき、火の位置を少し上にしました"] },
   { "version": "R1.1.1", "date": "2026-12-26", "changes": ["設定画面を整理しました。最初の画面から開くと共通の設定だけ、スノードームや焚き火の画面から開くと、その設定が一番上に出ます"] },
@@ -136,7 +137,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.3';
+  const VERSION = 'R1.1.4';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -357,7 +358,7 @@ const IS_FILE = !/^https?:$/.test(location.protocol);
 const PUBLIC_HTML = 'https://sousikifuyou.github.io/games/ios/iphone-iyashi/iPhone%E7%99%92%E3%81%97.html';
 
 const DEFAULTS = { theme:'system', music:false, wind:false, volMusic:.6, volAmb:.6, time:'theme', view:'forest', amount:'mid', fall:'shake', speed:'mid', spin:false, fire:'mid', sparks:'mid', awake:false, motion:false, sleepLook:'dim', sleepAuto:'5', sleepTimer:'30', modes:{} };
-const MODE_KEYS = ['time', 'music', 'wind', 'volMusic', 'volAmb']; let modeOf = 'snowglobe';
+const MODE_KEYS = ['time', 'music', 'wind', 'volMusic', 'volAmb']; let modeOf = 'snowglobe', inMode = false;   // inMode：内容の画面か、その内容の設定を開いている間（音を鳴らしてよい間）
 const S = (() => { let o = {}; try{ o = JSON.parse(localStorage.getItem('iyashi.settings')) || {}; }catch(e){} delete o.out; if (o.volume != null) { o = { volMusic:o.volume, volAmb:o.volume, ...o }; delete o.volume; }   // R0.2.2 までは音量が1つだった
   for (const k in o) if (typeof o[k] !== typeof DEFAULTS[k]) delete o[k];      // 壊れた値や、なくなった設定は使わない
   const s = { ...DEFAULTS, ...o }, old = {}; for (const k of MODE_KEYS) { old[k] = s[k]; delete s[k]; }
@@ -373,8 +374,10 @@ function setOpt(k, v){
   S[k] = v;
   try{ localStorage.setItem('iyashi.settings', JSON.stringify(S)); }catch(e){}
   if (k === 'theme') applyTheme();
-  syncSettings(); Sound.apply(); active?.onSetting?.(k); updateAwake();
+  syncSettings(); tuneSound(); Sound.apply(); active?.onSetting?.(k); updateAwake();
 }
+// 内容の設定を開いている間に景色や昼夜を変えたら、鳴っている音も合わせる（内容の画面では、その内容が自分で合わせる）
+function tuneSound(){ if (inMode && !active) Sound.mood(SCENES.find(s => s.id === modeOf).mood(), wantNight()); }
 function syncSettings(){
   document.querySelectorAll('[data-set]').forEach(el => {
     const v = S[el.dataset.set];
@@ -435,14 +438,14 @@ function applyTheme(){
   const dark = S.theme === 'dark' || (S.theme === 'system' && mqDark.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   barColor(); syncMoon();
-  active?.onSetting?.('theme');
+  active?.onSetting?.('theme'); tuneSound();
   renderTiles();
 }
 mqDark.addEventListener('change', () => applyTheme());
 
 /* 見ている間は画面を消さない */
 let wakeLock = null, wakeBusy = false;
-const wantAwake = () => S.awake && !!active && !document.hidden && !Sleep.over;
+const wantAwake = () => S.awake && inMode && !document.hidden && !Sleep.over;
 async function updateAwake(){
   if (!wantAwake()) { const w = wakeLock; wakeLock = null; w?.release().catch(() => {}); return; }
   if (wakeLock || wakeBusy || !navigator.wakeLock) return;
@@ -653,7 +656,7 @@ const Sound = (() => {
   return {
     // ブラウザの決まりで、最初の1回は操作の中で呼ぶ必要がある
     apply(){
-      const want = !!active && !document.hidden && !Sleep.over && (S.music || S.wind);
+      const want = inMode && !document.hidden && !Sleep.over && (S.music || S.wind);
       const act = navigator.userActivation ? navigator.userActivation.isActive : true;
       if (ac && want && broken && act) drop();
       if (!ac) { if (!want || !act) return; init(); }
@@ -705,7 +708,7 @@ const Sound = (() => {
 })();
 for (const ev of ['pointerdown', 'pointermove', 'keydown']) addEventListener(ev, () => Sleep.touch(), { passive:true });
 // iPhone で音を始める許可が下りるのは touchend と click なので、両方で試す
-for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => { if (active && (S.music || S.wind)) { Sound.apply(); Sound.check(); } });
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => { if (inMode && (S.music || S.wind)) { Sound.apply(); Sound.check(); } });
 
 /* ================= 3D の部品 ================= */
 const M4 = {
@@ -778,8 +781,10 @@ function makeDeck(h){
     if (!h.live()) return; if (pops.some(id => $(id) && !$(id).hidden) || h.busy()) return poke();     // 吹き出しを開いている間は全画面にしない
     if (q('hint').textContent !== WAIT || !Sound.waiting) hideHint(); setBare(true);
   }
-  function hint(t){ const e = q('hint'); if (!e) return; e.textContent = t; e.hidden = false; poke(); }
-  function hideHint(){ const e = q('hint'); if (e) e.hidden = true; }
+  // 案内は ms 後に薄くなって消える（音を待つ案内 WAIT だけは、音が出るまで残す）
+  let hintT = 0;
+  function hint(t, ms = 5000){ const e = q('hint'); if (!e) return; clearTimeout(hintT); e.textContent = t; e.hidden = false; e.style.opacity = ''; if (t !== WAIT) hintT = setTimeout(() => { e.style.opacity = 0; hintT = setTimeout(hideHint, 700); }, ms); poke(); }
+  function hideHint(){ const e = q('hint'); clearTimeout(hintT); if (e) { e.hidden = true; e.style.opacity = ''; } }
   function showVol(){ const v = S[volOf.vol]; q('vol-r').value = v; q('vol').querySelector('span').textContent = Sound.names()[volOf.name] + 'の音量'; q('vol').querySelector('output').textContent = Math.round(v*100) + '%'; poke(); }
   function openVol(o){ closePops(); volOf = o; hideHint(); q('vol').hidden = false; showVol(); }
   function closeVol(){ const o = !!volOf; volOf = null; if (q('vol')) q('vol').hidden = true; return o; }
@@ -799,7 +804,7 @@ function makeDeck(h){
     },
     // 音のボタン：押すとオン・オフ、長押しで音量のスライダー
     bindSound(){
-      for (const [k, s] of Object.entries(SND)) longPress(q(k), h.id + '-vol', () => openVol(s), () => { setOpt(s.on, !S[s.on]); hint(`${Sound.names()[s.name]}：${S[s.on] ? 'オン（長押しで音量）' : 'オフ'}`); });
+      for (const [k, s] of Object.entries(SND)) longPress(q(k), h.id + '-vol', () => openVol(s), () => { setOpt(s.on, !S[s.on]); hint(`${Sound.names()[s.name]}：${S[s.on] ? 'オン（長押しで音量）' : 'オフ'}`, 2000); });
       q('vol-r').oninput = e => { if (!volOf) return; S[volOf.on] = true; setOpt(volOf.vol, +e.target.value); sync(); showVol(); };
       // 吹き出しは外側に触れると閉じる。h.keep は、触れても閉じない所
       addEventListener('pointerdown', e => { if (!e.target.closest(`#${h.id}-vol`)) { closeVol(); if (!e.target.closest(h.keep)) closePops(); } });
@@ -1635,6 +1640,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   function openViews(on){ if (on) closePops(); $('sg-views').hidden = !on; $('sg-view').setAttribute('aria-expanded', on); poke(); }
 
   return {
+    mood:() => S.view,
     id:'snowglobe', title:'スノードーム', desc:'雪の森・桜・海の中・冬の街。4つの景色。',
     mount(root){
       el = root; if (!VIEWS[S.view]) S.view = DEFAULTS.view;
@@ -1679,7 +1685,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       setTimeout(() => { if (running) syncMotion(); }, 600); poke();
       deck.waitHint();
     },
-    stop(){ closePops(); running = false; deck.off(); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
+    stop(){ closePops(); running = false; deck.off(); Sound.gust(0); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
     onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
     release(){ if (R && R.tex) resize(true); },
     hint, sounding:deck.sounding, closePop:closePops,
@@ -2015,6 +2021,7 @@ void main(){ float x=max(abs(vQ.x)-vL*.5,0.), r=length(vec2(x,vQ.y)), g=exp(-r*r
   function tune(){ Sound.mood('fire', wantNight()); deck.sync(); }
 
   return {
+    mood:() => 'fire',
     id:'campfire', title:'焚き火', dayName:'夕暮れ', desc:'薪をくべて、ゆれる炎を眺める。',
     mount(root){
       el = root;
@@ -2076,7 +2083,7 @@ function route(){
   if (going) { going = false; try{ history.replaceState({ depth:depth+1 }, ''); }catch(e){} }
   depth = home ? 0 : history.state?.depth || 0;
   if (active && active !== sc) { active.stop(); active = null; }
-  modeOf = sc ? sc.id : SCENES.some(s => s.id === of) ? of : modeOf; syncSettings(); document.querySelector('#moon [data-set=time] [data-v=day]').textContent = sc?.dayName || '昼';
+  modeOf = sc ? sc.id : SCENES.some(s => s.id === of) ? of : modeOf; inMode = !!sc || set && modeOf === of; syncSettings(); document.querySelector('#moon [data-set=time] [data-v=day]').textContent = sc?.dayName || '昼';
   document.body.classList.toggle('scene', !!sc);
   $('home').hidden = !home; $('settings').hidden = !set; $('stage').hidden = !sc;
   $('back').hidden = home; $('back-sp').hidden = !home; $('open-settings').hidden = set; $('set-sp').hidden = !set; $('open-moon').hidden = $('sleep-sp').hidden = !sc; moonMenu(false);
@@ -2090,7 +2097,7 @@ function route(){
     if (!mounted.has(sc) && sc.mount(box) !== false) mounted.add(sc);
     active = sc; if (mounted.has(sc) && !document.hidden) sc.start();
   }
-  Sound.apply(); updateAwake(); Sleep.touch();
+  tuneSound(); Sound.apply(); updateAwake(); Sleep.touch();
 }
 // 右上のボタン：押すと昼と夜の切り替え、長押しで吹き出し。外側に触れるか Esc で閉じる
 function moonMenu(on){ $('moon').hidden = !on; $('open-moon').setAttribute('aria-expanded', on); }
