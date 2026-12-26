@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R2.3.9</title>
+<title>いやしの小箱_R3.0.0</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R3.0.0", "date": "2026-12-27", "changes": ["雨の窓辺が完成しました（部屋・車・電車・船の窓と雷）", "音量を上げて雨・音楽・雷が重なったときに、音が割れることがあったのを直しました", "お休みモードから戻ったときに、音のない雷が光ることがあったのを直しました", "全画面のとき、車の上端の帯の色が天井の色と合っていなかったのを直しました", "iPhone の「視差効果を減らす」がオンのときは、雷をまたたかせず、やわらかく1度だけ光らせるようにしました"] },
   { "version": "R2.3.9", "date": "2026-12-27", "changes": ["雨の窓辺で、流れる水滴が進む方向を向くようにしました（車のフロントガラスなど）", "波線ボタンの長押しの設定を、雨の強さ・雷・くもりの順にしました"] },
   { "version": "R2.3.8", "date": "2026-12-27", "changes": ["雨の窓辺の「雨の強さ」と「雷」を、環境音のボタンと波線のボタンのどちらの長押しからも変えられるようにしました"] },
   { "version": "R2.3.7", "date": "2026-12-27", "changes": ["水滴がつながると、ぷるんと揺れて少し大きな1つの水滴になるようにしました", "雨の窓辺の雷の設定を、環境音のボタンの長押しと、設定の「音」に移しました", "雷の音が毎回少し違う響きになるようにし、光も音の大きさに合わせて明るさと点滅の回数が変わるようにしました", "車のダッシュボードとドアが車の外まで続いて見えたのを直し、サイドガラスに三角窓と角度をつけました"] },
@@ -161,7 +162,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R2.3.9';
+  const VERSION = 'R3.0.0';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   if('standalone' in navigator) document.documentElement.classList.add("ios");
@@ -308,6 +309,7 @@
     .ctl{ align-items:flex-end; } .pills,.views{ width:100%; } .snowbox:not([hidden]) ~ .pills{ display:none; } .snowbox,.volbox:has(div:not([hidden]) > .r){ width:min(340px, calc(100vw - 28px)); }
     .views{ flex-wrap:wrap; border-radius:20px; } .views button{ flex:1 1 40%; min-height:36px; }
   }
+  @media (max-height:320px) and (orientation:landscape){ .volbox:not([hidden]):has(div:not([hidden]) > .r) ~ .pills{ display:none; } }   /* とても低い画面で、環境音の吹き出しがヘッダーに重ならないように */
 </style>
 </head>
 <body>
@@ -559,7 +561,7 @@ const Sleep = {
    旋律は、決めた和音や音階の中からそのつど選ぶ。桜と神社だけは日本古謡の「さくらさくら」（著作権の切れた曲） */
 const Sound = (() => {
   let lastBolt = 0;     // 前の雷の鳴り方
-  let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, nextFar = 0, farN = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
+  let ac = null, master, out, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, nextFar = 0, farN = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
   let broken = false, checking = false, fails = 0, ir = null, conv = null, shut = false, ranAt = -1, sink = null, el = null, layers = {};
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
@@ -570,7 +572,9 @@ const Sound = (() => {
     master = ac.createGain(); master.gain.value = 0;
     // iPhone は、アプリを離れる瞬間に最後のごく短い音をくり返して「ブー」と鳴らすことがある。直接鳴らさず audio 要素を通すと出ない（実機で確認）
     if (matchMedia('(pointer:coarse)').matches && ac.createMediaStreamDestination) { sink = ac.createMediaStreamDestination(); el = new Audio(); el.setAttribute('playsinline', ''); el.srcObject = sink.stream; } else sink = ac.destination;
-    master.connect(sink);
+    // 出口：雨・音楽・雷が重なって大きくなりすぎたときだけ、割れないように山をなめらかに丸める（.75 までは何も変えない）
+    { const k = ac.createGain(), w = ac.createWaveShaper(); k.gain.value = .5; w.curve = Float32Array.from({ length:4097 }, (_, i) => { const x = (i/2048-1)*2, a = Math.abs(x); return a < .75 ? x : Math.sign(x)*(.75+.22*Math.tanh((a-.75)/.22)); }); k.connect(w).connect(sink); out = k; }
+    master.connect(out);
     const len = ac.sampleRate * 6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     let b = 0; for (let i = 0; i < len; i++) { b = b * .97 + (R() * 2 - 1) * .12; d[i] = b; }
     for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[len - 4000 + i] * (1 - t); }  // つなぎ目を目立たなくする
@@ -588,7 +592,7 @@ const Sound = (() => {
   // 装置が動き出して少し待ってから、響きも音の道も作り直してつなぎ、ゆっくり大きくする
   function reopen(){
     const now = ac.currentTime; if (ac.state !== 'running') { ranAt = -1; return false; } if (ranAt < 0) ranAt = now; if (now-ranAt < .2) return false;
-    shut = false; echo(); buses(true); const g = master.gain; g.cancelScheduledValues(0); g.value = 0; g.setValueAtTime(0, now); g.setTargetAtTime(1, now+.1, .35); master.connect(sink); return true;
+    shut = false; echo(); buses(true); const g = master.gain; g.cancelScheduledValues(0); g.value = 0; g.setValueAtTime(0, now); g.setTargetAtTime(1, now+.1, .35); master.connect(out); return true;
   }
   const musVol = () => S.music ? MOODS[id].vol*S.volMusic**2 : 0, ambVol = () => S.wind ? S.volAmb**2 : 0;
   const rub = () => night ? 1.25 : 1;             // 夜の見た目のときは、音楽の間隔をこの倍率で延ばす
@@ -2558,7 +2562,7 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
      geo(縦長か, 横幅の半分)＝部屋の形：H・y0（画面に入る高さと下端）、hw・z・w（窓の形。ROOM_FS の uHw・uV.zw）、mx・bx（小物の場所）、cam＝目の高さ、mug＝湯気を出すか、ox＝写す場所を右へずらす長さ、top＝画面の上端の色（昼・夜。topColor で使う）、glass＝ガラスの範囲 [左, 上, 右, 下]（m） */
   const PANES = {
     home:{ name:'部屋', n:0, mood:'rain', eye:[0, 8.5], lamp:[.46,.33], top:['#97a4b0','#111621'], alt:'雨粒の流れる窓と、にじむ街明かり' },
-    car:{ name:'車', n:1, mood:'car', top:['#544636','#18140f'], eye:[-3.7, 1.35], dim:.52, fov:.92, hood:true, lamp:[.34,.25], alt:'止めた車のフロントガラスを流れる雨粒と、にじむ街明かり', geo:t => ({ cam:[0, t ? .52 : .43, 1.2], ox:t ? .87 : 0, hw:1.55, z:t ? -.48 : -.30, w:t ? .83 : .70, mx:t ? .75 : .46, bx:-.05, glass:[-9, t ? .98 : .83, 9, t ? -.07 : .0] }) },
+    car:{ name:'車', n:1, mood:'car', top:['#1b1611','#090705'], eye:[-3.7, 1.35], dim:.52, fov:.92, hood:true, lamp:[.34,.25], alt:'止めた車のフロントガラスを流れる雨粒と、にじむ街明かり', geo:t => ({ cam:[0, t ? .52 : .43, 1.2], ox:t ? .87 : 0, hw:1.55, z:t ? -.48 : -.30, w:t ? .83 : .70, mx:t ? .75 : .46, bx:-.05, glass:[-9, t ? .98 : .83, 9, t ? -.07 : .0] }) },
     train:{ name:'電車', n:2, mood:'train', top:['#8a7255','#423629'], fov:.95, sl:-1.15, lamp:[.50,.26], alt:'走る電車の窓を横に流れる雨粒と、過ぎていく町明かり', geo:(t, a) => { const hw = t ? a-.055 : Math.min(a-.26, .86); return { hw, z:t ? .07 : .06, w:t ? 1.045 : .815, mx:t ? .155 : .17, bx:t ? -.075 : -.07, glass:[-hw, t ? 1.0 : .77, hw, t ? .07 : .06] }; } },
     ship:{ name:'船', n:3, mood:'ship', top:['#775130','#2b1c12'], fov:.86, sl:-.25, lamp:[.46,.30], alt:'船の丸い窓を流れる雨粒と、ゆっくり揺れる海', geo:(t, a) => { const w = t ? a-.084 : .345, z = t ? .56 : .445; return { hw:a, z, w, mx:t ? a*.46 : -.52, bx:t ? -a*.46 : .52, mug:true, glass:[-w, z+w, w, z-w] }; } }
   };
@@ -2706,17 +2710,18 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
     if (crossAt && simT > crossAt) { crossAt = 0; if (n === 2) crossX = wayX+34; }
     if (splashAt && simT > splashAt) { splashAt = 0; if (n === 3) for (let i = 0; i < 70*area(); i++) { const x = gx(), y = G[3]-rnd()*rnd()*(G[3]-G[1]); wipes.push([x, y, 7+rnd()*9, 0, rnd()*TAU, 0]); addDrop(x, y, 2.4+Math.pow(rnd(), 1.6)*5.4); } }
   }
-  // 雷：遠くの雲の中がやわらかく1〜2度光り、少し遅れて低く鳴る。描画が止まっているお休み中は、音だけになる
+  // 雷：遠くの雲の中が光り、少し遅れて鳴る。描画が止まっているお休み中は、音だけになる
   // 実物の雷のように、同じ道を何度か続けて走るので、短くまたたく。大きいほど（音も同じ大きさ）、明るく、立ち上がりが鋭く、回数が多い
-  let strokes = [];
+  let strokes = []; const CALM = matchMedia('(prefers-reduced-motion: reduce)');
   function strike(p){
     const big = Math.min(1, (p-1)/2.8), n = 1+(rnd() < .35+boltK*.4)+(rnd() < big*(.4+.6*boltK)) + (rnd() < big*boltK*.6), L = Math.pow(p, .75)*(.40+.60*boltK); let t = 0; strokes = [];
+    if (CALM.matches) { strokes = [[0, L*.7, .25, .5]]; return; }     // iPhone の「視差効果を減らす」がオンなら、またたかせず1度だけやわらかく光らせる
     for (let i = 0; i < n; i++) { strokes.push([t, L*(i ? .45+rnd()*.5 : 1), .07-.05*big, .10+rnd()*.10+.10*(1-big)]); t += i === 2 ? 1.05-t+rnd()*.4 : .16+rnd()*.26; }     // 1秒の間に光るのは3回まで（強い点滅は体によくないため）
   }
   function flash(){ const t = simT-boltAt; if (t > 4 || t < 0) return 0; let v = 0; for (const [a, k, u, d] of strokes) if (t > a) { const x = t-a; v += k*(1-Math.exp(-x/u))*(1.25*Math.exp(-x/d)+.30*Math.exp(-x/.55)); } return v; }
   const BOLT = { soft:1, mid:2.1, strong:3.8 }, EVERY = { soft:[16,32], mid:[10,20], strong:[5,12] };     // 雷の強さと、次に光るまでの秒数（最短と、足す幅）。強いほど近くで鳴る（光は音ほどは強めない）
   function thunder(){ clearTimeout(boltT); if (!running || !BOLT[S.bolt]) return; boltT = setTimeout(() => { bolt(); thunder(); }, (EVERY[S.bolt][0]+rnd()*EVERY[S.bolt][1])*1000); }
-  function bolt(){ boltAt = simT; boltX = .15+rnd()*.7; boltK = .2+rnd()*.8; const p = BOLT[S.bolt] || 1; Sound.thunder((1.5+(1-boltK)*4.5+rnd()*1.2)/Math.max(1, p), boltK, boltX*2-1, p); strike(p); }     // boltK＝近さ。近いほど、明るく・大きく・早く鳴る
+  function bolt(){ boltAt = simT; boltX = .15+rnd()*.7; boltK = .2+rnd()*.8; const p = BOLT[S.bolt] || 1; Sound.thunder((1.5+(1-boltK)*4.5+rnd()*1.2)/Math.max(1, p), boltK, boltX*2-1, p); strike(p); if (sleepAt && !raf) strokes = []; }     // boltK＝近さ。近いほど、明るく・大きく・早く鳴る
   function traffic(dt){
     if (!pane().eye) { cars.length = 0; return; }
     if ((carT -= dt) < 0 && !sleepAt) { carT = 2.5+rnd()*8; const away = rnd() < .5, x = away ? -2.2 : 2.2; if (!cars.some(c => (c.v > 0) === away && (away ? c.z < 42 : c.z > 145))) cars.push({ x, z:away ? 20 : 165, v:away ? 5.5+rnd()*2 : -5.5-rnd()*2 }); }
@@ -2780,7 +2785,7 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
             ${deck.soundHtml}
           </div>
         </div>`;
-      cv = el.querySelector('canvas'); if (!RATE[S.rain]) S.rain = DEFAULTS.rain; if (FOG[S.mist] == null) S.mist = DEFAULTS.mist; if (!PANES[S.pane]) S.pane = DEFAULTS.pane; shown = S.pane; syncPane(); night = wantNight() ? 1 : 0; pour = RATE[S.rain];
+      cv = el.querySelector('canvas'); if (!RATE[S.rain]) S.rain = DEFAULTS.rain; if (FOG[S.mist] == null) S.mist = DEFAULTS.mist; if (!PANES[S.pane]) S.pane = DEFAULTS.pane; if (!BOLT[S.bolt]) S.bolt = DEFAULTS.bolt; shown = S.pane; syncPane(); night = wantNight() ? 1 : 0; pour = RATE[S.rain];
       try{ initGL(); Wd = cv.clientWidth; Ht = cv.clientHeight; resize(); settle(); }catch(e){ console.error(e); el.innerHTML = '<div class="fail">この端末では 3D の表示（WebGL2）が使えないため、雨の窓辺を表示できません。</div>'; return false; }
       deck.watch(); longPress($('rw-blow'), 'rw-rain', openRain, breathe); longPress($('rw-pane'), 'rw-panes', () => openPanes(true), () => openPanes($('rw-panes').hidden));
       $('rw-panes').onclick = e => { const b = e.target.closest('button'); if (!b) return; openPanes(false); if (b.dataset.v !== S.pane) setOpt('pane', b.dataset.v); }; bindSet(el); syncSettings(); deck.bindSound();
