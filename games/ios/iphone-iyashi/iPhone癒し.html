@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.4</title>
+<title>いやしの小箱_R0.2.5</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.5", "date": "2026-12-26", "changes": [
+    "7秒ほど触れずにいると、上のヘッダーとボタンが消えて、ドームが画面いっぱいに表示されるように（画面に触れると戻る）",
+    "冬の街の鐘の音を、環境音をオンにしてすぐ1回鳴らし、回数と音量も少し上げて聞こえやすくした"
+  ] },
   { "version": "R0.2.4", "date": "2026-12-26", "changes": [
     "音をオンにしたまま開いたとき、「画面に触れると音が鳴ります」と知らせるように（iPhone などでは、最初に触れるまで音を出せない決まりのため）",
     "音が止まったままになったとき、画面に触れるとつなぎ直すように",
@@ -50,7 +54,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.4';
+  const VERSION = 'R0.2.5';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -121,14 +125,16 @@
 
   /* 内容を開いている画面：ヘッダーの下をいっぱいに使う（body はスクロールしない） */
   body.scene{ height:100dvh; overflow:hidden; display:flex; flex-direction:column; overscroll-behavior:none; }
-  body.scene header{ position:sticky; flex:none; }
+  /* ヘッダーは絵の上に重ねる。body.bare（触れずにいるとき・お休み中）は、ヘッダーとボタンを消して全画面にする */
+  /* 角の丸みは、不透明な四角が canvas に重なると Chrome で canvas の下端が同じ高さだけ欠けるのを避けるため */
+  body.scene header{ position:fixed; left:0; right:0; border-radius:0 0 1px 1px; transition:opacity .7s, visibility .7s; }
+  body.scene.bare header{ opacity:0; visibility:hidden; pointer-events:none; }
   #stage{ position:relative; flex:1; min-height:0; overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
   #stage canvas:active{ cursor:grabbing; }
-  .ctl{ position:absolute; left:0; right:0; bottom:0; padding:0 calc(14px + var(--sr)) calc(16px + var(--sb)) calc(14px + var(--sl)); display:flex; flex-direction:column; align-items:center; gap:10px; pointer-events:none; transition:opacity .8s; }
-  .ctl.idle{ opacity:.28; }
-  .ctl:focus-within{ opacity:1; }
-  .ctl > *{ pointer-events:auto; }
+  .ctl{ position:absolute; left:0; right:0; bottom:0; padding:0 calc(14px + var(--sr)) calc(16px + var(--sb)) calc(14px + var(--sl)); display:flex; flex-direction:column; align-items:center; gap:10px; pointer-events:none; }
+  .ctl > *{ pointer-events:auto; transition:opacity .7s, visibility .7s; }
+  body.bare .ctl > :not(.hint){ opacity:0; visibility:hidden; pointer-events:none; }
   .pills{ display:flex; gap:8px; justify-content:center; align-items:center; }
   .pill{ border:0; border-radius:24px; min-height:48px; padding:0 16px; background:var(--pill); font-size:14px; display:flex; align-items:center; gap:7px; white-space:nowrap; }
   .pill svg{ width:20px; height:20px; flex:none; }
@@ -153,7 +159,7 @@
   .fail{ position:absolute; inset:0; display:grid; place-items:center; padding:24px; text-align:center; }
   @media (max-width:380px){ .pill,.pill.main{ padding:0 12px; font-size:13px; } .pills{ gap:6px; } .views button{ padding:0 9px; font-size:13px; } }
   @media (orientation:landscape) and (max-height:520px){
-    .ctl{ left:auto; top:0; width:200px; justify-content:center; align-items:stretch; padding-bottom:var(--sb); }
+    .ctl{ left:auto; top:50px; width:200px; justify-content:center; align-items:stretch; padding-bottom:var(--sb); }
     .ctl{ gap:6px; width:212px; } .pill{ min-height:42px; justify-content:center; }
     .pills{ flex-wrap:wrap; gap:6px; } .pills .pill{ flex:1 1 40%; } .pills #sg-view,.pills #sg-motion,.pills .main{ flex-basis:100%; } .pills .main{ order:-1; }
     .ctl:has(.volbox:not([hidden])) .views + .pills{ display:none; }
@@ -279,10 +285,14 @@ document.querySelectorAll('[data-set]').forEach(el => {
   else if (el.type === 'range') el.oninput = () => setOpt(k, +el.value);
   else el.onclick = e => { const b = e.target.closest('button'); if (b) setOpt(k, b.dataset.v); };
 });
+// 画面の一番上（ステータスバー）の色。全画面のときは絵の上端の色に合わせる
+function barColor(){
+  document.querySelector('meta[name="theme-color"]').content = Sleep.on ? '#000000' : document.body.classList.contains('bare') && active?.topColor?.() || getComputedStyle(document.documentElement).getPropertyValue('--header').trim();
+}
 function applyTheme(){
   const dark = S.theme === 'dark' || (S.theme === 'system' && mqDark.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]').content = Sleep.on ? '#000000' : getComputedStyle(document.documentElement).getPropertyValue('--header').trim();
+  barColor();
   active?.onSetting?.('theme');
   renderTiles();
 }
@@ -311,8 +321,7 @@ const Sleep = {
     if (this.on || !active) return; moonMenu(false); this.on = true; clearTimeout(this.idle);
     const v = $('sleep'), dark = S.sleepLook === 'black'; v.hidden = false; v.className = ''; v.offsetWidth; v.className = dark ? 'black' : 'dim'; document.body.classList.add('sleeping');
     $('sleep-hint').classList.remove('off'); clearTimeout(this.hintT); this.hintT = setTimeout(() => $('sleep-hint').classList.add('off'), 4000);
-    document.querySelector('meta[name="theme-color"]').content = '#000000';
-    active.sleep?.(true, dark);
+    barColor(); active.sleep?.(true, dark);
     if (+S.sleepTimer) this.timer = setTimeout(() => { this.over = true; Sound.apply(); updateAwake(); }, +S.sleepTimer*60e3);
     $('sleep').focus({ preventScroll:true });
   },
@@ -326,7 +335,7 @@ const Sleep = {
    MOODS の1つ1つが景色に合わせた音。wind＝風や波の土台の音、tune(t) は次の音を予約して次までの秒数を返す、ev(t) は鳥・泡・鐘などを鳴らして次までの秒数を返す。
    旋律は、決めた和音や音階の中からそのつど選ぶ。桜と神社だけは日本古謡の「さくらさくら」（著作権の切れた曲） */
 const Sound = (() => {
-  let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
+  let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
   let unlocked = false, broken = false, checking = false, fails = 0;
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
@@ -352,7 +361,7 @@ const Sound = (() => {
   function buses(){
     const t = ac.currentTime, old = [mus, amb]; for (const g of old) if (g) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .35); setTimeout(() => g.disconnect(), 3000); }
     const mk = (send, on) => { const g = ac.createGain(), s = ac.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(on, t+.3, .4); s.gain.value = send; g.connect(master); g.connect(s).connect(rev); return g; };
-    mus = mk(MOODS[id].send, musVol()); amb = mk(.5, ambVol()); next = t + .8; nextEv = t + 2; step = 0;
+    mus = mk(MOODS[id].send, musVol()); amb = mk(.5, ambVol()); next = t + .8; nextEv = t + 2; evN = 0; step = 0;
   }
   // 倍音を重ねた音。parts＝[倍率, 強さ, 消えるまでの秒数]
   function tone(out, f, t, vel, parts, att = .004, type = 'sine'){
@@ -449,9 +458,10 @@ const Sound = (() => {
         return .285*(end ? 1.10+s*.03 : bar%4 === 3 ? 1.03 : 1);
       },
       ev(t){
-        if (R() < .5) { const n = 2+R()*2|0; for (let i = 0; i < n; i++) tone(amb, 294, t+i*2.3, .040, BELL, .006); return 26+R()*24; }
+        // 鐘と鈴を交互に。初めは必ず鐘。iPhone のスピーカーでも聞こえるよう、低すぎない高さにする
+        if (evN++%2 === 0) { const n = 2+R()*2|0; for (let i = 0; i < n; i++) tone(amb, 392, t+i*2.4, .085, BELL, .006); return 18+R()*10; }
         const n = 10+R()*8|0; for (let i = 0; i < n; i++) { const g = .012*Math.sin((i+.5)/n*3.14159)*(i%2 ? .6 : 1); for (const f of [4180,5230,6320]) tone(amb, f*(1+R()*.01), t+i*.27, g, [[1,.5,.13]], .002); }   // 近づいて遠ざかるそりの鈴
-        return 18+R()*20;
+        return 14+R()*8;
       } }
   };
   // 止まったままになった音の装置を捨てる（次に作り直す）
@@ -1133,7 +1143,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   /* ---- 描画 ---- */
   let el, cv, gl, R = null, raf = 0, last = 0, acc = 0, scale = 1, slow = 0, frames = 0, running = false;
   const cam = { yaw:0, pitch:.15, zoom:1, vyaw:0, roll:0, vroll:0, tx:0, ty:0, gx:0, gy:0 };
-  let night = 0, calm = false, paints = 0;
+  let night = 0, calm = false, paints = 0, bar = 1, headH = 50;     // bar：ヘッダーの見え方（1＝出ている、0＝全画面）
   const wantNight = () => S.time === 'theme' ? isDark() : S.time === 'night';
 
   function prog(vs, fs){
@@ -1201,8 +1211,8 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     if (R.shadowFor !== 1) { R.shadowFor = 1; gl.bindFramebuffer(gl.FRAMEBUFFER, R.shF); gl.viewport(0,0,1024,1024); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(R.sh.p); gl.uniformMatrix4fv(R.sh.u.uL, false, Lm); gl.bindVertexArray(R.vScene.a); gl.drawArrays(gl.TRIANGLES, 0, sceneData.inner); }
 
-    const asp = R.w/R.h, wide = asp > 1.35 && cv.clientHeight < 520, tan = Math.tan(.26);
-    const dist = Math.max(1.22/tan, 1.16/(tan*asp)) * (asp < 1 ? 1 : 1.12) * cam.zoom, oy = asp < 1 ? .07 : wide ? 0 : .07;
+    const hf = $('stage').offsetTop === 0 ? bar*headH/cv.clientHeight : 0, asp = R.w/R.h, av = asp/(1-hf), wide = av > 1.35 && cv.clientHeight < 570, tan = Math.tan(.26);
+    const dist = Math.max(1.22/tan, 1.16/(tan*av)) * (av < 1 ? 1 : 1.12) * cam.zoom / (1-hf), oy = (wide ? 0 : .07)*(1-hf) - hf;
     const pitch = clamp(cam.pitch + cam.ty*.10, .05, .85), yw = cam.yaw + cam.tx*.16, cy = -.06;
     const proj = M4.persp(tan, asp, .5, 40, oy), view = M4.chain(M4.t(0,0,-dist), M4.rx(pitch), M4.t(0,TABLE-cy,0), M4.rz(cam.roll), M4.t(0,-TABLE,0), M4.ry(yw)), PV = M4.mul(proj, view);
     const w = [0,1,2].map(i => -(view[i*4]*view[12] + view[i*4+1]*view[13] + view[i*4+2]*view[14]));
@@ -1217,7 +1227,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     if (R.sk !== sk) { R.sk = sk; paints++;
     gl.depthMask(false); gl.bindVertexArray(R.empty);
     // 背景は半分の細かさで描いてためておき、見る向きが変わったときと、灯りのゆらぎの分（0.3秒ごと）だけ描き直す（電池の節約）
-    const bk = [pitch, dist, N, Math.floor(simT/.3)].join();
+    const bk = [pitch, dist, oy, N, Math.floor(simT/.3)].join();
     if (R.bk !== bk) { R.bk = bk; gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, R.bf); gl.viewport(0,0,R.bw,R.bh); gl.useProgram(R.bg.p);
     gl.uniform2f(R.bg.u.uT, tan*asp, tan); gl.uniform1f(R.bg.u.uOy, oy); gl.uniform1f(R.bg.u.uNight, N); gl.uniform1f(R.bg.u.uTime, simT);
     gl.uniform4f(R.bg.u.uCamP, cy+dist*Math.sin(pitch), dist*Math.cos(pitch), Math.cos(pitch), Math.sin(pitch));
@@ -1271,8 +1281,9 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     if (Math.abs(cam.roll) < 2e-4 && Math.abs(cam.vroll) < 2e-3) cam.roll = cam.vroll = 0;
     let dt_ = tiltTo - tilt; dt_ -= Math.round(dt_/6.28319)*6.28319; tilt += dt_*(1-Math.exp(-dt*5));
     const sn = Math.sin(tilt); G[0] = Math.cos(cam.yaw)*sn; G[1] = -Math.cos(tilt); G[2] = Math.sin(cam.yaw)*sn;
+    const bt = bare ? 0 : 1; bar += (bt-bar)*(1-Math.exp(-dt*5)); if (Math.abs(bt-bar) < .002) bar = bt;
     const moving = sim(dt); sceneData.dyn?.step(dt); Sound.gust(Math.min(1, energy));
-    calm = !drag && !moving && !V.dyn && Math.abs(dt_) < .01 && night === nt && Math.abs(cam.vyaw) < .01 && Math.abs(cam.vroll) < .01 && (!S.spin || !!sleepAt);
+    calm = !drag && !moving && !V.dyn && Math.abs(dt_) < .01 && night === nt && bar === bt && Math.abs(cam.vyaw) < .01 && Math.abs(cam.vroll) < .01 && (!S.spin || !!sleepAt);
   }
   let sleepAt = 0, sleepDark = false;
   function loop(ts){
@@ -1282,7 +1293,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     raf = requestAnimationFrame(loop);
     const el_ = ts - last;
     // 電池の節約：激しく動く間だけ毎秒60枚、雪が静かに降る間は30枚、動くものがなければ灯りのゆらぎの分だけ（夜10枚、昼3枚）
-    const busy = drag || energy > .3 || Math.abs(cam.vyaw) > .3 || Math.abs(cam.vroll) > .1;
+    const busy = drag || energy > .3 || (bar > 0 && bar < 1) || Math.abs(cam.vyaw) > .3 || Math.abs(cam.vroll) > .1;
     if (el_ < (sleepAt ? 60 : calm ? (night > .5 ? 95 : 290) : busy ? 14 : 30)) return;
     last = ts; if (el_ > 1000) { draw(); return; }
     const dt = Math.min(el_/1000, calm ? .3 : .1); advance(dt); draw();
@@ -1294,7 +1305,22 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
 
   /* ---- 操作 ---- */
   let drag = null; const pts = new Map(); let idleT = 0;
-  function poke(){ if (!$('sg-ctl')) return; $('sg-ctl').classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { $('sg-ctl')?.classList.add('idle'); if ($('sg-hint')?.textContent !== WAIT || !Sound.waiting) hideHint(); closeVol(); }, 7000); }
+  // 7秒触れずにいると全画面にし、触れると戻す（月の吹き出しを開いている間は待つ）
+  let bare = false, bareTap = false;
+  function setBare(on){ if (bare === on) return; bare = on; calm = false; document.body.classList.toggle('bare', on); barColor(); }
+  function poke(){ if (!running || sleepAt) return; setBare(false); clearTimeout(idleT); idleT = setTimeout(goBare, 7000); }
+  function goBare(){
+    if (!running || !R) return; if (!$('moon').hidden || drag) return poke();
+    if ($('sg-hint').textContent !== WAIT || !Sound.waiting) hideHint(); closeVol(); $('sg-views').hidden = true; $('sg-view').setAttribute('aria-expanded', false); setBare(true);
+  }
+  function watchTouch(){
+    headH = document.querySelector('header').offsetHeight || headH;
+    addEventListener('resize', () => { headH = document.querySelector('header').offsetHeight || headH; });
+    addEventListener('pointerdown', () => { bareTap = bare; poke(); }, true); addEventListener('keydown', poke, true);
+    addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) poke(); }, { passive:true });
+    // 全画面から戻すために触れたとき、その場所に現れたボタンを押したことにしない
+    addEventListener('click', e => { if (bareTap && e.detail && running && e.target !== cv && !e.target.closest('#sleep')) { e.stopPropagation(); e.preventDefault(); } bareTap = false; }, true);
+  }
   function hideHint(){ const h = $('sg-hint'); if (h) h.hidden = true; }
   function onDown(e){ cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { t:e.timeStamp, sp:0 }; cam.vyaw = 0; poke(); }
   function onMove(e){
@@ -1406,7 +1432,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
             <button class="pill" id="sg-wind" aria-label="風の音" title="風の音"><svg class="i" viewBox="0 0 24 24"><path d="M3 9h11a2.700 2.700 0 1 0-2.600-3.500M3 13h15.500a2.500 2.500 0 1 1-2.400 3.300M3 17h7.500a2 2 0 1 1-1.900 2.600"/></svg></button>
           </div>
         </div>`;
-      cv = $('sg-cv');
+      cv = $('sg-cv'); watchTouch();
       $('sg-shake').onclick = shakeButton; $('sg-motion').onclick = e => { e.stopPropagation(); if (motionLive()) { setOpt('motion', false); hint('振る・傾ける操作をオフにしました'); } else motionStart(); };
       // 前にオンにしていて iOS の許可が切れているときは、最初のタップで許可を取り直す
       el.onclick = () => { if (S.motion && !motionLive()) motionStart(true); };
@@ -1429,20 +1455,21 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       if (canMotion && S.motion) listen(true);     // 前に許可していれば、そのまま届くか試す（届かなければ次のタップで許可を取る）
       setTimeout(() => { if (running) syncMotion(); }, 600); poke();
     },
-    stop(){ closeVol(); running = false; cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
+    stop(){ closeVol(); running = false; clearTimeout(idleT); setBare(false); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
     onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
     hint, sounding(){ if ($('sg-hint')?.textContent === WAIT) firstHint(); },
     closePop(){ const o = !!volOf; closeVol(); return o; },
     onKey(e){ if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); shakeButton(); }
       const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) { cam.yaw += a; calm = false; } },
     sleep(on, dark){
-      if (!R) return; sleepAt = on ? performance.now() : 0; sleepDark = !!dark; calm = false;
+      if (!R) return; sleepAt = on ? performance.now() : 0; sleepDark = !!dark; calm = false; if (on) { clearTimeout(idleT); setBare(true); } else poke();
       if (canMotion && S.motion) { listen(!on); if (!on) seen = granted; }
       cancelAnimationFrame(raf); last = performance.now(); if (running) raf = requestAnimationFrame(loop);
     },
+    topColor:() => wantNight() ? '#1a1925' : '#b0c0c9',
     canMotion, motionStart, motionStop,
     // 表示の確認用：時間を進めて1枚描く
-    _step(sec){ running = false; cancelAnimationFrame(raf); for (let t = 0; t < sec; t += 1/60) advance(1/60); draw(); }, _stir:stir, _tilt:a => { tiltTo = a; }, _cam:cam, _raf:() => raf, _view:id => { S.view = id; useView(); loadView(); syncView(); }, _state:() => ({ energy, swirl, n, rest:Rest.slice(0,n).reduce((a,b)=>a+(b>0),0), kinds:[1,2,3].map(k => Rest.slice(0,n).filter(x => x === k).length), scale, calm, night, paints })
+    _step(sec){ running = false; cancelAnimationFrame(raf); for (let t = 0; t < sec; t += 1/60) advance(1/60); draw(); }, _stir:stir, _tilt:a => { tiltTo = a; }, _cam:cam, _raf:() => raf, _bare:on => { clearTimeout(idleT); setBare(on); bar = on ? 0 : 1; }, _view:id => { S.view = id; useView(); loadView(); syncView(); }, _state:() => ({ energy, swirl, n, rest:Rest.slice(0,n).reduce((a,b)=>a+(b>0),0), kinds:[1,2,3].map(k => Rest.slice(0,n).filter(x => x === k).length), scale, calm, night, paints })
   };
 })();
 
