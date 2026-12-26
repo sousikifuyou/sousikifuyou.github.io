@@ -42,6 +42,7 @@ TOOLS = [
     ("kanjietc", "漢字etcゲーム", "ゲーム", "games/ios/iphone-kanjietcgames/iPhone漢字etcゲーム.html"),
     ("ai-gakusyuu", "生成AI 学習ノート", "ゲーム", "games/ios/iphone-ai-gakusyuu/iPhone生成AI学習.html"),
     ("python-gakusyuu", "Python 学習ノート", "ゲーム", "games/ios/iphone-python-gakusyuu/iPhonePython学習.html"),
+    ("iyashi", "いやしの小箱", "ゲーム", "games/ios/iphone-iyashi/iPhone癒し.html"),
 ]
 
 VERSION_RE = re.compile(r"R\d+(?:\.\d+)+")
