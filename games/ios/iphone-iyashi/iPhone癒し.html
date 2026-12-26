@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.23</title>
+<title>いやしの小箱_R0.2.24</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.24", "date": "2026-12-26", "changes": [
+    "設定の「音」に、音の出し方（標準・方式B・方式C）を試しに追加。ほかのアプリへ切り替える瞬間に「ブー」と鳴る問題を、実機で比べるため"
+  ] },
   { "version": "R0.2.23", "date": "2026-12-26", "changes": [
     "ほかのアプリへ切り替える瞬間に「ブー」と鳴ることがあるのを抑えるため、iPhone が音を止め始めたら、すぐに絵の描画も止めるように（実機で確認中）"
   ] },
@@ -116,7 +119,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.23';
+  const VERSION = 'R0.2.24';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -290,6 +293,8 @@
     <label class="sw">環境音（風・鳥・波など）<input type="checkbox" data-set="wind"></label>
     <div class="row"><span class="lb" id="vol-a">環境音の音量</span><input type="range" min="0" max="1" step="0.05" data-set="volAmb" aria-labelledby="vol-a"></div>
     <p class="note">音楽と環境音は、景色に合わせて変わります。夜の見た目のときは、音楽がゆっくりになります。音量は、スノードームの画面で音のボタンを長押ししても変えられます。音は内容を開いている間だけ鳴ります。iPhone が消音モードのときは鳴りません。</p>
+    <div class="row"><span class="lb">音の出し方（試し中）</span><div class="seg" data-set="out"><button data-v="a">標準</button><button data-v="b">方式B</button><button data-v="c">方式C</button></div></div>
+    <p class="note">アプリを切り替えるときの雑音を比べるための設定です。方式Cは、消音モードでも鳴り、ほかのアプリの音楽を止めることがあります。</p>
   </div>
   <div class="sec">
     <h2>スノードーム</h2>
@@ -332,7 +337,7 @@ const CUR_VERSION = VERSION_HISTORY[0].version;
 const IS_FILE = !/^https?:$/.test(location.protocol);
 const PUBLIC_HTML = 'https://sousikifuyou.github.io/games/ios/iphone-iyashi/iPhone%E7%99%92%E3%81%97.html';
 
-const DEFAULTS = { theme:'system', music:false, wind:false, volMusic:.6, volAmb:.6, time:'theme', view:'forest', amount:'mid', fall:'shake', speed:'mid', spin:false, awake:false, motion:false, sleepLook:'dim', sleepAuto:'5', sleepTimer:'30' };
+const DEFAULTS = { theme:'system', out:'a', music:false, wind:false, volMusic:.6, volAmb:.6, time:'theme', view:'forest', amount:'mid', fall:'shake', speed:'mid', spin:false, awake:false, motion:false, sleepLook:'dim', sleepAuto:'5', sleepTimer:'30' };
 const S = (() => { let o = {}; try{ o = JSON.parse(localStorage.getItem('iyashi.settings')) || {}; }catch(e){} if (o.volume != null) { o = { volMusic:o.volume, volAmb:o.volume, ...o }; delete o.volume; }   // R0.2.2 までは音量が1つだった
   return { ...DEFAULTS, ...o }; })();
 const mqDark = matchMedia('(prefers-color-scheme: dark)');
@@ -342,6 +347,7 @@ function setOpt(k, v){
   S[k] = v;
   try{ localStorage.setItem('iyashi.settings', JSON.stringify(S)); }catch(e){}
   if (k === 'theme') applyTheme();
+  if (k === 'out') Sound.drop();
   syncSettings(); Sound.apply(); active?.onSetting?.(k); updateAwake();
 }
 function syncSettings(){
@@ -447,14 +453,17 @@ const Sleep = {
    旋律は、決めた和音や音階の中からそのつど選ぶ。桜と神社だけは日本古謡の「さくらさくら」（著作権の切れた曲） */
 const Sound = (() => {
   let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
-  let broken = false, checking = false, fails = 0, ir = null, conv = null, shut = false, ranAt = -1;
+  let broken = false, checking = false, fails = 0, ir = null, conv = null, shut = false, ranAt = -1, sink = null, el = null;
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
-    // 消音スイッチに従い、ほかのアプリの音楽を止めない（?oto=c は、切り替え時の雑音を比べるための試し用）
-    try{ if (navigator.audioSession) navigator.audioSession.type = /[?&]oto=c/i.test(location.search) ? 'playback' : 'ambient'; }catch(e){}
+    // 消音スイッチに従い、ほかのアプリの音楽を止めない（方式C だけは音楽アプリと同じ扱い）
+    try{ if (navigator.audioSession) navigator.audioSession.type = S.out === 'c' ? 'playback' : 'ambient'; }catch(e){}
     ac = new (window.AudioContext || window.webkitAudioContext)();
     const me = ac; ac.onstatechange = () => { if (me !== ac) return; if (me.state === 'running') active?.sounding?.(); else if (playing) { cut(); active?.hold?.(); } };   // 隠れた合図より約0.1秒早く届く。 鳴っている途中で iPhone に止められた（電話など）ときも出口を切り離す
-    master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = 0;
+    // 方式B：直接鳴らさず、再生部品（audio 要素）を通す
+    if (S.out === 'b' && ac.createMediaStreamDestination) { sink = ac.createMediaStreamDestination(); el = new Audio(); el.setAttribute('playsinline', ''); el.srcObject = sink.stream; } else sink = ac.destination;
+    master.connect(sink);
     const len = ac.sampleRate * 6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     let b = 0; for (let i = 0; i < len; i++) { b = b * .97 + (R() * 2 - 1) * .12; d[i] = b; }
     for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[len - 4000 + i] * (1 - t); }  // つなぎ目を目立たなくする
@@ -472,7 +481,7 @@ const Sound = (() => {
   // 装置が動き出して少し待ってから、響きも音の道も作り直してつなぎ、ゆっくり大きくする
   function reopen(){
     const now = ac.currentTime; if (ac.state !== 'running') { ranAt = -1; return false; } if (ranAt < 0) ranAt = now; if (now-ranAt < .2) return false;
-    shut = false; echo(); buses(true); const g = master.gain; g.cancelScheduledValues(0); g.value = 0; g.setValueAtTime(0, now); g.setTargetAtTime(1, now+.1, .35); master.connect(ac.destination); return true;
+    shut = false; echo(); buses(true); const g = master.gain; g.cancelScheduledValues(0); g.value = 0; g.setValueAtTime(0, now); g.setTargetAtTime(1, now+.1, .35); master.connect(sink); return true;
   }
   const musVol = () => S.music ? MOODS[id].vol*S.volMusic**2 : 0, ambVol = () => S.wind ? S.volAmb**2 : 0;
   const rub = () => night ? 1.25 : 1;             // 夜の見た目のときは、音楽の間隔をこの倍率で延ばす
@@ -584,7 +593,7 @@ const Sound = (() => {
       } }
   };
   // 止まったままになった音の装置を捨てる（次に作り直す）
-  function drop(){ clearInterval(timer); playing = broken = shut = false; const a = ac; ac = mus = amb = conv = null; strings.clear(); try{ a?.close().catch(() => {}); }catch(e){} }
+  function drop(){ clearInterval(timer); playing = broken = shut = false; const a = ac; ac = mus = amb = conv = sink = null; if (el) { el.pause(); el.srcObject = null; el = null; } strings.clear(); try{ a?.close().catch(() => {}); }catch(e){} }
   function tick(){
     if (!playing || (shut && !reopen())) return;
     const now = ac.currentTime, M = MOODS[id];
@@ -608,6 +617,7 @@ const Sound = (() => {
       const t = ac.currentTime;
       if (want) {
         if (ac.state !== 'running') ac.resume().catch(() => {});
+        if (el?.paused) el.play().catch(() => {});
         if (!playing && !shut) {
           // 鳴らし始め・戻ったとき：止める前の音の残りを捨て、少し待ってからゆっくり大きくする（変な音の切れはしを聞かせない）
           buses(true); master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); master.gain.setTargetAtTime(1, t+.35, .3);
@@ -621,8 +631,8 @@ const Sound = (() => {
         if (!playing && shut) return;
         playing = false; clearInterval(timer);
         // 止められた（interrupted）あとに suspend すると、戻ったとき再開できなくなるので、動いているときだけ止める
-        const end = a => { if (playing || a !== ac) return; cut(); if (a.state === 'running') a.suspend().catch(() => {}); };
-        if (ac.state !== 'running') return cut();
+        const end = a => { if (playing || a !== ac) return; cut(); el?.pause(); if (a.state === 'running') a.suspend().catch(() => {}); };
+        if (ac.state !== 'running') { el?.pause(); return cut(); }
         const g = master.gain, v = g.value, a = ac; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0, t+.02); setTimeout(end, 60, a);
       } else if (playing) {
         playing = false; clearInterval(timer);
@@ -641,7 +651,8 @@ const Sound = (() => {
       }, 700);
     },
     // 音がオンなのに鳴っていない（iPhone などは、触れるまで音を出せないことがある）
-    get waiting(){ return (S.music || S.wind) && !(ac && ac.state === 'running'); },
+    get waiting(){ return (S.music || S.wind) && !(ac && ac.state === 'running' && !el?.paused); },
+    drop(){ if (ac) drop(); },
     gust(v){ gust = v; },
     // 景色に合わせて音を替える（夜かどうかで、テンポと、鳥・虫の声が変わる）
     mood(m, dark){ m = MOODS[m] ? m : 'forest'; const ch = m !== id; id = m; night = dark; if (ac && ch) { buses(); this.apply(); } },
