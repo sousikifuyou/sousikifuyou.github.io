@@ -117,7 +117,7 @@
 | 漢字etcゲーム | `games/ios/iphone-kanjietcgames/` | 文字遊び（もじMRI） |
 | 生成AI 学習ノート | `games/ios/iphone-ai-gakusyuu/` | 生成AIのしくみ・ナレッジ活用・プロンプトの作り方を模擬体験で学ぶ教材 |
 | Python 学習ノート | `games/ios/iphone-python-gakusyuu/` | Python をその場で実行しながら学ぶ教材（入門・応用・練習問題、課題の自動の答え合わせ） |
-| いやしの小箱 | `games/ios/iphone-iyashi/` | 癒し系の内容を集めたアプリ（1つの HTML に足していく）。第1弾は 3D のスノードーム（雪の森・桜と神社・海の中・冬の街、振る・なぞる・ボタンで舞う、お休みモード）、第2弾は焚き火（薪をくべる・火の粉・夕暮れと夜） |
+| いやしの小箱 | `games/ios/iphone-iyashi/` | 癒し系の内容を集めたアプリ（1つの HTML に足していく）。第1弾は 3D のスノードーム（雪の森・桜と神社・海の中・冬の街、振る・なぞる・ボタンで舞う、お休みモード）、第2弾は焚き火（薪をくべる・火の粉・夕暮れと夜）、第3弾は雨の窓辺（窓を伝う雨粒とにじむ街明かり、くもりを指で拭く） |
 
 ## フォルダ構成
 
@@ -161,5 +161,5 @@
         ├── iphone-kanjietcgames/  漢字etcゲーム（もじMRI ほか、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
         ├── iphone-ai-gakusyuu/   生成AI 学習ノート（生成AIのしくみ・ナレッジ活用・プロンプトを模擬体験で学ぶ、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js + QRコード用ライブラリ lib/）
         ├── iphone-python-gakusyuu/  Python 学習ノート（Python を書いて実行しながら学ぶ、HTML 本体 + Python を動かす py-worker.js + ホーム画面用アイコン + オフライン用 sw.js + lib/（Python 本体の Pyodide・QRコード用ライブラリ））
-        └── iphone-iyashi/      いやしの小箱（癒し系の内容を1つの HTML に集める。スノードームと焚き火、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
+        └── iphone-iyashi/      いやしの小箱（癒し系の内容を1つの HTML に集める。スノードーム・焚き火・雨の窓辺、HTML 単体 + ホーム画面用アイコン + オフライン用 sw.js）
 ```
