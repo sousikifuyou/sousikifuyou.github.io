@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.17</title>
+<title>いやしの小箱_R0.2.18</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.18", "date": "2026-12-26", "changes": [
+    "ボタンの操作を「押すと切り替え、長押しで設定」にそろえた",
+    "右上のボタンは、押すと昼と夜が切り替わり、長押しで時間とお休みモードの吹き出しが出る。絵は今の時間に合わせて太陽か月になる",
+    "景色のボタンは、押すと次の景色に替わり、長押しで一覧から選べる"
+  ] },
   { "version": "R0.2.17", "date": "2026-12-26", "changes": [
     "吹き出し（雪の設定・景色・音量・お休みモード）を開いている間は、全画面にならないようにした"
   ] },
@@ -93,7 +98,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.17';
+  const VERSION = 'R0.2.18';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -168,6 +173,7 @@
   /* 角の丸みは、不透明な四角が canvas に重なると Chrome で canvas の下端が同じ高さだけ欠けるのを避けるため */
   body.scene header{ position:fixed; left:0; right:0; border-radius:0 0 1px 1px; transition:opacity .7s, visibility .7s; }
   body.scene.bare header{ opacity:0; visibility:hidden; pointer-events:none; }
+  #open-moon{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #stage{ position:relative; flex:1; min-height:0; overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
   #stage canvas:active{ cursor:grabbing; }
@@ -279,7 +285,7 @@
   </div>
   <div class="sec">
     <h2>お休みモード</h2>
-    <p class="note" style="margin:0 0 4px">画面右上の月のボタンから始められ、画面に触れると戻ります。動きが落ち着くと描画を止めるので、電池と熱を抑えられます。</p>
+    <p class="note" style="margin:0 0 4px">画面右上のボタン（太陽か月の絵）の長押しから始められ、画面に触れると戻ります。動きが落ち着くと描画を止めるので、電池と熱を抑えられます。</p>
     <div class="row"><span class="lb">お休み中の画面</span><div class="seg" data-set="sleepLook"><button data-v="dim">暗くする</button><button data-v="black">真っ暗</button></div></div>
     <div class="row"><span class="lb">触らないと自動で始める</span><div class="seg" data-set="sleepAuto"><button data-v="0">しない</button><button data-v="1">1分</button><button data-v="5">5分</button><button data-v="15">15分</button></div></div>
     <div class="row"><span class="lb">お休みタイマー（音をゆっくり止める）</span><div class="seg" data-set="sleepTimer"><button data-v="0">止めない</button><button data-v="15">15分</button><button data-v="30">30分</button><button data-v="60">60分</button></div></div>
@@ -326,6 +332,7 @@ function syncSettings(){
     else if (el.type === 'range') el.value = v;
     else el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v));
   });
+  syncMoon();
   $('moon-note').textContent = !S.awake ? '画面が自動で消えると、音も止まります' : +S.sleepTimer ? `${S.sleepTimer}分後に、音と画面が消えます` : '音も画面も、つけたままにします';
 }
 const bindSet = root => root.querySelectorAll('[data-set]').forEach(el => {
@@ -340,10 +347,28 @@ bindSet(document);
 function barColor(){
   document.querySelector('meta[name="theme-color"]').content = Sleep.on ? '#000000' : document.body.classList.contains('bare') && active?.topColor?.() || getComputedStyle(document.documentElement).getPropertyValue('--header').trim();
 }
+// 押すと click、長押し（パソコンでは右クリックも）で open
+function longPress(b, open, click){
+  let t = 0, held = false, x = 0, y = 0, t0 = 0, moved = false; const cancel = () => clearTimeout(t);
+  b.addEventListener('pointerdown', e => { held = moved = false; t0 = e.timeStamp; x = e.clientX; y = e.clientY; cancel(); if (e.button === 0) t = setTimeout(() => { held = true; open(); }, 450); });
+  b.addEventListener('pointermove', e => { if (Math.hypot(e.clientX-x, e.clientY-y) > 12) { moved = true; cancel(); } });
+  // 景色の読み込みなどで処理が詰まるとタイマーが遅れるので、離したときにも押していた長さで判定する（長押しが「押す」にならないように）
+  b.addEventListener('pointerup', e => { cancel(); if (!held && !moved && t0 && e.button === 0 && e.timeStamp - t0 >= 450) { held = true; open(); } t0 = 0; });
+  for (const ev of ['pointercancel', 'pointerleave']) b.addEventListener(ev, cancel);
+  b.addEventListener('contextmenu', e => { e.preventDefault(); open(); });
+  b.onclick = () => { if (held) held = false; else click(); };
+}
+const wantNight = () => S.time === 'theme' ? isDark() : S.time === 'night';
+// 右上のボタンの絵：今が昼なら太陽、夜なら月
+function syncMoon(){
+  const n = wantNight(), b = $('open-moon');
+  b.firstChild.innerHTML = n ? '<path d="M19.500 14.500A8 8 0 0 1 9.500 4.500a8 8 0 1 0 10 10z"/>' : '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>';
+  b.title = n ? '昼にする（長押しで時間とお休みモード）' : '夜にする（長押しで時間とお休みモード）'; b.setAttribute('aria-label', b.title);
+}
 function applyTheme(){
   const dark = S.theme === 'dark' || (S.theme === 'system' && mqDark.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  barColor();
+  barColor(); syncMoon();
   active?.onSetting?.('theme');
   renderTiles();
 }
@@ -1204,7 +1229,6 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   let el, cv, gl, R = null, raf = 0, last = 0, acc = 0, scale = 1, slow = 0, frames = 0, running = false;
   const cam = { yaw:0, pitch:.15, zoom:1, vyaw:0, roll:0, vroll:0, tx:0, ty:0, gx:0, gy:0 };
   let night = 0, calm = false, paints = 0, headH = 50;     // headH：絵の上に重なるヘッダーの高さ
-  const wantNight = () => S.time === 'theme' ? isDark() : S.time === 'night';
 
   function prog(vs, fs){
     const p = gl.createProgram();
@@ -1453,7 +1477,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   const SWAY = '<path d="M3.400 8.400a8.500 8.500 0 0 0 0 7.200M20.600 8.400a8.500 8.500 0 0 1 0 7.200"/>';
   function syncView(){
     if (!$('sg-view')) return; const v = VIEWS[S.view] || VIEWS.forest;
-    $('sg-view').lastChild.textContent = v.name; $('sg-view').setAttribute('aria-label', '景色：' + v.name); $('sg-amt').textContent = v.stuff + 'の量'; $('sg-shake').firstChild.innerHTML = (ICON[S.view] || ICON.snow) + SWAY; $('sg-shake').title = v.stuff + 'を舞わせる'; $('sg-shake').setAttribute('aria-label', v.stuff + 'を舞わせる'); cv.setAttribute('aria-label', v.name + 'が入ったスノードーム');
+    $('sg-view').lastChild.textContent = v.name; $('sg-view').title = '次の景色へ（長押しで選ぶ）'; $('sg-view').setAttribute('aria-label', '景色：' + v.name + '。押すと次の景色、長押しで選ぶ'); $('sg-amt').textContent = v.stuff + 'の量'; $('sg-shake').firstChild.innerHTML = (ICON[S.view] || ICON.snow) + SWAY; $('sg-shake').title = v.stuff + 'を舞わせる'; $('sg-shake').setAttribute('aria-label', v.stuff + 'を舞わせる'); cv.setAttribute('aria-label', v.name + 'が入ったスノードーム');
     $('sg-views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.view));
     Sound.mood(S.view, wantNight()); const n = Sound.names(); for (const [b, t] of [['sg-music', n.music], ['sg-wind', n.amb]]) { $(b).title = t; $(b).setAttribute('aria-label', t); }
   }
@@ -1472,15 +1496,6 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   function openSnow(){ closePops(); hideHint(); $('sg-snow').hidden = false; syncSettings(); syncMotion(); poke(); }
   function openViews(on){ if (on) closePops(); $('sg-views').hidden = !on; $('sg-view').setAttribute('aria-expanded', on); poke(); }
   function closePops(){ closeVol(); if (!$('sg-snow')) return false; const o = !$('sg-snow').hidden || !$('sg-views').hidden; $('sg-snow').hidden = $('sg-views').hidden = true; $('sg-view').setAttribute('aria-expanded', false); return o; }
-  // 押すと click、長押し（パソコンでは右クリックも）で open
-  function longPress(b, open, click){
-    let t = 0, held = false, x = 0, y = 0; const cancel = () => clearTimeout(t);
-    b.addEventListener('pointerdown', e => { held = false; x = e.clientX; y = e.clientY; cancel(); if (e.button === 0) t = setTimeout(() => { held = true; open(); }, 450); });
-    b.addEventListener('pointermove', e => { if (Math.hypot(e.clientX-x, e.clientY-y) > 12) cancel(); });
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, cancel);
-    b.addEventListener('contextmenu', e => { e.preventDefault(); open(); });
-    b.onclick = () => { if (held) held = false; else click(); };
-  }
   function soundButton(id, on, vol, name){
     longPress($(id), () => openVol({ on, vol, name }), () => { setOpt(on, !S[on]); hint(`${Sound.names()[name]}：${S[on] ? 'オン（長押しで音量）' : 'オフ'}`); });
   }
@@ -1522,7 +1537,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       cv.addEventListener('webglcontextrestored', () => { initGL(); if (running) { last = performance.now(); raf = requestAnimationFrame(loop); } });
       try{ initGL(); }catch(e){ console.error(e); el.innerHTML = '<div class="fail">この端末では 3D の表示（WebGL2）が使えないため、スノードームを表示できません。</div>'; return false; }
       n = AMOUNT[S.amount]; night = wantNight() ? 1 : 0; syncButtons(); syncView();
-      $('sg-view').onclick = () => openViews($('sg-views').hidden);
+      longPress($('sg-view'), () => openViews(true), () => { if (!$('sg-views').hidden) return openViews(false); const k = Object.keys(VIEWS); setOpt('view', k[(k.indexOf(S.view)+1) % k.length]); poke(); });
       $('sg-views').onclick = e => { const b = e.target.closest('button'); if (!b) return; openViews(false); if (b.dataset.v !== S.view) setOpt('view', b.dataset.v); };
       setTimeout(() => { if (running) stir(.95, .9, .65); }, 700);
       return true;
@@ -1583,9 +1598,9 @@ function route(){
   }
   Sound.apply(); updateAwake(); Sleep.touch();
 }
-// 月のボタンの吹き出し。外側に触れるか Esc で閉じる
+// 右上のボタン：押すと昼と夜の切り替え、長押しで吹き出し。外側に触れるか Esc で閉じる
 function moonMenu(on){ $('moon').hidden = !on; $('open-moon').setAttribute('aria-expanded', on); }
-$('open-moon').onclick = () => moonMenu($('moon').hidden);
+longPress($('open-moon'), () => moonMenu(true), () => { if (!$('moon').hidden) moonMenu(false); else setOpt('time', wantNight() ? 'day' : 'night'); });
 addEventListener('pointerdown', e => { if (!$('moon').hidden && !e.target.closest('#moon,#open-moon')) moonMenu(false); });
 $('go-sleep').onclick = () => { moonMenu(false); Sleep.enter(); };
 $('sleep').onclick = () => Sleep.leave();
