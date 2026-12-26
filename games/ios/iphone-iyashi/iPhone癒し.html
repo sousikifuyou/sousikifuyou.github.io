@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R1.1.0</title>
+<title>いやしの小箱_R1.1.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.1.1", "date": "2026-12-26", "changes": ["設定画面を整理しました。最初の画面から開くと共通の設定だけ、スノードームや焚き火の画面から開くと、その設定が一番上に出ます"] },
   { "version": "R1.1.0", "date": "2026-12-26", "changes": [
     "第2弾「焚き火」を追加しました。森の中の焚き火を、夕暮れか夜の景色で眺められます",
     "「薪をくべる」を押すと火が大きくなり、炎をなぞったり触れたりすると火の粉が舞います。ほかの場所をなぞると、火のまわりを見回せます",
@@ -133,7 +134,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R1.1.0';
+  const VERSION = 'R1.1.1';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -292,6 +293,25 @@
 <div id="sleep" role="button" tabindex="0" aria-label="お休みモード。触れると戻ります" hidden><span id="sleep-hint">おやすみなさい<br><small>画面に触れると戻ります</small></span></div>
 
 <main class="page" id="settings" hidden>
+  <!-- data-scene：その内容の画面から設定を開いたときだけ出す。最初の画面から開いたときは共通の設定だけ -->
+  <div class="sec" data-scene="snowglobe" hidden>
+    <h2>スノードーム</h2>
+    <div class="row"><span class="lb">景色</span><div class="seg" data-set="view"><button data-v="forest">雪の森</button><button data-v="sakura">桜と神社</button><button data-v="sea">海の中</button><button data-v="town">冬の街</button></div></div>
+    <div class="row"><span class="lb">時間</span><div class="seg" data-set="time"><button data-v="theme">テーマに連動</button><button data-v="day">昼</button><button data-v="night">夜</button></div></div>
+    <div class="row"><span class="lb">雪・花びらなどの量（少ないほど電池が長持ち）</span><div class="seg" data-set="amount"><button data-v="low">少なめ</button><button data-v="mid">ふつう</button><button data-v="high">多め</button></div></div>
+    <div class="row"><span class="lb">降り方</span><div class="seg" data-set="fall"><button data-v="shake">舞わせたときだけ</button><button data-v="always">ずっと降る</button></div></div>
+    <div class="row"><span class="lb">落ちる速さ</span><div class="seg" data-set="speed"><button data-v="slow">ゆっくり</button><button data-v="mid">ふつう</button><button data-v="fast">はやめ</button></div></div>
+    <label class="sw" id="motion-row">振る・傾ける操作<input type="checkbox" data-set="motion"></label>
+    <p class="note" id="motion-note">オンのときは、iPhone の向きに合わせて雪や花びらが落ちます。逆さまにすると、ドームの上側に溜まります。画面が回ってしまうときは、iPhone の「画面縦向きのロック」を使ってください。</p>
+    <label class="sw">ゆっくり回す<input type="checkbox" data-set="spin"></label>
+  </div>
+  <div class="sec" data-scene="campfire" hidden>
+    <h2>焚き火</h2>
+    <div class="row"><span class="lb">時間</span><div class="seg" data-set="time"><button data-v="theme">テーマに連動</button><button data-v="day">夕暮れ</button><button data-v="night">夜</button></div></div>
+    <div class="row"><span class="lb">火の大きさ</span><div class="seg" data-set="fire"><button data-v="small">小さめ</button><button data-v="mid">ふつう</button><button data-v="big">大きめ</button></div></div>
+    <div class="row"><span class="lb">火の粉</span><div class="seg" data-set="sparks"><button data-v="few">少なめ</button><button data-v="mid">ふつう</button><button data-v="many">多め</button></div></div>
+    <p class="note">お休みモードにすると、火がゆっくり静まって熾（おき）だけになります。</p>
+  </div>
   <div class="sec">
     <h2>更新の確認</h2>
     <div>使用中の版：<b id="cur-ver"></b></div>
@@ -312,24 +332,6 @@
     <p class="note">音楽と環境音は、景色に合わせて変わります。夜の見た目のときは、音楽がゆっくりになります。音量は、それぞれの画面で音のボタンを長押ししても変えられます。音は内容を開いている間だけ鳴ります。iPhone が消音モードのときは鳴りません。</p>
   </div>
   <div class="sec">
-    <h2>スノードーム</h2>
-    <div class="row"><span class="lb">景色</span><div class="seg" data-set="view"><button data-v="forest">雪の森</button><button data-v="sakura">桜と神社</button><button data-v="sea">海の中</button><button data-v="town">冬の街</button></div></div>
-    <div class="row"><span class="lb">時間</span><div class="seg" data-set="time"><button data-v="theme">テーマに連動</button><button data-v="day">昼</button><button data-v="night">夜</button></div></div>
-    <div class="row"><span class="lb">雪・花びらなどの量</span><div class="seg" data-set="amount"><button data-v="low">少なめ</button><button data-v="mid">ふつう</button><button data-v="high">多め</button></div></div>
-    <div class="row"><span class="lb">降り方</span><div class="seg" data-set="fall"><button data-v="shake">舞わせたときだけ</button><button data-v="always">ずっと降る</button></div></div>
-    <div class="row"><span class="lb">落ちる速さ</span><div class="seg" data-set="speed"><button data-v="slow">ゆっくり</button><button data-v="mid">ふつう</button><button data-v="fast">はやめ</button></div></div>
-    <label class="sw" id="motion-row">振る・傾ける操作<input type="checkbox" data-set="motion"></label>
-    <p class="note" id="motion-note">オンのときは、iPhone の向きに合わせて雪や花びらが落ちます。逆さまにすると、ドームの上側に溜まります。画面が回ってしまうときは、iPhone の「画面縦向きのロック」を使ってください。</p>
-    <label class="sw">ゆっくり回す<input type="checkbox" data-set="spin"></label>
-  </div>
-  <div class="sec">
-    <h2>焚き火</h2>
-    <div class="row"><span class="lb">時間</span><div class="seg" data-set="time"><button data-v="theme">テーマに連動</button><button data-v="day">夕暮れ</button><button data-v="night">夜</button></div></div>
-    <div class="row"><span class="lb">火の大きさ</span><div class="seg" data-set="fire"><button data-v="small">小さめ</button><button data-v="mid">ふつう</button><button data-v="big">大きめ</button></div></div>
-    <div class="row"><span class="lb">火の粉</span><div class="seg" data-set="sparks"><button data-v="few">少なめ</button><button data-v="mid">ふつう</button><button data-v="many">多め</button></div></div>
-    <p class="note">お休みモードにすると、火がゆっくり静まって熾（おき）だけになります。</p>
-  </div>
-  <div class="sec">
     <h2>お休みモード</h2>
     <p class="note" style="margin:0 0 4px">画面右上のボタン（太陽か月の絵）の長押しから始められ、画面に触れると戻ります。動きが落ち着くと描画を止めるので、電池と熱を抑えられます。</p>
     <div class="row"><span class="lb">お休み中の画面</span><div class="seg" data-set="sleepLook"><button data-v="dim">暗くする</button><button data-v="black">真っ暗</button></div></div>
@@ -340,7 +342,7 @@
   <div class="sec">
     <h2>画面</h2>
     <label class="sw">見ている間は画面を消さない<input type="checkbox" data-set="awake"></label>
-    <p class="note">電池の減りが早くなります。電池が気になるときは、雪・花びらなどの量も「少なめ」にしてください。</p>
+    <p class="note">電池の減りが早くなります。</p>
   </div>
   <div class="sec">
     <h2>更新履歴</h2>
@@ -2066,16 +2068,17 @@ $('tiles').onclick = e => { const b = e.target.closest('.tile'); if (b) go(b.dat
 let depth = 0, going = false;
 function go(id){ if (location.hash === '#/' + id) return; going = true; location.hash = '#/' + id; }
 function goBack(){ if (depth > 0) { depth--; history.back(); } else location.replace('#/'); }
-$('open-settings').onclick = () => go('settings');
+$('open-settings').onclick = () => go(active ? 'settings/' + active.id : 'settings');     // 開いている内容の設定も出す
 $('back').onclick = goBack;
 function route(){
-  const id = location.hash.replace(/^#\/?/, ''), sc = SCENES.find(s => s.id === id), set = id === 'settings', home = !sc && !set;
+  const [id, of] = location.hash.replace(/^#\/?/, '').split('/'), sc = SCENES.find(s => s.id === id), set = id === 'settings', home = !sc && !set;
   if (going) { going = false; try{ history.replaceState({ depth:depth+1 }, ''); }catch(e){} }
   depth = home ? 0 : history.state?.depth || 0;
   if (active && active !== sc) { active.stop(); active = null; }
   document.body.classList.toggle('scene', !!sc);
   $('home').hidden = !home; $('settings').hidden = !set; $('stage').hidden = !sc;
   $('back').hidden = home; $('back-sp').hidden = !home; $('open-settings').hidden = set; $('set-sp').hidden = !set; $('open-moon').hidden = $('sleep-sp').hidden = !sc; moonMenu(false);
+  if (set) document.querySelectorAll('#settings [data-scene]').forEach(e => e.hidden = e.dataset.scene !== of);
   $('htitle').textContent = sc ? sc.title : set ? '設定' : 'いやしの小箱';
   scrollTo(0, 0);
   if (sc) {
