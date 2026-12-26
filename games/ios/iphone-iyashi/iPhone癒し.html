@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.25</title>
+<title>いやしの小箱_R0.2.26</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.26", "date": "2026-12-26", "changes": ["設定画面で変えた景色や音のオン・オフが、スノードームに戻っても反映されないことがあったのを直しました", "「画面を消さない」をすばやく入れたり切ったりすると、オフにしても画面が消えないことがあったのを直しました", "画面の端からのスワイプで戻ったあと、左上の戻るボタンが効かないことがあったのを直しました", "パソコンで、音量を矢印キーで変えるとドームも回っていたのを直しました", "桜と神社で、神社の屋根が浮いて見えていたのを直し、実物にならって、三角の壁・梁・垂木などを付けました"] },
   { "version": "R0.2.25", "date": "2026-12-26", "changes": [
     "ほかのアプリへ切り替える瞬間に「ブー」と鳴ることがあるのを修正（スマホ・タブレットでは、試して雑音の出なかった方式Bで鳴らす）。試し用の「音の出し方」の設定は廃止"
   ] },
@@ -122,7 +123,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.25';
+  const VERSION = 'R0.2.26';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -340,6 +341,7 @@ const PUBLIC_HTML = 'https://sousikifuyou.github.io/games/ios/iphone-iyashi/iPho
 
 const DEFAULTS = { theme:'system', music:false, wind:false, volMusic:.6, volAmb:.6, time:'theme', view:'forest', amount:'mid', fall:'shake', speed:'mid', spin:false, awake:false, motion:false, sleepLook:'dim', sleepAuto:'5', sleepTimer:'30' };
 const S = (() => { let o = {}; try{ o = JSON.parse(localStorage.getItem('iyashi.settings')) || {}; }catch(e){} delete o.out; if (o.volume != null) { o = { volMusic:o.volume, volAmb:o.volume, ...o }; delete o.volume; }   // R0.2.2 までは音量が1つだった
+  for (const k in o) if (typeof o[k] !== typeof DEFAULTS[k]) delete o[k];      // 壊れた値や、なくなった設定は使わない
   return { ...DEFAULTS, ...o }; })();
 const mqDark = matchMedia('(prefers-color-scheme: dark)');
 const isDark = () => document.documentElement.dataset.theme === 'dark';
@@ -416,16 +418,14 @@ function applyTheme(){
 mqDark.addEventListener('change', () => applyTheme());
 
 /* 見ている間は画面を消さない */
-let wakeLock = null;
+let wakeLock = null, wakeBusy = false;
+const wantAwake = () => S.awake && !!active && !document.hidden && !Sleep.over;
 async function updateAwake(){
-  const want = S.awake && !!active && !document.hidden && !Sleep.over;
-  if (want && !wakeLock && navigator.wakeLock) {
-    try{
-      const w = await navigator.wakeLock.request('screen');
-      wakeLock = w; w.addEventListener('release', () => { if (wakeLock === w) wakeLock = null; });
-      if (!(S.awake && active && !Sleep.over)) w.release();
-    }catch(e){}
-  } else if (!want && wakeLock) wakeLock.release();
+  if (!wantAwake()) { const w = wakeLock; wakeLock = null; w?.release().catch(() => {}); return; }
+  if (wakeLock || wakeBusy || !navigator.wakeLock) return;
+  wakeBusy = true;                    // 頼んでいる間に重ねて頼むと、解除し忘れが残って画面が消えなくなる
+  try{ const w = await navigator.wakeLock.request('screen'); wakeLock = w; w.addEventListener('release', () => { if (wakeLock === w) wakeLock = null; }); }catch(e){}
+  wakeBusy = false; if (!wantAwake()) updateAwake();
 }
 
 /* ================= お休みモード =================
@@ -969,20 +969,32 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       return [.50+.36*pink, .62-.02*pink, .34+.32*pink]; }, 0);
     // 参道の敷石
     for (let i = 0; i < 8; i++) { const z = .66 - i*.088, x = .10 - .10*(z+.24)/.7; for (const s of [-1, 1]) { const t = .92+.14*rnd(); m.set([.66*t,.65*t,.64*t], 0).at(M4.t(x+s*.040, sakuraGround(x,z)+.002, z), M4.ry((rnd()-.5)*.12)).box(.074,.016,.078,.006,2); } }
-    // 社（やしろ）
+    // 社（やしろ）。roofY(z) は屋根の裏の高さで、柱と壁はここまで届かせる
+    const RW = .37, eave = .205, rise = .135, half = .185, prof = v => eave + rise*Math.pow(1-v, 1.55);
+    const roofY = z => prof(Math.min(1, Math.abs(z+.005)/half)) - .008;
     const H = M4.chain(M4.t(SHR.x, -.49, SHR.z), M4.ry(SHR.ry)), put = (...t) => m.at(H, ...t);
     m.set([.62,.61,.60]); put(M4.t(0,.018,.01)).box(.36,.045,.32,.008,2); put(M4.t(0,.008,.19)).box(.15,.030,.06,.006,2);
     m.set([.50,.34,.22]); put(M4.t(0,.055,.01)); cube(m,.31,.022,.27);
-    for (const s of [1,-1]) for (const z of [-.095,.075]) { m.set([.62,.20,.14]); put(M4.t(s*.115,.06,z)).cyl(.0125,.0125,.155,10); }
+    for (const s of [1,-1]) for (const z of [-.095,.075]) { m.set([.62,.20,.14]); put(M4.t(s*.115,.06,z)).cyl(.0125,.0125,roofY(z)-.06,10); }
     m.set([.86,.80,.70]); put(M4.t(0,.13,-.01)); cube(m,.215,.14,.155);
+    for (const e of [1,-1]) {                                                          // 壁の上から屋根の裏まで（妻側は三角、前後は長押の上）
+      put().surf(16, 1, (u, v) => { const z = -.01 - e*(u-.5)*.155; return [e*.1075, .195+(roofY(z)-.195)*v, z]; });
+      put().surf(1, 1, (u, v) => { const z = -.01 + e*.0775; return [e*(u-.5)*.215, .195+(roofY(z)-.195)*v, z]; });
+    }
+    m.set([.45,.28,.18]); for (const z of [-.095,.075]) { put(M4.t(0,roofY(z)-.010,z)); cube(m,.335,.016,.016); }   // 屋根を受ける桁
+    put(M4.t(0,roofY(-.005)-.010,-.005)); cube(m,.335,.020,.016);                       // 棟木
+    for (const s of [1,-1]) { put(M4.t(s*.115,.207,-.01)); cube(m,.017,.020,.17); put(M4.t(s*.115,.260,-.005)); cube(m,.013,.088,.016); put(M4.t(s*.115,.222,-.005)); cube(m,.015,.012,.040); }   // 妻の梁と、棟木を支える束
     m.set([.45,.28,.18]); for (const y of [.075,.135,.195]) { put(M4.t(0,y,-.01)); cube(m,.235,.012,.175); }
     m.set([1,.78,.42], 0, 1); put(M4.t(0,.125,.070)); cube(m,.092,.098,.004);          // 灯りの入った格子戸
     m.set([.40,.24,.15]); for (let i = -2; i <= 2; i++) { put(M4.t(i*.0225,.125,.0745)); cube(m,.0045,.104,.006); } for (const y of [.075,.1,.125,.15,.175]) { put(M4.t(0,y,.0745)); cube(m,.100,.0045,.006); }
     // 反りのある屋根
-    const RW = .37, eave = .205, rise = .135, half = .185, prof = v => eave + rise*Math.pow(1-v, 1.55);
     for (const s of [1,-1]) for (const [dy, flip, col, sn] of [[0,1,[.33,.42,.42],.62],[-.014,-1,[.42,.27,.18],0]]) { m.set(col, sn); put(M4.t(0,0,-.005)).surf(12, 10, (u, v) => { const x = (u-.5)*RW*flip*s, w = Math.abs(x)/RW*2; return [x, prof(v) + dy + .022*w*w*w, s*half*v]; }); }
     m.set([.42,.27,.18]); for (const s of [1,-1]) for (const e of [1,-1]) put(M4.t(0,0,-.005)).surf(1, 10, (u, v) => [s*RW/2, prof(v) + .022 - .014*(s*e > 0 ? u : 1-u) , e*half*v]);
     for (const e of [1,-1]) put(M4.t(0,0,-.005)).surf(12, 1, (u, v) => { const x = (u-.5)*RW*e, w = Math.abs(x)/RW*2; return [x, eave - .014*(1-v) + .022*w*w*w, e*half]; });
+    // 垂木（軒の裏に並ぶ細い木）と、破風の合わせ目の飾り（懸魚）
+    m.set([.50,.33,.22]); for (const e of [1,-1]) for (let i = 0; i < 15; i++) { const x = (i-7)*.0235, w = Math.abs(x)/RW*2, y = v => prof(v)-.013+.022*w*w*w, h = .0035;
+      put(M4.t(0,0,-.005)).surf(1, 8, (u, v) => [x-e*(u-.5)*2*h, y(v*.985)-.008, e*half*v*.985]); for (const s of [1,-1]) put(M4.t(0,0,-.005)).surf(1, 8, (u, v) => [x+s*h, y(v*.985)-.008*(s*e > 0 ? 1-u : u), e*half*v*.985]); }
+    m.set([.62,.45,.24]); for (const s of [1,-1]) for (const [y, q] of [[.338,.012],[.323,.008]]) { put(M4.t(s*(RW/2-.002),y,-.005), M4.rz(-s*Math.PI/2)).cyl(q,q,.006,12); }
     m.set([.28,.34,.35], .4); put(M4.t(0,eave+rise+.012,-.005)).box(RW+.012,.030,.034,.008,3);
     m.set([.80,.62,.30]); for (const s of [1,-1]) put(M4.t(s*(RW/2+.007),eave+rise+.012,-.005), M4.rz(-s*Math.PI/2)).cyl(.011,.011,.004,12);
     m.set([.90,.84,.66]); m.at(H); tube(m, [[-.115,.200,.098],[-.05,.182,.102],[0,.178,.103],[.05,.182,.102],[.115,.200,.098]], .0075, .0075, 8);   // しめ縄
@@ -1560,7 +1572,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   return {
     id:'snowglobe', title:'スノードーム', desc:'雪の森・桜・海の中・冬の街。4つの景色。',
     mount(root){
-      el = root;
+      el = root; if (!VIEWS[S.view]) S.view = DEFAULTS.view;
       el.innerHTML = `<canvas id="sg-cv" role="img" aria-label="スノードーム"></canvas>
         <div class="ctl" id="sg-ctl">
           <div class="hint" id="sg-hint" role="status" hidden></div>
@@ -1599,7 +1611,9 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       return true;
     },
     start(){
-      if (running) return; running = true; calm = false; n = AMOUNT[S.amount]; last = performance.now(); if (R) raf = requestAnimationFrame(loop);
+      if (running) return;
+      if ($('sg-music')) { syncButtons(); syncView(); syncMotion(); changeView(); }   // 離れている間に設定画面やテーマで変わった分を合わせる
+      running = true; calm = false; n = AMOUNT[S.amount]; last = performance.now(); if (R) raf = requestAnimationFrame(loop);
       if (canMotion && S.motion) listen(true);     // 前に許可していれば、そのまま届くか試す（届かなければ次のタップで許可を取る）
       setTimeout(() => { if (running) syncMotion(); }, 600); poke();
       // 開いてすぐは音の準備中なので、少し待っても鳴っていないときだけ知らせる
@@ -1610,7 +1624,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     hint, sounding(){ if ($('sg-hint')?.textContent === WAIT) hideHint(); },
     closePop(){ const o = !!volOf; return closePops() || o; },
     onKey(e){ if (e.code === 'Space' && !e.target.closest('button,input')) { e.preventDefault(); shakeButton(); }
-      const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) { cam.yaw += a; calm = false; } },
+      const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a && !e.target.closest('input')) { cam.yaw += a; calm = false; } },
     sleep(on, dark){
       if (!R) return; sleepAt = on ? performance.now() : 0; sleepDark = !!dark; calm = false; if (on) { clearTimeout(idleT); closePops(); setBare(true); } else poke();
       if (canMotion && S.motion) { listen(!on); if (!on) seen = granted; }
@@ -1633,14 +1647,16 @@ function renderTiles(){
   $('tiles').innerHTML = SCENES.map(s => `<button class="tile" data-id="${s.id}"><span class="pic" style="background-image:url(${THUMB[s.id][isDark() ? 'dark' : 'light']})"></span><span class="txt"><b>${esc(s.title)}</b><small>${esc(s.desc)}</small></span></button>`).join('');
 }
 $('tiles').onclick = e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.id); };
-let depth = 0;
-function go(id){ depth++; location.hash = '#/' + id; }
+// depth＝アプリの中で何画面進んだか。画面の端からのスワイプで戻ってもずれないよう、履歴の側に覚える
+let depth = 0, going = false;
+function go(id){ if (location.hash === '#/' + id) return; going = true; location.hash = '#/' + id; }
 function goBack(){ if (depth > 0) { depth--; history.back(); } else location.replace('#/'); }
 $('open-settings').onclick = () => go('settings');
 $('back').onclick = goBack;
 function route(){
   const id = location.hash.replace(/^#\/?/, ''), sc = SCENES.find(s => s.id === id), set = id === 'settings', home = !sc && !set;
-  if (home) depth = 0;
+  if (going) { going = false; try{ history.replaceState({ depth:depth+1 }, ''); }catch(e){} }
+  depth = home ? 0 : history.state?.depth || 0;
   if (active && active !== sc) { active.stop(); active = null; }
   document.body.classList.toggle('scene', !!sc);
   $('home').hidden = !home; $('settings').hidden = !set; $('stage').hidden = !sc;
