@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.1.1</title>
+<title>いやしの小箱_R0.1.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.1.2", "date": "2026-12-26", "changes": [
+    "スノードーム：本体が熱くなりにくいように、動いていない景色の描き直しを減らした（見た目は同じ）"
+  ] },
   { "version": "R0.1.1", "date": "2026-12-26", "changes": [
     "スノードーム：iPhone の向きに合わせて雪が落ちるように（逆さまにするとドームの上側に、横に傾けると横に溜まる）",
     "スノードーム：「振る・傾ける」操作をオン・オフできるように（画面のボタンと設定）",
@@ -22,7 +25,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.1.1';
+  const VERSION = 'R0.1.2';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -677,7 +680,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   /* ---- 描画 ---- */
   let el, cv, gl, R = null, raf = 0, last = 0, acc = 0, scale = 1, slow = 0, frames = 0, running = false;
   const cam = { yaw:0, pitch:.15, zoom:1, vyaw:0, roll:0, vroll:0, tx:0, ty:0, gx:0, gy:0 };
-  let night = 0, calm = false;
+  let night = 0, calm = false, paints = 0;
   const wantNight = () => S.time === 'theme' ? isDark() : S.time === 'night';
 
   function prog(vs, fs){
@@ -713,7 +716,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     const dpr = Math.min(devicePixelRatio || 1, 2) * scale, w = Math.max(2, Math.round(cv.clientWidth*dpr)), h = Math.max(2, Math.round(cv.clientHeight*dpr));
     if (R.w === w && R.h === h) return;
     cv.width = R.w = w; cv.height = R.h = h;
-    if (R.tex) { gl.deleteTexture(R.tex); gl.deleteTexture(R.bt); gl.deleteFramebuffer(R.bf); gl.deleteRenderbuffer(R.rc); gl.deleteRenderbuffer(R.rd); gl.deleteFramebuffer(R.fm); gl.deleteFramebuffer(R.ft); }
+    if (R.tex) { gl.deleteTexture(R.tex); gl.deleteTexture(R.bt); gl.deleteFramebuffer(R.bf); gl.deleteTexture(R.st); gl.deleteFramebuffer(R.sf); gl.deleteRenderbuffer(R.fd); gl.deleteRenderbuffer(R.rc); gl.deleteRenderbuffer(R.rd); gl.deleteFramebuffer(R.fm); gl.deleteFramebuffer(R.ft); }
     const smp = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
     R.fm = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, R.fm);
     R.rc = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, R.rc); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, smp, gl.RGBA8, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, R.rc);
@@ -723,7 +726,9 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return [t, f];
     };
-    [R.tex, R.ft] = target(w, h); R.bw = w+1>>1; R.bh = h+1>>1; [R.bt, R.bf] = target(R.bw, R.bh); R.bk = '';
+    [R.tex, R.ft] = target(w, h); R.bw = w+1>>1; R.bh = h+1>>1; [R.bt, R.bf] = target(R.bw, R.bh); [R.st, R.sf] = target(w, h); R.bk = R.sk = R.dk = '';
+    R.fd = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, R.fd); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.ft); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, R.fd);
   }
   function draw(){
     resize();
@@ -739,7 +744,13 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     const proj = M4.persp(tan, asp, .5, 40, oy), view = M4.chain(M4.t(0,0,-dist), M4.rx(pitch), M4.t(0,TABLE-cy,0), M4.rz(cam.roll), M4.t(0,-TABLE,0), M4.ry(yw)), PV = M4.mul(proj, view);
     const w = [0,1,2].map(i => -(view[i*4]*view[12] + view[i*4+1]*view[13] + view[i*4+2]*view[14]));
 
-    gl.depthMask(false); gl.bindVertexArray(R.empty); gl.activeTexture(gl.TEXTURE0);
+    gl.activeTexture(gl.TEXTURE0);
+    // 熱と電池の節約：雪のほかは動かないので、景色・台座・机の絵（sf）と奥行き（fd）をためておき、
+    // 見る向きが変わったときと、灯りのゆらぎの分（夜は 0.1 秒、昼は 0.3 秒ごと）だけ描き直す。毎回描くのは雪とガラスだけ
+    const dk = PV.join(), sk = [dk, N, Math.floor(simT/(N > .5 ? .1 : .3))].join();
+    if (R.dk !== dk) { R.dk = dk; gl.bindFramebuffer(gl.FRAMEBUFFER, R.ft); gl.viewport(0,0,R.w,R.h); gl.clear(gl.DEPTH_BUFFER_BIT); gl.colorMask(false,false,false,false); gl.useProgram(R.sh.p); gl.uniformMatrix4fv(R.sh.u.uL, false, PV); gl.bindVertexArray(R.vScene.a); gl.drawArrays(gl.TRIANGLES, 0, R.nScene); gl.colorMask(true,true,true,true); }
+    if (R.sk !== sk) { R.sk = sk; paints++;
+    gl.depthMask(false); gl.bindVertexArray(R.empty);
     // 背景は半分の細かさで描いてためておき、見る向きが変わったときと、灯りのゆらぎの分（0.3秒ごと）だけ描き直す（電池の節約）
     const bk = [pitch, dist, N, Math.floor(simT/.3)].join();
     if (R.bk !== bk) { R.bk = bk; gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, R.bf); gl.viewport(0,0,R.bw,R.bh); gl.useProgram(R.bg.p);
@@ -762,12 +773,17 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const p = R.pt; gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uPV, false, PV); gl.uniform1f(p.u.uPx, R.h/2/tan); gl.uniform3fv(p.u.uL1, R.l1);
     gl.uniform1f(p.u.uBias, .06); gl.uniform1f(p.u.uSoft, 1); gl.uniform1f(p.u.uWarm, 0); const gk = (.10+.90*N)*flick; gl.uniform3f(p.u.uC, 1*gk,.55*gk,.20*gk); gl.bindVertexArray(R.vGlow.a); gl.drawArrays(gl.POINTS, 0, 5);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, R.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.sf); gl.blitFramebuffer(0,0,R.w,R.h,0,0,R.w,R.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+    gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    }
+    // ためた絵を写し、その上に雪を描く
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, R.sf); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.ft); gl.blitFramebuffer(0,0,R.w,R.h,0,0,R.w,R.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, R.ft); gl.viewport(0,0,R.w,R.h); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+    const p = R.pt; gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uPV, false, PV); gl.uniform1f(p.u.uPx, R.h/2/tan); gl.uniform3fv(p.u.uL1, R.l1);
     gl.uniform1f(p.u.uBias, 0); gl.uniform1f(p.u.uSoft, 0); gl.uniform1f(p.u.uWarm, N); gl.uniform3fv(p.u.uC, mix3([1,1,1],[.80,.86,.97]));
     gl.bindVertexArray(R.vSnow.a); gl.bindBuffer(gl.ARRAY_BUFFER, R.vSnow.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, P, 0, n*5); gl.drawArrays(gl.POINTS, 0, n);
     gl.disable(gl.BLEND); gl.depthMask(true);
 
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, R.fm); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, R.ft); gl.blitFramebuffer(0,0,R.w,R.h,0,0,R.w,R.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, R.fm); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0,0,R.w,R.h); gl.disable(gl.DEPTH_TEST);
     gl.bindTexture(gl.TEXTURE_2D, R.tex); gl.useProgram(R.blit.p); gl.uniform1i(R.blit.u.uTex, 0); gl.uniform1f(R.blit.u.uD, 0); gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
     const g = R.glass; gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.useProgram(g.p); gl.uniform1i(g.u.uTex, 0);
@@ -776,9 +792,11 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
   }
   function advance(dt){
     const nt = wantNight() ? 1 : 0; night += (nt-night)*(1-Math.exp(-dt*2.2)); if (Math.abs(nt-night) < .003) night = nt;
-    if (!drag) { cam.yaw += cam.vyaw*dt; cam.vyaw *= Math.exp(-dt*2.2); swirl = clamp(swirl - cam.vyaw*dt*.8, -3.2, 3.2); if (S.spin) cam.yaw += dt*.09; }
+    if (!drag) { cam.yaw += cam.vyaw*dt; cam.vyaw *= Math.exp(-dt*2.2); swirl = clamp(swirl - cam.vyaw*dt*.8, -3.2, 3.2); if (Math.abs(cam.vyaw) < .003) cam.vyaw = 0; if (S.spin) cam.yaw += dt*.09; }
     cam.vroll += (-cam.roll*140 - cam.vroll*9)*dt; cam.roll = clamp(cam.roll + cam.vroll*dt, -.14, .14);
     cam.tx += (cam.gx-cam.tx)*(1-Math.exp(-dt*4)); cam.ty += (cam.gy-cam.ty)*(1-Math.exp(-dt*4));
+    if (Math.abs(cam.gx-cam.tx) < .003) cam.tx = cam.gx; if (Math.abs(cam.gy-cam.ty) < .003) cam.ty = cam.gy;
+    if (Math.abs(cam.roll) < 2e-4 && Math.abs(cam.vroll) < 2e-3) cam.roll = cam.vroll = 0;
     let dt_ = tiltTo - tilt; dt_ -= Math.round(dt_/6.28319)*6.28319; tilt += dt_*(1-Math.exp(-dt*5));
     const sn = Math.sin(tilt); G[0] = Math.cos(cam.yaw)*sn; G[1] = -Math.cos(tilt); G[2] = Math.sin(cam.yaw)*sn;
     const moving = sim(dt); Sound.gust(Math.min(1, energy));
@@ -788,11 +806,11 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     if (!running) return;
     raf = requestAnimationFrame(loop);
     const el_ = ts - last;
-    // 電池の節約：激しく動く間だけ毎秒60枚、雪が静かに降る間は30枚、動くものがなければ10枚（灯りのゆらぎの分）
+    // 電池の節約：激しく動く間だけ毎秒60枚、雪が静かに降る間は30枚、動くものがなければ灯りのゆらぎの分だけ（夜10枚、昼3枚）
     const busy = drag || energy > .3 || Math.abs(cam.vyaw) > .3 || Math.abs(cam.vroll) > .1;
-    if (el_ < (calm ? 95 : busy ? 14 : 30)) return;
-    last = ts; if (el_ > 200) { draw(); return; }
-    const dt = Math.min(el_/1000, .1); advance(dt); draw();
+    if (el_ < (calm ? (night > .5 ? 95 : 290) : busy ? 14 : 30)) return;
+    last = ts; if (el_ > 1000) { draw(); return; }
+    const dt = Math.min(el_/1000, calm ? .3 : .1); advance(dt); draw();
     // 描画が追いつかないときは、細かさを少しずつ下げる
     if (busy) { frames++; if (el_ > 40) slow++; if (frames >= 90) { if (slow > 45 && scale > .55) scale = Math.max(.55, scale - .15); frames = slow = 0; } }
   }
@@ -834,7 +852,9 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     // 画面の中での「下」。平らに置いて向きが決まらないときは、前の向きのまま
     if (Math.hypot(grav[0], grav[1]) > 2.6) { const t = Math.atan2(grav[0], -grav[1]); if (Math.abs(Math.sin((t-tiltTo)/2)) > .015) { tiltTo = t; calm = false; } }
     // 傾きの変化で、のぞき込む向きを少しだけ変える
-    cam.gx = clamp((grav[0]-gRef[0])/5, -1, 1); cam.gy = clamp((grav[2]-gRef[2])/5, -1, 1);
+    // 手の小さなふるえでは動かさない（動かすたびに景色を描き直すため）
+    const tx = clamp((grav[0]-gRef[0])/5, -1, 1), ty = clamp((grav[2]-gRef[2])/5, -1, 1);
+    if (Math.hypot(tx-cam.gx, ty-cam.gy) > .06) { cam.gx = tx; cam.gy = ty; }
     const m = Math.hypot(...a);
     if (m > 2.2) {
       const f = Math.min(m-2.2, 14); stir(f*dt*.42, a[0]*dt*.10, f*dt*.10);
@@ -901,7 +921,7 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       const a = { ArrowLeft:-.12, ArrowRight:.12 }[e.key]; if (a) { cam.yaw += a; calm = false; } },
     canMotion, motionStart, motionStop,
     // 表示の確認用：時間を進めて1枚描く
-    _step(sec){ running = false; cancelAnimationFrame(raf); for (let t = 0; t < sec; t += 1/60) advance(1/60); draw(); }, _stir:stir, _tilt:a => { tiltTo = a; }, _cam:cam, _state:() => ({ energy, swirl, n, rest:Rest.slice(0,n).reduce((a,b)=>a+(b>0),0), kinds:[1,2,3].map(k => Rest.slice(0,n).filter(x => x === k).length), scale, calm, night })
+    _step(sec){ running = false; cancelAnimationFrame(raf); for (let t = 0; t < sec; t += 1/60) advance(1/60); draw(); }, _stir:stir, _tilt:a => { tiltTo = a; }, _cam:cam, _state:() => ({ energy, swirl, n, rest:Rest.slice(0,n).reduce((a,b)=>a+(b>0),0), kinds:[1,2,3].map(k => Rest.slice(0,n).filter(x => x === k).length), scale, calm, night, paints })
   };
 })();
 
