@@ -3,9 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.8</title>
+<title>いやしの小箱_R0.2.9</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.9", "date": "2026-12-26", "changes": [
+    "音が鳴っているのに「画面に触れると音が鳴ります」と出ることがあったのを修正。本当に鳴っていないときだけ「タップで音を再生」と出すように"
+  ] },
   { "version": "R0.2.8", "date": "2026-12-26", "changes": [
     "横向きで全画面になるときも、ドームの位置と大きさを変えないように"
   ] },
@@ -63,7 +66,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.8';
+  const VERSION = 'R0.2.9';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -345,12 +348,13 @@ const Sleep = {
    旋律は、決めた和音や音階の中からそのつど選ぶ。桜と神社だけは日本古謡の「さくらさくら」（著作権の切れた曲） */
 const Sound = (() => {
   let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
-  let unlocked = false, broken = false, checking = false, fails = 0;
+  let broken = false, checking = false, fails = 0;
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
     // 消音スイッチに従い、ほかのアプリの音楽を止めない
     try{ if (navigator.audioSession) navigator.audioSession.type = 'ambient'; }catch(e){}
     ac = new (window.AudioContext || window.webkitAudioContext)();
+    const me = ac; ac.onstatechange = () => { if (me === ac && me.state === 'running') active?.sounding?.(); };
     master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
     const len = ac.sampleRate * 6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     let b = 0; for (let i = 0; i < len; i++) { b = b * .97 + (R() * 2 - 1) * .12; d[i] = b; }
@@ -515,12 +519,12 @@ const Sound = (() => {
       if (!playing || checking) return; const a = ac, t0 = a.currentTime; checking = true;
       setTimeout(() => {
         checking = false; if (a !== ac || !playing || document.hidden) return;
-        if (a.state === 'running' && a.currentTime > t0) { broken = false; fails = 0; if (!unlocked) { unlocked = true; active?.sounding?.(); } return; }
+        if (a.state === 'running' && a.currentTime > t0) { broken = false; fails = 0; active?.sounding?.(); return; }
         broken = true; if (++fails > 1) active?.hint?.(`音を出せていません（${a.state}）。もう一度画面に触れてください`);
       }, 700);
     },
-    // 音がオンなのに、まだ一度も鳴らせていない（iPhone などは、最初に触れるまで音を出せない）
-    get waiting(){ return (S.music || S.wind) && !unlocked && !(ac && ac.state === 'running'); },
+    // 音がオンなのに鳴っていない（iPhone などは、触れるまで音を出せないことがある）
+    get waiting(){ return (S.music || S.wind) && !(ac && ac.state === 'running'); },
     gust(v){ gust = v; },
     // 景色に合わせて音を替える（夜かどうかで、テンポと、鳥・虫の声が変わる）
     mood(m, dark){ m = MOODS[m] ? m : 'forest'; const ch = m !== id; id = m; night = dark; if (ac && ch) { buses(); this.apply(); } },
@@ -1397,8 +1401,8 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
     $('sg-views').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.view));
     Sound.mood(S.view, wantNight()); const n = Sound.names(); for (const [b, t] of [['sg-music', n.music], ['sg-wind', n.amb]]) { $(b).title = t; $(b).setAttribute('aria-label', t); }
   }
-  const WAIT = '画面に触れると音が鳴ります';
-  const firstHint = () => hint(Sound.waiting ? WAIT : `なぞると回り、ボタンで${V.stuff}が舞います`);
+  const WAIT = 'タップで音を再生';
+  const firstHint = () => hint(`なぞると回り、ボタンで${V.stuff}が舞います`);
   // 景色を替える：いったん暗くしてから入れ替え、ひと舞いさせる
   let swap = 0;
   function changeView(){
@@ -1462,6 +1466,8 @@ precision highp float; in vec2 q; out vec4 o; uniform sampler2D uTex; uniform fl
       if (running) return; running = true; calm = false; n = AMOUNT[S.amount]; last = performance.now(); if (R) raf = requestAnimationFrame(loop);
       if (canMotion && S.motion) listen(true);     // 前に許可していれば、そのまま届くか試す（届かなければ次のタップで許可を取る）
       setTimeout(() => { if (running) syncMotion(); }, 600); poke();
+      // 開いてすぐは音の準備中なので、少し待っても鳴っていないときだけ知らせる
+      setTimeout(() => { if (running && !sleepAt && Sound.waiting) hint(WAIT); }, 1000);
     },
     stop(){ closeVol(); running = false; clearTimeout(idleT); setBare(false); cancelAnimationFrame(raf); listen(false); seen = false; pts.clear(); drag = null; },
     onSetting(k){ if (!cv || k === 'volMusic' || k === 'volAmb') return; if (k === 'amount') n = AMOUNT[S.amount]; if (k === 'motion' && !S.motion) motionStop(); if ($('sg-music')) { syncButtons(); syncMotion(); syncView(); } if (k === 'view') changeView(); calm = false; },
