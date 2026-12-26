@@ -3,9 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R0.2.20</title>
+<title>いやしの小箱_R0.2.21</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.2.21", "date": "2026-12-26", "changes": [
+    "ほかのアプリから戻ったときに、前の音の切れはしが一瞬鳴るのを改善（離れるときに音の出口を切り離し、戻って落ち着いてから新しく鳴らし始める）",
+    "ダブルタップしてそのまま押さえると、画面の文字が選択されてコピーのメニューが出るのを修正（設定画面の文字は選べる）"
+  ] },
   { "version": "R0.2.20", "date": "2026-12-26", "changes": [
     "ボタンを長押しして吹き出しを開いたあと、指を離さずに滑らせ、選びたいものの上で離すと選べるように（景色・時間・雪の設定など。音量は滑らせた位置に変わる）"
   ] },
@@ -104,7 +108,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R0.2.20';
+  const VERSION = 'R0.2.21';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -180,7 +184,7 @@
   body.scene header{ position:fixed; left:0; right:0; border-radius:0 0 1px 1px; transition:opacity .7s, visibility .7s; }
   body.scene.bare header{ opacity:0; visibility:hidden; pointer-events:none; }
   .hot{ outline:2.5px solid var(--accent); outline-offset:-1px; } label.sw.hot{ border-radius:10px; outline-offset:3px; }
-  #open-moon{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  body{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; } #settings{ -webkit-user-select:text; user-select:text; }   /* 長押しで文字が選ばれないように */
   #stage{ position:relative; flex:1; min-height:0; overflow:hidden; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
   #stage canvas:active{ cursor:grabbing; }
@@ -432,13 +436,14 @@ const Sleep = {
    旋律は、決めた和音や音階の中からそのつど選ぶ。桜と神社だけは日本古謡の「さくらさくら」（著作権の切れた曲） */
 const Sound = (() => {
   let ac = null, master, rev, windGain, windVol, windFilter, mus = null, amb = null, timer = 0, next = 0, nextEv = 0, evN = 0, step = 0, playing = false, last = 5, gust = 0, id = 'forest', night = false;
-  let broken = false, checking = false, fails = 0;
+  let broken = false, checking = false, fails = 0, ir = null, conv = null, shut = false, ranAt = -1;
+  const phone = matchMedia('(pointer:coarse)').matches;
   const hz = (base, semi) => base*Math.pow(2, semi/12), R = Math.random, pick = a => a[R()*a.length|0], near = (n, set) => set.reduce((b, c) => Math.abs(c-n) < Math.abs(b-n) ? c : b);
   function init(){
     // 消音スイッチに従い、ほかのアプリの音楽を止めない
     try{ if (navigator.audioSession) navigator.audioSession.type = 'ambient'; }catch(e){}
     ac = new (window.AudioContext || window.webkitAudioContext)();
-    const me = ac; ac.onstatechange = () => { if (me === ac && me.state === 'running') active?.sounding?.(); };
+    const me = ac; ac.onstatechange = () => { if (me !== ac) return; if (me.state === 'running') active?.sounding?.(); else if (playing) cut(); };   // 鳴っている途中で iPhone に止められた（電話など）ときも出口を切り離す
     master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
     const len = ac.sampleRate * 6, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     let b = 0; for (let i = 0; i < len; i++) { b = b * .97 + (R() * 2 - 1) * .12; d[i] = b; }
@@ -447,10 +452,17 @@ const Sound = (() => {
     windFilter = ac.createBiquadFilter(); windFilter.type = 'bandpass'; windFilter.frequency.value = 380; windFilter.Q.value = .7;
     windGain = ac.createGain(); windGain.gain.value = 0;
     src.connect(windFilter).connect(windGain).connect(windVol = ac.createGain()).connect(master); windVol.gain.value = 0; src.start();
-    const ir = ac.createBuffer(2, ac.sampleRate * 2.8, ac.sampleRate);
+    ir = ac.createBuffer(2, ac.sampleRate * 2.8, ac.sampleRate);
     for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); for (let i = 0; i < x.length; i++) x[i] = (R() * 2 - 1) * Math.pow(1 - i / x.length, 3); }
-    const rv = ac.createConvolver(); rv.buffer = ir; rev = ac.createGain(); rev.connect(rv).connect(master);
-    buses();
+    echo(); buses();
+  }
+  function echo(){ if (conv) { rev.disconnect(); conv.disconnect(); } conv = ac.createConvolver(); conv.buffer = ir; rev = ac.createGain(); rev.connect(conv).connect(master); }
+  // 出口を切り離す。iPhone はアプリに戻ったとき、こちらの処理より先に音の装置を動かし、止まる前の音の残りを鳴らすことがあるため
+  function cut(){ if (!shut) { shut = true; master.disconnect(); } ranAt = -1; }
+  // 装置が動き出して少し待ってから、響きも音の道も作り直してつなぎ、ゆっくり大きくする
+  function reopen(){
+    const now = ac.currentTime; if (ac.state !== 'running') { ranAt = -1; return false; } if (ranAt < 0) ranAt = now; if (now-ranAt < .2) return false;
+    shut = false; echo(); buses(true); const g = master.gain; g.cancelScheduledValues(0); g.value = 0; g.setValueAtTime(0, now); g.setTargetAtTime(1, now+.1, .35); master.connect(ac.destination); return true;
   }
   const musVol = () => S.music ? MOODS[id].vol*S.volMusic**2 : 0, ambVol = () => S.wind ? S.volAmb**2 : 0;
   const rub = () => night ? 1.25 : 1;             // 夜の見た目のときは、音楽の間隔をこの倍率で延ばす
@@ -562,9 +574,9 @@ const Sound = (() => {
       } }
   };
   // 止まったままになった音の装置を捨てる（次に作り直す）
-  function drop(){ clearInterval(timer); playing = broken = false; const a = ac; ac = mus = amb = null; strings.clear(); try{ a?.close().catch(() => {}); }catch(e){} }
+  function drop(){ clearInterval(timer); playing = broken = shut = false; const a = ac; ac = mus = amb = conv = null; strings.clear(); try{ a?.close().catch(() => {}); }catch(e){} }
   function tick(){
-    if (!playing) return;
+    if (!playing || (shut && !reopen())) return;
     const now = ac.currentTime, M = MOODS[id];
     if (S.wind) {
       const [f0, f1, fg, g, sp] = M.wind, w = .5 + .3 * Math.sin(now * sp) + .2 * Math.sin(now * sp * 2.65 + 1);
@@ -586,7 +598,7 @@ const Sound = (() => {
       const t = ac.currentTime;
       if (want) {
         if (ac.state !== 'running') ac.resume().catch(() => {});
-        if (!playing) {
+        if (!playing && !shut) {
           // 鳴らし始め・戻ったとき：止める前の音の残りを捨て、少し待ってからゆっくり大きくする（変な音の切れはしを聞かせない）
           buses(true); master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(0, t); master.gain.setTargetAtTime(1, t+.35, .3);
         }
@@ -596,9 +608,12 @@ const Sound = (() => {
         tick();
       } else if (document.hidden) {
         // ほかのアプリへ移るとき：iPhone に途中で切られて雑音にならないよう、すぐ無音にして止める
-        if (!playing && ac.state !== 'running') return;
-        playing = false; clearInterval(timer); const g = master.gain, v = g.value, a = ac; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0, t+.02);
-        setTimeout(() => { if (!playing && a === ac) a.suspend().catch(() => {}); }, 60);
+        if (!playing && shut) return;
+        playing = false; clearInterval(timer);
+        const end = a => { if (!playing && a === ac) { cut(); a.suspend().catch(() => {}); } };
+        if (ac.state !== 'running') return cut();
+        if (phone) return end(ac);     // このあと処理がいつ止められるか分からないので、待たずに切り離す（音は duck と iPhone 側で小さくなっている）
+        const g = master.gain, v = g.value, a = ac; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0, t+.02); setTimeout(end, 60, a);
       } else if (playing) {
         playing = false; clearInterval(timer);
         const slow = Sleep.over;      // お休みタイマーで止めるときは、ゆっくり小さくする
@@ -606,6 +621,8 @@ const Sound = (() => {
         const a = ac; setTimeout(() => { if (!playing && a === ac) a.suspend().catch(() => {}); }, slow ? 14000 : 450);
       }
     },
+    // アプリの切り替えが始まった合図（blur）で、隠れるのを待たずに小さくしておく。戻ったら元の大きさへ
+    duck(on){ if (!ac || !playing || shut) return; const t = ac.currentTime, g = master.gain, v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setTargetAtTime(on ? 0 : 1, t, on ? .04 : .3); },
     // 画面に触れたとき：音の時計が進んでいるかを見て、止まったままなら次に触れたときに作り直す
     check(){
       if (!playing || checking) return; const a = ac, t0 = a.currentTime; checking = true;
@@ -1664,6 +1681,11 @@ $('history-list').innerHTML = VERSION_HISTORY.map(histHtml).join('');
 $('motion-row').hidden = $('motion-note').hidden = !SnowGlobe.canMotion;
 syncSettings(); applyTheme(); route(); checkUpdate(false);
 let lastCheck = Date.now();
+if (matchMedia('(pointer:coarse)').matches) {
+  let ducked = false, back = 0; const up = () => { clearTimeout(back); if (ducked) { ducked = false; Sound.duck(false); } };
+  addEventListener('blur', () => { ducked = true; Sound.duck(true); clearTimeout(back); back = setTimeout(up, 1500); });   // 隠れなかったとき（コントロールセンターなど）は戻す
+  addEventListener('focus', up); addEventListener('pointerdown', up, true);
+}
 document.addEventListener('visibilitychange', () => {
   // 画面を閉じている間は、描画も音も止める
   if (active && mounted.has(active)) document.hidden ? active.stop() : active.start();
