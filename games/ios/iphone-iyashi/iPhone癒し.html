@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R2.3.0</title>
+<title>いやしの小箱_R2.3.1</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R2.3.1", "date": "2026-12-26", "changes": ["ボタンを続けてタップして押したままにすると、虫眼鏡が出るのを直しました", "雨の窓辺の雷を、音も光も少し強くし、間隔を少し短くしました"] },
   { "version": "R2.3.0", "date": "2026-12-26", "changes": ["雨の窓辺で、窓を選べるようにしました（部屋・車・電車・船。景色と環境音がそれぞれ変わります）", "雨の窓辺に、遠くの雷のオン・オフを追加しました（くもらせるボタンの長押しか、設定から）", "お休みモードにしたとき、iPhone の画面上端の帯が黒くならないことがあったのを直しました"] },
   { "version": "R2.2.0", "date": "2026-12-26", "changes": ["画面上のモード名を押すと、ほかのモードを選んで切り替えられるようにしました", "スノードームは、音楽と環境音を初めからオンにしました（そのあとは最後の設定を引き継ぎます）"] },
   { "version": "R2.1.2", "date": "2026-12-26", "changes": ["全画面のとき、画面の一番上（時計の所）の帯が絵の色になじむようにしました", "お休みモードの「暗くする」でも、画面の一番上を黒くしました"] },
@@ -152,7 +153,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R2.3.0';
+  const VERSION = 'R2.3.1';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   if('standalone' in navigator) document.documentElement.classList.add("ios");
@@ -483,6 +484,20 @@ function longPress(b, pop, open, click){
   b.addEventListener('contextmenu', e => { e.preventDefault(); open(); });
   b.onclick = () => { if (held) held = false; else click(); };
 }
+// iPhone は、続けて触れた2回目を押したままにすると、文字を選ぶための虫眼鏡を出す（user-select:none では止まらない）。
+// 内容の画面では、続けて触れたときだけ iPhone の標準の動きを止め、そのままでは届かなくなる click を代わりに送る
+{ let last = -1e9, hit = null;
+  document.addEventListener('touchstart', e => {
+    const c = e.changedTouches[0], quick = e.timeStamp-last < 700; hit = null;
+    if (!quick || e.touches.length > 1 || !document.body.classList.contains('scene') || e.target.closest('input') || !e.cancelable) return;
+    e.preventDefault(); hit = { id:c.identifier, x:c.clientX, y:c.clientY, el:e.target };
+  }, { passive:false });
+  document.addEventListener('touchend', e => {
+    last = e.timeStamp; const h = hit, c = h && [...e.changedTouches].find(t => t.identifier === h.id); if (!c) return; hit = null;
+    if (Math.hypot(c.clientX-h.x, c.clientY-h.y) > 12 || !h.el.isConnected || h.el.closest('button:disabled')) return;
+    h.el.dispatchEvent(new MouseEvent('click', { bubbles:true, cancelable:true, view:window, detail:1, clientX:c.clientX, clientY:c.clientY }));
+  });
+  document.addEventListener('touchcancel', () => { hit = null; }); }
 const wantNight = () => S.time === 'theme' ? isDark() : S.time === 'night';
 // 右上のボタンの絵：今が昼なら太陽、夜なら月
 function syncMoon(){
@@ -850,8 +865,8 @@ const Sound = (() => {
     thunder(delay, k, side){
       if (!playing || !S.wind || shut) return; const sr = ac.sampleRate, T = 7+R()*3, t = ac.currentTime+delay, N = 160, c = new Float32Array(N), bumps = Array.from({ length:5 }, (_, i) => [.06+i*.13+R()*.09, .05+R()*.06, (1-i*.15)*(.45+R()*.55)]);
       if (!strings.has('rumble')) { const n = sr*11, b = ac.createBuffer(1, n, sr), y = b.getChannelData(0); let p = 0, q = 0; for (let i = 0; i < n; i++) { const w = R()*2-1; p = p*.992+w*.045; q = q*.965+w*.050; y[i] = p*.75+q*.9; } strings.set('rumble', b); }
-      for (let i = 1; i < N-1; i++) { const u = i/(N-1); let v = .16; for (const [m, w, h] of bumps) v += h*Math.exp(-(((u-m)/w)**2)); c[i] = v*Math.min(1, u/.05)*Math.pow(1-u, 1.3)*(.45+.55*k)*.95; }
-      const o = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(), p = ac.createStereoPanner?.(); o.buffer = strings.get('rumble'); f.type = 'lowpass'; f.Q.value = .4; f.frequency.setValueAtTime(260+420*k, t); f.frequency.linearRampToValueAtTime(150, t+T); a.gain.setValueAtTime(0, ac.currentTime); a.gain.setValueCurveAtTime(c, t, T);
+      for (let i = 1; i < N-1; i++) { const u = i/(N-1); let v = .16; for (const [m, w, h] of bumps) v += h*Math.exp(-(((u-m)/w)**2)); c[i] = v*Math.min(1, u/.05)*Math.pow(1-u, 1.3)*(.55+.45*k)*1.75; }
+      const o = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(), p = ac.createStereoPanner?.(); o.buffer = strings.get('rumble'); f.type = 'lowpass'; f.Q.value = .4; f.frequency.setValueAtTime(420+620*k, t); f.frequency.linearRampToValueAtTime(190, t+T); a.gain.setValueAtTime(0, ac.currentTime); a.gain.setValueCurveAtTime(c, t, T);
       o.connect(f).connect(a); if (p) { p.pan.value = side*.45; a.connect(p).connect(amb); } else a.connect(amb); o.start(t); o.stop(t+T+.1);
     },
     // 焚き火に薪を置いた音（soft：火をつついた音）
@@ -2579,7 +2594,7 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
     if (!pane().eye) paintMove(); lights(); if (wipes.length) stamp(T.dew, wipes, true); if (dews.length) stamp(T.dew, dews, false); wipes.length = dews.length = 0; drawFog();
     into(T.wet); gl.clearColor(0,0,0,0); gl.clear(gl.COLOR_BUFFER_BIT); stamp(T.wet, drops.map(d => [d.x, d.y, d.r, d.st, d.s, d.st > .05 ? Math.min(1, d.st*1.6) : 0]), false);
     const s = R.co, u = s.u, L = layout(); into(null); gl.useProgram(s.p); [['uB',T.B],['uS',T.S],['uF',T.F],['uWet',T.wet],['uDew',T.dew],['uFog',T.fog],['uL1',T.L1],['uL2',T.L2]].forEach(([k, t], i) => { tex(i, t); gl.uniform1i(u[k], i); });
-    gl.uniform2f(u.uPx, 1/Wd, 1/Ht); gl.uniform1f(u.uAsp, L.asp); gl.uniform1f(u.uN, night); gl.uniform1f(u.uTm, simT%600); gl.uniform1f(u.uFk, FOG[S.mist]); gl.uniform1f(u.uBr, breath); gl.uniform1f(u.uLamp, pane().lamp[0]-pane().lamp[1]*night); gl.uniform1f(u.uRain, pour); gl.uniform1f(u.uSl, pane().sl || 0); gl.uniform2f(u.uFl, flash()*(.16+.10*(1-night)), boltX);
+    gl.uniform2f(u.uPx, 1/Wd, 1/Ht); gl.uniform1f(u.uAsp, L.asp); gl.uniform1f(u.uN, night); gl.uniform1f(u.uTm, simT%600); gl.uniform1f(u.uFk, FOG[S.mist]); gl.uniform1f(u.uBr, breath); gl.uniform1f(u.uLamp, pane().lamp[0]-pane().lamp[1]*night); gl.uniform1f(u.uRain, pour); gl.uniform1f(u.uSl, pane().sl || 0); gl.uniform2f(u.uFl, flash()*(.27+.15*(1-night)), boltX);
     // 湯気の置き場所：カップの口（ガラスより手前にある分だけ大きく見える）
     const z = .215, k = L.cam[2]/(L.cam[2]-z), mx = L.mx*k, my = L.cam[1]+(.176-L.cam[1])*k; gl.uniform4f(u.uMug, L.mug ? .5+mx/(L.asp*L.H) : 99, (my-L.y0)/L.H, .080/(L.asp*L.H), .34/L.H); quad();
   }
@@ -2621,8 +2636,8 @@ void main(){ vec2 uv=vU; vec3 B=dec(texture(uB,cu(uv)).rgb), F=dec(texture(uF,cu
   }
   // 雷：遠くの雲の中がやわらかく1〜2度光り、少し遅れて低く鳴る。描画が止まっているお休み中は、音だけになる
   function flash(){ const t = simT-boltAt; if (t > 3 || t < 0) return 0; const p = (a, u, d) => t < a ? 0 : (1-Math.exp(-(t-a)/u))*Math.exp(-(t-a)/d); return boltK*(1.5*p(0, .07, .28)+1.1*p(.42, .10, .55)); }
-  function thunder(){ clearTimeout(boltT); if (!running || !S.thunder) return; boltT = setTimeout(() => { bolt(); thunder(); }, (22+rnd()*42)*1000); }
-  function bolt(){ boltAt = simT; boltX = .15+rnd()*.7; boltK = .45+rnd()*.55; Sound.thunder(1.8+(1-boltK)*5+rnd()*1.2, boltK, boltX*2-1); }
+  function thunder(){ clearTimeout(boltT); if (!running || !S.thunder) return; boltT = setTimeout(() => { bolt(); thunder(); }, (16+rnd()*32)*1000); }
+  function bolt(){ boltAt = simT; boltX = .15+rnd()*.7; boltK = .5+rnd()*.5; Sound.thunder(1.8+(1-boltK)*5+rnd()*1.2, boltK, boltX*2-1); }
   function traffic(dt){
     if (!pane().eye) { cars.length = 0; return; }
     if ((carT -= dt) < 0 && !sleepAt) { carT = 2.5+rnd()*8; const away = rnd() < .5, x = away ? -2.2 : 2.2; if (!cars.some(c => (c.v > 0) === away && (away ? c.z < 42 : c.z > 145))) cars.push({ x, z:away ? 20 : 165, v:away ? 5.5+rnd()*2 : -5.5-rnd()*2 }); }
