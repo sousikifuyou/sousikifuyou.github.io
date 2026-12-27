@@ -1,6 +1,7 @@
 /* いやしの小箱 オフライン対応（サービスワーカー）
-   ・オンライン時: 常にネットワークから最新を取得し、キャッシュも更新（ネットワーク優先）
-   ・オフライン時／通信が遅い時: キャッシュから表示 */
+   ・オンライン時: 公開中のファイルが変わったかを確かめ、変わったときだけ取り直す（cache:'no-cache'。変わっていなければ中身は送られてこない）
+   ・オフライン時／通信が遅い時: キャッシュから表示
+   ・「更新を確認」（?check が付く）は、公開中の版を知るためのものなので、キャッシュで代わりにしない */
 const CACHE = 'iyashi-v1';
 const ASSETS = ['./iPhone癒し.html', './apple-touch-icon.png'];
 
@@ -22,15 +23,18 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
-  const key = url.origin + url.pathname; // クエリ・ハッシュは無視して保存
+  const key = url.origin + url.pathname; // クエリ・ハッシュは無視して取得・保存
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cached = await cache.match(key);
-    const net = fetch(url.href, { cache: 'no-store', credentials: 'same-origin' }).then(res => {
-      if (res && res.ok) cache.put(key, res.clone());
+    let saved;
+    const net = fetch(key, { cache: 'no-cache', credentials: 'same-origin' }).then(res => {
+      const tag = res.headers.get('etag');
+      if (res.ok && !(tag && tag === cached?.headers.get('etag'))) saved = cache.put(key, res.clone());   // 同じ中身なら書き直さない
       return res;
     });
-    if (!cached) return net;
+    e.waitUntil(net.then(() => saved).catch(() => {}));   // 先にキャッシュで表示したときも、保存は最後まで行う
+    if (!cached || url.search === '?check') return net;
     // キャッシュがある場合: 4秒以内にネットワークが返らなければキャッシュを使う
     const timeout = new Promise(r => setTimeout(() => r(null), 4000));
     try {
