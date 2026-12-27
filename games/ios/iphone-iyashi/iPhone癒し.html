@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<title>いやしの小箱_R3.1.1</title>
+<title>いやしの小箱_R3.1.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R3.1.2", "date": "2026-12-27", "changes": ["焚き火の川の音を作り直し、山あいのせせらぎのような音にしました", "川辺で見る方向を変えると、川の音が川のある方向から聞こえるようにしました（左右・近さ・後ろ側でのこもり）", "川の石のまわりを、水が左右に分かれて回り込むようにしました（石にあたる泡、下流へのびる筋、石の後ろのよどみ）"] },
   { "version": "R3.1.1", "date": "2026-12-27", "changes": ["焚き火の環境音で、「薪のはぜる音」と「川の音」（森では「燃える音」）の音量を別々に変えられるようにしました（環境音のボタンの長押しか、設定の「音」）", "川辺のテントが水に浸かっていたのを直しました。岸から離れた、少し高い所へ移しました"] },
   { "version": "R3.1.0", "date": "2026-12-27", "changes": ["焚き火に、場所の「川辺」を追加しました（左のボタンか設定で、森と川辺を選べます）。川の流れる音も聞こえます", "焚き火の「薪をくべる」のボタンを、ほかのモードと同じ絵だけの形にしました", "焚き火の森で、風のように聞こえていた低い音を小さくしました"] },
   { "version": "R3.0.0", "date": "2026-12-27", "changes": ["雨の窓辺が完成しました（部屋・車・電車・船の窓と雷）", "音量を上げて雨・音楽・雷が重なったときに、音が割れることがあったのを直しました", "お休みモードから戻ったときに、音のない雷が光ることがあったのを直しました", "全画面のとき、車の上端の帯の色が天井の色と合っていなかったのを直しました", "iPhone の「視差効果を減らす」がオンのときは、雷をまたたかせず、やわらかく1度だけ光らせるようにしました"] },
@@ -164,7 +165,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す（versionHistory の先頭とそろえる）
-  const VERSION = 'R3.1.1';
+  const VERSION = 'R3.1.2';
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
   if('standalone' in navigator) document.documentElement.classList.add("ios");
@@ -666,17 +667,19 @@ const Sound = (() => {
       for (let i = 0; i < n; i++) { const q = 2*Math.PI*i/sr/8; o[i] = (i < m ? y[i]*Math.sqrt(i/m)+y[n+i]*Math.sqrt(1-i/m) : y[i])*(1+.13*Math.sin(q)+.09*Math.sin(q*3+1.3)); } }
     strings.set('roof', b); return b;
   }
-  // 川の音：浅瀬の「サラサラ」、石の間へ落ち込む「コポコポ」、奥の低い流れの3つ。どれも雑音から作り、大きさをゆっくり不規則に揺らす。
-  // コポコポは、短い雑音の粒を、粒ごとに高さの違う幅の広い筒（帯域）に通し、少しずつ高さを上げる（泡がはじけるとき）
+  // 川の音：山あいの「せせらぎ」（本人が理想とした録音の、高さの分布・揺れ・左右の広がりの測定値に合わせた。録音そのものは使っていない）。
+  // 決め手は、高さ 450 より下の低い音をほとんど入れないこと（入れると「ゴー」と重く聞こえる）と、泡の1つ1つが高さを持って短く鳴ること。16秒のくり返し
+  //   泡＝高さがわずかに動きながらすぐ消える音を毎秒約110個、コポコポッ＝続けて出る泡、ぴちゃ＝水面がはじけるごく短い雑音、さーっ＝流れの雑音
   function riverBuf(){
-    const sr = ac.sampleRate, n = sr*8, m = sr>>1, b = ac.createBuffer(2, n, sr), Y = [new Float32Array(n+m), new Float32Array(n+m)], Q = 2*Math.PI/n;
-    const sway = (i, k) => 1+.20*Math.sin(Q*i*2+k)+.16*Math.sin(Q*i*5+k*2.3)+.12*Math.sin(Q*i*11+k*4.1);      // 8秒でちょうど一回り
-    Y.forEach((y, c) => { let p0 = 0, p1 = 0, p2 = 0, p3 = 0, h = 0; for (let i = 0; i < n+m; i++) { const w = R()*2-1; p0 = p0*.985+w*.030; p1 = p1*.93+w*.070; p2 = p2*.74+w*.10; p3 = p3*.45+w*.10; h += (p1-h)*.012; y[i] = p0*.30+(p1-h)*.25*sway(i, 1+c*.7)+(p2-p1*.6)*.30*sway(i, 3+c)+p3*.045*sway(i, 5+c*1.7); } });
-    for (let k = 0; k < 2300; k++) {
-      let i = R()*n|0, s1 = 0, s2 = 0; const v = R(), low = R() < .45, f = low ? 260+R()*420 : 700+R()*R()*1900, T = (low ? .035+R()*.07 : .012+R()*.035), L = sr*T*2.2|0, g = (.05+.30*v*v*v)*(low ? 1.15 : .75), side = R(), gl = Math.cos(side*1.571), gr = Math.sin(side*1.571), up = .15+R()*.5, q = .30+R()*.25;
-      for (let j = 0; j < L && i < n+m; j++, i++) { const u = j/L, F = 2*Math.sin(Math.PI*f*(1+up*u)/sr), w = R()*2-1, hp = w-s2-q*s1; s1 += F*hp; s2 += F*s1; const x = s1*g*.95*Math.min(1, u*7)*(1-u)*(1-u); Y[0][i] += x*gl; Y[1][i] += x*gr; }
-    }
-    for (let c = 0; c < 2; c++) { const y = Y[c], o = b.getChannelData(c); for (let i = 0; i < n; i++) o[i] = i < m ? y[i]*Math.sqrt(i/m)+y[n+i]*Math.sqrt(1-i/m) : y[i]; }
+    const sr = ac.sampleRate, n = sr*16, m = sr>>1, N = n+m, b = ac.createBuffer(2, n, sr), Y = [new Float32Array(N), new Float32Array(N)], TAU = 6.2832;
+    const bell = () => { let s = 0; for (let i = 0; i < 6; i++) s += R(); return Math.min(1.7, (s-3)/.707); }, sides = p => [Math.cos(p*1.571), Math.sin(p*1.571)];
+    const drop = (i, f, a, tau, up, pan) => { const L = Math.min(N-i, sr*tau*5|0), k = Math.exp(-1/(sr*tau)), [gl, gr] = sides(pan), A = sr*.0012|0; let ph = R()*TAU, w = TAU*f/sr; const dw = w*up/L; for (let j = 0; j < L; j++, i++) { const x = Math.sin(ph)*a*(j < A ? j/A : 1); Y[0][i] += x*gl; Y[1][i] += x*gr; a *= k; ph += w; w += dw; } };
+    for (let k = 110*N/sr|0; k > 0; k--) { const f = clamp(1500*Math.exp(bell()*.8), 430, 6500); drop(R()*(N-400)|0, f, .040*Math.exp(bell()*1.1)*Math.min(1.3, Math.pow(900/f, .35)), (.010+R()*.030)*Math.min(1.5, Math.pow(900/f, .6)), -.06+R()*.30, .1+R()*.8); }
+    for (let k = 2.2*N/sr|0; k > 0; k--) { let t = R()*(N-sr*.4), f = 480+R()*620; const up = R() < .7 ? 1 : -1, c = 4+R()*8|0, g = .065*(.5+R()*1.1), pan = .15+R()*.7; for (let q = 0; q < c; q++) { drop(t|0, f*(1+(R()-.5)*.16), g*(.5+R()*.8)*Math.sin((q+.7)/(c+.4)*3.14), .012+R()*.022, up*(.04+R()*.22), pan); t += sr*(.010+R()*.022); f *= 1+up*(.02+R()*.07); } }
+    for (let k = 55*N/sr|0; k > 0; k--) { let i = R()*(N-sr*.1)|0, l1 = 0, l2 = 0, a = .15*Math.exp(bell()*.8); const c = 1-Math.exp(-TAU*(2500+R()*6500)/sr), d = 1-Math.exp(-TAU*(900+R()*1800)/sr), k2 = Math.exp(-1/(sr*(.0025+R()*R()*.018))), [gl, gr] = sides(.1+R()*.8); for (let j = 0; j < sr*.07; j++, i++) { l1 += (R()*2-1-l1)*c; l2 += (l1-l2)*d; const x = (l1-l2)*a*Math.min(1, j/30); Y[0][i] += x*gl; Y[1][i] += x*gr; a *= k2; } }
+    const cut = (f, q) => { const w = TAU*f/sr, a = Math.sin(w)/(2*q), c = Math.cos(w), d = 1+a; return [(1+c)/2/d, -(1+c)/d, -2*c/d, (1-a)/d]; }, h = cut(720, .9), h2 = cut(662, .6), com = new Float32Array(N); for (let i = 0; i < N; i++) com[i] = R()*2-1;
+    let e = 0; for (const y of Y) { let a1 = 0, a2 = 0, b1 = 0, b2 = 0, c1 = 0, c2 = 0, l = 0, g = 1, to = 1; for (let i = 0; i < N; i++) { if (i%1500 === 0) to = 1+(R()-.5)*.5; g += (to-g)*.0012; l += (com[i]*.62+(R()*2-1)*.78-l)*.45; const u = h[0]*(l+a2)+h[1]*a1-h[2]*b1-h[3]*b2; a2 = a1; a1 = l; const v = h2[0]*(u-b1)-h2[2]*c1-h2[3]*c2; b2 = b1; b1 = u; c2 = c1; c1 = v; y[i] += v*.057*g; e += y[i]*y[i]; } }
+    e = .05/Math.sqrt(e/N/2); Y.forEach((y, c) => { const o = b.getChannelData(c); for (let i = 0; i < n; i++) o[i] = e*(i < m ? y[i]*Math.sqrt(i/m)+y[n+i]*Math.sqrt(1-i/m) : y[i]); });
     strings.set('river', b); return b;
   }
   function bedBuf(kind){
@@ -691,11 +694,14 @@ const Sound = (() => {
     }
     strings.set(kind, b); return b;
   }
+  // aim＝続く音（bed）の聞こえる向き。pan（左右）・gain（近さ）・tone（後ろから聞こえるときのこもり）。川辺で、見る方向に合わせて変わる
+  let aim = { pan:0, gain:1, tone:1 };
   // くり返しの音の通り道。slot＝rain（雨）・bed（乗り物の土台の音）。開いて環境音がオンになったときに初めて作り、窓を替えたら前の音を消す。k が無ければ止める
   function layer(slot, k, g, cut, t, tau){
     let l = layers[slot]; if (l && k && l.k !== k) { const old = l; old.g.gain.setTargetAtTime(0, t, .3); old.s.stop(t+2.5); l = layers[slot] = null; }
-    if (!l) { if (!k) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = rainBuf(k); s.loop = true; f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = .3; a.gain.value = 0; s.connect(f).connect(a).connect(windVol); s.start(); l = layers[slot] = { k, s, f, g:a }; }
-    l.g.gain.setTargetAtTime(k ? g : 0, t, k ? tau : .35); if (k) l.f.frequency.setTargetAtTime(cut, t, 1.2);
+    if (!l) { if (!k) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), a = ac.createGain(), p = slot === 'bed' && ac.createStereoPanner?.(); s.buffer = rainBuf(k); s.loop = true; f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = .3; a.gain.value = 0; s.connect(f).connect(a); if (p) { p.pan.value = aim.pan; a.connect(p).connect(windVol); } else a.connect(windVol); s.start(); l = layers[slot] = { k, s, f, g:a, p }; }
+    if (slot === 'bed') { g *= aim.gain; cut *= aim.tone; tau = Math.min(tau, .5); l.p?.pan.setTargetAtTime(aim.pan, t, .15); }
+    l.g.gain.setTargetAtTime(k ? g : 0, t, k ? tau : .35); if (k) l.f.frequency.setTargetAtTime(cut, t, slot === 'bed' ? .3 : 1.2);
   }
   // v＝雨の強さ（0〜1）。M.rain＝[音, 音量, こもり（弱い雨の高さの上限, 強い雨で足す分）]、M.bed＝[音, 音量, 高さの上限]
   function rainOn(v, t, M){ const a = M.rain, b = M.bed; layer('rain', a && a[0], a && (.26+.62*v)*a[1], a && a[2]+a[3]*v, t, 1); layer('bed', b && b[0], b && b[1], b && b[2], t, 1); }
@@ -833,7 +839,7 @@ const Sound = (() => {
   };
   // 焚き火のほかの場所と、雨の窓辺のほかの窓。音楽は同じで、環境音だけ替える
   Object.assign(MOODS, {
-    river: { ...MOODS.fire, amb:'焚き火と川の音', bg:'volRiver', bgName:'川の音', wind:[230,150,160,0,.50], bed:['river',1.3,5200] },
+    river: { ...MOODS.fire, amb:'焚き火と川の音', bg:'volRiver', bgName:'川の音', wind:[230,150,160,0,.50], bed:['river',1.3,14000] },
     car: { ...MOODS.rain, amb:'車の屋根に当たる雨の音', wind:[150,60,60,.22,.13], rain:['roof',2.4,2600,3600],
       // ときどき、木の枝にたまった雨がまとめて屋根へ落ちる「バラバラッ」
       ev(t){ const n = R() < .45 ? 7+R()*12|0 : 1+R()*2|0; for (let i = 0; i < n; i++) { const g = .35+R()*.65; snap(amb, t+(n > 3 ? R()**1.5*.8 : i*.2), 260+R()*420, .85*g, .014+R()*.014, .7); } return 2.5+R()*6; } },
@@ -941,6 +947,7 @@ const Sound = (() => {
     hit(soft){ if (!playing || !S.wind || shut) return; const t = ac.currentTime+.02; if (!soft) { glide(amb, t, [[.006,190,.45],[.10,95,.06]]); snap(amb, t, 620, 3, .06, 1.1); } for (let i = 0; i < (soft ? 6 : 14); i++) snap(amb, t+.03+R()*R()*(soft ? .5 : 1.1), 1100+R()*3800, .5+R()*R()*2.2, .010+R()*.03); },
     // 景色に合わせて音を替える（夜かどうかで、テンポと、鳥・虫の声が変わる）
     mood(m, dark){ m = MOODS[m] ? m : 'forest'; const ch = m !== id; id = m; night = dark; if (ac && ch) { buses(); this.apply(); } },
+    aim(a){ aim = a || { pan:0, gain:1, tone:1 }; const M = MOODS[id]; if (ac && playing && !shut && S.wind && M.bed) layer('bed', M.bed[0], M.bed[1], M.bed[2], ac.currentTime, .15); },
     names(){ return MOODS[id]; }
   };
 })();
@@ -2054,21 +2061,22 @@ void main(){
   o=vec4(sqrt(x/(1.+x)),1.);
 }`;
   const CO_FS = `#version 300 es
-precision highp float; in vec2 q; out vec4 o; uniform sampler2D uA, uB1, uB2, uFl, uMi; uniform vec2 uW, uAsp; uniform vec4 uC; uniform float uTm, uEm, uNight, uHz, uGl, uRiv, uWy, uFy; uniform vec2 uRv; ${RAY} ${NOISE}
+precision highp float; in vec2 q; out vec4 o; uniform sampler2D uA, uB1, uB2, uFl, uMi, uF1, uF2; uniform vec4 uFm; uniform vec2 uW, uAsp; uniform vec4 uC; uniform float uTm, uEm, uNight, uHz, uGl, uRiv, uWy, uFy; uniform vec2 uRv; ${RAY} ${NOISE}
 vec3 de(vec3 e){ e*=e; return e/(1.004-e); }
 // 川の水：ためておいた川底の絵（A・B）と、逆さに映る景色（uMi）を、流れるさざ波でゆがめて重ねる。流れの速さは、640 秒で模様がちょうど一回りする値（.05 の倍数）にする
 vec3 water(vec2 v, float fo){
   vec3 d=ray(q); float t=(uWy-uCam.y)/min(d.y,-.004); vec3 P=uCam+d*t; mat2 rv=mat2(uRv.x,uRv.y,uRv.y,-uRv.x); vec2 p=rv*P.xz; float far=1./(1.+t*t*.012);
+  vec2 fu=(p-uFm.xy)/uFm.zw; vec4 fa=texture(uF1,fu), fb2=texture(uF2,fu); p+=fa.xy; fo=max(fo,fb2.z*.95);     // 石と岸をよける流れ（flowMap）
   vec4 n1=nt(vec3(p.x*1.3-uTm*.75,p.y*3.1,uTm*.30)), n2=nt(vec3(p.x*3.4-uTm*2.10+n1.r*1.2,p.y*8.+n1.g*1.6,uTm*.70)), n3=nt(vec3(p.x*9.-uTm*5.20,p.y*19.+n2.r*2.,uTm*1.10));
   vec4 n4=nt(vec3(p.x*23.-uTm*9.60+n3.r,p.y*41.+n3.g*2.,uTm*1.70)); float cl=1./(1.+t*t*.05);     // cl＝手前だけに足す細かい波
-  vec2 s=(n1.rg-.5)*.070+(n2.rg-.5)*.075+(n3.rg-.5)*(.060*far+.07*cl)+(n4.rg-.5)*.13*cl; s=rv*s*(1.+fo*1.4); vec3 N=normalize(vec3(s.x,1.,s.y)); vec2 dir=normalize(d.xz), sd=vec2(dir.y,-dir.x);
+  vec2 s=(n1.rg-.5)*.070+(n2.rg-.5)*.075+(n3.rg-.5)*(.060*far+.07*cl)+(n4.rg-.5)*.13*cl; s=rv*(s*(1.+fo*.9)*fb2.y+fa.zw*(.75+.7*n3.a)*(.35+.65*far)); vec3 N=normalize(vec3(s.x,1.,s.y)); vec2 dir=normalize(d.xz), sd=vec2(dir.y,-dir.x);
   float F=.03+.97*pow(1.-max(dot(N,-d),0.),3.4), al=dot(s,dir), hy=(uOy-uF.y/(uU.y*uT.y))*.5+.5; vec2 u=v+s*vec2(.05,.03)*(1.+1.5*cl);
   vec3 b=de(texture(uA,u).rgb)*mix(.52,.85,uNight)+de(texture(uB1,u).rgb)*uW.x+de(texture(uB2,u).rgb)*uW.y;
-  vec2 m=v+vec2(dot(s,sd)*.35/uT.x,(al*1.3-.075-.05*far)/uT.y); m.y=min(m.y,hy-.004);     // さざ波は手前を向いた面ほどよく見えるので、水平に近い所でも少し上の空が映る
+  vec2 m=v+vec2(dot(s,sd)*.35/uT.x,(al*1.3-(.075+.05*far)*(1.-.85*fb2.x))/uT.y); m.y=min(m.y,hy-.004);     // さざ波は手前を向いた面ほどよく見えるので、水平に近い所でも少し上の空が映る
   vec3 rf=vec3(0.); for(int i=0;i<6;i++){ float k=(float(i)-2.5)*.4+(n3.b-.5)*.4; rf+=de(texture(uMi,vec2(m.x+k*.006,min(m.y+k*.052/uT.y,hy-.004))).rgb); } rf*=mix(1.45,2.7,uNight)/6.;
   // 炎の映り込み：川をはさんで見たときだけ。さざ波で縦に長くのびる
   float be=smoothstep(.0,.5,dot(P.xz,uCam.xz)/dot(uCam.xz,uCam.xz)*3.); if(be>0.){ vec3 f=vec3(0.); for(int i=0;i<4;i++){ vec2 k=vec2(m.x,2.*uFy-m.y+(float(i)-1.2)*.028); f+=de(texture(uFl,k).rgb)*step(0.,k.y)*step(k.y,1.); } rf+=f*.22*be; }
-  vec3 x=mix(b,rf,F); vec3 L=vec3(0.,.42,0.)-P; float r2=dot(L,L), W=uW.x+uW.y; vec3 fc=vec3(1.,.43,.135)*W*3.4/(r2+.3);
+  vec3 x=mix(b,rf,F)*(1.-.45*smoothstep(.72,1.,fb2.x)); vec3 L=vec3(0.,.42,0.)-P; float r2=dot(L,L), W=uW.x+uW.y; vec3 fc=vec3(1.,.43,.135)*W*3.4/(r2+.3);
   vec3 H=normalize(L/sqrt(r2)-d), M=normalize(vec3(s.x*3.4,1.,s.y*3.4)); x+=fc*(pow(max(dot(M,H),0.),240.)*.34+pow(max(M.z*sign(-P.z),0.),2.)*.012);   // 波のきらめき
   // 白い泡
   float w=smoothstep(1.02-fo*.75,1.30-fo*.75,n2.b*.40+n3.b*.52+n1.b*.22)*smoothstep(.02,.2,fo)*smoothstep(.30,.62,n4.b*.6+n3.a*.4); x=mix(x,mix(vec3(.34,.24,.28),vec3(.020,.027,.042),uNight)+fc*.16,w*(.75-.5*cl)); return mix(x,mix(vec3(.21,.115,.14)*.6,vec3(.0085,.014,.026),uNight),(1.-exp(-max(t-6.,0.)*.055))*.75); }     // 遠くはかすませる
@@ -2162,14 +2170,34 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
     return { data:new Float32Array(m.v), STN, SEAT, TENT };
   }
   // 川辺だけの物：大きな石、川原の丸い石、岸の草、対岸の木、水面
+  // 石のまわりの流れを、川を上から見た2枚の絵にしておく（1度だけ計算）。水は石を通り抜けず、左右に分かれて回り込む（円柱をよける流れの式）。
+  //   1枚目＝[模様を読む位置のずれ（流れの向き・横）, 水面の傾き（流れの向き・横）]、2枚目＝[石の近さ, さざ波の強さ, 泡, 0]
+  //   上流側は水が盛り上がり、両肩から下流へ「ハ」の字の筋がのび、石のすぐ下流は波の静かなよどみになる。流れは岸の曲がりにも沿う
+  const ROCKS = [], FM = { x:-15, z:-5.6, w:22, h:7.2, nx:880, nz:288 };
+  function flowMap(){
+    const { nx, nz } = FM, A = new Float32Array(nx*nz*4), B = new Float32Array(nx*nz*4), g = q => Math.exp(-q*q);
+    for (let i = 0; i < nx; i++) { const x = FM.x+(i+.5)/nx*FM.w, mz = midZ(x), hw = halfW(x), near = ROCKS.filter(r => x > r[0]-r[2]*5 && x < r[0]+r[2]*14);
+      for (let j = 0; j < nz; j++) { const z = FM.z+(j+.5)/nz*FM.h, k = (j*nx+i)*4; let du = 0, dv = 0, sx = 0, sz = 0, by = 0, calm = 1, fo = 0;
+        for (const [X, Z, a, b] of near) { const dx = (x-X)/a, dz = (z-Z)/b, q2 = dx*dx+dz*dz, q = Math.sqrt(q2)+1e-4, c = Math.max(q2, .8), up = ss(.5-dx/q*.75), fade = ss((4.5-q)/2);
+          du += dx*a/c*.9*fade; dv -= dz*b/c*.92*fade;                                         // よける流れ
+          by = Math.max(by, ss((1.75-q)/.7));
+          const e = (q-1.10)/.17, ring = g(e)*(.25+.75*up), slope = -2*e/.17*ring*.030; sx += slope*dx/q; sz += slope*dz/q; fo += g((q-1.05)/.13)*(.55+.45*up);     // 石を取り巻く盛り上がり
+          if (dx > -.4) { const d = dx+.4, w = .92+d*.30, L = g(d/6.5)*ss(d/.6), v = (Math.abs(dz)-w)/(.13+d*.045), ridge = g(v)*L, s2 = -2*v*ridge*.21; sx -= s2*.30; sz += s2*Math.sign(dz); fo += ridge*(.95-.07*d);     // 両肩からのびる筋
+            const eddy = L*g(dz/(w*.8))*ss((dx-.5)/.6)*g(d/4.2); calm *= 1-.62*eddy; fo += eddy*.22; } }
+        A[k] = du; A[k+1] = dv+(z-mz)/hw*1.8-z; A[k+2] = clamp(sx, -.5, .5); A[k+3] = clamp(sz, -.5, .5); B[k] = by; B[k+1] = calm; B[k+2] = Math.min(fo, 1); } }
+    return [A, B];
+  }
   function riverside(m, rn, blade, pine){
     // 位置は川の座標で渡す
-    const rock = (X, Z, r, sx, sy, sink = .3, n = 26) => { const [x, z] = rv(X, Z), ph = rn()*9, t = .36+rn()*.12; m.set([t, t*.985, t*.95], 1, 95).at(M4.t(x, gndR(x, z)+r*sy*(1-sink), z), M4.ry(rn()*6)).surf(n, n >> 1, (u, v) => { const A = -u*TAU, B = (v-.5)*Math.PI, X = Math.cos(A)*Math.cos(B), Y = Math.sin(B), Z = Math.sin(A)*Math.cos(B), f = r*(1+.13*Math.sin(X*3+ph)*Math.sin(Y*3+ph*1.3)+.09*Math.sin(Z*5+ph*2)+.03*Math.sin(X*11+Z*9+ph)), c = q => Math.sign(q)*Math.pow(Math.abs(q), .84); return [c(X)*f*sx, c(Y)*f*sy, c(Z)*f]; }); };
+    const rock = (X, Z, r, sx, sy, sink = .3, n = 26, smooth = 0) => { const [x, z] = rv(X, Z), ph = rn()*9, t = .36+rn()*.12; m.set([t, t*.985, t*.95], 1, 95).at(M4.t(x, gndR(x, z)+r*sy*(1-sink), z), M4.ry(smooth ? Math.PI/2+.20+(rn()-.5)*.3 : rn()*6)).surf(n, n >> 1, (u, v) => { const A = -u*TAU, B = (v-.5)*Math.PI, X = Math.cos(A)*Math.cos(B), Y = Math.sin(B), Z = Math.sin(A)*Math.cos(B), f = r*(1+(.13*Math.sin(X*3+ph)*Math.sin(Y*3+ph*1.3)+.09*Math.sin(Z*5+ph*2))*(smooth ? .55 : 1)+.03*Math.sin(X*11+Z*9+ph)), c = q => Math.sign(q)*Math.pow(Math.abs(q), .84); return [c(X)*f*sx, c(Y)*f*sy, c(Z)*f]; }); };
     // 川の中の石（流れに沿った位置、川の真ん中からの割合、大きさ）。水面から少しだけ頭を出す
     const IN = [[-2.2,.55,.10],[-1.2,.72,.08],[-3.7,.05,.13],[-5.2,-.55,.17],[-6.1,.35,.11],[-8.2,-.2,.17],[-10.2,-.62,.15],[-12,-.4,.22],[-.2,-.2,.16],[1.0,.45,.12],[2.2,-.4,.24],[3.6,.3,.22],[6,-.2,.3]].map(([x, k, r]) => [x, midZ(x)+halfW(x)*k, r]);
-    for (const [x, z, r] of IN) { const y0 = gndR(...rv(x, z)), R_ = (WY-y0)*.5+r*.62; rock(x, z, Math.max(R_/.72, r), 1.25, .72, 1-(WY-y0+r*.20)/(Math.max(R_/.72, r)*.72)); }
+    ROCKS.length = 0;
+    // 石が水面を切る所の形を測り、流れの計算に使う（[位置X, 位置Z, 流れに沿った半径, 横切る半径]）
+    const stand = (X, Z, r, sx, sy, sink) => { const from = m.v.length; rock(X, Z, r, sx, sy, sink, 26, 1); let x0 = 9e9, x1 = -9e9, z0 = 9e9, z1 = -9e9; for (let i = from; i < m.v.length; i += 11) if (Math.abs(m.v[i+1]-WY) < r*.12) { const [a, b] = rv(m.v[i], m.v[i+2]); x0 = Math.min(x0, a); x1 = Math.max(x1, a); z0 = Math.min(z0, b); z1 = Math.max(z1, b); } if (x1 > x0) ROCKS.push([(x0+x1)/2, (z0+z1)/2, (x1-x0)/2, (z1-z0)/2]); };
+    for (const [x, z, r] of IN) { const y0 = gndR(...rv(x, z)), R_ = Math.max(((WY-y0)*.5+r*.62)/.72, r); stand(x, z, R_, 1.25, .72, 1-(WY-y0+r*.20)/(R_*.72)); }
     // 岸の大きな石
-    for (const [x, d, r] of [[-2.7,.10,.12],[-3.1,.22,.08],[-8.2,.3,.2],[-1.0,.06,.085],[.75,.12,.13],[1.8,.1,.2],[3.4,.3,.27]]) rock(x, midZ(x)+halfW(x)+d, r, 1.2, .74);
+    for (const [x, d, r] of [[-2.7,.10,.12],[-3.1,.22,.08],[-8.2,.3,.2],[-1.0,.06,.085],[.75,.12,.13],[1.8,.1,.2],[3.4,.3,.27]]) (d < .15 ? stand : rock)(x, midZ(x)+halfW(x)+d, r, 1.2, .74, .3);
     for (let i = 0; i < 15; i++) { const x = 5-(i+rn()*.6)*1.35, r = .10+rn()*rn()*.24; rock(x, midZ(x)-halfW(x)-.02-rn()*.4, r, 1.25, .75, .35, 18); }
     // 川原の丸い石
     for (let i = 0; i < 520; i++) { const x = 3-rn()*(rn() < .6 ? 6 : 14), s = rn() < .15, D = -.30+rn()*rn()*3.1, z = midZ(x)+(s ? -1 : 1)*(halfW(x)+(s ? D*.35 : D)), r = .016+rn()*rn()*rn()*.075; if (Math.hypot(x, z) < .92+r) continue; rock(x, z, r, 1.15+rn()*.35, .55+rn()*.2, .25, r > .045 ? 12 : 8); }
@@ -2178,8 +2206,8 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
     for (let i = 0; i < 340; i++) { const near = rn() < .26, X = 5-rn()*(near ? 14 : 22), Z = midZ(X)+(near ? 1 : -1)*(halfW(X)+(near ? .7+rn()*1.2 : .12+rn()*rn()*2.6)), [x, z] = rv(X, Z); if (Math.hypot(x, z) < 1.8 || Math.hypot(x-TENT.x, z-TENT.z) < 1.4) continue; const h = near ? .10+rn()*.13 : .20+rn()*.40, g = .72+rn()*.4; for (let j = 0, n = 6+rn()*7|0; j < n; j++) blade(x+(rn()-.5)*.13, z+(rn()-.5)*.13, h*(.55+rn()*.6), rn()*TAU, .3+rn()*.6, [.38*g,.45*g,.23*g]); }
     // 対岸の木
     for (const [X, d, h] of [[3.5,2.4,5.2],[1.0,2.6,4.4],[-1.6,2.3,5.6],[-3.8,3.2,4.2],[-6.2,2.5,5.8],[-8.6,2.9,4.4],[-11.4,2.6,6.2],[-14.5,2.8,5.4],[-18,3,6]]) pine(...rv(X, midZ(X)-halfW(X)-d), h);
-    // 水面。深さと、石の下流・浅瀬に立つ泡の多さを頂点に持たせる
-    const foam = (x, z) => { let f = .34*ss(1-Math.abs(bank(x, z)+.10)/.22)+.10*ss(Math.sin(x*1.1+z*.7)*Math.sin(x*.45-z*1.3+2)*2-.6); for (const [X, Z, r] of IN) { const dx = x-X, dz = Math.abs(z-Z), q = Math.hypot(dx/1.25, dz)/r; f += .85*ss(1.75-q)*(dx < 0 ? .8 : .6); if (dx > 0) { const w = r*(.95+dx*.35), L = r*7; f += .75*ss(1-Math.abs(dz-w*.75)/(w*.55))*ss(1-dx/L); } } return clamp(f, 0, 1); };
+    // 水面。深さと、浅瀬に立つ泡の多さを頂点に持たせる（石のまわりは flowMap）
+    const foam = (x, z) => { let f = .34*ss(1-Math.abs(bank(x, z)+.10)/.22)+.10*ss(Math.sin(x*1.1+z*.7)*Math.sin(x*.45-z*1.3+2)*2-.6); return clamp(f, 0, 1); };
     const NX = 260, NZ = 54, P = (i, j) => { const s = i/NX*2-1, x = Math.sign(s)*(Math.abs(s)*4.2+Math.pow(Math.abs(s), 4)*25), z = midZ(x)+(j/NZ*2-1)*(halfW(x)+.34); return [x, z, Math.max(WY-gndR(...rv(x, z)), 0), foam(x, z)]; };
     const put = p => { const [x, z] = rv(p[0], p[1]); m.v.push(x, WY, z, 0,1,0, p[2],0,0, 9, p[3]); }; let old = null;
     for (let i = 0; i <= NX; i++) { const col = Array.from({ length:NZ+1 }, (_, j) => P(i, j)); if (old) for (let j = 0; j < NZ; j++) { put(old[j]); put(old[j+1]); put(col[j]); put(col[j]); put(old[j+1]); put(col[j+1]); } old = col; }
@@ -2215,7 +2243,8 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
   }
   // 場所の形を読み込む。1度作った形は取っておく
   const SHAPES = {}; let place = 'forest';
-  function loadPlace(){ place = S.place; const g = SHAPES[place] ||= build(place); ({ STN, SEAT, TENT } = g); if (R.scene) { gl.deleteVertexArray(R.scene.a); gl.deleteBuffer(R.scene.b); } R.scene = vao(g.data, [3,3,3,2], 11); dirty = true; }
+  function flowTex(){ const M = flowTex.data ||= flowMap(); R.flow = M.map(d => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, FM.nx, FM.nz, 0, gl.RGBA, gl.FLOAT, d); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; }); }
+  function loadPlace(){ place = S.place; aimKey = ''; const g = SHAPES[place] ||= build(place); ({ STN, SEAT, TENT } = g); if (R.scene) { gl.deleteVertexArray(R.scene.a); gl.deleteBuffer(R.scene.b); } R.scene = vao(g.data, [3,3,3,2], 11); if (place === 'river' && !R.flow) flowTex(); dirty = true; }
   function resize(tiny){
     const dpr = tiny ? 0 : Math.min(devicePixelRatio || 1, 2)*scale, w = Math.max(2, Math.round(cv.clientWidth*dpr)), h = Math.max(2, Math.round(cv.clientHeight*dpr)); if (R.w === w && R.h === h) return;
     cv.width = R.w = w; cv.height = R.h = h; dirty = true;
@@ -2272,7 +2301,7 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
     // 混ぜる
     const c = R.co, u = c.u, P = .10+1.05*F, fc = at([0,.05,0]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0,0,R.w,R.h); gl.useProgram(c.p); gl.uniform1i(u.uN, 7);
     [['uA',0],['uB1',1],['uB2',2],['uFl',3]].forEach(([k, i]) => { tex(i, gl.TEXTURE_2D, R.tg[i][0]); gl.uniform1i(u[k], i); });
-    const riv = place === 'river'; gl.uniform1f(u.uRiv, riv ? 1 : 0); tex(4, gl.TEXTURE_2D, R.tg[4][0]); gl.uniform1i(u.uMi, 4); if (riv) { rays(u, W); gl.uniform1f(u.uWy, WY); gl.uniform2fv(u.uRv, RV); gl.uniform1f(u.uFy, at([0,WY,0])[1]); }
+    const riv = place === 'river'; gl.uniform1f(u.uRiv, riv ? 1 : 0); tex(4, gl.TEXTURE_2D, R.tg[4][0]); gl.uniform1i(u.uMi, 4); if (riv) { rays(u, W); gl.uniform1f(u.uWy, WY); gl.uniform2fv(u.uRv, RV); gl.uniform4f(u.uFm, FM.x, FM.z, FM.w, FM.h); [['uF1',5],['uF2',6]].forEach(([k, i], n) => { tex(i, gl.TEXTURE_2D, R.flow[n]); gl.uniform1i(u[k], i); }); gl.uniform1f(u.uFy, at([0,WY,0])[1]); }
     const px = 1/(W.ty*2*fc[2]);                                  // 1メートルが画面の高さの何倍か
     gl.uniform2f(u.uW, P*(.5+.16*wob(t,0)+.05*wob(t*2.1,2)), P*(.5+.16*wob(t,3.3)+.05*wob(t*2.3,5))); gl.uniform2f(u.uAsp, W.asp, 1); gl.uniform4f(u.uC, fc[0], fc[1], px, .34*Math.sqrt(F)); gl.uniform1f(u.uTm, tm); gl.uniform1f(u.uEm, .62+.42*Math.min(F, 1.3)); gl.uniform1f(u.uNight, night); gl.uniform1f(u.uHz, Math.min(F, 1)); gl.uniform1f(u.uGl, F*(1+.10*wob(t,1)));
     gl.bindVertexArray(R.empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -2335,7 +2364,7 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
   function advance(dt){
     simT += dt; const nt = wantNight() ? 1 : 0; night += (nt-night)*(1-Math.exp(-dt*1.8)); if (Math.abs(nt-night) < .004) night = nt;
     if (!drag && cam.vyaw) { cam.yaw += cam.vyaw*dt; cam.vyaw *= Math.exp(-dt*2.6); if (Math.abs(cam.vyaw) < .01) cam.vyaw = 0; }
-    moveLogs(dt); const g = target(); fire += (g-fire)*(1-Math.exp(-dt*(sleepAt ? .28 : g > fire ? .9 : .5)));
+    hear(); moveLogs(dt); const g = target(); fire += (g-fire)*(1-Math.exp(-dt*(sleepAt ? .28 : g > fire ? .9 : .5)));
     // 音が鳴っているときは、はぜる音に合わせて火の粉を出す（pop）。鳴っていなければ、ここで間隔を決める
     for (let i = later.length-1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { crackle(later[i].big); later.splice(i, 1); }
     if ((popT -= dt) < 0) { popT = .5+Math.random()*1.6; if (!(S.wind && !Sound.waiting)) crackle(Math.random() < .12); }
@@ -2372,7 +2401,15 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
   // 続けて押しても、薪は LOG_GAP 秒に1本だけ（描き直しが重なって固まるのを防ぐ）。待つ間はボタンを左から塗りつぶす
   const LOG_GAP = 1.5; let logAt = -9;
   function throwLog(){ if (closePops()) return poke(); if (!R || performance.now()-logAt < LOG_GAP*1e3) return; logAt = performance.now(); const b = $('cf-log'); b.style.setProperty('--gap', LOG_GAP+'s'); b.classList.add('wait'); setTimeout(() => b.classList.remove('wait'), LOG_GAP*1e3); addLog(); hideHint(); poke(); }
-  function tune(){ Sound.mood(PLACES[S.place].mood, wantNight()); deck.sync(); }
+  // 川の音の向き：カメラから見える川の各所の音を、近いほど強く足し合わせ、左右・近さ・前後を決める。火の音は、いつも正面の火から
+  let aimKey = '';
+  function hear(){
+    const k = place+cam.yaw.toFixed(2)+cam.pitch.toFixed(2)+cam.zoom.toFixed(2); if (k === aimKey) return; aimKey = k; if (place !== 'river') return Sound.aim(null);
+    const at = (yaw, pitch, zoom) => { const r = 3.35*zoom*Math.cos(pitch), y = .6+3.35*zoom*Math.sin(pitch), cx = Math.sin(yaw)*r, cz = Math.cos(yaw)*r; let w = 0, side = 0, front = 0; for (let X = -14; X <= 7; X += .5) { const [x, z] = rv(X, midZ(X)), dx = x-cx, dz = z-cz, d2 = dx*dx+dz*dz+y*y+.6, d = Math.sqrt(d2); w += 1/d2; side += (dx*Math.cos(yaw)-dz*Math.sin(yaw))/d/d2; front -= (dx*Math.sin(yaw)+dz*Math.cos(yaw))/d/d2; } return { w, side:side/w, front:front/w }; };
+    const a = at(cam.yaw, cam.pitch, cam.zoom), b = hear.base ||= at(0, PLACES.river.pitch, 1), back = clamp(-a.front, 0, 1);
+    Sound.aim({ pan:clamp(a.side*.62, -.6, .6), gain:clamp(Math.pow(a.w/b.w, .6), .55, 1.45)*(1-.18*back), tone:1-.72*back });
+  }
+  function tune(){ Sound.mood(PLACES[S.place].mood, wantNight()); hear(); deck.sync(); }
   // 場所を替える：形を差し替え、ゆっくり浮かび上がらせる。設定画面で替えたときは、戻ってきた start() で差し替える
   function syncPlace(){ const p = PLACES[S.place], b = $('cf-place'); if (!b) return; b.lastChild.textContent = p.name; b.setAttribute('aria-label', '場所：' + p.name); $('cf-places').querySelectorAll('button').forEach(e => e.setAttribute('aria-pressed', e.dataset.v === S.place)); cv?.setAttribute('aria-label', p.alt); }
   function setPlace(){ syncPlace(); if (!R || place === S.place) return; loadPlace(); star = null; cam.yaw = cam.vyaw = 0; cam.pitch = PLACES[place].pitch; draw(); cv.animate?.([{ opacity:0 }, { opacity:1 }], 900); }
@@ -2419,7 +2456,7 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
     sleep(on, dark){ if (!R) return; sleepAt = on ? performance.now() : 0; sleepDark = !!dark; if (on) { deck.off(true); closePops(); } else poke(); cancelAnimationFrame(raf); last = performance.now(); if (running) raf = requestAnimationFrame(loop); },
     topColor:() => wantNight() ? '#141a24' : '#5a414f',
     // 表示の確認用
-    _step(sec, o = {}){ running = false; cancelAnimationFrame(raf); if (o.fire != null) fire = o.fire; for (let t = 0; t < sec; t += 1/30) advance(1/30); draw(); }, _cam:cam, _log:addLog, _star:k => { star = null; newStar(); if (star) star.t = k*star.d; return !!star; }, _raf:() => raf, _bare:on => deck.bare(on), _state:() => ({ fire, logs:logs.length, sparks:sparks.length, paints, scale, night })
+    _step(sec, o = {}){ running = false; cancelAnimationFrame(raf); if (o.fire != null) fire = o.fire; for (let t = 0; t < sec; t += 1/30) advance(1/30); draw(); }, _cam:cam, _log:addLog, _star:k => { star = null; newStar(); if (star) star.t = k*star.d; return !!star; }, _raf:() => raf, _bare:on => deck.bare(on), _hear:hear, _state:() => ({ fire, logs:logs.length, sparks:sparks.length, paints, scale, night })
   };
 })();
 
