@@ -2439,8 +2439,8 @@ void main(){ vec4 w=uM*vec4(p,1.); vP=w.xyz; vN=mat3(uM)*n; vC=c; vK=k; vL=p; if
   //   ・景色と水面に映る景色は同じシェーダーで描く（uMir で切り替え。描き込み先も同じ4枚）
   //   ・材料で分ける（kind）：base＝地面・石・薪・草など（森は全部これ。川辺でも同じものを使う）、gnd＝川辺の地面と川底、leaf＝川辺の葉と草むら、tent＝透けたテント（混ぜ方が違うため）。ENA＝その kind で描く材質
   //   ・石の模様（peb・bed）を1つの大きなシェーダーに入れ、くり返しを3重にすると、古い iPad では何分待っても準備が終わらなかった（R6.1.6）。重い計算を足すときは kind を分け、くり返しの Z はいちばん外側だけに
-  const ENA = { base:[0,1,2,3,4,5,6,7,8], gnd:[0,9], leaf:[10,11], tent:[5,6,8] };
-  const SC_FS = kind => { const h = n => ENA[kind].includes(n), gnd = kind === 'gnd', leaf = kind === 'leaf', tent = kind === 'tent', on = (n, t) => h(n) ? t : ''; return `#version 300 es
+  const ENA = { base:[0,1,2,3,4,5,6,7,8], gnd:[0,9], leaf:[10,11], fir:[12], tent:[5,6,8] };
+  const SC_FS = kind => { const h = n => ENA[kind].includes(n), gnd = kind === 'gnd', fir = kind === 'fir', leaf = kind === 'leaf' || fir, tent = kind === 'tent', on = (n, t) => h(n) ? t : ''; return `#version 300 es
 #define Z min(uNo,0)
 precision highp float; precision highp int;
 in vec3 vP, vN, vC, vL, vH; in vec2 vK; layout(location=0) out vec4 oA; layout(location=1) out vec4 oB; layout(location=2) out vec4 oC; layout(location=3) out vec4 oD;
@@ -2474,7 +2474,9 @@ void main(){
     if(uHn>1&&fract(52.98*fract(dot(floor(gl_FragCoord.xy/8.),vec2(.0671,.00584)))+uFr*.61803)>.04&&look(uQD,uQV,uQC,fz,u)){ oA=texture(uQA,u); if(uMir>.5){ oB=far4(dist); oC=oD=vec4(0.); } else { oB=vec4(texture(uQB,u).rgb,min(dist/10.,.96)); oC=texture(uQE,u); oD=far4(dist); } return; } }`}      // 1つ前のコマの使い回しは、重ねるほどぼけるので、少しずつ計算し直す
   vec3 N=normalize(vN), V=normalize(uCam-vP); if(dot(N,V)<0.&&(mt==3||mt==5||mt==4)) N=-N;
   vec3 alb=vC*vC; float em=0., rr=length(vP.xz), self=-1., wrap=0., thru=0., spec=0.; vec3 bp=vP*22.; float bk=0.;
-  ${leaf ? `if(mt==10){ vec2 q=vC.xy*2.-1.; float id=vC.z*9.; vec4 a=nt(vP*2.7+id), c=nt(vP*8.7+a.gbr*.8+id*3.), e=nt(vP.zxy*19.+c.rgb+id*5.); if(1.-length(q)*1.02+(a.r-.5)*.55+(c.g-.5)*.95+(e.r-.5)*1.05<.27) discard;
+  ${fir ? `if(vK.y<0.){ wrap=.2; alb*=.6+.8*h2(floor(vP.xy*vec2(60.,9.))).x; } else { float id=vC.z*19., y=vC.y, x=vC.x*2.-1.; x+=.16*y*sin(y*2.6+id*7.); float s=abs(x), sd=x>0.?.5:0., t=y-s*.62, k=t*10.+sd+id, i=floor(k); vec2 h=h2(vec2(i,id*7.+sd*9.));
+    float L=(.55+.45*h.x)*smoothstep(-.12,.22,t)*pow(max(1.-t,0.),.75), e=s/max(L,1e-3), n=h2(vec2(floor(s*46.+h.y*9.),i+id)).x, w=(.46-.30*e*e)*(.45+.75*n); if(!(e<1.&&abs(fract(k)-.5+(h.y-.5)*.22)<w&&t>-.1)&&!(s<.045*(1.-y))) discard;
+    float a=clamp(e*.55+y*.5,0.,1.); alb=mix(vec3(.014,.028,.016),mix(vec3(.050,.092,.040),vec3(.092,.128,.046),fract(id*3.7)),a*(.45+.75*n))*(.30+.95*vK.y); N=normalize(N+vec3(h.x-.5,n*.5,h.y-.5)*.9); wrap=.35; thru=.25; }` : leaf ? `if(mt==10){ vec2 q=vC.xy*2.-1.; float id=vC.z*9.; vec4 a=nt(vP*2.7+id), c=nt(vP*8.7+a.gbr*.8+id*3.), e=nt(vP.zxy*19.+c.rgb+id*5.); if(1.-length(q)*1.02+(a.r-.5)*.55+(c.g-.5)*.95+(e.r-.5)*1.05<.27) discard;
     alb=mix(vec3(.018,.036,.014),mix(vec3(.085,.135,.036),vec3(.130,.165,.042),fract(vC.z*17.)),smoothstep(.30,.72,c.r*.40+e.g*.60))*(.16+1.10*vK.y); N=normalize(N+(vec3(c.b,c.a,e.b)-.5)*1.7); wrap=.35; thru=.35; }
   else { vec2 q=vC.xy; float g=-1., t0=0.; for(int k=0;k<3+Z;k++){ float X=q.x*(11.+float(k)*4.); for(int j=-1;j<=1;j++){ float i=floor(X)+float(j); vec2 h=h2(vec2(i,floor(vC.z*97.)+float(k)*13.)); float H=.42+.58*h.x, t=q.y/H; if(t>1.) continue; float x=i+.5+(h.y-.5)*(.6+1.5*t*t); if(abs(X-x)<.23*(1.-t*t)+.02&&(g<0.||h.x<g)){ g=h.x; t0=t; } } }
     if(g<0.) discard; alb=mix(vec3(.026,.044,.015),mix(vec3(.105,.155,.042),vec3(.190,.195,.070),fract(g*7.3)*fract(g*7.3)),t0*.85+.05)*(.40+.75*vK.y); wrap=.5; thru=.45; }` : ''}
@@ -2518,7 +2520,7 @@ void main(){
   float mo=max(dot(N,S),0.), sun=1.;
   if(uDay>0.){ float k=sk; sun=mix(smoothstep(.40,.60,k)*.94+.06,mix(smoothstep(.30,.46,k)*.75+.25,smoothstep(.26,.40,k)*.25+.75,uSun),uRiv); }      // 昼：木もれ日（川辺は開けているので明るめ）と、石・薪の影
   // 影：0 日ざし、1・2 火の明かり（水面に映る景色は 2 だけ）
-  vec3 f[2]; f[0]=f[1]=vec3(0.); float fg=1.-exp(-max(dist-5.,0.)*mix(.055,.009,uSun)); for(int i=0;i<3+Z;i++){ if(i==1&&uMir>.5) continue; vec3 L=i==0?vP+S*4.:i==1?vec3(.10,.36,.05):vec3(-.10,.42,-.05), d=L-vP; float r2=dot(d,d), nl=0.; bool on=uDay>0.&&mo>0.;
+  vec3 f[2]; f[0]=f[1]=vec3(0.); float fg=1.-exp(-max(dist-5.,0.)*mix(${fir ? '.030' : '.055'},.009,uSun)); for(int i=0;i<3+Z;i++){ if(i==1&&uMir>.5) continue; vec3 L=i==0?vP+S*4.:i==1?vec3(.10,.36,.05):vec3(-.10,.42,-.05), d=L-vP; float r2=dot(d,d), nl=0.; bool on=uDay>0.&&mo>0.;
     if(i>0){ nl=dot(N,d/sqrt(r2)); nl=max((nl+wrap)/(1.+wrap),0.)+thru*max(-nl,0.)*.8; if(mt==7||(mt==0&&rr<.45)) nl=nl*.35; on=nl>.0005; }
     float sh=1.; ${leaf ? '' : 'if(on) sh=shade(vP+N*(i==0?.006:.004),self,L);'} if(i==0){ sun=mix(1.,sun*sh,uDay); continue; }
     vec3 fc=vec3(1.,.43,.135), q=nl>.0005?alb*fc*nl*sh*3.4/(r2+.10):vec3(0.);
@@ -2691,6 +2693,11 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
     const pine = (x, z, h, N = 26) => { const y = gnd(x, z)-.05, n = 11, ph = rn()*6, g = .8+rn()*.4; m.set([.30,.23,.18], 2).at(M4.t(x,y,z)).cyl(h*.020, h*.008, h*.95, 7);
       for (let i = 0; i < n; i++) { const f = i/n, y0 = h*(.16+f*.76), r = h*(.205*Math.pow(1-f, .82)+.012), hh = h*(.16-f*.06), o = ph+i*2.1; m.set([.20*g,.29*g,.215*g], 4);
         m.surf(N*2, 3, (u, v) => { const a = -u*TAU, j = Math.round(u*N*2), sp = (j%2 ? .60 : 1)*(1+.22*Math.sin(a*3+o)+.13*Math.sin(a*7-o)), t = 1-v, R_ = r*Math.pow(t, .9)*(t > .5 ? sp : 1); return [Math.cos(a)*R_, y0+hh*v-h*.045*t*t*sp, Math.sin(a)*R_]; }); } };
+    // 森の針葉樹：幹から四方へ出て垂れる枝を、1本ずつ板で置く（枝と葉の形はシェーダーで抜く）
+    const fir = (x, z, h) => { const y = gnd(x, z)-.05, l = Math.hypot(x, z), g = rn(), T = Math.round(9+h*1.7), n = T*9, slim = .80+rn()*.40, low = .05+rn()*.13, X = [], V = [-x/l, 0, -z/l]; m.set([.25,.20,.165], 12, -1).at(M4.t(x,y,z)).cyl(h*.015, h*.002, h*.99, 7); m.at();
+      for (let i = 0; i < n; i++) { const f = Math.min((Math.floor(i/9)+rn()*.62)/(T-.4), 1), a = i*2.39996+rn()*.7, o = [Math.cos(a), Math.sin(a)], face = o[0]*V[0]+o[1]*V[2]; if (face < -.62 && f < .92) continue;
+        const L = h*(.022+.237*Math.pow(1-f, .92))*slim*(.70+rn()*.50), dr = (.50-.80*f*f*f)*(.6+rn()*.8)+(rn()-.5)*.16+Math.max(face, 0)*(.35+.5*f), q = 1/Math.hypot(1, dr), d = [o[0]*q, -dr*q, o[1]*q], c = [d[1]*V[2]-d[2]*V[1], d[2]*V[0]-d[0]*V[2], d[0]*V[1]-d[1]*V[0]], cl = Math.hypot(...c)||1, W = L*(.42+rn()*.12), e = h*.015*(1-f), p = [x+o[0]*e, y+h*(low+(.985-low)*f), z+o[1]*e], id = ((g*.35+rn()*.65)*.999), tone = clamp(.44+.20*f+.22*face+(rn()-.5)*.25, .05, 1);
+        for (const [u, v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) { const k = (u*2-1)*W/cl; m.v.push(p[0]+d[0]*L*v+c[0]*k, p[1]+d[1]*L*v+c[1]*k, p[2]+d[2]*L*v+c[2]*k, o[0]*.65, .62, o[1]*.65, u, v, id, 12, tone); } } };
     // 板。まん中 p、横 w・縦 h、向きは火の側（カメラはいつも火の近くなので）。n は明るさのための向き
     const card = (p, w, h, n, id, tone, mt, tilt = 0, up = 0) => { const l = Math.hypot(p[0], p[2])||1, a = Math.atan2(-p[0]/l, -p[2]/l)+(rn()-.5)*.7, c = Math.cos(tilt), q = Math.sin(tilt), X = [Math.cos(a), 0, -Math.sin(a)]; m.at();
       for (const [u, v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) { const x = (u*2-1)*w, y = up ? v*h : (v*2-1)*h, X_ = x*c-y*q, Y_ = x*q+y*c, L = up*v*.25*h; m.v.push(p[0]+X[0]*X_+Math.sin(a)*L, p[1]+Y_, p[2]+X[2]*X_+Math.cos(a)*L, ...n, u, v, id, mt, up ? .35+.65*tone : tone); } };
@@ -2699,7 +2706,8 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
       for (let i = 0; i < L; i++) { const a = i*2.4+rn(), k = i/(L-1), R = h*(.25-.09*k)*(.85+rn()*.3), D = h*.24*(1-k*.85), c = [x+Math.cos(a)*D, y+h*(.34+.50*k)+(rn()-.5)*h*.05, z+Math.sin(a)*D];
         for (let j = 0; j < 20; j++) { const e = rn()*2-1, t = rn()*TAU, s = Math.sqrt(1-e*e), n = [Math.cos(t)*s, e, Math.sin(t)*s], f = -(n[0]*c[0]+n[2]*c[2])/l; if (f < -.55) continue; const S = R*(.34+rn()*.22); card([c[0]+n[0]*R*.82, c[1]+n[1]*R*.78, c[2]+n[2]*R*.82], S*1.15, S, [n[0]*.8, n[1]*.8+.25, n[2]*.8], (hue*.3+rn()*.7)*.999, clamp(.50+.42*e+.16*k+(rn()-.5)*.2, .05, 1), 10, (rn()-.5)*2); } } };
     const reed = (x, z, h) => { const w = h*(.75+rn()*.35); card([x, gnd(x, z)-.03, z], w, h, [-x/Math.hypot(x, z)*.35, .9, -z/Math.hypot(x, z)*.35], rn()*.999, rn(), 11, (rn()-.5)*.14, 1); };
-    for (let i = 0; i < 54; i++) { const a = i/54*TAU+(rn()-.5)*.13, D = 8.2+rn()*7; if (riv && shore(Math.cos(a)*D, Math.sin(a)*D) < 1+D*.10) continue; (riv ? broad : pine)(Math.cos(a)*D, Math.sin(a)*D, 3.2+rn()*rn()*(riv ? 3 : 4.6)); }
+    for (let i = 0; i < 54; i++) { const a = i/54*TAU+(rn()-.5)*.13, D = 8.2+rn()*7; if (riv && shore(Math.cos(a)*D, Math.sin(a)*D) < 1+D*.10) continue; (riv ? broad : fir)(Math.cos(a)*D, Math.sin(a)*D, 3.2+rn()*rn()*(riv ? 3 : 4.6)); }
+    if (!riv) for (let i = 0; i < 76; i++) { const a = i/76*TAU+(rn()-.5)*.10, D = 15.5+rn()*9; fir(Math.cos(a)*D, Math.sin(a)*D, 4.6+rn()*3.6); }
     if (riv) riverside(m, rn, blade, pine, broad, reed);
     return { data:m.v.view(), STN, SEAT, TENT, riv };
   }
@@ -2780,7 +2788,7 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
   // 準備：シェーダー（重い所）を頼み、形を作り、小さく1回ずつ描いてみて、端末の中の準備まで済ませる（はじめて描くときに、端末が仕上げをするため。古い iPad では1つに数秒〜十数秒）
   // 1つ頼むたびに、できるまで少しずつ間をあけて待つ。その間に、戻る・モードを変えるなどの操作が通る。ほかのモードへ移ったら止めて、戻ったときに続きから。待つ間は #veil（loading）が見える
   // [空, 透けたテント, 景色（base・gnd・leaf の順）]。base とテントは森と川辺で同じものを使い回す（R.pg）
-  const KIT = p => { const v = p === 'river', q = k => [SC_VS, SC_FS(k)]; return [[Q_VS,SKY_FS(v)], q('tent'), q('base'), ...(v ? [q('gnd'), q('leaf')] : [])]; };
+  const KIT = p => { const v = p === 'river', q = k => [SC_VS, SC_FS(k)]; return [[Q_VS,SKY_FS(v)], q('tent'), q('base'), ...(v ? [q('gnd'), q('leaf')] : [q('fir')])]; };
   let prep = null, shown = false, dead = false; const warm = new Set();     // prep＝準備の残り、shown＝絵が出た
   // slowGL＝準備に時間のかかる端末。描き込み先の種類を増やさないよう、見回している間の絵も帯（strip）を通して描く。1度わかったら覚えておく
   let slowGL = false, direct = false; try{ slowGL = localStorage.getItem('iyashi.slow') === '1'; }catch(e){}
@@ -2797,13 +2805,13 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
   }
   const nop = () => {}, start1 = jobs => { prep = jobs; jobs.all = jobs.length; jobs.at = 0; pump(); };
   // 進み具合（%）。w は仕事ごとの重さの目安（iPad の録画で測った待ち時間に合わせた）。仕事の途中も、少しずつ進めて見せる
-  const heavy = p => p === 'river' ? [28, 14, 4] : [30];
+  const heavy = p => p === 'river' ? [28, 14, 4] : [30, 4];
   const percent = () => { const { w, all, length, t, at } = prep, i = all-length; let a = 0, sum = 0; w.forEach((v, n) => { sum += v; if (n < i-1) a += v; }); if (i) a += w[i-1]*.9*(1-Math.exp((t-performance.now())/2500)); return `${prep.at = Math.max(at, Math.floor(a/sum*100))}%`; };
   // 小さく描いてみる仕事。どれも、描き込み先は本番と同じ種類にする
   function tryDraw(q, fb, a, noise = true){ gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, 1, 1); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); if (noise) { tex(7, gl.TEXTURE_3D, R.noise); } gl.useProgram(q.p); if (noise) gl.uniform1i(q.u.uN, 7); gl.bindVertexArray(a); gl.drawArrays(gl.TRIANGLES, 0, 3); return nop; }
   function warmPlace(p){
     const deep = () => { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); }, late = ms => { if (ms > 1500 && !slowGL) { slowGL = true; try{ localStorage.setItem('iyashi.slow', '1'); }catch(e){} } };
-    return [...(p === 'river' ? [0, 1, 2] : [0]).map(i => () => { deep(); tryDraw(R.sc[i], strip().f, R.scene.a); return late; }), () => { deep(); return tryDraw(R.sky, strip().f, R.empty); }];
+    return [...(p === 'river' ? [0, 1, 2] : [0, 1]).map(i => () => { deep(); tryDraw(R.sc[i], strip().f, R.scene.a); return late; }), () => { deep(); return tryDraw(R.sky, strip().f, R.empty); }];
   }
   // はじめの1枚。速い端末では、じかに描く方法（見回している間の絵に使う）も先に済ませる
   const firstPic = [() => { draw(); return nop; }, () => { if (slowGL) return; direct = true; const t = makeSet(8, 8, true), W = view(); paintNow(t, W, byPart(-1, 0, 1), logs.map(snap), []); freeSet(t); R.key = ''; return nop; }];
@@ -2832,7 +2840,7 @@ void main(){ float u=clamp(vQ.x/uLen,0.,1.), w=mix(.42,.10,u), r=length(vec2(min
   function flowTex(){ const M = flowData(); R.flow = M.map(d => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, FM.nx, FM.nz, 0, gl.RGBA, gl.FLOAT, d); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; }); }
   // 形を 2.5m 四方のかたまりに並べ替えておき、写らないかたまりは描かない（頂点が約75万あり、帯に分けると何度も通るため）。テントは別に描くので、そのまま
   function chunkify(g){
-    const kindOf = mt => g.riv ? mt === 0 || mt === 9 ? 1 : mt > 9 ? 2 : 0 : 0;
+    const kindOf = mt => g.riv ? mt === 0 || mt === 9 ? 1 : mt > 9 ? 2 : 0 : mt === 12 ? 1 : 0;
     const D = g.data, n = D.length/11, cells = new Map(), T = g.TENT; for (let i = 0; i < n; i += 3) { if (i >= T.from && i < T.to) continue; const k = Math.floor((D[i*11]+100)/2.5)*1000+Math.floor((D[i*11+2]+100)/2.5)+kindOf(D[i*11+9])*1e6; let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(i); }
     const o = new Uint32Array(n*PV4), P = new Float32Array(o.buffer), box = (a, b) => { const q = [9e9,9e9,9e9,-9e9,-9e9,-9e9]; for (let i = a; i < b; i++) for (let j = 0; j < 3; j++) { const v = P[i*PV4+j]; if (v < q[j]) q[j] = v; if (v > q[j+3]) q[j+3] = v; } return q; }; let at = 0; g.chunks = [];
     const far = k => Math.hypot(Math.floor(k%1e6/1000)*2.5-98.75, k%1000*2.5-98.75), ring = k => Math.floor(k/1e6)*100+Math.floor(far(k)/5), kd = k => Math.floor(k/1e6), near = i => D[i*11]**2+D[i*11+2]**2;     // 火に近い所から順に
