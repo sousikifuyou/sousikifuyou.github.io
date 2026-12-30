@@ -26,10 +26,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.7.0</title>
+<title>ベクターエディタ_R1.7.1</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.7.1","date":"2026-12-30","changes":["安全のための修正：細工された SVG ファイル（このエディタの形式）を開いたとき、中に仕込まれた命令が動くことがあったのを、読み込むときにすべての値を確かめるようにして修正。壊れた値が入ったファイルも、直せる所は直して開く","「選択したもの」だけを書き出したとき、線の太さの分だけ縁が切れていたのを修正","コピーした画像や選択したものの書き出しで、斜めの画像の枠や星形などのとがった角の先が切れることがあったのを修正","枠のある画像とない画像を一緒に選んだとき、線の色が「混在（?）」にならなかったのを修正"]},
 {"version":"R1.7.0","date":"2026-12-27","changes":["画像に枠を付けられるように：画像を選んで、図形と同じように線の色・太さ・点線・角を変えられる。動かしても大きさを変えても枠が付いてくる。SVG・PNG・PDF の書き出しにも入る","右クリック・長押しと「編集」メニューの「貼り付け」で、コピーした画像も入れられるように（iPhone・iPad でも）"]},
 {"version":"R1.6.1","date":"2026-12-26","changes":["寸法線の数字を、左右（上下）の外側に出せるように。寸法線が数字の下まで延びる。プロパティの「寸法線」の「数字」か、右クリック・長押しの「数字を外側に出す」で","寸法線・パス上文字だけをシンボルに登録して動かすと、シンボルの外の図形に引き戻されて、登録した形まで変わっていたのを修正"]},
 {"version":"R1.6.0","date":"2026-12-26","changes":["矢印の形を、名前ではなく絵で選べるように（下線の「線」のポップアップと、寸法線の両端）","矢印の大きさを、始点と終点で別々に変えられるように","矢印の反転：図面の寸法線のように、矢印を線の外側から内向きに付けられる。寸法線は左右（上下）の片側ずつ、プロパティの「寸法線」か、右クリック・長押しの「矢印を反転」で。ふつうの線の矢印にも使える","矢印を付けた線をコピー・書き出したとき、矢じりの端が切れることがあったのを修正"]},
@@ -1455,11 +1456,30 @@ function tn(n,m){ let p=M.ap(m,n.x,n.y); n.x=p.x; n.y=p.y; p=M.ap(m,n.ix,n.iy); 
 function shiftNode(n,dx,dy){ n.x+=dx; n.y+=dy; n.ix+=dx; n.iy+=dy; n.ox+=dx; n.oy+=dy; }
 const hex6=c=>{ c=String(c||'').trim().toLowerCase(); if(/^#[0-9a-f]{6}$/.test(c)) return c; if(/^#[0-9a-f]{3}$/.test(c)) return '#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3]; return '#000000'; };
 // 足りない項目を補う（古い保存データ・取り込んだデータ向け）
+// ファイルから読んだ値の確認：もらったファイルの変な値で止まったり、文字列が画面の部品として入り込んだりしないように、
+// 数値は数に、決まった言葉は一覧にあるものだけに、id は記号を除いたものにする
+const fxN=(v,d)=>{ if(typeof v==='string'&&v.trim()!=='') v=+v; return typeof v==='number'&&isFinite(v)?v:d; };
+const fxS=v=>typeof v==='string'||typeof v==='number'?String(v):'';
+const fxId=v=>fxS(v).replace(/["'<>&\s()\\]/g,'_');
+const okObj=o=>!!o&&typeof o==='object'&&typeof o.type==='string'&&Object.prototype.hasOwnProperty.call(TYPE_NAME,o.type);
+const fixObjs=a=>(Array.isArray(a)?a:[]).filter(okObj).map(fixObj);
+function fixVals(o){
+  if(!Array.isArray(o.m)||o.m.length!==6||!(o.m=o.m.map(v=>fxN(v,null))).every(v=>v!=null)) o.m=M.I();
+  o.op=clamp(fxN(o.op,1),0,1); if(o.id!=null) o.id=fxId(o.id); if(o.name!=null) o.name=fxS(o.name); if(o.layer!=null) o.layer=fxId(o.layer); if(o.sy!=null) o.sy=fxId(o.sy);
+  if(o.type==='group') return;
+  const N=(ks,d)=>ks.forEach(k=>{ o[k]=fxN(o[k],d); });
+  if(o.type==='rect'||o.type==='image'){ N(['x','y'],0); N(['w','h'],1); if(o.type==='rect') o.rx=Math.max(0,fxN(o.rx,0)); else o.href=fxS(o.href); }
+  else if(o.type==='ellipse'){ N(['cx','cy'],0); N(['rx','ry'],1); }
+  else if(o.type==='text'){ N(['x','y'],0); o.text=fxS(o.text); o.font=fxS(o.font); if(!['start','middle','end'].includes(o.anchor)) o.anchor='start'; }
+  else { o.subs=(Array.isArray(o.subs)?o.subs:[]).filter(s=>s&&Array.isArray(s.nodes)).map(s=>{ s.closed=!!s.closed; s.nodes=s.nodes.filter(n=>n&&fxN(n.x,null)!=null&&fxN(n.y,null)!=null); s.nodes.forEach(n=>{ n.x=fxN(n.x,0); n.y=fxN(n.y,0); n.ix=fxN(n.ix,n.x); n.iy=fxN(n.iy,n.y); n.ox=fxN(n.ox,n.x); n.oy=fxN(n.oy,n.y); }); return s; });
+    ['arS','arE'].forEach(k=>{ if(o[k]!=null&&!ARROWS.some(a=>a[0]===o[k])) o[k]=''; }); ['arSc','arScE'].forEach(k=>{ if(o[k]!=null){ const v=fxN(o[k],null); if(v==null) delete o[k]; else o[k]=clamp(v,10,1000); } }); }
+  ['fill','stroke'].forEach(k=>{ const p=o[k]; if(!p||typeof p!=='object'||Array.isArray(p)) delete o[k]; else if(!(k==='fill'?['none','solid','lin','rad']:['none','solid']).includes(p.k)) p.k='none'; });
+  if(o.sw!=null) o.sw=Math.max(0,fxN(o.sw,1)); if(o.dash!=null) o.dash=/^[\d.,\s]*$/.test(fxS(o.dash))?fxS(o.dash):''; if(o.cap!=null&&!['butt','round','square'].includes(o.cap)) o.cap='butt'; if(o.join!=null&&!['miter','round','bevel'].includes(o.join)) o.join='miter';
+}
 function fixObj(o){
-  if(!o.m||o.m.length!==6) o.m=M.I();
-  if(o.op==null) o.op=1;
+  fixVals(o);
   fxFix(o); lkFix(o);
-  if(o.type==='group'){ o.children=(o.children||[]).map(fixObj); return o; }
+  if(o.type==='group'){ o.children=fixObjs(o.children); return o; }
   if(!o.fill) o.fill={k:'none',c:'#ffffff',c2:'#000000',a:0};
   if(!o.stroke) o.stroke={k:'none',c:'#000000'};
   if(o.fill.st){ if(Array.isArray(o.fill.st)&&o.fill.st.length>1) setGst(o.fill,gst({c:hex6(o.fill.c),c2:hex6(o.fill.c2),st:o.fill.st.filter(q=>q&&typeof q==='object')})); else delete o.fill.st; }
@@ -1471,19 +1491,21 @@ function fixObj(o){
 const PT_OK=p=>p&&isFinite(p.x)&&isFinite(p.y)&&p.x!=null&&p.y!=null;
 // 寸法線・パス上文字・シンボルの情報がおかしいときは、普通のグループ・文字にする
 function lkFix(o){
-  if(o.dim){ const D=o.dim; if(o.type!=='group'||!PT_OK(D.a)||!PT_OK(D.b)) delete o.dim; else { if(!['a','h','v'].includes(D.dir)) D.dir='a'; D.d=isFinite(+D.d)?+D.d:24; D.k=+D.k>0&&isFinite(+D.k)?+D.k:1; D.dec=clamp(Math.round(+D.dec)||0,0,4); D.u=String(D.u||''); D.pre=String(D.pre||''); D.t=String(D.t||''); D.e=String(D.e||''); ['fa','fb'].forEach(k=>{ if(D[k]!=='in'&&D[k]!=='out') delete D[k]; }); if(D.pos!=='a'&&D.pos!=='b') delete D.pos; ['la','lb'].forEach(k=>{ if(D[k]&&!D[k].id) delete D[k]; }); } }
-  if(o.tp){ const T=o.tp; if(o.type!=='text'||!Array.isArray(T.ns)||T.ns.length<2||!T.ns.every(n=>PT_OK(n)&&isFinite(n.ix)&&isFinite(n.iy)&&isFinite(n.ox)&&isFinite(n.oy))) delete o.tp; else { T.s=+T.s||0; T.dy=+T.dy||0; if(!(+T.L>0)) delete T.L; T.cl=!!T.cl; T.fl=!!T.fl; } }
+  if(o.dim){ const D=o.dim; if(o.type!=='group'||!PT_OK(D.a)||!PT_OK(D.b)) delete o.dim; else { if(!['a','h','v'].includes(D.dir)) D.dir='a'; D.d=isFinite(+D.d)?+D.d:24; D.k=+D.k>0&&isFinite(+D.k)?+D.k:1; D.dec=clamp(Math.round(+D.dec)||0,0,4); D.u=String(D.u||''); D.pre=String(D.pre||''); D.t=String(D.t||''); D.e=String(D.e||''); ['fa','fb'].forEach(k=>{ if(D[k]!=='in'&&D[k]!=='out') delete D[k]; }); if(D.pos!=='a'&&D.pos!=='b') delete D.pos; ['la','lb'].forEach(k=>{ const l=D[k]; if(!l) return; if(typeof l!=='object'||!fxId(l.id)){ delete D[k]; return; } l.id=fxId(l.id); for(const q in l) if(q!=='id'){ l[q]=fxN(l[q],null); if(l[q]==null){ delete D[k]; return; } } }); ['a','b'].forEach(k=>{ D[k]={x:+D[k].x,y:+D[k].y}; }); D.u=fxS(D.u); D.pre=fxS(D.pre); D.t=fxS(D.t); if(D.e&&!ARROWS.some(a=>a[0]===D.e)) D.e='tri'; } }
+  if(o.tp){ const T=o.tp; if(o.type!=='text'||!Array.isArray(T.ns)||T.ns.length<2||!T.ns.every(n=>PT_OK(n)&&isFinite(n.ix)&&isFinite(n.iy)&&isFinite(n.ox)&&isFinite(n.oy))) delete o.tp; else { T.s=+T.s||0; T.dy=+T.dy||0; if(!(+T.L>0)) delete T.L; T.cl=!!T.cl; T.fl=!!T.fl; if(T.lk!=null) T.lk=fxId(T.lk); T.ns.forEach(n=>['x','y','ix','iy','ox','oy'].forEach(k=>{ n[k]=+n[k]; })); } }
   if(o.sy&&(o.type!=='group'||!Array.isArray(o.sm)||o.sm.length!==6||!o.sm.every(isFinite))){ delete o.sy; delete o.sm; delete o.sk; } if(o.sy) o.sk=+o.sk>0?+o.sk:1;
 }
 function fixDoc(d){
   const nd2=newDoc(+d.w||800,+d.h||600,d.bg===null?null:(d.bg?hex6(d.bg):'#ffffff'));
-  nd2.objs=(d.objs||[]).map(fixObj);
-  if(Array.isArray(d.syms)){ const seen=new Set(), L=d.syms.filter(s=>s&&s.id&&Array.isArray(s.ch)&&s.ch.length&&!seen.has(s.id)&&seen.add(s.id)).map((s,i)=>({id:String(s.id),name:String(s.name||'シンボル '+(i+1)),ch:s.ch.map(fixObj)})); if(L.length) nd2.syms=L; }
+  nd2.objs=fixObjs(d.objs);
+  if(Array.isArray(d.syms)){ const seen=new Set(), L=d.syms.map(s=>s&&{id:fxId(s.id),name:fxS(s.name),ch:fixObjs(s.ch)}).filter(s=>s&&s.id&&s.ch.length&&!seen.has(s.id)&&seen.add(s.id)).map((s,i)=>Object.assign(s,{name:s.name||'シンボル '+(i+1)})); if(L.length) nd2.syms=L; }
   nd2.guides=(Array.isArray(d.guides)?d.guides:[]).map(g=>g&&isFinite(+g.x)&&g.x!=null?{x:+g.x}:g&&isFinite(+g.y)&&g.y!=null?{y:+g.y}:null).filter(Boolean);
-  if(Array.isArray(d.layers)&&d.layers.length){ const seen=new Set(); nd2.layers=d.layers.filter(L=>L&&L.id&&!seen.has(L.id)&&seen.add(L.id)).map((L,i)=>({id:String(L.id),name:String(L.name||('レイヤー '+(i+1))),color:/^#[0-9a-f]{6}$/i.test(L.color||'')?L.color:LCOL[i%LCOL.length],hidden:!!L.hidden,locked:!!L.locked})); }
+  if(Array.isArray(d.layers)&&d.layers.length){ const seen=new Set(); nd2.layers=d.layers.map(L=>L&&Object.assign({},L,{id:fxId(L.id),name:fxS(L.name)})).filter(L=>L&&L.id&&!seen.has(L.id)&&seen.add(L.id)).map((L,i)=>({id:L.id,name:String(L.name||('レイヤー '+(i+1))),color:/^#[0-9a-f]{6}$/i.test(L.color||'')?L.color:LCOL[i%LCOL.length],hidden:!!L.hidden,locked:!!L.locked})); }
   let mx=0; const scan=o=>{ const n=+String(o.id||'').replace(/^o/,''); if(n>mx) mx=n; if(o.type==='group') o.children.forEach(scan); };
-  nd2.objs.forEach(scan); nd2.next=Math.max(+d.next||1,mx+1);
-  if(Array.isArray(d.boards)&&d.boards.length){ const seen=new Set(); const bs=d.boards.filter(b=>b&&+b.w>0&&+b.h>0).map((b,i)=>{ let id=String(b.id||('B'+(i+1))); while(seen.has(id)) id+='_'; seen.add(id); return {id,name:String(b.name||('アートボード '+(i+1))),x:+b.x||0,y:+b.y||0,w:+b.w,h:+b.h}; }); if(bs.length) nd2.boards=bs; }
+  nd2.objs.forEach(scan); nd2.next=Math.max(fxN(d.next,1),mx+1);
+  { const seen=new Set(), w=o=>{ if(!o.id||seen.has(o.id)) o.id='o'+nd2.next++; seen.add(o.id); if(o.type==='group') o.children.forEach(w); }; nd2.objs.forEach(w); }   // id が無い・重なっているもの
+ 
+  if(Array.isArray(d.boards)&&d.boards.length){ const seen=new Set(); const bs=d.boards.filter(b=>b&&+b.w>0&&+b.h>0).map((b,i)=>{ let id=fxId(b.id)||('B'+(i+1)); while(seen.has(id)) id+='_'; seen.add(id); return {id,name:String(b.name||('アートボード '+(i+1))),x:+b.x||0,y:+b.y||0,w:+b.w,h:+b.h}; }); if(bs.length) nd2.boards=bs; }
   nd2.w=nd2.boards[0].w; nd2.h=nd2.boards[0].h;
   return nd2;
 }
@@ -1631,8 +1653,8 @@ function styleAttr(o,defs,ed){
   if(paintPart!=='fill'&&o.stroke&&o.stroke.k!=='none'&&o.sw>0){
     s+=` stroke="${o.stroke.c}" stroke-width="${f(o.sw)}"`;
     if(o.dash) s+=` stroke-dasharray="${esc(o.dash)}"`;
-    if(o.cap&&o.cap!=='butt') s+=` stroke-linecap="${o.cap}"`;
-    if(o.join&&o.join!=='miter') s+=` stroke-linejoin="${o.join}"`;
+    if(o.cap&&o.cap!=='butt') s+=` stroke-linecap="${esc(o.cap)}"`;
+    if(o.join&&o.join!=='miter') s+=` stroke-linejoin="${esc(o.join)}"`;
   }
   if(o.op<1) s+=` opacity="${f(o.op)}"`;
   if(o.type==='path'&&o.rule==='evenodd') s+=' fill-rule="evenodd"';
@@ -1675,7 +1697,7 @@ function textLayout(o,all){
   return {lines,over};
 }
 const tspans=o=>textLayout(o).lines.map(l=>`<tspan x="${f(l.x)}" y="${f(l.y)}"${l.r!=null?` rotate="${f(l.r)}"`:''}>${esc(l.t)||' '}</tspan>`).join('');
-function fontAttr(o){ return ` font-family="${esc(o.font)}" font-size="${f(o.size)}"${o.bold?' font-weight="bold"':''}${o.italic?' font-style="italic"':''}${o.anchor&&o.anchor!=='start'&&!o.tp?` text-anchor="${o.anchor}"`:''}`; }
+function fontAttr(o){ return ` font-family="${esc(o.font)}" font-size="${f(o.size)}"${o.bold?' font-weight="bold"':''}${o.italic?' font-style="italic"':''}${o.anchor&&o.anchor!=='start'&&!o.tp?` text-anchor="${esc(o.anchor)}"`:''}`; }
 /* ---------- 線の矢印 ----------
    開いたパスの始点（arS）・終点（arE）に矢じりを付ける。種類：tri 三角、stealth 鋭い矢、open 開いた矢、circle 丸、square 四角、bar 縦線。
    arSc：大きさ（%）。矢じりは線の色の形として描き（書き出しても同じ見た目）、線はその分だけ短くして先が飛び出さないようにする */
@@ -3730,7 +3752,20 @@ function clipData(){
 }
 // 選んでいるものの PNG（背景は透明。線の太さの分だけ余白を足す。細かさは 3 倍まで、長い辺は 4000px まで）
 // 影・ぼかしのはみ出す分だけ範囲を広げる
-function fxGrow(os,b){ const add=[b], w=o=>{ if(hid(o)) return; if(hasArrow(o)){ const c=wboxOf(o), e=arPad(o); if(c) add.push({x:c.x-e,y:c.y-e,w:c.w+2*e,h:c.h+2*e}); } const g=fxPad(o); if(g){ const c=wboxOf(o); if(c){ const x=o.fx||{}, bl=(x.bl||0)*2.5, s=x.sh; add.push({x:c.x-bl,y:c.y-bl,w:c.w+2*bl,h:c.h+2*bl}); if(s){ const e=bl+s.b*2.5; add.push({x:c.x+s.x-e,y:c.y+s.y-e,w:c.w+2*e,h:c.h+2*e}); } } } if(o.type==='group'&&!clipOf(o)) o.children.forEach(w); }; os.forEach(w); return add.length>1?union(add):b; }
+// 線がはみ出す範囲（とがった角の先・突出の線端も入る）。線が無ければ null
+function lineBox(o){
+  if(o.type==='group'||!o.stroke||o.stroke.k==='none'||!(o.sw>0)) return null; const c=wboxOf(o); if(!c) return null;
+  const h=o.sw/2*(o.type==='text'?Math.sqrt(Math.abs(det(o.m))):1), out=[{x:c.x-h,y:c.y-h,w:c.w+2*h,h:c.h+2*h}]; if(o.type==='text') return out[0];
+  const P=o.type==='image'?imFrame(o):toPathObj(o), add=(x,y)=>out.push({x,y,w:0,h:0}), U=(x,y)=>{ const l=Math.hypot(x,y); return l>1e-9?{x:x/l,y:y/l}:null; };
+  (P.subs||[]).forEach(s=>{ const N=s.nodes, n=N.length; if(n<2) return;
+    const goes=(a,b)=>U(a.ox-a.x,a.oy-a.y)||U(b.ix-a.x,b.iy-a.y)||U(b.x-a.x,b.y-a.y), comes=(a,b)=>U(b.x-b.ix,b.y-b.iy)||U(b.x-a.ox,b.y-a.oy)||U(b.x-a.x,b.y-a.y);
+    N.forEach((q,i)=>{ const end=!s.closed&&(i===0||i===n-1);
+      if(end){ if(o.cap!=='square') return; const t=i?comes(N[i-1],q):goes(q,N[1]); if(!t) return; const k=i?1:-1; [1,-1].forEach(v=>add(q.x+(t.x*k-t.y*v)*h,q.y+(t.y*k+t.x*v)*h)); return; }
+      if(o.join&&o.join!=='miter') return; const a=comes(N[(i+n-1)%n],q), b=goes(q,N[(i+1)%n]); if(!a||!b) return;
+      const v=U(a.x-b.x,a.y-b.y), sn=Math.sqrt(Math.max(0,(1+a.x*b.x+a.y*b.y)/2)); if(v&&sn>=.25) add(q.x+v.x*h/sn,q.y+v.y*h/sn); }); });
+  return union(out);
+}
+function fxGrow(os,b){ const add=[b], w=o=>{ if(hid(o)) return; { const l=lineBox(o); if(l) add.push(l); } if(hasArrow(o)){ const c=wboxOf(o), e=arPad(o); if(c) add.push({x:c.x-e,y:c.y-e,w:c.w+2*e,h:c.h+2*e}); } const g=fxPad(o); if(g){ const c=wboxOf(o); if(c){ const x=o.fx||{}, bl=(x.bl||0)*2.5, s=x.sh; add.push({x:c.x-bl,y:c.y-bl,w:c.w+2*bl,h:c.h+2*bl}); if(s){ const e=bl+s.b*2.5; add.push({x:c.x+s.x-e,y:c.y+s.y-e,w:c.w+2*e,h:c.h+2*e}); } } } if(o.type==='group'){ const cp=clipOf(o); if(cp) w(cp); else o.children.forEach(w); } }; os.forEach(w); return add.length>1?union(add):b; }
 function pngOfSel(){
   const os=selTops().map(get).filter(Boolean), b0=union(os.map(wboxOf)); if(!b0) return null;
   const pad=Math.max(1,...os.flatMap(o=>leaves(o)).map(l=>l.stroke&&l.stroke.k!=='none'&&l.sw>0?l.sw/2+1:1));
@@ -3802,7 +3837,7 @@ async function pasteFromMenu(){
 function pasteSVG(text){
   let objs=null;
   try{ const d=new DOMParser().parseFromString(text,'image/svg+xml'); const m=d.querySelector('metadata#vector-editor-clip');
-    if(m){ const j=JSON.parse(m.textContent); if(j&&Array.isArray(j.objs)) objs=j.objs.map(fixObj); } }catch(e){}
+    if(m){ const j=JSON.parse(m.textContent); if(j&&Array.isArray(j.objs)) objs=fixObjs(j.objs); } }catch(e){}
   let fromApp=!!objs;
   if(!objs){ try{ objs=importSVG(text).objs; }catch(e){ msg('貼り付けられませんでした：'+e.message,true); return; } }
   if(!objs.length){ msg('貼り付けられるものがありませんでした'); return; }
@@ -3993,7 +4028,7 @@ async function tracePaste(){
 function pasteSpecial(mode){
   if(editingId) finishText(); if(penId) finishPen();
   let t=clipLocal; if(!t){ try{ t=(JSON.parse(localStorage.getItem(CLIP_KEY)||'null')||{}).svg; }catch(e){} }
-  let objs=null; try{ const m=t&&new DOMParser().parseFromString(t,'image/svg+xml').querySelector('metadata#vector-editor-clip'); if(m) objs=JSON.parse(m.textContent).objs.map(fixObj); }catch(e){}
+  let objs=null; try{ const m=t&&new DOMParser().parseFromString(t,'image/svg+xml').querySelector('metadata#vector-editor-clip'); if(m) objs=fixObjs(JSON.parse(m.textContent).objs); }catch(e){}
   if(!objs||!objs.length){ msg('貼り付けるものがありません（このエディタでコピーしたものを、元の位置に貼り付けます）'); return; }
   symFresh(objs); objs.forEach(reid); const arr=cont(), ids=new Set(selTops()), pos=arr.map((o,i)=>ids.has(o.id)?i:-1).filter(i=>i>=0);
   let at=arr.length, L=curL;
@@ -5058,7 +5093,7 @@ function syncColorPanel(st){
 }
 // 選んでいるものの塗り（線）が1つにそろっていないか（色の違うものを複数選んでいるとき true）
 const paintKey=p=>p.k==='none'?'none':p.k+':'+hex6(p.c)+(p.k==='lin'||p.k==='rad'?':'+JSON.stringify(gst(p))+':'+(p.a||0):'');
-function paintMixed(which){ const ls=targets().flatMap(o=>pleaves(o)).filter(l=>which==='stroke'?l.type!=='image'||imFrame(l):l.type!=='image'); if(ls.length<2) return false;
+function paintMixed(which){ const L0=targets().flatMap(o=>pleaves(o)), im=L0.every(l=>l.type==='image'), ls=L0.filter(l=>l.type!=='image'||(which==='stroke'&&(im||imFrame(l)))); if(ls.length<2) return false;
   const k0=paintKey(ls[0][which]); return ls.some(l=>paintKey(l[which])!==k0); }
 function setCpWhich(w){ cpWhich=w; if(doc) syncPanel(); }
 // 色を付ける（ドラッグ中は doCommit なし、離したら commit）
