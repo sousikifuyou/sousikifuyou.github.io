@@ -2,8 +2,21 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<!-- © 2026 sousikifuyou -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FFT解析_R0.2.1</title>
+<title>FFT解析_R0.2.2</title>
+<script type="application/json" id="versionHistory">
+[
+ {
+  "version": "R0.2.2",
+  "date": "2026-12-31",
+  "changes": [
+   "ファイル解析の「区間FFT（互換：動画可）」が終わらず、動画を解析できなかった問題を修正。続けて何度でも解析できるようにし、解析の間は進み具合を表示",
+   "使い方の画面に、バージョンと著作権の表示を追加"
+  ]
+ }
+]
+</script>
 <style>
   :root{
     --bg:#0e1116; --panel:#141922; --text:#e6edf3; --muted:#93a1b3; --accent:#4ea1ff; --line:#1e2634;
@@ -245,6 +258,7 @@
       <li><strong>ピーク一覧：</strong> 現在描画されているスペクトルデータから、突出している上位8つの山（ピーク周波数）を検出してポップアップ表示します。</li>
       <li><strong>CSVボタン：</strong> 全ての周波数ステップごとの「周波数(Hz)」と「強度(dB)」の一覧をCSVファイルとしてダウンロードできます。</li>
     </ul>
+    <p class="tag">FFT解析 R0.2.2<br>© 2026 sousikifuyou</p>
   </div>
 </div>
 
@@ -523,6 +537,7 @@
   const audioEl=document.createElement('audio'); audioEl.controls=true; audioEl.style.width='100%';
 
   $('fileInput').addEventListener('change', ()=>{
+    stopCollector();
     if(objectUrl){ URL.revokeObjectURL(objectUrl); objectUrl=null; }
     currentFile=$('fileInput').files&&$('fileInput').files[0]?$('fileInput').files[0]:null;
     if(!currentFile){ $('meta').textContent='ファイル未選択'; return; }
@@ -571,36 +586,57 @@
   let collecting=false, collector=null;
   function stopCollector(){
     collecting=false;
-    if(collector){ try{ collector.node&&collector.node.disconnect(); collector.source&&collector.source.disconnect(); collector.gain&&collector.gain.disconnect(); }catch{} collector=null; }
+    const c=collector; collector=null; if(!c) return;
+    clearInterval(c.timer); $('meta').textContent=c.meta;
+    try{ c.el.onended=c.el.onerror=null; c.el.pause(); }catch{}
+    for(const n of [c.source,c.node,c.gain]) try{ n&&n.disconnect(); }catch{}
+    try{ c.el.removeAttribute('src'); c.el.load(); }catch{}
   }
+  // 互換：実際に再生しながら音を集めて解析する。プレビューの音に影響しないよう、解析のたびに専用の要素を作る
   $('btnAnalyzeRT').addEventListener('click', async ()=>{
     if(!currentFile) return alert('ファイルを選択してください');
-    await ensureAudio(); stopCollector(); clearGram();
     const s=Math.max(0,parseFloat($('startSec').value)||0), e=Math.max(s,parseFloat($('endSec').value)||0);
     if(e<=s) return alert('区間が不正です');
-    const el=isVideo?videoEl:audioEl; el.currentTime=s; el.muted=true; await el.play().catch(()=>{});
-    await new Promise(r=>{ let tries=0; const iv=setInterval(()=>{ if(Math.abs(el.currentTime - s)<0.03 || tries>30){ clearInterval(iv); r(); } tries++; },30); });
-    const src=audioCtx.createMediaElementSource(el), gain=audioCtx.createGain(); gain.gain.value=0.0;
-    const procSize=4096; const node=(audioCtx.createScriptProcessor||audioCtx.createJavaScriptNode).call(audioCtx,procSize,2,2);
-    const ring=[]; let total=0; const target=e-s, sr=audioCtx.sampleRate;
-    node.onaudioprocess=ev=>{
-      if(!collecting) return;
-      const in0=ev.inputBuffer.getChannelData(0), in1=ev.inputBuffer.numberOfChannels>1?ev.inputBuffer.getChannelData(1):null;
-      const m=new Float32Array(in0.length); if(in1){ for(let i=0;i<m.length;i++) m[i]=0.5*(in0[i]+in1[i]); } else m.set(in0);
-      ring.push(m); total+=m.length;
-      if(total/sr >= target-1/sr){
-        collecting=false; setTimeout(async ()=>{
-          try{ el.pause(); }catch{}
-          src.disconnect(); node.disconnect(); gain.disconnect();
-          const mono=concatFloat32(ring,total); lastWave=mono; lastWaveSR=sr;
-          const {freqs,magDb,peak}=computeSpectrum(mono,sr,parseInt($('fftSize').value,10),$('windowFn').value,$('avgMode').value, gramPainter());
-          lastFreqs=freqs; lastSpec=magDb; lastPeak=peak;
-          $('tabSpec').checked=true; syncTabs(); redraw(); updateInfo(sr, mono.length/sr, peak);
-        },0);
-      }
-    };
-    src.connect(node); node.disconnect(); gain.disconnect();
-    collector={source:src,node,gain}; collecting=true; closeDrawer();
+    stopMic(); stopCollector(); clearGram();
+    const el=document.createElement(isVideo?'video':'audio'); el.playsInline=true; el.preload='auto'; el.src=objectUrl;
+    const c={el,timer:0,meta:$('meta').textContent}; collector=c;
+    const fail=msg=>{ if(collector!==c) return; stopCollector(); alert(msg); };
+    try{
+      const ready=new Promise((ok,ng)=>{ el.onloadeddata=ok; el.onerror=()=>ng(new Error('このファイルは再生できない形式です')); });
+      const audioReady=ensureAudio();
+      const sr=audioCtx.sampleRate, ring=[]; let total=0, skip=0;
+      c.source=audioCtx.createMediaElementSource(el);
+      c.gain=audioCtx.createGain(); c.gain.gain.value=0;   // 音は出さないが、出力までつながないと処理が動かない
+      c.node=(audioCtx.createScriptProcessor||audioCtx.createJavaScriptNode).call(audioCtx,4096,2,1);
+      c.source.connect(c.node); c.node.connect(c.gain); c.gain.connect(audioCtx.destination);
+      const playing=el.play(); playing.catch(()=>{});       // iPhone は、ボタンを押した直後に呼ばないと再生を断る（読み込みも始まらない）
+      await Promise.all([audioReady,ready,playing]); if(collector!==c) return;
+      if(isFinite(el.duration)&&s>=el.duration) return fail('開始位置がファイルの長さを超えています');
+      const target=Math.max(1,Math.round((isFinite(el.duration)?Math.min(e,el.duration)-s:e-s)*sr));
+      { await new Promise(ok=>{ el.onseeked=ok; el.currentTime=s; }); skip=1; if(collector!==c) return; }
+      const finish=()=>{
+        if(collector!==c) return;
+        stopCollector();
+        if(!total) return alert('音を取り出せませんでした（音声の入っていないファイルの可能性があります）');
+        const mono=concatFloat32(ring,total).subarray(0,target); lastWave=mono; lastWaveSR=sr;
+        const {freqs,magDb,peak}=computeSpectrum(mono,sr,parseInt($('fftSize').value,10),$('windowFn').value,$('avgMode').value, gramPainter());
+        lastFreqs=freqs; lastSpec=magDb; lastPeak=peak;
+        $('tabSpec').checked=true; syncTabs(); redraw(); updateInfo(sr, mono.length/sr, peak);
+        closeDrawer();
+      };
+      c.node.onaudioprocess=ev=>{
+        if(collector!==c||!collecting||(el.paused&&!el.ended)) return;
+        if(skip){ skip--; return; }   // 位置を移す前の音が残っている1回分は使わない
+        const in0=ev.inputBuffer.getChannelData(0), in1=ev.inputBuffer.getChannelData(1), m=new Float32Array(in0.length);
+        for(let i=0;i<m.length;i++) m[i]=0.5*(in0[i]+in1[i]);
+        ring.push(m); total+=m.length;
+        if(total>=target) setTimeout(finish,0);
+      };
+      el.onended=()=>setTimeout(finish,300);   // 区間より先にファイルが終わったとき
+      el.onerror=()=>fail('再生の途中で読み込めなくなりました');
+      collecting=true; if(el.paused) await el.play(); if(collector!==c) return;
+      c.timer=setInterval(()=>{ $('meta').textContent=`解析中… ${Math.min(100,Math.round(total/target*100))}%（再生と同じ時間がかかります。■ で中止）`; },250);
+    }catch(err){ fail('解析できませんでした：'+(err&&err.message||err)); }
   });
   function concatFloat32(chunks,totalLen){ const out=new Float32Array(totalLen); let off=0; for(const c of chunks){ out.set(c,off); off+=c.length; } return out; }
 

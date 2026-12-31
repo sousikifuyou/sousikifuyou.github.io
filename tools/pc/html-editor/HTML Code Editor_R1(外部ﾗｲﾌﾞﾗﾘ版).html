@@ -2,7 +2,21 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>HTMLコードエディタ（CodeMirror版）_R1.06.06.01（外部ﾗｲﾌﾞﾗﾘ使用）</title>
+<!-- © 2026 sousikifuyou（音源・画像・ライブラリなど第三者の素材を除く） -->
+<script type="application/json" id="versionHistory">
+[
+ {
+  "version": "R1.06.06.02",
+  "date": "2026-12-31",
+  "changes": [
+   "プレビューを、エディタ本体から切り離した枠で動かすように変更。プレビューしている HTML のスクリプトから、ほかのツールの保存データ（会話・ファイルなど）を読めてしまう問題を修正",
+   "const・let を使うページで、編集すると2回目からプレビューがエラーになって動かなくなる問題を修正",
+   "プレビューの中の localStorage・sessionStorage は代わりのものになり、エディタを閉じる・別のファイルを開くと消えます"
+  ]
+ }
+]
+</script>
+<title>HTMLコードエディタ（CodeMirror版）_R1.06.06.02（外部ﾗｲﾌﾞﾗﾘ使用）</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <!-- CodeMirror 5 CDN -->
@@ -388,10 +402,10 @@
   <div id="rightPane">
     <div class="preview-header" id="previewHeader">プレビュー：[Untitled]</div>
     <div class="preview-body">
-      <iframe id="previewFrame" sandbox="allow-same-origin allow-scripts"></iframe>
+      <iframe id="previewFrame" sandbox="allow-scripts"></iframe>
     </div>
     <div class="preview-footer">
-      表示が崩れてしまう、ボタン操作できなくなるなどのときは、エディタのコードをコピーし、ページを再読み込み(F5)してからエディタにコードをペーストしなおすと正しく表示されることがあります
+      プレビューは、エディタ本体から切り離した枠で動きます。localStorage などに保存した内容は、エディタを閉じるか別のファイルを開くと消えます。
     </div>
   </div>
 </div>
@@ -557,12 +571,65 @@
 
   function updatePreview() {
     const html = editor.getValue();
-    const doc = previewFrame.contentDocument || previewFrame.contentWindow.document;
-    doc.open();
-    doc.write(html);
-    doc.close();
+    // スクリプトが同じサイトのほかのツールの保存データに触れないよう、隔離した枠（allow-same-origin なし）で毎回作り直す
+    clearTimeout(previewTimer);
+    previewFrame.srcdoc = withPreviewHelper(html);
     updatePreviewHeader();
   }
+
+  // プレビューの枠の中では localStorage が使えないので、代わりのものを入れる。中身とスクロール位置は、作り直しても残るようここで預かる
+  let previewTimer = 0;
+  let previewState = { local: {}, session: {}, x: 0, y: 0 };
+  function resetPreviewState() { previewState = { local: {}, session: {}, x: 0, y: 0 }; }
+  function previewHelper(st) {
+    const send = m => { try { parent.postMessage({ hcePreview: 1, ...m }, '*'); } catch (e) {} };
+    const make = (name, init) => {
+      const m = new Map(Object.entries(init));
+      const changed = () => send({ store: name, data: Object.fromEntries(m) });
+      const api = {
+        getItem: k => m.has(String(k)) ? m.get(String(k)) : null,
+        setItem: (k, v) => { m.set(String(k), String(v)); changed(); },
+        removeItem: k => { m.delete(String(k)); changed(); },
+        clear: () => { m.clear(); changed(); },
+        key: i => [...m.keys()][i] ?? null
+      };
+      return new Proxy({}, {
+        get: (t, k) => k === 'length' ? m.size : Object.hasOwn(api, k) ? api[k] : typeof k === 'string' && m.has(k) ? m.get(k) : undefined,
+        set: (t, k, v) => { api.setItem(k, v); return true; },
+        deleteProperty: (t, k) => { api.removeItem(k); return true; },
+        has: (t, k) => Object.hasOwn(api, k) || m.has(k),
+        ownKeys: () => [...m.keys()],
+        getOwnPropertyDescriptor: (t, k) => m.has(k) ? { value: m.get(k), writable: true, enumerable: true, configurable: true } : undefined
+      });
+    };
+    for (const [prop, name] of [['localStorage', 'local'], ['sessionStorage', 'session']]) {
+      try { Object.defineProperty(window, prop, { value: make(name, st[name]), configurable: true }); } catch (e) {}
+    }
+    if (st.x || st.y) addEventListener('load', () => scrollTo({ left: st.x, top: st.y, behavior: 'instant' }));
+    // この枠では「#見出し」のリンクが親のページ（エディタ自身）を開いてしまうので、枠の中の移動に直す
+    addEventListener('click', e => {
+      const a = !e.defaultPrevented && e.target.closest && e.target.closest('a[href^="#"]');
+      if (!a) return;
+      e.preventDefault();
+      const h = a.getAttribute('href');
+      if (h === '#') scrollTo(0, 0); else location.hash = h;
+    });
+    addEventListener('scroll', () => send({ x: scrollX, y: scrollY }), { passive: true });
+  }
+  function withPreviewHelper(html) {
+    const tag = '<script>(' + previewHelper + ')(' + JSON.stringify(previewState).replace(/</g, '\\u003c') + ');document.currentScript.remove()<\/script>';
+    // 互換モードにならないよう、DOCTYPE より後ろに入れる
+    const m = /^\s*(?:<!--[\s\S]*?-->\s*)*(?:<!doctype[^>]*>)?\s*(?:<html[^>]*>)?\s*(?:<head(?:\s[^>]*)?>)?/i.exec(html);
+    const i = m ? m[0].length : 0;
+    return html.slice(0, i) + tag + html.slice(i);
+  }
+  window.addEventListener('message', (e) => {
+    const d = e.data;
+    if (e.source !== previewFrame.contentWindow || !d || d.hcePreview !== 1) return;
+    if (d.store === 'local' || d.store === 'session') {
+      if (d.data && typeof d.data === 'object') previewState[d.store] = d.data;
+    } else if (Number.isFinite(d.x) && Number.isFinite(d.y)) { previewState.x = d.x; previewState.y = d.y; }
+  });
 
   const initialHtml = [
     "<!DOCTYPE html>",
@@ -764,9 +831,8 @@
     "    <h2 id=\"direction\">3. 注意事項</h2>",
     "    <ul class=\"注意事項リスト\">",
     "        <li>プレビューは、画像の表示やリンクへ飛ぶような動作は対応できないようです<br>",
-    "            <span style=\"color: red;\">始めは問題なくプレビュー表示できていたのに、コード編集中に表示が崩れてしまう、ボタン操作できなくなるなどの時は、",
-    "                一度エディタのコードをコピーし、ページを再読み込み(F5)してからエディタにコードをペーストしなおすと正しく表示されることがあります</span><br>",
-    "            <span style=\"color: blue;\">それでも無理な時は、このファイルはエディタ専用として使用し、編集対象のHTMLファイルは別ウインドで立ち上げ、",
+    "            <span style=\"color: red;\">プレビューはエディタ本体から切り離した枠で動くため、localStorage などに保存した内容は、エディタを閉じるか別のファイルを開くと消えます</span><br>",
+    "            <span style=\"color: blue;\">うまく表示できない時は、このファイルはエディタ専用として使用し、編集対象のHTMLファイルは別ウインドで立ち上げ、",
     "                「エディタでコードを書換えて上書き保存→編集対象のHTMLファイルをページを再読み込み(F5)」の流れでの確認がお勧め</span></li>",
     "        <li>エディタとプレビューの境界の位置はカーソルでも調整できますが、カーソル移動ではエディタ全画面表示はできません（ボタンで操作ください）<br>",
     "            また、ドラッグアンドドロップで境界を右側に移動する際は、カーソルがプレビュー画面に重なるとなぜか動かなくなったりします（仕様です）<br>",
@@ -782,8 +848,10 @@
   editor.setValue(initialHtml);
   updatePreview();
 
-  editor.on("change", function() {
-    updatePreview();
+  editor.on("change", function(cm, change) {
+    if (change.origin === 'setValue') { resetPreviewState(); return; }   // 開く・貼り付け・クリア（呼んだ側で更新する）
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(updatePreview, 250);
   });
 
   const supportsFileSystemAccess = 'showOpenFilePicker' in window && 'showSaveFilePicker' in window;
