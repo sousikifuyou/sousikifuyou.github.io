@@ -31,7 +31,8 @@ self.addEventListener('fetch', e => {
       if (res && res.ok) cache.put(key, res.clone());
       return res;
     });
-    if (!cached) return net;
+    // 「更新を確認」（?check=…）は公開中の版を知るためのものなので、キャッシュで代わりにしない
+    if (!cached || url.searchParams.has('check')) return net;
     const timeout = new Promise(r => setTimeout(() => r(null), 4000));
     try {
       const res = await Promise.race([net, timeout]);

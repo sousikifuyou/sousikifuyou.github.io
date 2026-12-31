@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<!-- © 2026 sousikifuyou -->
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -11,7 +12,19 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./apple-touch-icon.png">
 <script>/* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');</script>
-<title>こけにわ — 一筆書きの庭あるき</title>
+<title>こけにわ — 一筆書きの庭あるき R0.1.0</title>
+<script type="application/json" id="versionHistory">
+[
+ {
+  "version": "R0.1.0",
+  "date": "2026-12-31",
+  "changes": [
+   "庭を整えた直後に一覧へ戻ると、クリアの画面が一覧の上に出る問題を修正",
+   "版数と更新履歴を付けた（これまでは版数なし）"
+  ]
+ }
+]
+</script>
 <style>
 :root{
   --bg:#efe8d8; --ink:#3f4a2e; --sub:#7a7058; --accent:#d9829b; --card:#fffaf0; --btn:#4c6a33; --btnInk:#fff;
@@ -30,6 +43,7 @@ button{font:inherit;color:inherit;border:0;background:none;touch-action:manipula
 .screen{position:absolute;inset:0;display:none;flex-direction:column;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
 .screen.on{display:flex;}
+.ver{text-align:center;font-size:11px;color:var(--sub);opacity:.8;margin:-12px 0 20px;}
 #fx{position:absolute;inset:0;pointer-events:none;z-index:50;}
 
 /* ---------- home ---------- */
@@ -101,6 +115,7 @@ html.standalone .top{padding-top:4px;}
   </div>
   <div id="chapters"></div>
   <div class="foot">庭の数 30 ・ 進みぐあいはこの端末に保存されます</div>
+  <div class="ver">R0.1.0　© 2026 sousikifuyou</div>
 </section>
 
 <section id="game" class="screen">
@@ -292,7 +307,7 @@ const badSound=()=>{tone(220,0.18,0.08,'sine');};
 function clearSound(){[0,2,4,5,7].forEach((k,i)=>tone(PENTA[k],0.6,0.08,'sine',i*0.13));}
 
 /* ---------- 画面 ---------- */
-let cur=0, L=null, path=[], an=null, hintCell=-1, hintT=0, clearT=0, cleared=false;
+let cur=0, L=null, path=[], an=null, hintCell=-1, hintT=0, clearT=0, cleared=false, clearTimer=0;
 const cv=$('#cv'), ctx=cv.getContext('2d');
 let geo={cell:40,pad:12,ox:0,oy:0,dpr:1};
 let staticLayer=document.createElement('canvas');
@@ -330,6 +345,7 @@ function buildHome(){
 }
 function flashHome(t){const f=$('.foot');const o=f.textContent;f.textContent=t;f.style.color='#b8452f';setTimeout(()=>{f.textContent=o;f.style.color='';},1600);}
 function goHome(){
+  clearTimeout(clearTimer);   // クリアの画面を出す前に一覧へ戻ったときは、出さない
   // ホームの季節：最後に遊んだ章
   applyTheme(SPECS[cur].ch);
   buildHome();show('home');
@@ -375,6 +391,7 @@ function closeModal(){$('#modal').classList.remove('on');}
 
 /* ---------- ステージ開始 ---------- */
 function startLevel(n){
+  clearTimeout(clearTimer);
   cur=n;L=getLevel(n);path=[L.start];cleared=false;clearT=0;hintCell=-1;
   const sp=L.spec, C=CHAPTERS[sp.ch];
   applyTheme(sp.ch);
@@ -735,7 +752,7 @@ function onClear(){
   const first=!save.cleared[cur];
   save.cleared[cur]=1;persist();
   setMsg('庭が整いました');clearSound();
-  setTimeout(()=>{
+  clearTimer=setTimeout(()=>{
     const last=cur===SPECS.length-1, sp=L.spec;
     const box=$('#box');
     box.innerHTML=`<div class="big">第${KANJI[sp.ch]}章 ${CHAPTERS[sp.ch].name}　其の${KANJI[cur%6]}</div>

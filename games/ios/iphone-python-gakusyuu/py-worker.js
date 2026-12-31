@@ -6,6 +6,21 @@
    入力（input()）は、実行前に渡された行を順に返す（iPhone の Safari では実行中に入力を待てないため）。 */
 import { loadPyodide } from './lib/pyodide/pyodide.mjs';
 
+// 利用者のコード（Python からは js モジュールで Worker の機能に触れる）が、同じサイトのほかのツールの保存データを
+// 読み書きできないよう、保存の機能（IndexedDB・Cache・OPFS）と、別の Worker を作る機能を先に取り除く
+function lockStorage() {
+  const names = ['indexedDB', 'caches', 'cookieStore', 'BroadcastChannel', 'Worker', 'SharedWorker', 'webkitRequestFileSystem', 'webkitRequestFileSystemSync', 'webkitResolveLocalFileSystemURL', 'webkitResolveLocalFileSystemSyncURL'];
+  const lock = (obj, list) => {
+    for (const n of list) {
+      for (let o = obj; o; o = Object.getPrototypeOf(o)) if (Object.hasOwn(o, n)) delete o[n];
+      Object.defineProperty(obj, n, { value: undefined, writable: false, configurable: false });
+    }
+  };
+  lock(self, names);
+  lock(navigator, ['storage', 'storageBuckets', 'serviceWorker', 'webkitTemporaryStorage', 'webkitPersistentStorage']);
+}
+lockStorage();
+
 let py = null, runFn = null;
 const post = (type, data) => postMessage(Object.assign({ type }, data || {}));
 const dec = new TextDecoder();

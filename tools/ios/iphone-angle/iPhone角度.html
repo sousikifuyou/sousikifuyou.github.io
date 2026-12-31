@@ -3,8 +3,22 @@
 <head>
 <meta name="theme-color" content="#0d0f12">
 <meta charset="utf-8" />
+<!-- © 2026 sousikifuyou -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>方位・水準器_R0.2.1</title>
+<title>方位・水準器_R0.2.2</title>
+<script type="application/json" id="versionHistory">
+[
+ {
+  "version": "R0.2.2",
+  "date": "2026-12-31",
+  "changes": [
+   "センサーの使用が許可されなかったとき・値が届いていないときに、0.00° を測定値のように表示していたのを修正。値が届くまでは「-」と表示し、記録もしません。許可されなかったときは、その対処を表示します",
+   "CSV と記録ログの時刻を 1000 分の 1 秒まで記録（毎秒 10 回の記録が同じ時刻になっていたため）",
+   "使い方の画面にバージョンと著作権の表示を追加"
+  ]
+ }
+]
+</script>
 <style>
   :root{
     color-scheme: dark; /* ダーク固定 */
@@ -62,6 +76,8 @@
   }
 
   main{ padding:10px 12px 20px; }
+
+  #sensorMsg{ margin:0 0 10px; padding:10px 12px; border-radius:12px; border:1px solid var(--warn); color:var(--warn); font-size:13px; line-height:1.5; }
 
   .row2{ display:grid; gap:10px; grid-template-columns: repeat(2, minmax(0,1fr)); align-items:start; }
   .spacer{ height:10px; }
@@ -161,6 +177,7 @@
 </header>
 
 <main>
+  <p id="sensorMsg" role="status" hidden></p>
   <section class="row2">
     <div class="card">
       <div class="title">方位（<span id="ttlHeadingMode">絶対</span>）</div>
@@ -226,6 +243,7 @@
       <li><strong>記録・保存：</strong>「記録開始」で毎秒10回のデータを蓄積し、いつでも「CSV保存」でファイル出力可能です。</li>
     </ul>
     <p>※ iOS（iPhone）で数値が動かない場合は、Safariの設定等で「動作と方向のアクセス」が許可されているか確認してください。</p>
+    <p>方位・水準器 R0.2.2<br>© 2026 sousikifuyou</p>
   </div>
 </div>
 
@@ -293,7 +311,6 @@
 
   // 状態
   const state = { heading:null, headingAcc:null, isAbsolute:false, pitch:null, roll:null, lastTS:0 };
-  let lastDraw = { heading:0, pitch:0, roll:0 };
 
   // 表示モード
   let zeroBase = null;
@@ -312,6 +329,7 @@
   const norm360 = d => ((d%360)+360)%360;
   const norm180 = d => { const x=norm360(d); return x>180? x-360 : x; };
   const f2 = v => Number.isFinite(v)? v.toFixed(2) : '-';
+  const deg = v => Number.isFinite(v)? `${v.toFixed(2)}°` : '-';
   const nstr = v => Number.isFinite(v)? v.toFixed(2) : '';
 
   // カード幅にフィットする実描画サイズ
@@ -373,10 +391,9 @@
 
   // UI更新
   function updateUI(){
-    const hAbs = Number.isFinite(state.heading)? norm360(state.heading) : lastDraw.heading;
-    const pAbs = Number.isFinite(state.pitch)? state.pitch : lastDraw.pitch;
-    const rAbs = Number.isFinite(state.roll) ? state.roll  : lastDraw.roll;
-    lastDraw = { heading:hAbs, pitch:pAbs, roll:rAbs };
+    const hAbs = Number.isFinite(state.heading)? norm360(state.heading) : NaN;
+    const pAbs = Number.isFinite(state.pitch)? state.pitch : NaN;
+    const rAbs = Number.isFinite(state.roll) ? state.roll  : NaN;
 
     const hRel = zeroBase? norm180(hAbs - zeroBase.heading) : NaN;
     const pRel = zeroBase? (pAbs - zeroBase.pitch) : NaN;
@@ -385,10 +402,10 @@
     const lvlRel = (zeroBase && Number.isFinite(pRel) && Number.isFinite(rRel)) ? Math.hypot(pRel,rRel) : NaN;
 
     const abs = !zeroBase;
-    el.headingVal.textContent = abs? `${f2(hAbs)}°` : `${f2(hRel)}°`;
-    el.levelVal.textContent   = abs? `${f2(lvlAbs)}°` : `${f2(lvlRel)}°`;
-    el.pitchVal.textContent   = abs? `${f2(pAbs)}°`   : `${f2(pRel)}°`;
-    el.rollVal.textContent    = abs? `${f2(rAbs)}°`   : `${f2(rRel)}°`;
+    el.headingVal.textContent = abs? deg(hAbs) : deg(hRel);
+    el.levelVal.textContent   = abs? deg(lvlAbs) : deg(lvlRel);
+    el.pitchVal.textContent   = abs? deg(pAbs)   : deg(pRel);
+    el.rollVal.textContent    = abs? deg(rAbs)   : deg(rRel);
 
     [el.ttlHeadingMode, el.ttlLevelMode, el.ttlPitchMode, el.ttlRollMode].forEach(x=>x.textContent = abs? '絶対':'相対');
 
@@ -396,8 +413,8 @@
     el.absFlag.innerHTML = `<span class="dot ${dotClass}"></span>absolute: ${state.isAbsolute?'true':'false'}`;
     el.compAcc.textContent = state.headingAcc!=null? f2(state.headingAcc) : '-';
 
-    drawCompass(hAbs);
-    drawLevel(pAbs, rAbs);
+    drawCompass(hAbs||0);   // 値が無いときは、盤面だけ 0 の位置で描く
+    drawLevel(pAbs||0, rAbs||0);
   }
 
   // センサーリスナー
@@ -427,21 +444,28 @@
     if (typeof e.beta==='number') state.pitch = e.beta;
     if (typeof e.gamma==='number') state.roll  = e.gamma;
 
+    if (!$('sensorMsg').hidden && hasData()) showMsg('');
     const now=performance.now();
     if (measureState==='running' && (now - state.lastTS > 40)){ updateUI(); state.lastTS = now; }
   }
 
-  async function requestPermissionsIfNeeded(){
-    const needsM = (typeof DeviceMotionEvent!=='undefined' && typeof DeviceMotionEvent.requestPermission==='function');
-    const needsO = (typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function');
-    try{ if(needsM){ await DeviceMotionEvent.requestPermission().catch(()=>{}); } }catch(e){ console.warn(e); }
-    try{ if(needsO){ await DeviceOrientationEvent.requestPermission().catch(()=>{}); } }catch(e){ console.warn(e); }
+  // センサーの許可（iPhone）。許可されなければ false
+  async function requestPermission(){
+    if (typeof DeviceOrientationEvent==='undefined' || typeof DeviceOrientationEvent.requestPermission!=='function') return true;
+    try{ return (await DeviceOrientationEvent.requestPermission())==='granted'; }catch(e){ console.warn(e); return false; }
+  }
+  const hasData = ()=> [state.heading, state.pitch, state.roll].some(Number.isFinite);
+  function showMsg(t){ $('sensorMsg').textContent=t; $('sensorMsg').hidden=!t; }
+  let noDataTimer=0;
+  function watchNoData(){
+    clearTimeout(noDataTimer);
+    noDataTimer=setTimeout(()=>{ if(!hasData()) showMsg('センサーの値が届いていません。方位・傾きのセンサーがある端末で開いているか、Safari の設定で「動作と方向のアクセス」が許可されているか確認してください。'); }, 2000);
   }
 
   function startSensors(){
-    attachOrientationListeners();
+    attachOrientationListeners(); watchNoData();
     el.zero.disabled=false; el.rec.disabled=false; el.csv.disabled=false;
-    resizeDials(); lastDraw={heading:0,pitch:0,roll:0}; updateUI();
+    resizeDials(); updateUI();
   }
 
   function resizeDials(){
@@ -468,7 +492,11 @@
 
   el.measure.addEventListener('click', async ()=>{
     if (measureState==='idle'){
-      await requestPermissionsIfNeeded(); startSensors(); setMeasureState('running');
+      if (!await requestPermission()){
+        showMsg('センサーの使用が許可されなかったため、計測できません。このページを開き直して（ホーム画面のアプリはいったん終了して）もう一度「計測」を押し、「許可」を選んでください。');
+        return;
+      }
+      showMsg(''); startSensors(); setMeasureState('running');
     } else if (measureState==='running'){
       if (!recTimer) detachOrientationListeners();
       setMeasureState('hold');
@@ -490,11 +518,12 @@
 
   // 記録
   const MAX_ROWS_VIEW = 200;
-  function nowJST(){ try{ return new Date().toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',hour12:false}); }catch{ return new Date().toISOString(); } }
+  function nowJST(){ return new Date(Date.now()+9*3600e3).toISOString().slice(0,23).replace('T',' ').replace(/-/g,'/'); }   // 日本時間、1000分の1秒まで
   function sampleOnce(){
-    const hAbs = Number.isFinite(state.heading)? norm360(state.heading): lastDraw.heading;
-    const pAbs = Number.isFinite(state.pitch)? state.pitch : lastDraw.pitch;
-    const rAbs = Number.isFinite(state.roll) ? state.roll  : lastDraw.roll;
+    if (!hasData()){ el.recInfo.textContent='センサーの値を待っています'; return; }
+    const hAbs = Number.isFinite(state.heading)? norm360(state.heading): NaN;
+    const pAbs = Number.isFinite(state.pitch)? state.pitch : NaN;
+    const rAbs = Number.isFinite(state.roll) ? state.roll  : NaN;
     const hRel = zeroBase? norm180(hAbs - zeroBase.heading) : NaN;
     const pRel = zeroBase? (pAbs - zeroBase.pitch) : NaN;
     const rRel = zeroBase? (rAbs - zeroBase.roll)  : NaN;

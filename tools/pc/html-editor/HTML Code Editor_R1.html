@@ -6,6 +6,14 @@
 <script type="application/json" id="versionHistory">
 [
  {
+  "version": "R1.06.07.03",
+  "date": "2026-12-31",
+  "changes": [
+   "Shift_JIS・EUC-JP・UTF-16 のファイルが文字化けして開かれ、上書きすると元のファイルが壊れる問題を修正。元の文字コードのまま開いて保存します（表せない文字があるときは、UTF-8 に変えるか確認します）",
+   "保存していない変更があるときに別のファイルを開こうとすると、確認を出すように修正"
+  ]
+ },
+ {
   "version": "R1.06.07.02",
   "date": "2026-12-31",
   "changes": [
@@ -16,7 +24,7 @@
  }
 ]
 </script>
-<title>HTMLコードエディタ（CodeMirror版）_R1.06.07.02（外部ﾗｲﾌﾞﾗﾘダウンロード版）</title>
+<title>HTMLコードエディタ（CodeMirror版）_R1.06.07.03（外部ﾗｲﾌﾞﾗﾘダウンロード版）</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <!-- CodeMirror 5 Local (libフォルダ参照) -->
@@ -513,6 +521,7 @@
 
   let currentFileHandle = null;
   let currentFileName = null;
+  let currentEnc = 'UTF-8';   // 開いたファイルの文字コード（保存も同じにする）
   let isDraggingDivider = false;
 
   function showSaveStatus(msg) {
@@ -858,11 +867,68 @@
 
   const supportsFileSystemAccess = 'showOpenFilePicker' in window && 'showSaveFilePicker' in window;
 
+  // ---------- 文字コード ----------
+  const ENC_LABEL = { 'Shift_JIS': 'shift_jis', 'EUC-JP': 'euc-jp' };
+  function decodeFile(buf) {
+    if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) return { text: new TextDecoder().decode(buf), enc: 'UTF-8 (BOM)' };
+    if (buf[0] === 0xFF && buf[1] === 0xFE) return { text: new TextDecoder('utf-16le').decode(buf), enc: 'UTF-16' };
+    if (buf[0] === 0xFE && buf[1] === 0xFF) return { text: new TextDecoder('utf-16be').decode(buf), enc: 'UTF-16' };
+    const strict = (label) => { try { return new TextDecoder(label, { fatal: true }).decode(buf); } catch (e) { return null; } };
+    let text = strict('utf-8');
+    if (text !== null) return { text, enc: 'UTF-8' };
+    // HTML の中の指定（charset=…）を先に試す
+    const hint = /charset\s*=\s*["']?\s*euc-jp/i.test(new TextDecoder('latin1').decode(buf.subarray(0, 2048)));
+    for (const enc of hint ? ['EUC-JP', 'Shift_JIS'] : ['Shift_JIS', 'EUC-JP']) {
+      text = strict(ENC_LABEL[enc]);
+      if (text !== null) return { text, enc };
+    }
+    return { text: new TextDecoder().decode(buf), enc: 'UTF-8', broken: true };
+  }
+  // Shift_JIS・EUC-JP で保存するための表（文字 → バイト）。ブラウザの読み取りの機能を逆に使って作る
+  const encTables = {};
+  function encTable(enc) {
+    if (encTables[enc]) return encTables[enc];
+    const m = new Map(), dec = new TextDecoder(ENC_LABEL[enc], { fatal: true });
+    const add = bytes => { try { const t = dec.decode(new Uint8Array(bytes)); if (t && !m.has(t)) m.set(t, bytes); } catch (e) {} };
+    if (enc === 'Shift_JIS') {
+      for (let a = 0xA1; a <= 0xDF; a++) add([a]);
+      const leads = [];
+      for (let a = 0x81; a <= 0xFC; a++) if ((a <= 0x9F || a >= 0xE0) && a !== 0xED && a !== 0xEE) leads.push(a);
+      for (const a of [...leads, 0xED, 0xEE]) for (let b = 0x40; b <= 0xFC; b++) if (b !== 0x7F) add([a, b]);
+    } else {
+      for (let b = 0xA1; b <= 0xDF; b++) add([0x8E, b]);
+      for (let a = 0xA1; a <= 0xFE; a++) for (let b = 0xA1; b <= 0xFE; b++) add([a, b]);
+    }
+    return encTables[enc] = m;
+  }
+  // 保存する中身と、その文字コードで表せない文字
+  function encodeFile(text, enc) {
+    if (enc === 'UTF-8 (BOM)') return { data: '\ufeff' + text, bad: [] };
+    if (enc === 'UTF-16') {
+      const out = new Uint8Array(2 + text.length * 2); out[0] = 0xFF; out[1] = 0xFE;
+      for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); out[2 + i * 2] = c & 255; out[3 + i * 2] = c >> 8; }
+      return { data: out, bad: [] };
+    }
+    if (!ENC_LABEL[enc]) return { data: text, bad: [] };
+    const tab = encTable(enc), out = [], bad = new Set();
+    for (const ch of text) {
+      if (ch.codePointAt(0) < 0x80) { out.push(ch.codePointAt(0)); continue; }
+      const b = tab.get(ch);
+      if (b) out.push(...b); else bad.add(ch);
+    }
+    return { data: new Uint8Array(out), bad: [...bad] };
+  }
+
+  // 保存していない変更があるか（最後に開いた・保存したときの状態と比べる）
+  let savedGen = editor.changeGeneration(true);
+  function markSaved() { savedGen = editor.changeGeneration(true); }
+
   async function openFile() {
     if (!supportsFileSystemAccess) {
       alert("このブラウザは File System Access API に対応していません。");
       return;
     }
+    if (editor.getValue() && !editor.isClean(savedGen) && !(await showConfirm("保存していない変更があります。破棄して別のファイルを開きますか？"))) return;
     try {
       const [handle] = await window.showOpenFilePicker({
         id: 'html-editor-folder', //ブラウザにフォルダ位置を記憶させるための識別子
@@ -879,12 +945,16 @@
         multiple: false
       });
       const file = await handle.getFile();
-      const text = await file.text();
+      const { text, enc, broken } = decodeFile(new Uint8Array(await file.arrayBuffer()));
       editor.setValue(text);
-      currentFileHandle = handle;
+      markSaved();
+      currentEnc = enc;
+      currentFileHandle = broken ? null : handle;   // 正しく読めないファイルは、上書きして壊さないようにする
       currentFileName = file.name;
-      btnSaveOverwrite.disabled = false;
+      btnSaveOverwrite.disabled = broken;
       updatePreview();
+      if (broken) alert("文字コードがわからず、一部の文字を正しく読めませんでした。元のファイルを壊さないよう、上書き保存はできません。");
+      else if (enc !== 'UTF-8') showSaveStatus(enc + " で開きました");
     } catch (e) {
       if (e.name !== "AbortError") {
         console.error(e);
@@ -893,17 +963,33 @@
     }
   }
 
+  // 保存したら true（表せない文字の確認で「No」を選んだら false）
   async function saveToHandle(handle) {
+    let { data, bad } = encodeFile(editor.getValue(), currentEnc);
+    if (bad.length) {
+      const list = bad.slice(0, 10).join(' ') + (bad.length > 10 ? ' など' : '');
+      if (!(await showConfirm(currentEnc + " では表せない文字（" + list + "）があります。文字コードを UTF-8 に変えて保存しますか？"))) return false;
+      // HTML の中の指定も UTF-8 にそろえる
+      const m = /(<meta[^>]*charset\s*=\s*["']?\s*)([\w-]+)/i.exec(editor.getValue());
+      if (m) {
+        const at = m.index + m[1].length;
+        editor.replaceRange('UTF-8', editor.posFromIndex(at), editor.posFromIndex(at + m[2].length));
+      }
+      currentEnc = 'UTF-8';
+      data = editor.getValue();
+    }
+    const gen = editor.changeGeneration(true);
     const writable = await handle.createWritable();
-    await writable.write(editor.getValue());
+    await writable.write(data);
     await writable.close();
+    savedGen = gen;
+    return true;
   }
 
   async function saveOverwrite() {
     if (!currentFileHandle) return;
     try {
-      await saveToHandle(currentFileHandle);
-      showSaveStatus("上書き保存しました");
+      if (await saveToHandle(currentFileHandle)) showSaveStatus("上書き保存しました");
     } catch (e) {
       console.error(e);
       alert("上書き保存に失敗しました。");
@@ -937,7 +1023,7 @@
           }
         ]
       });
-      await saveToHandle(handle);
+      if (!(await saveToHandle(handle))) return;
       currentFileHandle = handle;
       currentFileName = (await handle.getFile()).name;
       btnSaveOverwrite.disabled = false;
@@ -981,6 +1067,8 @@
     const ok = await showConfirm("テキストボックスをクリアします");
     if (ok) {
       editor.setValue("");
+      markSaved();
+      currentEnc = 'UTF-8';
       currentFileHandle = null;
       currentFileName = null;
       btnSaveOverwrite.disabled = true;
@@ -1007,6 +1095,7 @@
       const text = await navigator.clipboard.readText();
       editor.setValue(text);
       // ファイルハンドルはリセット（新規テキスト扱い）
+      currentEnc = 'UTF-8';
       currentFileHandle = null;
       currentFileName = null;
       btnSaveOverwrite.disabled = true;

@@ -2,6 +2,7 @@
 <html lang="ja" data-theme="auto">
 <head>
 <meta charset="utf-8">
+<!-- © 2026 sousikifuyou（音源・画像・ライブラリなど第三者の素材を除く） -->
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,6 +15,7 @@
 <title>生成AI 学習ノート</title>
 <script type="application/json" id="versionHistory">
 [
+  {"version": "R0.8.3", "date": "2026-12-31", "changes": ["オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します", "著作権の表示を追加"]},
   {"version": "R0.8.2", "date": "2026-12-16", "changes": ["新しい版があるときは、メニューの上に「新しい版があります」のお知らせを出し、右上の設定ボタンに赤い点、メニューの「設定」に「新しい版」の印を付けるように"]},
   {"version": "R0.8.1", "date": "2026-12-16", "changes": ["更新の確認を設定の画面だけにまとめた（メニューのバージョンの表示をなくし、新しい版があっても自動で読み込み直さないように。設定で更新内容を見てから「更新する」）", "更新履歴をメニューから設定の画面に移した", "入力欄を選んだときに画面が拡大されないように"]},
   {"version": "R0.8.0", "date": "2026-12-15", "changes": ["ナレッジ活用に、ナレッジ4「表・図・長い文書の扱い」を追加", "プロンプトの作り方に、プロンプト4「AIに考えさせる頼み方」、プロンプト5「すぐ使えるプロンプト集」（コピーして使えるひな形12種）を追加"]},
@@ -309,7 +311,7 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='R0.8.2';
+const APP_VERSION='R0.8.3';
 /* 更新履歴は先頭の versionHistory。APP_VERSION の行は古い版が新しい版を見つけるのに使うので、versionHistory の先頭の版とそろえて残す */
 const VERSION_HISTORY=JSON.parse(document.getElementById('versionHistory').textContent);
 const CHANGELOG=VERSION_HISTORY.map(h=>({v:h.version,d:h.date||'',items:h.changes||[]}));
@@ -3798,14 +3800,14 @@ function renderVer(){
   const news=U.newer&&U.hist?U.hist.filter(h=>cmpVer(h.version,APP_VERSION)>0):[];
   el.innerHTML=`<div class="vrow"><div><div class="muted small">使用中のバージョン</div><div class="vnum">${APP_VERSION}</div></div><div class="vst ${U.cls}">${esc(U.msg||'')}</div></div>
    ${news.length?`<div class="upd"><b>更新内容</b>${news.map(h=>`<div class="uh">${esc(h.version)}${h.date?`（${esc(h.date)}）`:''}</div><ul>${(h.changes||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>`:''}
-   <div class="row fill" style="margin-top:12px"><button class="btn" id="vchk" ${U.busy?'disabled':''}>更新を確認</button>${U.newer?`<button class="btn pri" id="vdo">${IS_FILE?'新しい版をダウンロード':'更新する'}</button>`:''}<button class="btn" id="vlog">更新履歴</button></div>`;
+   <div class="row fill" style="margin-top:12px"><button class="btn" id="vchk" ${U.busy?'disabled':''}>更新を確認</button>${U.newer?`<button class="btn pri" id="vdo">${IS_FILE?'新しい版をダウンロード':'更新する'}</button>`:''}<button class="btn" id="vlog">更新履歴</button></div><div class="muted small" style="margin-top:10px">© 2026 sousikifuyou（第三者の素材を除く）</div>`;
   $('#vchk').onclick=()=>checkUpdate(true);
   if($('#vdo'))$('#vdo').onclick=doUpdate;
   $('#vlog').onclick=()=>go('#/log');
 }
 async function fetchPublic(){
   const url=IS_FILE?PUBLIC_URL:location.href.split('#')[0].split('?')[0];
-  const r=await fetch(url,{cache:'no-store'});
+  const r=await fetch(url+'?check='+Date.now(),{cache:'no-store'});
   if(!r.ok) throw new Error('HTTP '+r.status);
   const text=await r.text();
   const m=/<script type="application\/json" id="versionHistory">([\s\S]*?)<\/script>/.exec(text);

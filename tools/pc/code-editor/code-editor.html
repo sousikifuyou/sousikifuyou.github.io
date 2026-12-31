@@ -7,7 +7,7 @@
 <!-- 開いたときの自動の更新確認。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる（公開中の HTML は常に on） -->
 <meta name="auto-update-check" content="on">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R1.0.4</title>
+<title>コードエディタ_R1.0.5</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -951,6 +951,13 @@
 <script type="application/json" id="versionHistory">
 [
   {
+    "version": "R1.0.5",
+    "date": "2026-12-31",
+    "changes": [
+      "実行する Python のコードから、このエディタや同じサイトのほかのツールの保存データ（ブラウザ内のデータベースなど）に直接触れないようにしました。ワークスペースのファイルの読み書きやパッケージの追加は、今までどおり使えます"
+    ]
+  },
+  {
     "version": "R1.0.4",
     "date": "2026-12-31",
     "changes": [
@@ -1239,6 +1246,20 @@
 </script>
 <script type="text/plain" id="pyWorkerSrc">
 // Python を動かす Worker（Pyodide）。本体の画面とは postMessage でやりとりする
+// 利用者のコード（Python からは js モジュールで Worker の機能に触れる）が、同じサイトのほかのツールの保存データを
+// 読み書きできないよう、保存の機能（IndexedDB・Cache・OPFS）と、別の Worker を作る機能を先に取り除く
+function lockStorage() {
+  const names = ['indexedDB', 'caches', 'cookieStore', 'BroadcastChannel', 'Worker', 'SharedWorker', 'webkitRequestFileSystem', 'webkitRequestFileSystemSync', 'webkitResolveLocalFileSystemURL', 'webkitResolveLocalFileSystemSyncURL'];
+  const lock = (obj, list) => {
+    for (const n of list) {
+      for (let o = obj; o; o = Object.getPrototypeOf(o)) if (Object.hasOwn(o, n)) delete o[n];
+      Object.defineProperty(obj, n, { value: undefined, writable: false, configurable: false });
+    }
+  };
+  lock(self, names);
+  lock(navigator, ['storage', 'storageBuckets', 'serviceWorker', 'webkitTemporaryStorage', 'webkitPersistentStorage']);
+}
+lockStorage();
 let py = null, FILES = {}, inputResolve = null, IMPORTS = {}, NET = false, LOCAL = false, SAVE_WHEELS = false;
 const askers = new Map(); let askId = 0;
 // 本体の画面に頼む（パッケージのファイルをフォルダ・ネットワークから取ってもらう）

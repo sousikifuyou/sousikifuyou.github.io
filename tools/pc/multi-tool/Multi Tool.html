@@ -19,10 +19,14 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.11.3</title>
+<title>Multi Tool_R0.11.4</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.4", "date": "2026-12-31", "changes": [
+    "FFT：CSV に空欄があると、その行の値が左の列にずれて読み込まれる問題を修正。空欄は前後の値からつないで補い、その数を表示します。見出しにスペースが入っていても、列の名前がずれなくなりました",
+    "オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します"
+  ] },
   { "version": "R0.11.3", "date": "2026-12-31", "changes": [
     "3D 建機・油圧機器のしくみ：設定の JSON ファイルに細工がしてあると、読み込んだときに中のスクリプトが動いてしまう問題を修正。寸法・姿勢は数値だけを受け付け、それ以外の項目は初期値にします（保存済みの設定・機種を読むときも同じ）",
     "バージョン情報に著作権の表示を追加"
@@ -744,7 +748,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.11.3';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.11.4';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -1120,16 +1124,20 @@ function parseCsv(txt,name){
   const lines=txt.split(/\r?\n/); let head=null; const rows=[];
   for(const ln of lines){
     const s=ln.trim(); if(!s||s[0]==='#') continue;
-    const tk=s.split(/[,\t;]|\s+/).filter(t=>t!=='');
-    const nums=tk.map(Number);
-    if(nums.every(v=>isFinite(v))) rows.push(nums);
+    // カンマ・タブ・セミコロンがあればそれだけで区切り、空欄も1列として数える（詰めると後ろの値が左にずれる）。無ければスペースで区切る
+    const tk=/[,\t;]/.test(ln)?ln.split(/[,\t;]/).map(t=>t.trim()):s.split(/\s+/);
+    if(tk.every(t=>t==='')) continue;
+    const nums=tk.map(t=>t===''?NaN:Number(t));
+    if(nums.every((v,i)=>tk[i]===''||isFinite(v))) rows.push(nums);
     else if(!rows.length) head=tk;
   }
   if(!rows.length) throw new Error('数値データが見つかりません');
   const nc=Math.max(...rows.slice(0,50).map(r=>r.length));
-  const cols=[]; for(let c=0;c<nc;c++){ const a=new Float64Array(rows.length); rows.forEach((r,i)=>a[i]=r[c]??0); cols.push(a); }
-  const names=cols.map((_,c)=>(head&&head[c])?head[c]:'列'+(c+1));
-  FF.csv={cols,names,name};
+  const cols=[]; for(let c=0;c<nc;c++){ const a=new Float64Array(rows.length); rows.forEach((r,i)=>a[i]=r[c]??NaN); cols.push(a); }
+  const names=[], keep=[], gaps=[];
+  cols.forEach((a,c)=>{ const g=fillGaps(a); if(g<0) return; keep.push(a); gaps.push(g); names.push((head&&head[c])?head[c]:'列'+(c+1)); });   // 中身が全部空の列（行末のカンマなど）は除く
+  cols.splice(0,cols.length,...keep);
+  FF.csv={cols,names,name,gaps};
   const opt=names.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');
   $('ff-col').innerHTML=opt; $('ff-tcol').innerHTML='<option value="-1">なし（サンプリング周波数を使用）</option>'+opt;
   // 1列目が単調増加なら時間列とみなす
@@ -1138,6 +1146,18 @@ function parseCsv(txt,name){
   $('ff-csvopt').style.display='';
   applyCsv();
 }
+// 空欄（NaN）を前後の値から直線でつないで補う。端は隣の値。補った数を返す（全部空なら -1）
+function fillGaps(a){
+  let last=-1, n=0;
+  for(let i=0;i<a.length;i++){
+    if(isNaN(a[i])) continue;
+    for(let k=last+1;k<i;k++){ a[k]=last<0?a[i]:a[last]+(a[i]-a[last])*(k-last)/(i-last); n++; }
+    last=i;
+  }
+  if(last<0) return -1;
+  for(let k=last+1;k<a.length;k++){ a[k]=a[last]; n++; }
+  return n;
+}
 function applyCsv(){
   const C=FF.csv; if(!C) return;
   const ci=+$('ff-col').value, ti=+$('ff-tcol').value;
@@ -1145,6 +1165,7 @@ function applyCsv(){
   if(ti>=0){ const t=C.cols[ti], n=t.length; if(n>1&&t[n-1]>t[0]){ fs=(n-1)/(t[n-1]-t[0]); $('ff-fs').value=+fs.toPrecision(8); } }
   if(!(fs>0)){ $('ff-info').innerHTML='<span class="err">サンプリング周波数を入力してください</span>'; return; }
   setData({chs:[Float32Array.from(C.cols[ci])],names:[C.names[ci]],fs,name:C.name,unit:''});
+  if(C.gaps[ci]) $('ff-info').insertAdjacentHTML('beforeend',`<br>空欄 ${C.gaps[ci]} か所は、前後の値からつないで補いました`);
 }
 $('ff-csvapply').addEventListener('click',applyCsv);
 
@@ -4418,7 +4439,7 @@ $('vautooff').checked=!AUTO_UPD; $('vautonote').hidden=AUTO_UPD;
 // 公開中の HTML から版数と更新履歴を読む（versionHistory が無い古い版は const VERSION だけ読む）
 async function latestInfo(){
   const url=WEB?location.href.split('#')[0].split('?')[0]:PUBLIC_URL;
-  const r=await fetch(url+'?v='+Date.now(),{cache:WEB?'reload':'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+  const r=await fetch(url+'?check='+Date.now(),{cache:WEB?'reload':'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
   const html=await r.text();
   const m=/<script type="application\/json" id="versionHistory">([\s\S]*?)<\/script>/.exec(html);
   if(m){ const hist=JSON.parse(m[1]); return {ver:hist[0].version,hist}; }

@@ -2,6 +2,7 @@
 <html lang="ja" data-theme="auto">
 <head>
 <meta charset="utf-8">
+<!-- © 2026 sousikifuyou（音源・画像・ライブラリなど第三者の素材を除く） -->
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -11,9 +12,10 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./apple-touch-icon.png">
 <script>/* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');</script>
-<title>Python 学習ノート R0.1.6</title>
+<title>Python 学習ノート R0.1.7</title>
 <script type="application/json" id="versionHistory">
 [
+  {"version":"R0.1.7","date":"2026-12-31","changes":["オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します","実行する Python のコードから、同じサイトのほかのツールの保存データ（ブラウザ内のデータベースなど）に触れないように","著作権の表示を追加"]},
   {"version":"R0.1.6","date":"2026-12-26","changes":["課題の答え合わせで、画面に表示した文字の見た目だけの違い（全角と半角の「：」「！」や数字、記号の前後のスペースなど）は合格にし、少し違うことを知らせるように","戻り値などが見た目の違いで不正解のときは、全角・半角やスペースが違うことを表示するように","コードの書き方の確認で、コメントの中の max() などや、スペースの入れ方の違いで不正解になるのを直した"]},
   {"version":"R0.1.5","date":"2026-12-26","changes":["入門6の課題「九九の段」で、かけ算の記号「×」で表示しても合格にするように（これまでは半角の「x」だけ）"]},
   {"version":"R0.1.4","date":"2026-12-17","changes":["確認クイズで「正しくないもの」「使えないもの」を選ぶ問題は、その言葉を赤い下線で目立たせるように","クイズで不正解のとき、正解の選択肢も解説の欄に表示するように","入門5のクイズ（1 以上 10 以下の条件）の解説に、and と 1 <= x <= 10 はどちらも正しい書き方であることを追記"]},
@@ -2837,14 +2839,14 @@ function renderVer(){
   const news=U.newer&&U.hist?U.hist.filter(h=>cmpVer(h.version,APP_VERSION)>0):[];
   el.innerHTML=`<div class="vrow"><div><div class="muted small">使用中のバージョン</div><div class="vnum">${APP_VERSION}</div></div><div class="vst ${U.cls}">${esc(U.msg||'')}</div></div>
    ${news.length?`<div class="upd"><b>更新内容</b>${news.map(h=>`<div class="uh">${esc(h.version)}${h.date?`（${esc(h.date)}）`:''}</div><ul>${(h.changes||[]).map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`).join('')}</div>`:''}
-   <div class="row fill" style="margin-top:12px"><button class="btn" id="vchk" ${U.busy?'disabled':''}>更新を確認</button>${U.newer?`<button class="btn pri" id="vdo">${IS_FILE?'新しい版をダウンロード':'更新する'}</button>`:''}<button class="btn" id="vlog">更新履歴</button></div>`;
+   <div class="row fill" style="margin-top:12px"><button class="btn" id="vchk" ${U.busy?'disabled':''}>更新を確認</button>${U.newer?`<button class="btn pri" id="vdo">${IS_FILE?'新しい版をダウンロード':'更新する'}</button>`:''}<button class="btn" id="vlog">更新履歴</button></div><div class="muted small" style="margin-top:10px">© 2026 sousikifuyou（第三者の素材を除く）</div>`;
   $('#vchk').onclick=()=>checkUpdate(true);
   if($('#vdo'))$('#vdo').onclick=doUpdate;
   $('#vlog').onclick=()=>go('#/log');
 }
 async function fetchPublic(){
   const url=IS_FILE?PUBLIC_URL:location.href.split('#')[0].split('?')[0];
-  const r=await fetch(url,{cache:'no-store'});
+  const r=await fetch(url+'?check='+Date.now(),{cache:'no-store'});
   if(!r.ok) throw new Error('HTTP '+r.status);
   const text=await r.text();
   const m=/<script type="application\/json" id="versionHistory">([\s\S]*?)<\/script>/.exec(text);

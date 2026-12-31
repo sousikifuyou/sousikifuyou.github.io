@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- © 2026 sousikifuyou（音源・画像・ライブラリなど第三者の素材を除く） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,10 +27,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.7.1</title>
+<title>ベクターエディタ_R1.7.2</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.7.2","date":"2026-12-31","changes":["オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します","バージョン情報に著作権の表示を追加"]},
 {"version":"R1.7.1","date":"2026-12-30","changes":["安全のための修正：細工された SVG ファイル（このエディタの形式）を開いたとき、中に仕込まれた命令が動くことがあったのを、読み込むときにすべての値を確かめるようにして修正。壊れた値が入ったファイルも、直せる所は直して開く","「選択したもの」だけを書き出したとき、線の太さの分だけ縁が切れていたのを修正","コピーした画像や選択したものの書き出しで、斜めの画像の枠や星形などのとがった角の先が切れることがあったのを修正","枠のある画像とない画像を一緒に選んだとき、線の色が「混在（?）」にならなかったのを修正"]},
 {"version":"R1.7.0","date":"2026-12-27","changes":["画像に枠を付けられるように：画像を選んで、図形と同じように線の色・太さ・点線・角を変えられる。動かしても大きさを変えても枠が付いてくる。SVG・PNG・PDF の書き出しにも入る","右クリック・長押しと「編集」メニューの「貼り付け」で、コピーした画像も入れられるように（iPhone・iPad でも）"]},
 {"version":"R1.6.1","date":"2026-12-26","changes":["寸法線の数字を、左右（上下）の外側に出せるように。寸法線が数字の下まで延びる。プロパティの「寸法線」の「数字」か、右クリック・長押しの「数字を外側に出す」で","寸法線・パス上文字だけをシンボルに登録して動かすと、シンボルの外の図形に引き戻されて、登録した形まで変わっていたのを修正"]},
@@ -1155,6 +1157,7 @@ html.touch #touchBar{display:flex;position:absolute;right:8px;bottom:8px;z-index
   <div class="note" id="vAutoNote" hidden>自動の更新確認：オフ（この HTML の設定）</div>
   <div id="vmsg" class="note"></div>
   <details><summary>更新履歴 <span class="note" id="vhcount"></span></summary><div id="vhist"></div></details>
+  <div class="note">© 2026 sousikifuyou（第三者の素材を除く）</div>
   <div class="foot"><button data-close>閉じる</button></div>
 </div></div>
 
@@ -5632,7 +5635,7 @@ const AUTO_META=/<meta name="auto-update-check" content="o[n]">/;   // [n]：こ
 $('vAutoOff').checked=!AUTO_UPD; $('vAutoNote').hidden=AUTO_UPD;   // オフの HTML から新しい版を保存するときは、オフを引き継ぐ
 async function latestInfo(){
   const url=WEB?location.href.split('#')[0].split('?')[0]:PUBLIC_URL;
-  const r=await fetch(url+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+  const r=await fetch(url+'?check='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
   const html=await r.text();
   const m=/<script type="application\/json" id="versionHistory">([\s\S]*?)<\/script>/.exec(html);
   if(m){ const h=JSON.parse(m[1]); return {ver:h[0].version,hist:h}; }
