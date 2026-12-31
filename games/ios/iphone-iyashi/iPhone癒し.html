@@ -5042,6 +5042,8 @@ void main(){ vec2 g=vU*vec2(${AREA[2].toFixed(3)},${AREA[3].toFixed(3)})+vec2(${
    ・木と、手前に張り出した松の枝は、2D の canvas に描いて1枚の絵にする（paint）
    ・昼・夕方・夜の色は、形の絵と木の絵に光を当て直すだけで作る（LIT_FS → R.pano。水面に映る側は、水の下からさかさに見た R.mirr）
    ・毎コマ描くのは1枚だけ（FS）：できあがった絵、湯の面（ゆらぎと波紋で映り込みをずらす）、湯口の湯、湯気。雪は点（SN_VS） */
+// Windows の Chrome・Edge（Direct3D で描く）か
+const isDX = gl => { const x = gl.getExtension('WEBGL_debug_renderer_info'); return /Direct3D/.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); };
 const Onsen = (() => {
   const LOOP = 2000, EYE = .62, TAU = 6.28319, NR = 8, MAXPX = 3.2e6;      // LOOP＝シェーダーに渡す時刻を戻す周期（模様を流す速さ×LOOP が整数）、NR＝一度に出せる波紋の数
   const LIP = [-.60, 4.02], SD = [-.550, .835], SP = [LIP[0]-SD[0]*.10, LIP[1]-SD[1]*.10], OUT = [.912, .410], USA = [.13, .335, 4.60], USD = [-.80, -.60], USK = 1.25, LAMP = [.98, .80, 5.45], AND = [-1.95, .64, 5.30];      // 小川の落ち口と、川上の向き・湯が落ちる所・アヒルが隠れる岩陰の向き・灯籠と行灯の明かりの場所
@@ -5058,6 +5060,15 @@ vec2 riv(vec2 x){ vec2 q=x-${V2(LIP)}; float s=dot(q,${V2(SD)}); return vec2(s,d
   // 川岸の石：さかのぼった長さ、横のずれ、大きさ
   const BANK = [[-.02,.31,.12],[.02,-.32,.135],[.30,-.36,.13],[.36,.34,.12],[.60,-.42,.20],[.70,.37,.15],[.92,-.46,.27],[1.02,.40,.19],[1.28,-.44,.29],[1.36,.42,.20],[1.62,-.36,.26],[1.70,.36,.20],[1.90,0,.24]].map(([t, e, r]) => { const q = e-.45*t*t; return [LIP[0]+SD[0]*t+SD[1]*q, LIP[1]+SD[1]*t-SD[0]*q, r, .115+.115*Math.max(t, 0)]; })
     .concat([[2.15,.55,.33,.05],[2.52,.62,.27,.06],[2.55,-.46,.20,.04],[2.90,-.40,.22,.06],[2.92,.46,.25,.08],[3.22,.02,.26,.10]].map(([l, x, r, h]) => [OUT[0]*l+OUT[1]*x, 1.9+OUT[1]*l-OUT[0]*x, r, h]));      // 後ろの6つは、岩陰の石。1つめの大きな石の向こうへ、アヒルが隠れる
+  // 色とざらつき・明かり。GEO_FS と GEO_DX の両方で使う
+  const GEO_MAT = `{ vec2 r=riv(p.xz); if(m!=9&&r.x>-.4&&r.x<2.2&&p.y<1.) wet=smoothstep(.075,.035,p.y-riH(max(r.x,0.)))*smoothstep(riW(r.x)+.13,riW(r.x)+.07,abs(r.y)+.035*sin(p.x*23.)*sin(p.z*17.))*smoothstep(2.1,1.8,r.x); if(m==2&&(wet>.3||(r.x>-1.&&r.x<.5&&abs(r.y)<1.1&&p.y<.085+.05*b1))) m=1; }      // wet＝湯でぬれて、雪がとけている所
+    if(m==9) al=vec3(0.); else if(m==2){ sn=1.; al=vec3(.93,.95,.97)*(.95+.10*b0); }
+    else if(m==1){ al=mix(vec3(.150,.145,.140),vec3(.33,.32,.30),smoothstep(.30,.68,b0*.6+b1*.4)); al=mix(al,vec3(.12,.145,.085),smoothstep(.52,.66,b0)*smoothstep(.1,.6,N.y)*.55); al*=(.55+.45*smoothstep(.02,.16,p.y))*(1.-.45*wet); }
+    else if(m==3) al=mix(vec3(.030,.050,.028),vec3(.080,.110,.055),b1);
+    else if(m==4) al=vec3(.36,.36,.345)*(.72+.55*b1); else if(m==6) al=vec3(.36,.225,.125)*(.75+.5*b1); else if(m==7) al=vec3(.98,.80,.52); else if(m==10) al=vec3(.075,.165,.050)*(.8+.4*b1); else if(m==12) al=vec3(.20,.30,.12); else if(m==11) al=vec3(.62,.030,.022); else al=vec3(.78,.84,.90);
+    if(m==1||m==4||m==3){ float e=.012; vec3 g=vec3(tri(p+vec3(e,0,0),N,1.9),tri(p+vec3(0,e,0),N,1.9),tri(p+vec3(0,0,e),N,1.9))-b1; N=normalize(N-(g-dot(g,N)*N)*(m==3?9.:5.)); }
+    if(m!=2&&m!=7&&m<9){ float k=smoothstep(.62,.90,N.y+(b1-.5)*.7)*(m==1?smoothstep(.10,.22,p.y)*(1.-wet):1.); al=mix(al,vec3(.90,.93,.96),k*.92); sn=k; }
+`, GEO_LA = `float la=m==7?1.:min(lampAt(p,N,${V3(LAMP)},.34)+lampAt(p,N,${V3(AND)}+vec3(0.,.02,-.12),.12),1.)*.92*ao;`;
   const GEO_FS = `#version 300 es
 precision highp float; precision highp int; in vec2 vU; layout(location=0) out vec4 oN; layout(location=1) out vec4 oL; layout(location=2) out vec4 oC;
 ${PV}
@@ -5129,17 +5140,32 @@ void main(){
     vec3 rd=dirOf(vU+uPx*(s==0?vec2(-.25,-.25):vec2(.25,.25))), ro=vec3(0.,${EYE},0.); if(uMir>.5) ro.y=-ro.y; float L=length(rd); rd/=L;
     float t=.25; if(uMir>.5) t=max(t,-ro.y/rd.y+.001); float tm=uMir>.5?22.:rd.y<0.?min(-ro.y/rd.y,22.):22.; bool hit=false;
     for(int i=0;i<110;i++){ float d=map(ro+rd*t); if(d<.0007*t){ hit=true; break; } t+=d*.92; if(t>tm) break; if(i==109&&d<.02*t) hit=true; } if(!hit) continue;
-    vec3 p=ro+rd*t; map(p); int m=mt; vec3 N=nrm(p,.0012+.0011*t); float b0=tri(p,N,.55), b1=tri(p,N,1.9); vec3 al; float sn=0., wet=0.; { vec2 r=riv(p.xz); if(m!=9&&r.x>-.4&&r.x<2.2&&p.y<1.) wet=smoothstep(.075,.035,p.y-riH(max(r.x,0.)))*smoothstep(riW(r.x)+.13,riW(r.x)+.07,abs(r.y)+.035*sin(p.x*23.)*sin(p.z*17.))*smoothstep(2.1,1.8,r.x); if(m==2&&(wet>.3||(r.x>-1.&&r.x<.5&&abs(r.y)<1.1&&p.y<.085+.05*b1))) m=1; }      // wet＝湯でぬれて、雪がとけている所
-    if(m==9) al=vec3(0.); else if(m==2){ sn=1.; al=vec3(.93,.95,.97)*(.95+.10*b0); }
-    else if(m==1){ al=mix(vec3(.150,.145,.140),vec3(.33,.32,.30),smoothstep(.30,.68,b0*.6+b1*.4)); al=mix(al,vec3(.12,.145,.085),smoothstep(.52,.66,b0)*smoothstep(.1,.6,N.y)*.55); al*=(.55+.45*smoothstep(.02,.16,p.y))*(1.-.45*wet); }
-    else if(m==3) al=mix(vec3(.030,.050,.028),vec3(.080,.110,.055),b1);
-    else if(m==4) al=vec3(.36,.36,.345)*(.72+.55*b1); else if(m==6) al=vec3(.36,.225,.125)*(.75+.5*b1); else if(m==7) al=vec3(.98,.80,.52); else if(m==10) al=vec3(.075,.165,.050)*(.8+.4*b1); else if(m==12) al=vec3(.20,.30,.12); else if(m==11) al=vec3(.62,.030,.022); else al=vec3(.78,.84,.90);
-    if(m==1||m==4||m==3){ float e=.012; vec3 g=vec3(tri(p+vec3(e,0,0),N,1.9),tri(p+vec3(0,e,0),N,1.9),tri(p+vec3(0,0,e),N,1.9))-b1; N=normalize(N-(g-dot(g,N)*N)*(m==3?9.:5.)); }
-    if(m!=2&&m!=7&&m<9){ float k=smoothstep(.62,.90,N.y+(b1-.5)*.7)*(m==1?smoothstep(.10,.22,p.y)*(1.-wet):1.); al=mix(al,vec3(.90,.93,.96),k*.92); sn=k; }
-    float ao=1.; for(int i=1;i<5;i++){ float h=.045*float(i*i)*.8; ao-=max(h-map(p+N*h),0.)*.62/float(i); } ao=clamp(ao,.12,1.);
+    vec3 p=ro+rd*t; map(p); int m=mt; vec3 N=nrm(p,.0012+.0011*t); float b0=tri(p,N,.55), b1=tri(p,N,1.9); vec3 al; float sn=0., wet=0.; ${GEO_MAT}    float ao=1.; for(int i=1;i<5;i++){ float h=.045*float(i*i)*.8; ao-=max(h-map(p+N*h),0.)*.62/float(i); } ao=clamp(ao,.12,1.);
     float sh=1., q=.05; if(dot(N,uS)>-.2) for(int i=0;i<22;i++){ float d=map(p+N*.02+uS*q); sh=min(sh,8.*d/q); if(sh<.02) break; q+=clamp(d,.05,.35); if(q>5.) break; } sh=clamp(sh,0.,1.); sh=sh*sh*(3.-2.*sh)*max(dot(N,uS)*.82+.18*sn,0.);
-    float la=m==7?1.:min(lampAt(p,N,${V3(LAMP)},.34)+lampAt(p,N,${V3(AND)}+vec3(0.,.02,-.12),.12),1.)*.92*ao;
+    ${GEO_LA}
     n+=vec4(N*.5+.5,1.); l+=vec4(sn,sh,sqrt(la),ao); c+=vec4(pow(al,vec3(.4545)),1.-exp(-max(t-2.,0.)*.075)); cov+=1.;
+  }
+  float k=1./max(cov,1.); oN=vec4(n.xyz*k,cov*.5); oL=l*k; oC=c*k;
+}`;
+  // Windows（Direct3D）用の main。map() を呼ぶ所ごとに中身がまるごと写されるため、上の形（8か所）では準備に何分もかかり、途中でブラウザが 3D を止めてしまう。
+  // 光線・材質・法線・岩陰・日かげを1つの繰り返しにまとめ、map() を1か所だけにする（出る絵は同じ。繰り返しの中では textureLod を使う）。st＝今どの計算か
+  const GEO_DX = GEO_FS.slice(0, GEO_FS.indexOf('float tri(')) + `float lo;
+float tri(vec3 p, vec3 n, float s){ vec3 w=n*n; float l=max(lo+log2(s*512.),0.); return textureLod(uA,p.yz*s,l).b*w.x+textureLod(uA,p.xz*s,l).b*w.y+textureLod(uA,p.xy*s,l).b*w.z; }
+` + GEO_FS.slice(GEO_FS.indexOf('float lampAt('), GEO_FS.indexOf('void main(){')) + `void main(){
+  vec4 n=vec4(0.), l=vec4(0.), c=vec4(0.); float cov=0., t=0., tm=0., e=0., ao=1., sh=1., q=.05, sn=0.; int s=0, st=0, i=0, m=0, Z=300+min(int(uPx.x),0); vec3 ro=vec3(0.), rd=vec3(0.), p=vec3(0.), N=vec3(0.), al=vec3(0.); bool go=true;
+  for(int z=0;z<Z;z++){
+    if(go){ go=false; st=i=0; rd=normalize(dirOf(vU+uPx*(s==0?vec2(-.25,-.25):vec2(.25,.25)))); ro=vec3(0.,${EYE},0.); if(uMir>.5) ro.y=-ro.y; t=.25; if(uMir>.5) t=max(t,-ro.y/rd.y+.001); tm=uMir>.5?22.:rd.y<0.?min(-ro.y/rd.y,22.):22.; N=vec3(0.); ao=1.; sh=1.; q=.05; sn=0.; }
+    vec3 k=i==0?vec3(1.,-1.,-1.):i==1?vec3(-1.,-1.,1.):i==2?vec3(-1.,1.,-1.):vec3(1.); float g=.045*float((i+1)*(i+1))*.8; bool end=false;
+    float d=map(st==0?ro+rd*t:st==1?p:st==2?p+k*e:st==3?p+N*g:p+N*.02+uS*q);
+    if(st==0){ bool hit=d<.0007*t; if(!hit){ t+=d*.92; if(t>tm) end=true; else if(i==109){ if(d<.02*t) hit=true; else end=true; } } i++; if(hit){ st=1; i=0; p=ro+rd*t; } }
+    else if(st==1){ m=mt; st=2; e=.0012+.0011*t; }
+    else if(st==2){ N+=k*d; i++; if(i==4){ i=0; st=3; N=normalize(N); lo=log2(max(t*uPx.y*(uP.z-uP.y),1e-6)); float b0=tri(p,N,.55), b1=tri(p,N,1.9), wet=0.; ${GEO_MAT} } }
+    else if(st==3){ ao-=max(g-d,0.)*.62/float(i+1); i++; if(i==4){ i=0; ao=clamp(ao,.12,1.); st=dot(N,uS)>-.2?4:5; } }
+    else { sh=min(sh,8.*d/q); i++; if(sh<.02) st=5; else { q+=clamp(d,.05,.35); if(q>5.||i==22) st=5; } }
+    if(st==5){ sh=clamp(sh,0.,1.); sh=sh*sh*(3.-2.*sh)*max(dot(N,uS)*.82+.18*sn,0.);
+      ${GEO_LA}
+      n+=vec4(N*.5+.5,1.); l+=vec4(sn,sh,sqrt(la),ao); c+=vec4(pow(al,vec3(.4545)),1.-exp(-max(t-2.,0.)*.075)); cov+=1.; end=true; }
+    if(end){ s++; if(s==2) break; go=true; }
   }
   float k=1./max(cov,1.); oN=vec4(n.xyz*k,cov*.5); oL=l*k; oC=c*k;
 }`;
@@ -5330,7 +5356,7 @@ out vec2 vU; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexI
     gl = cv.getContext('webgl2', { antialias:false, alpha:false, powerPreference:'low-power' }); if (!gl) throw new Error('WebGL2 が使えません');
     const prog = (v, f) => { const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]].map(([t, s]) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); return h; }); gl.linkProgram(p); return { p, sh }; };
     const done = q => { if (!gl.getProgramParameter(q.p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(q.sh.map(h => gl.getShaderInfoLog(h)).join('')); q.u = {}; for (let i = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(q.p, i).name.replace('[0]', ''); q.u[n] = gl.getUniformLocation(q.p, n); } return q; };
-    const L = [prog(Q_VS, Shore.TX_FS.replace('g*.095', 'g*.050')), prog(Q_VS, GEO_FS), prog(Q_VS, LIT_FS), prog(Q_VS, FS), prog(SN_VS, SN_FS), prog(YZ_VS, YZ_FS), prog(BR_VS, BR_FS), prog(DK_VS, DK_FS), prog(ST_VS, ST_FS)]; const [tx, geo, lit, main, sn, yz, br, dk, st] = L.map(done); R = { st, br, dk, geo, litP:lit, lit:-1, main, sn, yz, key:'', sets:null, job:null, empty:gl.createVertexArray(), moon:moonTex(gl) };
+    const L = [prog(Q_VS, Shore.TX_FS.replace('g*.095', 'g*.050')), prog(Q_VS, isDX(gl) ? GEO_DX : GEO_FS), prog(Q_VS, LIT_FS), prog(Q_VS, FS), prog(SN_VS, SN_FS), prog(YZ_VS, YZ_FS), prog(BR_VS, BR_FS), prog(DK_VS, DK_FS), prog(ST_VS, ST_FS)]; const [tx, geo, lit, main, sn, yz, br, dk, st] = L.map(done); R = { st, br, dk, geo, litP:lit, lit:-1, main, sn, yz, key:'', sets:null, job:null, empty:gl.createVertexArray(), moon:moonTex(gl) };
     gl.bindVertexArray(R.empty); const N = 512; R.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, R.fb); gl.viewport(0, 0, N, N); gl.useProgram(tx.p);
     R.tex = [0, 1].map(k => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 10, gl.RGBA8, N, N); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.uniform1i(tx.u.uK, k); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.generateMipmap(gl.TEXTURE_2D); return t; });
