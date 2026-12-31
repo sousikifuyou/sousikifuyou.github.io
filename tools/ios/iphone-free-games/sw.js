@@ -36,7 +36,7 @@ self.addEventListener('fetch', e => {
     const timeout = new Promise(r => setTimeout(() => r(null), 4000));
     try {
       const res = await Promise.race([net, timeout]);
-      return res || cached;
+      return res && res.ok ? res : cached;   // サーバーがエラーを返したときも、保存済みのページを出す
     } catch (err) {
       return cached;
     }

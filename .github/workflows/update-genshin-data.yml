@@ -26,6 +26,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/gdb"
           cd "$RUNNER_TEMP/gdb"
           VERSION=$(npm view genshin-db version)
+          # 版数は後でコマンドに渡すので、数字の版の形だけを受け付ける
+          if ! printf '%s' "$VERSION" | grep -Eqx '[0-9]+(\.[0-9]+)+(-[0-9A-Za-z.]+)?'; then echo "版数の形が想定と違います"; exit 1; fi
           echo "genshin-db version: $VERSION"
           npm pack "genshin-db@$VERSION" --silent
           tar xzf "genshin-db-$VERSION.tgz"
@@ -40,14 +42,18 @@ jobs:
             "$RUNNER_TEMP/amber-supplement.json"
 
       - name: アプリ用 JSON を生成
+        env:
+          GDB_VERSION: ${{ steps.fetch.outputs.version }}
         run: |
           python3 "$APP_DIR/scripts/build_genshin_data.py" \
             "$RUNNER_TEMP/gdb/package/src/min/data.min.json" \
             "$APP_DIR/genshin-data.json" \
-            "${{ steps.fetch.outputs.version }}" \
+            "$GDB_VERSION" \
             "$RUNNER_TEMP/amber-supplement.json"
 
       - name: 変更があればコミット
+        env:
+          GDB_VERSION: ${{ steps.fetch.outputs.version }}
         run: |
           if git diff --quiet -- "$APP_DIR/genshin-data.json"; then
             echo "データに変更なし"
@@ -56,5 +62,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add "$APP_DIR/genshin-data.json"
-          git commit -m "原神素材データを更新 (genshin-db ${{ steps.fetch.outputs.version }})"
-          git push
+          git commit -m "原神素材データを更新 (genshin-db $GDB_VERSION)"
+          # 他の自動更新と重なったときは取り込んでから送り直す
+          for i in 1 2 3 4; do
+            git push && exit 0
+            sleep $((i * 5))
+            git pull --rebase
+          done
+          exit 1

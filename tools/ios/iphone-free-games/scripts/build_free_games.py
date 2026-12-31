@@ -117,6 +117,9 @@ def epic_free_offers(groups):
 def fetch_epic(now):
     data = json.loads(get(EPIC_API))
     els = (((data.get("data") or {}).get("Catalog") or {}).get("searchStore") or {}).get("elements") or []
+    if not els:
+        # 空の結果は一時的な不具合とみなす（失敗として扱い、前回の配布中のゲームを残す）
+        raise ValueError("Epic から空の結果が返りました")
     current, upcoming = [], []
     for el in els:
         promos = el.get("promotions") or {}

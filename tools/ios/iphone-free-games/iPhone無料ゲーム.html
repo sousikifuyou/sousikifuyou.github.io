@@ -4,9 +4,14 @@
 <meta charset="utf-8">
 <!-- © 2026 sousikifuyou（音源・画像・ライブラリなど第三者の素材を除く） -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>無料ゲーム_R1.0.1</title>
+<title>無料ゲーム_R1.0.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.0.2", "date": "2026-12-31", "changes": [
+    "壊れた引き継ぎのリンクや QR コードを読むと、案内が出ずに止まることがあったのを修正",
+    "Epic から空の結果が返ったときに、配布中のゲームを終了扱いにしないようにした",
+    "サーバーがエラーを返したときは、保存済みのページを表示するようにした"
+  ] },
   { "version": "R1.0.1", "date": "2026-12-31", "changes": [
     "オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します",
     "著作権の表示を追加"
@@ -60,7 +65,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R1.0.1';
+  const VERSION = 'R1.0.2';
   // URL のフォルダ区切りが「%2F」になっていると同じフォルダの sw.js や JSON を見つけられないので、正しい形で開き直す
   if(/%2f/i.test(location.pathname)) location.replace(location.pathname.replace(/%2f/gi,"/")+location.search+location.hash);
   // ホーム画面に追加したアプリとして開いているとき（iOS では display-mode が効かないので navigator.standalone で判定）
@@ -1099,7 +1104,7 @@ async function makeCode(){
 }
 function extractCode(text){
   text = String(text || '').trim();
-  const i = text.indexOf('#/i/'); if (i >= 0) text = decodeURIComponent(text.slice(i + 4));
+  const i = text.indexOf('#/i/'); if (i >= 0) { text = text.slice(i + 4); try{ text = decodeURIComponent(text); }catch(e){} }   // 壊れたリンクでも止めず、読み込めなかったことを案内する
   return text.replace(/\s+/g, '');
 }
 async function parseImport(text){

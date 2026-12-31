@@ -27,10 +27,11 @@
   // ホーム画面から開いたとき（iOS では display-mode が効かないので navigator.standalone で）
   if(navigator.standalone) document.documentElement.classList.add('standalone'); })();
 </script>
-<title>ベクターエディタ_R1.7.2</title>
+<title>ベクターエディタ_R1.7.3</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+{"version":"R1.7.3","date":"2026-12-31","changes":["開いた後にほかのソフトなどでファイルが変わっていたら、上書き保存する前に確認するようにした", "外部のサイトの画像が入った SVG を開いたとき、自動では読み込まず、読み込むか確認するようにした", "サーバーがエラーを返したときは、保存済みのページを表示するようにした"]},
 {"version":"R1.7.2","date":"2026-12-31","changes":["オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します","バージョン情報に著作権の表示を追加"]},
 {"version":"R1.7.1","date":"2026-12-30","changes":["安全のための修正：細工された SVG ファイル（このエディタの形式）を開いたとき、中に仕込まれた命令が動くことがあったのを、読み込むときにすべての値を確かめるようにして修正。壊れた値が入ったファイルも、直せる所は直して開く","「選択したもの」だけを書き出したとき、線の太さの分だけ縁が切れていたのを修正","コピーした画像や選択したものの書き出しで、斜めの画像の枠や星形などのとがった角の先が切れることがあったのを修正","枠のある画像とない画像を一緒に選んだとき、線の色が「混在（?）」にならなかったのを修正"]},
 {"version":"R1.7.0","date":"2026-12-27","changes":["画像に枠を付けられるように：画像を選んで、図形と同じように線の色・太さ・点線・角を変えられる。動かしても大きさを変えても枠が付いてくる。SVG・PNG・PDF の書き出しにも入る","右クリック・長押しと「編集」メニューの「貼り付け」で、コピーした画像も入れられるように（iPhone・iPad でも）"]},
@@ -3841,6 +3842,7 @@ function pasteSVG(text){
   let objs=null;
   try{ const d=new DOMParser().parseFromString(text,'image/svg+xml'); const m=d.querySelector('metadata#vector-editor-clip');
     if(m){ const j=JSON.parse(m.textContent); if(j&&Array.isArray(j.objs)) objs=fixObjs(j.objs); } }catch(e){}
+  if(objs) guardImgs([objs]);
   let fromApp=!!objs;
   if(!objs){ try{ objs=importSVG(text).objs; }catch(e){ msg('貼り付けられませんでした：'+e.message,true); return; } }
   if(!objs.length){ msg('貼り付けられるものがありませんでした'); return; }
@@ -4835,12 +4837,43 @@ const SKIP=new Set(['defs','style','metadata','title','desc','clipPath','mask','
 function lenPx(v){ if(!v) return 0; const m=/^\s*([\d.eE+-]+)\s*([a-z%]*)\s*$/.exec(v); if(!m) return 0; const n=+m[1]; const u={'':1,px:1,pt:96/72,pc:16,mm:96/25.4,cm:96/2.54,in:96}[m[2]]; return u?n*u:0; }
 function rgbHex(c){ if(!c) return null; c=c.trim(); if(c[0]==='#') return hex6(c); const m=/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?/.exec(c); if(!m) return null;
   if(m[4]!=null&&parseFloat(m[4])===0) return null; return '#'+[m[1],m[2],m[3]].map(v=>Math.round(+v).toString(16).padStart(2,'0')).join(''); }
+// 外部の画像：開いただけで通信しないよう、読み込むか聞いてから使う。data URL のものだけはそのまま使う
+const extImg=h=>!/^\s*(data|blob):/i.test(h||'');
+function askExtImg(hrefs){
+  const web=hrefs.filter(h=>/^\s*(https?:)?[\/\\]{2}/i.test(h)); if(!web.length) return false;
+  const hosts=[...new Set(web.map(h=>{ try{ return new URL(h.trim(),'https://x.invalid').host; }catch(e){ return h.slice(0,40); } }))];
+  return confirm(`この図には、外部のサイトの画像が ${web.length} 個あります（${hosts.slice(0,3).join('、')}${hosts.length>3?' ほか':''}）。\n読み込みますか？（そのサイトと通信します）\n「キャンセル」で、外部の画像を除いて開きます。`);
+}
+// このエディタの形式の図（objs）から、許可されていない外部の画像を除く
+function guardImgs(lists){
+  const hs=[], walk=a=>(a||[]).forEach(o=>{ if(o.type==='image'&&extImg(o.href)) hs.push(o.href); if(o.children) walk(o.children); });
+  lists.forEach(walk); if(!hs.length) return;
+  const ok=askExtImg(hs), keep=o=>!(o.type==='image'&&extImg(o.href))||(ok&&/^\s*(https?:)?[\/\\]{2}/i.test(o.href));
+  const trim=a=>{ for(let i=a.length-1;i>=0;i--){ if(!keep(a[i])) a.splice(i,1); else if(a[i].children) trim(a[i].children); } };
+  lists.forEach(a=>a&&trim(a));
+}
+// ほかのソフトの SVG を画面に入れる前に、通信につながるもの（外部の画像・CSS の url()・@import など）を外す
+function stripExternal(root){
+  root.querySelectorAll('animate,set,animateTransform,animateMotion,feImage').forEach(x=>x.remove());
+  root.querySelectorAll('*').forEach(x=>{ if(x.namespaceURI==='http://www.w3.org/1999/xhtml') x.remove(); });
+  const css=t=>t.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\\([0-9a-f]{1,6})\s?/gi,(m,h)=>{ const n=parseInt(h,16); return n>31&&n<127?String.fromCharCode(n):''; })
+    .replace(/@import[^;]*;?/gi,'').replace(/(-webkit-)?image-set\s*\(/gi,'none(').replace(/url\(\s*(['"]?)\s*(?!\s*['"]?\s*(?:#|data:))[^)]*\)/gi,'none');
+  [root,...root.querySelectorAll('*')].forEach(el=>{
+    if(el.localName==='style') el.textContent=css(el.textContent);
+    [...el.attributes].forEach(a=>{ if(a.localName!=='href'&&(a.name==='style'||/url\s*\(|\\/i.test(a.value))) a.value=css(a.value); });
+    if(el.localName==='use') [...el.attributes].forEach(a=>{ if(a.localName==='href'&&a.value.trim()[0]!=='#') el.removeAttributeNode(a); });
+  });
+  const hr=el=>el.getAttribute('href')||el.getAttribute('xlink:href')||'';
+  const ims=[...root.querySelectorAll('image')].filter(el=>extImg(hr(el))); if(!ims.length) return;
+  const ok=askExtImg(ims.map(hr)); ims.forEach(el=>{ if(!ok||!/^\s*(https?:)?[\/\\]{2}/i.test(hr(el))) el.remove(); });
+}
 function importSVG(text){
   const d=new DOMParser().parseFromString(text,'image/svg+xml');
   if(d.querySelector('parsererror')||d.documentElement.localName!=='svg') throw new Error('SVG として読み取れませんでした');
   const root0=d.documentElement;
   root0.querySelectorAll('script,foreignObject').forEach(x=>x.remove());
   root0.querySelectorAll('*').forEach(el=>[...el.attributes].forEach(a=>{ if(/^on/i.test(a.name)) el.removeAttribute(a.name); }));
+  stripExternal(root0);
   // 計算済みのスタイル（CSS のクラスなど）を使うため、見えない場所にページへ入れて読む
   const host=$('importHost'); host.textContent='';
   const root=document.importNode(root0,true); host.appendChild(root);
@@ -5137,7 +5170,7 @@ function saveDraftSoon(){ clearTimeout(draftT); draftT=setTimeout(saveDraft,800)
 // 一時保存はタブごと（'draft:タブの番号'）。タブの番号は sessionStorage に入れ、読み込み直しても同じタブの分を戻す。
 // 開いているタブは Web Locks の 've-tab-番号' を持ち続けるので、新しいタブはほかのタブで開いていない一番新しい分を引き継ぐ
 let tabId='', draftKey='draft';
-async function saveDraft(){ const ok=await DB.set('kv',draftKey,{doc:JSON.stringify(doc),name:file.name,handle:file.handle||null,dirty,time:Date.now()});
+async function saveDraft(){ const ok=await DB.set('kv',draftKey,{doc:JSON.stringify(doc),name:file.name,handle:file.handle||null,mt:file.handle&&FILE_MT.get(file.handle)||0,dirty,time:Date.now()});
   if(!ok) await DB.set('kv',draftKey,{doc:JSON.stringify(doc),name:file.name,handle:null,dirty,time:Date.now()}); }
 async function liveTabs(){ try{ const q=await navigator.locks.query(); return new Set((q.held||[]).map(l=>l.name).filter(n=>n&&n.startsWith('ve-tab-')).map(n=>n.slice(7))); }catch(e){ return new Set(); } }
 function holdTab(id){ try{ navigator.locks.request('ve-tab-'+id,()=>new Promise(()=>{})); }catch(e){} }
@@ -5170,11 +5203,21 @@ async function pickFile(kind,opts,key,start){
   catch(e){ if(e.name==='AbortError'||!start) throw e; r=await fn(opts); }
   const h=Array.isArray(r)?r[0]:r; HDB.set(key,h); return h;
 }
+// ほかのソフトで変わったファイルに気づかず上書きしないため、開いた時・保存した時の更新日時を覚えておく
+const FILE_MT=new WeakMap();
+async function noteTime(h){ try{ FILE_MT.set(h,(await h.getFile()).lastModified); }catch(e){} }
+async function okToOverwrite(h){
+  if(!FILE_MT.has(h)) return true;
+  let f; try{ f=await h.getFile(); }catch(e){ return true; }
+  return f.lastModified===FILE_MT.get(h)||confirm(`「${f.name}」は、開いた後にほかのソフトなどで変更されています。上書きすると、その変更は消えます。\n上書きしますか？\n（「キャンセル」で保存せずに戻ります。「名前を付けて保存」で別のファイルに保存できます）`);
+}
 async function writeTo(h,data){
   if(h.queryPermission&&(await h.queryPermission({mode:'readwrite'}))!=='granted'){
     if((await h.requestPermission({mode:'readwrite'}))!=='granted') throw new Error('書き込みが許可されませんでした');
   }
+  if(!await okToOverwrite(h)) throw Object.assign(new Error('保存を取りやめました'),{name:'AbortError'});
   const w=await h.createWritable(); await w.write(data); await w.close();
+  await noteTime(h);
 }
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function download(name,data,type){
@@ -5196,6 +5239,7 @@ function openText(text,name,handle){
   let d=null;
   try{ const x=new DOMParser().parseFromString(text,'image/svg+xml'); const m=x.querySelector('metadata#vector-editor-data');
     if(m){ const j=JSON.parse(m.textContent); if(j&&j.doc) d=fixDoc(j.doc); } }catch(e){}
+  if(d) guardImgs([d.objs,...(d.syms||[]).map(s=>s.ch)]);
   let foreign=false;
   if(!d){ const r=importSVG(text); const keep=doc; doc=newDoc(r.w,r.h,null); r.objs.forEach(reid); doc.objs=r.objs; d=doc; doc=keep; foreign=true; }
   loadDoc(d,name,foreign?null:handle);
@@ -5206,7 +5250,7 @@ async function openFile(){
   if(!confirmDiscard()) return;
   if(window.showOpenFilePicker){
     try{ const h=await pickFile('open',{types:[{description:'SVG ファイル',accept:{'image/svg+xml':['.svg']}}]},'lastDoc',file.handle);
-      const fl=await h.getFile(); openText(await fl.text(),fl.name,h); return; }
+      const fl=await h.getFile(); FILE_MT.set(h,fl.lastModified); openText(await fl.text(),fl.name,h); return; }
     catch(e){ if(e.name==='AbortError') return; if(e.message&&!/picker|showOpenFilePicker/i.test(e.message)){ msg('開けませんでした：'+e.message,true); return; } }
   }
   $('fileInput').value=''; $('fileInput').click();
@@ -5216,7 +5260,7 @@ async function save(){
   if(editingId) finishText(); if(penId) finishPen();
   if(file.handle){
     try{ await writeTo(file.handle,docSVG()); setDirty(false); saveDraftSoon(); msg('保存しました：'+file.name); return; }
-    catch(e){ if(e.name==='AbortError') return; msg('上書き保存できませんでした（'+e.message+'）。保存先を選んでください',true); }
+    catch(e){ if(e.name==='AbortError'){ msg('保存を取りやめました。「名前を付けて保存」で別のファイルに保存できます'); return; } msg('上書き保存できませんでした（'+e.message+'）。保存先を選んでください',true); }
   }
   return saveAs();
 }
@@ -5266,7 +5310,7 @@ stage.addEventListener('drop',async e=>{
   const fls=[...e.dataTransfer.files]; if(!fls.length) return;
   const items=[...e.dataTransfer.items||[]];
   if(fls.length===1&&/\.svg$/i.test(fls[0].name)&&!doc.objs.length&&!dirty){
-    let h=null; try{ if(items[0]&&items[0].getAsFileSystemHandle) h=await items[0].getAsFileSystemHandle(); }catch(_){}
+    let h=null; try{ if(items[0]&&items[0].getAsFileSystemHandle) h=await items[0].getAsFileSystemHandle(); if(h&&h.kind==='file') FILE_MT.set(h,fls[0].lastModified); }catch(_){}
     try{ openText(await fls[0].text(),fls[0].name,h&&h.kind==='file'?h:null); }catch(err){ msg('開けませんでした：'+err.message,true); } return; }
   fls.forEach(placeFile);
 });
@@ -5804,7 +5848,7 @@ if('serviceWorker' in navigator&&location.protocol==='https:') navigator.service
   $('vlabel').textContent=VERSION; safe(applyUiMode); safe(applyTheme); safe(syncSettingsUI);
   let restored=false, d=null;
   try{ d=await loadDraft(); }catch(e){ console.error(e); }
-  if(d&&d.doc){ try{ doc=fixDoc(JSON.parse(d.doc)); file={handle:d.handle||null,name:d.name||''}; restored=true; }catch(e){ doc=null; } }
+  if(d&&d.doc){ try{ doc=fixDoc(JSON.parse(d.doc)); file={handle:d.handle||null,name:d.name||''}; if(d.handle&&d.mt) FILE_MT.set(d.handle,d.mt); restored=true; }catch(e){ doc=null; } }
   if(!doc) doc=newDoc(800,600);
   try{ render(); fitView(); }
   catch(e){ console.error(e);

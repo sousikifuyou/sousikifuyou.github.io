@@ -2,8 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- © 2026 sousikifuyou（ライブラリ・AIモデルなど第三者の素材を除く） -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ベクトル検索 R0.1.0</title>
+<title>ベクトル検索 R0.1.1</title>
 <style>
   :root {
     --bg: #f5f6f8; --card: #fff; --text: #1d2330; --sub: #5d6575; --line: #dde1e8;
@@ -166,8 +167,9 @@
  *  - 質問も数値化して近い順に5件表示。型番・番号向けに文字の一致も点数に足す
  *  - ライブラリはファイルの最後に埋め込み（build.py が作成）。回答を作るAIは次の段階で追加予定
  * ===================================================================== */
-const VERSION = 'R0.1.0';
+const VERSION = 'R0.1.1';
 const CHANGELOG = [
+  ['R0.1.1', '2026-12-31', '前回と同じ名前の別のフォルダを選んだとき、確認なしで前のデータを置き換えていたのを修正（確認を出す）／「amp」「lt」などで検索すると強調表示が崩れるのを修正／著作権の表示を追加'],
   ['R0.1.0', '2026-12-07', '最初の版。フォルダの読み込み（.txt / .md / .pdf / .csv / .xlsx）、段落を基本にした分割、表の1行1件化と見出し行の自動推定・手直し、multilingual-e5-small での数値化、IndexedDB への保存と差分更新、意味＋文字の検索（上位5件・出典付き）'],
 ];
 
@@ -787,12 +789,21 @@ function entriesFromInput(files) {
   return { root, entries: out };
 }
 
-async function confirmFolder(name) {
+// 前回と違うフォルダなら、前のデータを消してよいか聞く。名前が同じでも、別の場所のフォルダのことがある
+//  handle：今回のフォルダ（選んだ方法によっては無い）。getEntries：今回のファイルの一覧を返す
+async function confirmFolder(name, handle, getEntries) {
   const prev = await DB.metaGet('folder');
-  if (prev && prev.name && prev.name !== name && (await DB.allFiles()).length) {
+  const files = prev && prev.name ? await DB.allFiles() : [];
+  if (!files.length) return true;
+  if (prev.name !== name) {
     return confirm(`前回とは別のフォルダ（前回：${prev.name} ／ 今回：${name}）です。\n前回のフォルダのデータを削除して、今回のフォルダを読み込みますか？`);
   }
-  return true;
+  let same = null;
+  if (handle && prev.handle) { try { same = await handle.isSameEntry(prev.handle); } catch (_) {} }
+  if (same === null) {   // ハンドルで比べられないとき：前回と同じファイルが1つも無ければ、別のフォルダとみなす
+    try { const now = new Set((await getEntries()).map(e => e.path)); same = files.some(f => now.has(f.path)); } catch (_) { same = false; }
+  }
+  return same || confirm(`前回と同じ名前（${name}）ですが、別のフォルダのようです。\n前回のフォルダのデータを削除して、今回のフォルダを読み込みますか？`);
 }
 
 async function pickFolder() {
@@ -801,7 +812,7 @@ async function pickFolder() {
     let handle;
     try { handle = await window.showDirectoryPicker({ id: 'vector-search', mode: 'read' }); }
     catch (e) { if (e.name !== 'AbortError') alert('フォルダを開けません：' + e.message); return; }
-    if (!await confirmFolder(handle.name)) return;
+    if (!await confirmFolder(handle.name, handle, () => scanHandle(handle))) return;
     state.handle = handle; state.entries = null; state.folderName = handle.name;
     try { await DB.metaSet('folder', { name: handle.name, handle }); }
     catch (_) { await DB.metaSet('folder', { name: handle.name }); }  // ハンドルを保存できない開き方
@@ -817,7 +828,7 @@ async function onDirInput() {
   const files = [...$('dirInput').files];
   if (!files.length) return;
   const { root, entries } = entriesFromInput(files);
-  if (!await confirmFolder(root)) return;
+  if (!await confirmFolder(root, null, async () => entries)) return;
   state.handle = null; state.entries = entries; state.folderName = root;
   await DB.metaSet('folder', { name: root });
   await runUpdate(entries);
@@ -1060,11 +1071,13 @@ function sourceLoc(c) {
 }
 
 function highlight(text, terms) {
-  let html = esc(text);
   const words = [...new Set(terms.map(t => t.t))].filter(Boolean).sort((a, b) => b.length - a.length);
-  if (!words.length) return html;
-  const re = new RegExp(words.map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
-  return html.replace(re, m => `<mark>${m}</mark>`);
+  if (!words.length) return esc(text);
+  const re = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+  // 元の文字で探してから無害化する（無害化した後の「&amp;」などの中に一致させないため）
+  let html = '', p = 0;
+  for (const m of text.matchAll(re)) { html += esc(text.slice(p, m.index)) + '<mark>' + esc(m[0]) + '</mark>'; p = m.index + m[0].length; }
+  return html + esc(text.slice(p));
 }
 
 async function doSearch() {
@@ -1216,7 +1229,7 @@ function sheetEditor(f, s, overrides) {
  * ------------------------------------------------------------------- */
 async function init() {
   $('ver').textContent = VERSION;
-  $('history').innerHTML = '<ul>' + CHANGELOG.map(([v, d, t]) => `<li><b>${v}</b>（${d}）${esc(t)}</li>`).join('') + '</ul>';
+  $('history').innerHTML = '<ul>' + CHANGELOG.map(([v, d, t]) => `<li><b>${v}</b>（${d}）${esc(t)}</li>`).join('') + '</ul><p class="muted">© 2026 sousikifuyou（第三者の素材を除く）</p>';
   const lic = document.getElementById('thirdPartyLicenses');
   $('licText').textContent = lic ? lic.textContent.trim() : '（build.py で埋め込むと表示されます）';
   $('mode').value = localStorage.getItem('vs-mode') || 'hybrid';

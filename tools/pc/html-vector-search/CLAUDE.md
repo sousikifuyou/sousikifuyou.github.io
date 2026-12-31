@@ -18,6 +18,6 @@
   - `html-vector-search.html`：本体。ライブラリは末尾の `<!-- LIBS:BEGIN -->`〜`<!-- LIBS:END -->` に gzip＋base64 で内蔵（約 7.6MB）。**編集するのはその上の部分だけ**
   - `build.py`：`lib/` の中身を HTML の末尾に埋め込み直す（`python3 build.py`）。ライブラリを差し替えたときに実行
   - `lib/`：transformers（transformers.min.js・ort-wasm-simd-threaded.mjs/.wasm）、pdfjs（cmaps 含む）、sheetjs。各ライセンスも
-- **今の状態**（2026-12-07 時点）：R0.1.0。検索結果の表示まで完成。Chrome（Web から・file:// から）で読み込み〜数値化〜検索を確認済み
+- **今の状態**（2026-12-31 時点）：R0.1.1（同じ名前の別フォルダは `confirmFolder()` が `isSameEntry` かファイルの重なりで見分けて確認する。強調表示は元の文字で探してから無害化）。検索結果の表示まで完成。Chrome（Web から・file:// から）で読み込み〜数値化〜検索を確認済み
   - 次にやること：回答を作るAI（ローカルLLM など）を足す
   - 課題：スキャン画像の PDF は読めない（OCR なし）。大きな表は数値化に時間がかかる（約 5〜8 件/秒）。WebGPU は未対応

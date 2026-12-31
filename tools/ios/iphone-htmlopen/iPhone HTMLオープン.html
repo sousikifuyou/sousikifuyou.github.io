@@ -6,9 +6,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <!-- 自動の更新確認：on／off。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる -->
 <meta name="auto-update-check" content="on">
-<title>HTMLオープン_R1.0.1</title>
+<title>HTMLオープン_R1.0.2</title>
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R1.0.2", "date": "2026-12-31", "changes": [
+    "展開すると 300MB を超える ZIP は、途中で止めて知らせるようにした（アプリが落ちるのを防ぐため）",
+    "サーバーがエラーを返したときは、保存済みのページを表示するようにした"
+  ] },
   { "version": "R1.0.1", "date": "2026-12-31", "changes": [
     "オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します",
     "著作権の表示を追加"
@@ -127,7 +131,7 @@
 </script>
 <script>
   // 古い版が版数を読むときの書き方も残す
-  const VERSION = 'R1.0.1';
+  const VERSION = 'R1.0.2';
   /* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */
   if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');
   // テーマを表示前に決める（読み込み時に白く光らないように）
@@ -904,11 +908,25 @@ function readZip(buf) {
   }
   return { list, skipped };
 }
-async function inflate(ent) {
+// left：展開してよい残りの大きさ。極端に大きくなる ZIP でアプリが落ちないよう、超えたらそこで止める
+const ZIP_MAX = 300 * 1048576;
+const zipTooBig = () => new Error('展開すると 300MB を超えるため、開くのをやめました');
+async function inflate(ent, left) {
+  if (ent.data.length > left) throw zipTooBig();
   if (ent.method === 0) return ent.data;
   if (typeof DecompressionStream === 'undefined') throw new Error('このブラウザは ZIP の展開に対応していません（iOS 16.4 以降が必要です）');
-  const st = new Blob([ent.data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(st).arrayBuffer());
+  const rd = new Blob([ent.data]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts = []; let size = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    size += value.length;
+    if (size > left) { rd.cancel().catch(() => {}); throw zipTooBig(); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(size); let p = 0;
+  for (const x of parts) { out.set(x, p); p += x.length; }
+  return out;
 }
 
 /* ===================================================================
@@ -1340,10 +1358,12 @@ async function openBuffer(name, buf, save, back) {
     if (isZip) {
       const z = readZip(buf);
       skipped = z.skipped;
+      let left = ZIP_MAX;
       for (const ent of z.list) {
         const n = normPath(ent.name.replace(/\\/g, '/'));
         if (!n || /(^|\/)__MACOSX\//.test(n) || /(^|\/)\._/.test(n) || /(^|\/)(\.DS_Store|Thumbs\.db)$/i.test(n)) continue;
-        files.set(n, await inflate(ent));
+        const d = await inflate(ent, left);
+        left -= d.length; files.set(n, d);
       }
       pages = [...files.keys()].filter(isHtml).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b, 'ja'));
       if (!pages.length) throw new Error('ZIP の中に HTML ファイルがありません');

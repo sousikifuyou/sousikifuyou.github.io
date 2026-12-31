@@ -2,9 +2,12 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- © 2026 sousikifuyou（ライブラリ・AIモデルなど第三者の素材を除く） -->
+<!-- 開いた時の自動の更新確認。「自動の更新確認をオフにして保存」で保存した HTML では off になる -->
+<meta name="auto-update-check" content="on">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#151515">
-<title>ローカルLLM_R0.13.0</title>
+<title>ローカルLLM_R0.13.1</title>
 <script>
   // 対応していない環境（スマホ・タブレット、Edge／Chrome 以外のブラウザ）では起動しない（モデルの読み込みなどで落ちるため）
   //  「それでも開く」を押したときだけ、そのタブでは起動する
@@ -719,7 +722,7 @@
 <div id="app">
   <header>
     <button id="btnSide" class="ghost iconBtn" title="会話履歴（左のサイドバー）の表示／非表示" aria-label="会話履歴の表示／非表示"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2.5"/><path d="M7.75 3.75v12.5"/></svg></button>
-    <h1>ローカルLLM <span class="appver">R0.13.0</span></h1>
+    <h1>ローカルLLM <span class="appver">R0.13.1</span></h1>
     <div id="modelBar">
       <button id="modelPill" title="クリックでモデルを選んで読み込みます">
         <span class="dot" id="modelDot"></span>
@@ -1305,6 +1308,8 @@
           <button id="updApply" class="primary" disabled>更新する</button>
         </div>
         <div class="note" id="updResult"></div>
+        <label class="check" id="updAutoOffRow"><input type="checkbox" id="updAutoOff"> 自動の更新確認をオフにして保存（会社の PC などで、開いたときに通信させたくないとき。手動の「更新を確認」は使えます）</label>
+        <div class="note" id="updAutoNote" hidden>自動の更新確認：オフ（この HTML の設定）</div>
         <div class="note warn" id="updLocalNote" hidden></div>
         <div class="field" style="margin:4px 0 8px">
           <label class="check"><input type="checkbox" id="fCheckUpdate"> 起動時に新しいバージョンがないか確認する（新しいバージョンがあると、画面上部と通知に出ます）</label>
@@ -1810,6 +1815,11 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
      版数の付け方：R(大).(中).(小)　細かい修正は末尾（小）、機能追加は中央（中）を上げる -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.13.1", "date": "2026-12-31", "changes": [
+    "Word（docx）を読む部品（mammoth）を 1.8.0 から 1.13.1 に更新。古い版で見つかっていた脆弱性の修正が入っています",
+    "HTML の保存に「自動の更新確認をオフにして保存」を追加。オフで保存した HTML は、開いたときに更新の確認の通信をしません（手動の「更新を確認」は使えます）",
+    "著作権の表示を追加"
+  ] },
   { "version": "R0.13.0", "date": "2026-12-10", "changes": [
     "「プロンプト作成アシスト」を追加（右の設定パネル → システムプロンプト）。役割・やってほしいこと・口調・回答の形などを入れると、使うモデルの大きさ（超軽量・軽量・中くらい・大きめ）に合わせたシステムプロンプトを作る。軽量モデルには短い番号付きのルール、大きめのモデルには見出しで整理した詳しい指示にする",
     "できあがりのプロンプトを自動でチェックし、このモデル向けの助言（長さの目安・コンテキストに占める割合・指示の数・否定の指示・「日本語で答える」の有無・回答の例など）を表示。今のシステムプロンプトを読み込んでチェックすることもできる",
@@ -2086,7 +2096,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 <script>
 'use strict';
 /* =====================================================================
- *  ローカルLLM_R0.13.0
+ *  ローカルLLM_R0.13.1
  *  ブラウザ内だけで動くLLMチャット。外部サーバーには会話を送信しない。
  *  - エンジンA：WebLLM（WebGPU）
  *  - エンジンB：ブラウザ内蔵AI（Chrome Prompt API / Gemini Nano）
@@ -2095,7 +2105,7 @@ Excel はシートごとに表として読み込みます。CSV の文字コー�
 
 // バージョン履歴（上の JSON ブロック）。先頭が現在のバージョン
 const VERSION_HISTORY = (() => {
-  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.13.0', date: '', changes: [] }]; }
+  try { return JSON.parse(document.getElementById('versionHistory').textContent); } catch (_) { return [{ version: 'R0.13.1', date: '', changes: [] }]; }
 })();
 const APP_VERSION = VERSION_HISTORY[0].version;
 /* ---------------------------------------------------------------------
@@ -2105,7 +2115,7 @@ const APP_VERSION = VERSION_HISTORY[0].version;
  *  どちらも、必要になったときだけ読み込む
  *    webllm   … @mlc-ai/web-llm 0.2.85（Apache-2.0）
  *    pdf / pdfworker / cmaps … pdfjs-dist 4.10.38（Apache-2.0）。cmaps は日本語などの文字対応表
- *    mammoth  … mammoth 1.8.0（BSD-2-Clause）
+ *    mammoth  … mammoth 1.13.1（BSD-2-Clause）
  *    xlsx / cpexcel … SheetJS CE 0.20.3（Apache-2.0）
  *    transformers / ortmjs / ortwasm … @huggingface/transformers 4.3.2（Apache-2.0）と onnxruntime-web（MIT）。ナレッジの意味検索（数値化）に使う
  *  このファイルはフォルダ版。単体版は build.py で作る（EDITION を書き換え、ライブラリを埋め込む）
@@ -4523,7 +4533,7 @@ function cacheElements() {
   ['app', 'assistantSel', 'badge', 'btnSettings', 'btnGuide', 'btnPip', 'progressWrap', 'progressFill', 'progressText', 'progCancel',
     'notices', 'chat', 'input', 'btnSend', 'btnNew', 'btnSide', 'sidebar', 'sideScrim', 'convSearch', 'convList', 'fSaveHistory', 'histClearAll', 'histInfo',
     'modelPill', 'modelDot', 'modelName', 'btnEject', 'btnPanel', 'panel', 'panelResize', 'panelClose', 'panelScrim', 'panelBody',
-    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'fExpKnowA', 'fExpKnowAll', 'fLsKnow', 'fBkConv', 'fBkAssist', 'fBkApp', 'fLsConv', 'fLsAssist', 'fLsApp', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
+    'pvWide', 'pvSave', 'pvOpen', 'pvClose', 'pvTitle', 'ctxBtn', 'ctxPop', 'btnNotice', 'noticeBadge', 'noticePop', 'updLocalNote', 'updDownload', 'updAutoOff', 'updAutoOffRow', 'updAutoNote', 'fExpKnowA', 'fExpKnowAll', 'fLsKnow', 'fBkConv', 'fBkAssist', 'fBkApp', 'fLsConv', 'fLsAssist', 'fLsApp', 'pvFrameWrap', 'webProvQuick', 'fTheme', 'cmExportHtml',
     'convMenu', 'cmRename', 'cmExport', 'cmDelete', 'histExport', 'histImport', 'histImportFile', 'fSendKey', 'webQuick', 'webToggle', 'fWebProvider', 'fSearxUrl', 'searxField', 'fWebCount', 'fMarkdown', 'pickerOverlay', 'pickSearch', 'pickClose', 'pickList', 'pickNote', 'pickDir', 'mdNote', 'mdPick', 'mdRescan', 'fNetModels', 'fExportTo', 'exportToPick', 'exportToNote', 'exportToRow',
     'fOverflow', 'fCompressAt', 'compressAtField', 'compressNow', 'overflowNote',
     'settingsOverlay', 'asNew', 'asDup', 'asDel', 'asExport', 'asImport', 'importFile', 'asExport2', 'asImport2',
@@ -7738,6 +7748,9 @@ async function renderCache() {
  *  （ファイルの後半は同梱ライブラリで大きいので、バージョン情報まで読んだら通信を打ち切る）
  * ===================================================================== */
 const UPDATE_URL = PUBLIC_URL;
+// 「自動の更新確認をオフにして保存」した HTML か（アプリ設定の「起動時に確認する」より優先）
+const AUTO_UPD = (document.querySelector('meta[name="auto-update-check"]') || { content: 'on' }).content !== 'off';
+const AUTO_META = /<meta name="auto-update-check" content="o[n]">/;   // [n]：この行そのものに一致させないため
 
 // 'R0.3.1' → 3001 のように比べられる数値にする
 // 旧形式（'R0.30' = 0.3.0、'R0.20' = 0.2.0）も読めるようにしておく
@@ -7767,9 +7780,13 @@ function localUpdateHint() {
 function renderVersionInfo() {
   $.curVersion.textContent = APP_VERSION;
   renderVersionList(VERSION_HISTORY, $.verHistory);
+  $.verHistory.append(el('div', { class: 'note', text: '© 2026 sousikifuyou（第三者の素材を除く）' }));
   $.updApply.disabled = !S.pendingUpdate;
   $.updApply.textContent = UPDATE_APPLY_LABEL;
   $.updLocalNote.hidden = !IS_LOCAL_FILE;
+  $.updAutoOffRow.hidden = IS_LOCAL_FILE && EDITION !== 'single'; // フォルダ版をファイルで開いているときは、ここから保存できない
+  $.updAutoNote.hidden = AUTO_UPD;
+  $.fCheckUpdate.disabled = !AUTO_UPD;
   $.updDownload.hidden = IS_LOCAL_FILE; // ファイルから開いているときは、新しい版の保存は「新しい版をダウンロード」で行う
   if (IS_LOCAL_FILE) $.updLocalNote.textContent = 'ファイルから直接開いているため、ここでは「更新を確認」とバージョン履歴の確認だけができます。このアプリの中からは自動で更新できないので、新しい版があるときはソフトをダウンロードし直してください。' + localUpdateHint();
 }
@@ -7840,7 +7857,14 @@ async function saveHtmlFile(latest) {
       // 単体版かどうか（ライブラリが入っているか）を確かめる
       const head = new TextDecoder().decode(buf.slice(0, Math.min(buf.byteLength, 4000000)));
       if (!/^const EDITION = 'single';/m.test(head)) throw new Error('単体版ではありません');
-      blob = new Blob([buf], { type: 'text/html' });
+      let data = buf;
+      if ($.updAutoOff.checked) {
+        const text = new TextDecoder().decode(buf);
+        // 目印が無いときに、オンのまま黙って保存しない
+        if (!AUTO_META.test(text)) { toast('自動の更新確認をオフに書き換えられなかったため、保存しませんでした（チェックを外すと、オンのまま保存できます）', 8000); return true; }
+        data = text.replace(AUTO_META, '<meta name="auto-update-check" content="off">');
+      }
+      blob = new Blob([data], { type: 'text/html' });
       break;
     } catch (e) { console.warn('HTMLファイルを取得できませんでした', u, e); }
   }
@@ -8485,6 +8509,7 @@ function bindEvents() {
   // 更新
   $.updCheck.addEventListener('click', () => checkUpdate(false));
   $.updApply.addEventListener('click', applyUpdate);
+  $.updAutoOff.checked = !AUTO_UPD; // オフの HTML から新しい版を保存するときは、オフを引き継ぐ
   $.updDownload.addEventListener('click', () => saveHtmlFile(false));
 
   // 送信キー：初期設定は Enter で送信・Shift+Enter で改行。設定で入れ替えられる（Ctrl+Enter はどちらでも送信）
@@ -8633,7 +8658,7 @@ async function init() {
   // 最後に使ったモデルの自動読み込み・更新確認・ナレッジフォルダの変更確認
   autoLoad();
   kbRescan(false);
-  if (S.settings.checkUpdate && location.protocol !== 'file:') checkUpdate(true);
+  if (AUTO_UPD && S.settings.checkUpdate && location.protocol !== 'file:') checkUpdate(true);
 }
 
 if (!window.__llmUnsupported) init(); // 対応していない環境では起動しない（案内だけを出す）

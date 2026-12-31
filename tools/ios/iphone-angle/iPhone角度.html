@@ -5,9 +5,16 @@
 <meta charset="utf-8" />
 <!-- © 2026 sousikifuyou -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>方位・水準器_R0.2.2</title>
+<title>方位・水準器_R0.2.3</title>
 <script type="application/json" id="versionHistory">
 [
+ {
+  "version": "R0.2.3",
+  "date": "2026-12-31",
+  "changes": [
+   "記録を消せる「記録を消去」を追加。記録し直すときは、前の記録を消すか、続けるかを選べるようにした"
+  ]
+ },
  {
   "version": "R0.2.2",
   "date": "2026-12-31",
@@ -215,6 +222,7 @@
   <h3 style="margin:14px 0 6px; font-size:16px;">記録ログ（最新200件を表示・最大30分保持）
     <span style="font-size:12px;color:var(--muted);" id="rateBadge">10 Hz</span>
     <span style="font-size:12px;color:var(--muted);margin-left:10px;" id="recInfo"></span>
+    <button id="clearBtn" class="secondary" style="font-size:12px;padding:6px 10px;margin-left:10px;" hidden>記録を消去</button>
   </h3>
   <div class="card">
     <div class="tablewrap">
@@ -240,10 +248,10 @@
     <ul>
       <li><strong>計測開始：</strong>「計測」ボタンを押し、動作と方向へのアクセスを許可すると、センサーが連動し始めます。</li>
       <li><strong>ゼロ点設定：</strong>現在の傾き・方位を「0°（基準）」として、そこからの変化量（相対値）を測定できます。もう一度押すと絶対値に戻ります。</li>
-      <li><strong>記録・保存：</strong>「記録開始」で毎秒10回のデータを蓄積し、いつでも「CSV保存」でファイル出力可能です。</li>
+      <li><strong>記録・保存：</strong>「記録開始」で毎秒10回のデータを蓄積し、いつでも「CSV保存」でファイル出力可能です。「記録を消去」で消せます。記録し直すときは、前の記録を消すか、続けるかを選べます。</li>
     </ul>
     <p>※ iOS（iPhone）で数値が動かない場合は、Safariの設定等で「動作と方向のアクセス」が許可されているか確認してください。</p>
-    <p>方位・水準器 R0.2.2<br>© 2026 sousikifuyou</p>
+    <p>方位・水準器 R0.2.3<br>© 2026 sousikifuyou</p>
   </div>
 </div>
 
@@ -265,7 +273,7 @@
     ttlHeadingMode: $('ttlHeadingMode'), ttlLevelMode: $('ttlLevelMode'), ttlPitchMode: $('ttlPitchMode'), ttlRollMode: $('ttlRollMode'),
     absFlag: $('absFlag'), compAcc: $('compAcc'),
     tbody: $('logTable').querySelector('tbody'), rateBadge: $('rateBadge'), recInfo: $('recInfo'),
-    measure: $('measureBtn'), zero: $('zeroBtn'), rec: $('recBtn'), csv: $('csvBtn'),
+    measure: $('measureBtn'), zero: $('zeroBtn'), rec: $('recBtn'), csv: $('csvBtn'), clear: $('clearBtn'),
     // マニュアル関連要素
     openModal: $('openModalBtn'), closeModal: $('closeModalBtn'), modal: $('manualModal')
   };
@@ -531,7 +539,7 @@
     const lvlRel = (zeroBase && Number.isFinite(pRel) && Number.isFinite(rRel)) ? Math.hypot(pRel,rRel) : NaN;
 
     const row = { time: nowJST(), hAbs,pAbs,rAbs,hRel,pRel,rRel,lvlAbs,lvlRel };
-    records.push(row);
+    records.push(row); el.clear.hidden=false;
     if (records.length > MAX_RECORDS) records.splice(0, records.length - MAX_RECORDS);
 
     const tr=document.createElement('tr');
@@ -544,8 +552,17 @@
     const mm=String(Math.floor(sec/60)).padStart(2,'0'), ss=String(sec%60).padStart(2,'0');
     el.recInfo.textContent=`経過 ${mm}:${ss} / 30:00${(measureState==='hold' && recTimer)?'（ホールド中も記録）':''}`;
   }
+  function clearRecords(){
+    records.length=0; el.tbody.replaceChildren(); el.recInfo.textContent=''; el.clear.hidden=true;
+  }
+  el.clear.addEventListener('click', ()=>{
+    if(!records.length||!confirm(`${records.length} 件の記録を消しますか？（CSV に保存していない記録は元に戻せません）`)) return;
+    clearRecords(); if(recTimer) recStartT=Date.now();
+  });
   function startRec(){
     if(recTimer) return;
+    // 前の記録が残っているとき：消して始めるか、続けるかを選ぶ
+    if(records.length && confirm(`前の記録が ${records.length} 件残っています。消して、新しく記録しますか？\n（「キャンセル」で、前の記録に続けて記録します）`)) clearRecords();
     if (!sensorsOn) attachOrientationListeners();
     recStartT=Date.now();
     recTimer=setInterval(sampleOnce, SAMPLE_MS);

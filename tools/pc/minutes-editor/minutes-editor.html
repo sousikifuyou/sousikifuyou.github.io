@@ -12,10 +12,13 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.4.6</title>
+<title>議事録エディタ_R0.4.7</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.7", "date": "2026-12-31", "changes": [
+    "開いた後にほかのソフトなどでファイルが変わっていたら、上書き保存する前に確認するようにした"
+  ] },
   { "version": "R0.4.6", "date": "2026-12-31", "changes": [
     "Shift_JIS のファイルを保存すると、中身は UTF-8 なのに「Shift_JIS」の指定が残り、次に開くと文字化けするおそれがあったのを修正。保存するときに指定も UTF-8 にそろえます（以前に保存して文字化けするようになったファイルも、開いて保存し直すと直ります）",
     "日本語の少ない Shift_JIS のファイルが文字化けして開かれることがあったのを修正",
@@ -828,7 +831,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.4.6';
+const VERSION='R0.4.7';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -2039,17 +2042,27 @@ async function openFile(){
   if(window.showOpenFilePicker){
     try{
       const h=await pickFile('open',{types:[{description:'HTML ファイル',accept:{'text/html':['.html','.htm']}}]},'lastDoc',st.handle);
-      const f=await h.getFile(); await openText(decode(await f.arrayBuffer()),f.name,h); return;
+      const f=await h.getFile(); FILE_MT.set(h,f.lastModified); await openText(decode(await f.arrayBuffer()),f.name,h); return;
     }catch(e){ if(e.name==='AbortError') return; }
   }
   $('fileInput').value=''; $('fileInput').click();
 }
 $('fileInput').addEventListener('change',async()=>{ const f=$('fileInput').files[0]; if(f) await openText(decode(await f.arrayBuffer()),f.name,null); });
+// ほかのソフトで変わったファイルに気づかず上書きしないため、開いた時・保存した時の更新日時を覚えておく
+const FILE_MT=new WeakMap();
+async function noteTime(h){ try{ FILE_MT.set(h,(await h.getFile()).lastModified); }catch(e){} }
+async function okToOverwrite(h){
+  if(!FILE_MT.has(h)) return true;
+  let f; try{ f=await h.getFile(); }catch(e){ return true; }
+  return f.lastModified===FILE_MT.get(h)||confirm(`「${f.name}」は、開いた後にほかのソフトなどで変更されています。上書きすると、その変更は消えます。\n上書きしますか？\n（「キャンセル」で保存せずに戻ります。「名前を付けて保存」で別のファイルに保存できます）`);
+}
 async function writeTo(h,html){
   if(h.queryPermission&&(await h.queryPermission({mode:'readwrite'}))!=='granted'){
     if((await h.requestPermission({mode:'readwrite'}))!=='granted') throw new Error('書き込みが許可されませんでした');
   }
+  if(!await okToOverwrite(h)) throw Object.assign(new Error('保存を取りやめました'),{name:'AbortError'});
   const w=await h.createWritable(); await w.write(html); await w.close();
+  await noteTime(h);
 }
 function download(name,html){
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([html],{type:'text/html'})); a.download=name;
@@ -2062,7 +2075,7 @@ async function save(){
   const html=serialize();
   if(st.handle){
     try{ await writeTo(st.handle,html); saved(); msg('上書き保存しました：'+st.name); return; }
-    catch(e){ msg('上書き保存できませんでした：'+e.message+'。「名前を付けて保存」してください',true); return; }
+    catch(e){ if(e.name==='AbortError'){ msg('保存を取りやめました。「名前を付けて保存」で別のファイルに保存できます'); return; } msg('上書き保存できませんでした：'+e.message+'。「名前を付けて保存」してください',true); return; }
   }
   if(st.name&&!window.showSaveFilePicker){ download(st.name,html); saved(); msg('ダウンロードフォルダに保存しました：'+st.name); return; }
   return saveAs();
@@ -2368,7 +2381,7 @@ function onDropFiles(e){
   const f=[...e.dataTransfer.files].find(f=>/\.html?$/i.test(f.name)||f.type==='text/html');
   if(!f) return msg('HTML ファイルを選んでください',true);
   const it=[...e.dataTransfer.items||[]].find(i=>i.kind==='file');
-  (async()=>{ let h=null; try{ if(it&&it.getAsFileSystemHandle){ const x=await it.getAsFileSystemHandle(); if(x&&x.kind==='file') h=x; } }catch(_){}
+  (async()=>{ let h=null; try{ if(it&&it.getAsFileSystemHandle){ const x=await it.getAsFileSystemHandle(); if(x&&x.kind==='file'){ h=x; FILE_MT.set(h,f.lastModified); } } }catch(_){}
     openText(decode(await f.arrayBuffer()),f.name,h); })();
 }
 document.addEventListener('dragenter',e=>{ if([...e.dataTransfer.types].includes('Files')){ dragN++; $('dropHint').style.display='flex'; } });

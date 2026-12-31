@@ -136,9 +136,10 @@
 
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function hl(s){
-    var t = esc(s); if (!state.q) return t;
-    var q = esc(state.q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return t.replace(new RegExp(q, 'gi'), function(m){ return '<mark>' + m + '</mark>'; });
+    s = String(s); if (!state.q) return esc(s);
+    // 元の文字で探してから無害化する（「&amp;」などの中に一致させないため）
+    var q = state.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return s.split(new RegExp('(' + q + ')', 'gi')).map(function(x, i){ return i % 2 ? '<mark>' + esc(x) + '</mark>' : esc(x); }).join('');
   }
   function todayJST(){ var d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); }
   function daysAgo(date){

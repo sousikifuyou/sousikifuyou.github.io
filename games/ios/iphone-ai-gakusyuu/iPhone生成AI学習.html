@@ -15,6 +15,7 @@
 <title>生成AI 学習ノート</title>
 <script type="application/json" id="versionHistory">
 [
+  {"version": "R0.8.4", "date": "2026-12-31", "changes": ["壊れた引き継ぎのリンクや QR コードを読むと、案内が出ずに止まることがあったのを修正", "サーバーがエラーを返したときは、保存済みのページを表示するようにした"]},
   {"version": "R0.8.3", "date": "2026-12-31", "changes": ["オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します", "著作権の表示を追加"]},
   {"version": "R0.8.2", "date": "2026-12-16", "changes": ["新しい版があるときは、メニューの上に「新しい版があります」のお知らせを出し、右上の設定ボタンに赤い点、メニューの「設定」に「新しい版」の印を付けるように"]},
   {"version": "R0.8.1", "date": "2026-12-16", "changes": ["更新の確認を設定の画面だけにまとめた（メニューのバージョンの表示をなくし、新しい版があっても自動で読み込み直さないように。設定で更新内容を見てから「更新する」）", "更新履歴をメニューから設定の画面に移した", "入力欄を選んだときに画面が拡大されないように"]},
@@ -311,7 +312,7 @@ svg.fig text{font-family:-apple-system,"Hiragino Sans",sans-serif}
 <script>
 'use strict';
 /* ===== バージョン・更新履歴 ===== */
-const APP_VERSION='R0.8.3';
+const APP_VERSION='R0.8.4';
 /* 更新履歴は先頭の versionHistory。APP_VERSION の行は古い版が新しい版を見つけるのに使うので、versionHistory の先頭の版とそろえて残す */
 const VERSION_HISTORY=JSON.parse(document.getElementById('versionHistory').textContent);
 const CHANGELOG=VERSION_HISTORY.map(h=>({v:h.version,d:h.date||'',items:h.changes||[]}));
@@ -3694,7 +3695,7 @@ function qrURL(){
 /* 読み取った文字列（URLでもコードでも）からコードを取り出す */
 function extractCode(text){
   text=String(text||'').trim();
-  const i=text.indexOf('#/i/'); if(i>=0) text=decodeURIComponent(text.slice(i+4));
+  const i=text.indexOf('#/i/'); if(i>=0) {text=text.slice(i+4);try{text=decodeURIComponent(text)}catch(e){}}   // 壊れたリンクでも止めず、読み込めなかったことを案内する
   return text;
 }
 const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
@@ -3763,6 +3764,7 @@ function viewImport(raw){
   let pr=null;const code=extractCode('#/i/'+raw);
   try{pr=parseImport(code)}catch(e){}
   if(!pr){main.innerHTML=`<div class="wide-narrow" style="margin:0 auto"><section class="card"><p>このQRコード（リンク）は読み込めませんでした。</p><button class="btn" style="width:100%" data-go="#/settings">設定へ</button></section></div>`;$$('[data-go]',main).forEach(b=>b.onclick=()=>goReplace(b.dataset.go));return}
+  if(!Array.isArray(pr.done)) pr.done=[];
   const n=(pr.done||[]).filter(id=>CH_BY_ID[id]).length,lc=pr.last&&CH_BY_ID[pr.last.id];
   const newN=(pr.done||[]).filter(id=>CH_BY_ID[id]&&!S.done[id]).length;
   const warnSafari=isIOS()&&!isStandalone();

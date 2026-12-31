@@ -12,9 +12,10 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./apple-touch-icon.png">
 <script>/* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');</script>
-<title>Python 学習ノート R0.1.7</title>
+<title>Python 学習ノート R0.1.8</title>
 <script type="application/json" id="versionHistory">
 [
+  {"version":"R0.1.8","date":"2026-12-31","changes":["壊れた引き継ぎのリンクや QR コードを読むと、案内が出ずに止まることがあったのを修正", "サーバーがエラーを返したときは、保存済みのページを表示するようにした"]},
   {"version":"R0.1.7","date":"2026-12-31","changes":["オフラインや通信が遅いときに「更新を確認」を押すと、保存済みの古いページを公開中の版と取り違えて「最新版です」と表示することがあったのを修正。確認できないときは、そう表示します","実行する Python のコードから、同じサイトのほかのツールの保存データ（ブラウザ内のデータベースなど）に触れないように","著作権の表示を追加"]},
   {"version":"R0.1.6","date":"2026-12-26","changes":["課題の答え合わせで、画面に表示した文字の見た目だけの違い（全角と半角の「：」「！」や数字、記号の前後のスペースなど）は合格にし、少し違うことを知らせるように","戻り値などが見た目の違いで不正解のときは、全角・半角やスペースが違うことを表示するように","コードの書き方の確認で、コメントの中の max() などや、スペースの入れ方の違いで不正解になるのを直した"]},
   {"version":"R0.1.5","date":"2026-12-26","changes":["入門6の課題「九九の段」で、かけ算の記号「×」で表示しても合格にするように（これまでは半角の「x」だけ）"]},
@@ -2694,7 +2695,8 @@ function parseImport(text){
   const o=JSON.parse(text);
   if(!o||o.app!=='pygaku'||!o.progress) throw new Error('format');
   const p=o.progress;
-  return{done:p.done||[],quiz:p.quiz||{},pass:p.pass||[],last:p.last||null,updated:+p.updated||0,settings:o.settings||null,play:typeof o.play==='string'?o.play:null};
+  const arr=v=>Array.isArray(v)?v:[];
+  return{done:arr(p.done),quiz:p.quiz||{},pass:arr(p.pass),last:p.last||null,updated:+p.updated||0,settings:o.settings||null,play:typeof o.play==='string'?o.play:null};
 }
 function importSummary(pr){
   const done=(pr.done||[]).filter(id=>CH_BY_ID[id]),pass=(pr.pass||[]).filter(id=>TASK_TABLE.includes(id));
@@ -2738,7 +2740,7 @@ function bindTransfer(){
 function qrURL(){const code=makeCode();return /^https?:$/.test(location.protocol)?location.origin+location.pathname+'#/i/'+code:code}
 function extractCode(text){
   text=String(text||'').trim();
-  const i=text.indexOf('#/i/'); if(i>=0) text=decodeURIComponent(text.slice(i+4));
+  const i=text.indexOf('#/i/'); if(i>=0) {text=text.slice(i+4);try{text=decodeURIComponent(text)}catch(e){}}   // 壊れたリンクでも止めず、読み込めなかったことを案内する
   return text;
 }
 const isStandalone=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;

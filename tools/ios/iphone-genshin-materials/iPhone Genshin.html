@@ -13,7 +13,7 @@
   // ホーム画面に追加したアプリとして開いているとき（Safari のアドレスバーが無い全画面表示）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
 </script>
-<title>原神素材_R1.0.5</title>
+<title>原神素材_R1.0.6</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="原神素材">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -316,6 +316,11 @@
   nav.tabbar.compact .tab svg{width:19px;height:19px}
   nav.tabbar.compact .tab-label{max-height:0;opacity:0}
 
+  .update-bar{position:fixed;left:12px;right:12px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:90;max-width:440px;margin:0 auto;display:flex;align-items:center;gap:8px;
+    padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);font-size:13px;font-weight:700;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .update-bar span{flex:1}
+  .update-bar button{border:0;border-radius:10px;padding:8px 10px;font:inherit;cursor:pointer;background:var(--surface-2);color:var(--text)}
+  .update-bar .see{background:var(--accent);color:var(--accent-ink)}
   .toast{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100;
     background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 16px;box-shadow:var(--shadow);font-size:14px;white-space:nowrap}
 
@@ -330,6 +335,7 @@
   html.pc .h-title{font-size:24px}
   html.pc main{max-width:1320px;padding:24px 36px 48px}
   html.pc .toast{bottom:28px}
+  html.pc .update-bar{bottom:28px}
   /* 下部タブバー → 左サイドバー */
   html.pc nav.tabbar,html.pc nav.tabbar.compact{top:0;bottom:0;left:0;right:auto;width:236px;flex-direction:column;justify-content:flex-start;
     gap:4px;padding:22px 14px;border-top:0;border-right:1px solid var(--line);background:var(--surface)}
@@ -548,10 +554,11 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R1.0.5";
+const APP_VERSION="R1.0.6";
 /* バージョン履歴（新しい順）。アプリを更新するときは先頭に1行追加する
    ※ 1件1行・この書式で書く（更新確認ダイアログが新しい版の内容をここから読み取る） */
 const CHANGELOG=[
+{v:"R1.0.6",d:"2026-12-31",t:"新しい版があるとき、自動で読み込み直さず画面の下で知らせるように変更（更新内容を見てから更新できます）"},
 {v:"R1.0.5",d:"2026-12-31",t:"開いたまま朝5時をまたぐと、表示が前日の素材のまま残る問題を修正（5時を過ぎると自動で切り替わる）。情報の画面に著作権の表示を追加"},
 {v:"R1.0.4",d:"2026-12-21",t:"お気に入りの印をハート（♥／♡）に変更（レア度の★と見分けやすく）"},
 {v:"R1.0.3",d:"2026-12-21",t:"一覧のカードのお気に入りの印を「★お気に入り」から「★」だけにして、タグが2行に折り返さないようにした（お気に入りのカードは金色の枠でも分かる）"},
@@ -1398,7 +1405,8 @@ $("#btnExport").onclick=()=>{
 /* ===== アプリ本体の更新チェック =====
    Safari はアプリを終了して開き直したとき、保存済みの古いページをサーバーに確認せず表示することがある。
    起動時に「ページが更新されていないか」をサーバーに確認し（変更が無ければ本文は送られないので通信はわずか）、
-   新しいバージョンがあればページを取り直して再読み込みする。 */
+   新しいバージョンがあれば画面の下で知らせる。読み込み直すのは「更新する」を押したときだけ。 */
+const verNumOf=(v)=>{const x=String(v).match(/(\d+)\.(\d+)(?:\.(\d+))?/);if(!x)return 0;let a=+x[1],b=+x[2],c=x[3]!=null?+x[3]:0;if(x[3]==null&&x[2].length===2){b=+x[2][0];c=+x[2][1];}return a*1e6+b*1e3+c;}; // R0.6.9 形式（旧形式 R0.69 は 0.6.9 として扱う）
 // サーバー上の最新バージョンを調べる（未変更なら 304 で本文なし）。調べられなければ null
 async function fetchLatestInfo(){
   if(!/^https?:$/.test(location.protocol)) return null;
@@ -1409,27 +1417,31 @@ async function fetchLatestInfo(){
     const m=html.match(/const APP_VERSION="([^"]+)"/);
     if(!m) return null;
     // 新しい版の CHANGELOG から、今の版より新しい分の変更内容を取り出す
-    const num=(v)=>{const x=String(v).match(/(\d+)\.(\d+)(?:\.(\d+))?/);if(!x)return 0;let a=+x[1],b=+x[2],c=x[3]!=null?+x[3]:0;if(x[3]==null&&x[2].length===2){b=+x[2][0];c=+x[2][1];}return a*1e6+b*1e3+c;}; // R0.6.9 形式（旧形式 R0.69 は 0.6.9 として扱う）
     const notes=[...html.matchAll(/\{v:"([^"]+)",d:"([^"]+)",t:"([^"]*)"\}/g)]
-      .map(x=>({v:x[1],d:x[2],t:x[3]})).filter(h=>num(h.v)>num(APP_VERSION));
+      .map(x=>({v:x[1],d:x[2],t:x[3]})).filter(h=>verNumOf(h.v)>verNumOf(APP_VERSION));
     return {ver:m[1],notes};
   }catch{ return null; }
 }
-async function fetchLatestVersion(){ const i=await fetchLatestInfo(); return i?i.ver:null; }
 // ブラウザの保存済みページを最新に置き換えて再読み込み
 async function applyAppUpdate(ver){
   toast(`新しいバージョン（${ver}）に更新します…`);
   await fetch(location.href.split("#")[0],{cache:"reload"}).catch(()=>{});
   setTimeout(()=>location.reload(),700);
 }
-// 起動時などの自動確認：新しい版があれば確認なしで更新
+// 起動時などの自動確認：新しい版があることを知らせるだけ（勝手に読み込み直さない）
+let updateLaterVer="";   // 「✕」で閉じた版は、開き直すまで知らせない
 async function checkAppUpdate(){
-  const ver=await fetchLatestVersion();
-  if(!ver||ver===APP_VERSION) return;
-  // 同じ版への再読み込みを繰り返さない（キャッシュが更新されない環境での無限ループ防止）
-  if(sessionStorage.getItem("app-update-tried")===ver) return;
-  sessionStorage.setItem("app-update-tried",ver);
-  applyAppUpdate(ver);
+  const info=await fetchLatestInfo();
+  if(!info||verNumOf(info.ver)<=verNumOf(APP_VERSION)||info.ver===updateLaterVer) return;
+  let bar=$("#updateBar");
+  if(!bar){
+    bar=document.createElement("div"); bar.id="updateBar"; bar.className="update-bar"; bar.setAttribute("role","status");
+    bar.innerHTML='<span></span><button type="button" class="see">内容を見る</button><button type="button" class="x" aria-label="閉じる">✕</button>';
+    document.body.appendChild(bar);
+  }
+  bar.querySelector("span").textContent=`新しい版 ${info.ver} があります`;
+  bar.querySelector(".see").onclick=()=>openUpdateDlg(info);
+  bar.querySelector(".x").onclick=()=>{ updateLaterVer=info.ver; bar.remove(); };
 }
 // 情報画面の「更新を確認」ボタン
 let verMsgTimer=null;
@@ -1445,8 +1457,12 @@ async function manualUpdateCheck(){
   const info=await fetchLatestInfo(); const ver=info&&info.ver;
   btn.disabled=false; btn.textContent="更新を確認";
   if(!ver){ flashVerMsg("✕ 確認失敗","ng"); return; }
-  if(ver===APP_VERSION){ flashVerMsg("✓ 最新です","ok"); return; }
-  // 新しい版がある → 確認ダイアログ
+  if(verNumOf(ver)<=verNumOf(APP_VERSION)){ flashVerMsg("✓ 最新です","ok"); return; }
+  openUpdateDlg(info);
+}
+// 新しい版がある → 更新内容を見せて、更新するか確認する
+function openUpdateDlg(info){
+  const ver=info.ver;
   const dlg=$("#updateDlg");
   $("#updateText").textContent=`今のバージョン：${APP_VERSION}\n新しいバージョン：${ver}`;
   const notes=$("#updateNotes");
