@@ -4,9 +4,18 @@
 <meta charset="utf-8">
 <!-- © 2026 sousikifuyou -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>FFT解析_R0.2.2</title>
+<title>FFT解析_R0.2.3</title>
 <script type="application/json" id="versionHistory">
 [
+ {
+  "version": "R0.2.3",
+  "date": "2026-12-31",
+  "changes": [
+   "ファイル解析と「スナップショット」の大きさ（dB）を、FFT サイズや窓関数を変えても同じ値になるよう修正。最大音量のサイン波が 0 dB、半分の大きさなら約 -6 dB です（これまでより小さい値になります）",
+   "スペクトログラムが時間の変化ではなく、それまでの平均を描いていたのを修正。横が時間、縦が周波数（下が低音）で、画面いっぱいに表示します。低い周波数が切れる問題も修正",
+   "FFT サイズより短い区間を解析すると、結果が出なかった問題を修正"
+  ]
+ },
  {
   "version": "R0.2.2",
   "date": "2026-12-31",
@@ -258,7 +267,7 @@
       <li><strong>ピーク一覧：</strong> 現在描画されているスペクトルデータから、突出している上位8つの山（ピーク周波数）を検出してポップアップ表示します。</li>
       <li><strong>CSVボタン：</strong> 全ての周波数ステップごとの「周波数(Hz)」と「強度(dB)」の一覧をCSVファイルとしてダウンロードできます。</li>
     </ul>
-    <p class="tag">FFT解析 R0.2.2<br>© 2026 sousikifuyou</p>
+    <p class="tag">FFT解析 R0.2.3<br>© 2026 sousikifuyou</p>
   </div>
 </div>
 
@@ -369,14 +378,25 @@
       hud.style.display = 'none';
     }
   }
-  function clearGram(){
-    const ctx=gram.getContext('2d'); ctx.clearRect(0,0,gram.width,gram.height); drawGrid(ctx,gram.width,gram.height);
+  // スペクトログラム：解析した大きさのまま別の canvas に描いておき、画面いっぱいに引き伸ばして表示する
+  let gramImg=null;
+  function clearGram(){ gramImg=null; drawGram(); }
+  function newGram(){ return {maxCols:Math.max(1,gram.width),maxRows:1024}; }
+  function setGram(g){
+    const cv=document.createElement('canvas'); cv.width=g.cols; cv.height=g.rows;
+    const img=new ImageData(g.cols,g.rows);
+    for(let y=0;y<g.rows;y++) for(let x=0;x<g.cols;x++){
+      const norm=clamp((10*Math.log10(g.p[y*g.cols+x]+1e-12)+100)/100,0,1), i=((g.rows-1-y)*g.cols+x)*4;   // 下が低い周波数
+      img.data[i]=255*Math.pow(norm,3); img.data[i+1]=255*Math.pow(norm,0.5)*0.6; img.data[i+2]=255*(1-norm); img.data[i+3]=255;
+    }
+    cv.getContext('2d').putImageData(img,0,0); gramImg=cv; drawGram();
   }
-  function gramPainter(){
-    const ctx=gram.getContext('2d');
-    return { putImageData:(img,x,y)=>ctx.putImageData(img,x,y), width:gram.width, height:gram.height };
+  function drawGram(){
+    const ctx=gram.getContext('2d'); ctx.clearRect(0,0,gram.width,gram.height);
+    if(gramImg) ctx.drawImage(gramImg,0,0,gram.width,gram.height); else drawGrid(ctx,gram.width,gram.height);
   }
   function redraw(){
+    if($('tabGram').checked) drawGram();
     if($('tabWave').checked && lastWave) drawWave(lastWave,lastWaveSR);
     if($('tabSpec').checked && lastSpec&&lastFreqs) drawSpec(lastFreqs,lastSpec,lastPeak);
   }
@@ -427,33 +447,26 @@
       }
     }
   }
-  function computeSpectrum(signal,sr,fftSize,winName='hann',avg='mean',gctx=null){
-    const hop=fftSize>>1, w=makeWindow(winName,fftSize), W=w.reduce((a,b)=>a+b*b,0);
-    const frames=Math.max(0,Math.floor((signal.length-fftSize)/hop)+1);
-    const nb=fftSize/2, acc=new Float64Array(nb); let gx=0, gstep=gctx?Math.max(1,Math.floor(frames/gctx.width)):0;
+  // 大きさは、最大音量（±1）のサイン波が 0 dB になるようにそろえる（窓の合計で割るので、FFT サイズ・窓関数で変わらない）
+  // gram を渡すと、スペクトログラムの元（列＝時間、行＝周波数）も作る
+  function computeSpectrum(signal,sr,fftSize,winName='hann',avg='mean',gram=null){
+    const hop=fftSize>>1, L=Math.max(2,Math.min(fftSize,signal.length)), w=makeWindow(winName,L), S=w.reduce((a,b)=>a+b,0);
+    const frames=Math.max(1,Math.floor((signal.length-fftSize)/hop)+1);   // FFT サイズより短い音は、その長さの窓で1回だけ（残りは無音）
+    const nb=fftSize/2, acc=new Float64Array(nb);
+    if(gram){ gram.cols=Math.min(frames,gram.maxCols); gram.rows=Math.min(nb,gram.maxRows); gram.p=new Float32Array(gram.cols*gram.rows); }
     for(let f=0; f<frames; f++){
       const off=f*hop; const re=new Float32Array(fftSize), im=new Float32Array(fftSize);
-      for(let n=0;n<fftSize;n++) re[n]=(signal[off+n]||0)*w[n];
+      for(let n=0;n<L;n++) re[n]=(signal[off+n]||0)*w[n];
       fftRadix2(re,im);
+      const col=gram?Math.floor(f*gram.cols/frames):0;
       for(let k=0;k<nb;k++){
-        let p=(re[k]*re[k]+im[k]*im[k])/W; if(k>0 && k<nb-1) p*=2;
+        let p=(re[k]*re[k]+im[k]*im[k])/(S*S); if(k>0) p*=4;   // 振幅の2乗（正と負の周波数に半分ずつ分かれるので、振幅は2倍）
         if(avg==='max'){ if(p>acc[k]) acc[k]=p; } else acc[k]+=p;
-      }
-      if(gctx && (f%gstep===0)){
-        const col=new Uint8ClampedArray(nb*4);
-        for(let k=0;k<nb;k++){
-          const p=(avg==='max')?acc[k]:(acc[k]/(f+1));
-          const db=10*Math.log10(p+1e-12), norm=clamp((db+100)/100,0,1);
-          const r=Math.round(255*Math.pow(norm,3));
-          const g=Math.round(255*Math.pow(norm,0.5)*0.6);
-          const b=Math.round(255*(1-norm));
-          const idx=(nb-1-k)*4; col[idx]=r; col[idx+1]=g; col[idx+2]=b; col[idx+3]=255;
-        }
-        gctx.putImageData(new ImageData(col,1,nb), gx++, 0);
+        if(gram){ const i=Math.floor(k*gram.rows/nb)*gram.cols+col; if(p>gram.p[i]) gram.p[i]=p; }   // 同じ点に重なる分は、大きい方を残す
       }
     }
-    const framesEff=Math.max(1,frames), magDb=new Float32Array(nb); let peakDb=-1e9, peakBin=0;
-    for(let k=0;k<nb;k++){ const p=(avg==='max')?acc[k]:(acc[k]/framesEff); const db=10*Math.log10(p+1e-12); magDb[k]=db; if(db>peakDb){ peakDb=db; peakBin=k; } }
+    const magDb=new Float32Array(nb); let peakDb=-1e9, peakBin=0;
+    for(let k=0;k<nb;k++){ const p=(avg==='max')?acc[k]:(acc[k]/frames); const db=10*Math.log10(p+1e-12); magDb[k]=db; if(db>peakDb){ peakDb=db; peakBin=k; } }
     const freqs=new Float32Array(nb); for(let k=0;k<nb;k++) freqs[k]=k*sr/fftSize;
     return {freqs,magDb,peak:{freq:freqs[peakBin],db:peakDb}};
   }
@@ -577,7 +590,7 @@
     const ch0=buf.getChannelData(0).slice(beg,end);
     if(buf.numberOfChannels>1){ const ch1=buf.getChannelData(1).slice(beg,end); for(let i=0;i<ch0.length;i++) ch0[i]=0.5*(ch0[i]+ch1[i]); }
     lastWave=ch0; lastWaveSR=sr; clearGram();
-    const {freqs,magDb,peak}=computeSpectrum(ch0,sr,parseInt($('fftSize').value,10),$('windowFn').value,$('avgMode').value, gramPainter());
+    const g=newGram(), {freqs,magDb,peak}=computeSpectrum(ch0,sr,parseInt($('fftSize').value,10),$('windowFn').value,$('avgMode').value, g); setGram(g);
     lastFreqs=freqs; lastSpec=magDb; lastPeak=peak;
     $('tabSpec').checked=true; syncTabs(); redraw(); updateInfo(sr, ch0.length/sr, peak);
     closeDrawer();
@@ -619,7 +632,7 @@
         stopCollector();
         if(!total) return alert('音を取り出せませんでした（音声の入っていないファイルの可能性があります）');
         const mono=concatFloat32(ring,total).subarray(0,target); lastWave=mono; lastWaveSR=sr;
-        const {freqs,magDb,peak}=computeSpectrum(mono,sr,parseInt($('fftSize').value,10),$('windowFn').value,$('avgMode').value, gramPainter());
+        const g=newGram(), {freqs,magDb,peak}=computeSpectrum(mono,sr,parseInt($('fftSize').value,10),$('windowFn').value,$('avgMode').value, g); setGram(g);
         lastFreqs=freqs; lastSpec=magDb; lastPeak=peak;
         $('tabSpec').checked=true; syncTabs(); redraw(); updateInfo(sr, mono.length/sr, peak);
         closeDrawer();
@@ -691,7 +704,7 @@
   $('btnMicSnap').addEventListener('click', ()=>{
     if(!micRing||micTotal===0){ alert('マイクを開始してください'); return; }
     const mono=concatFloat32(micRing,micTotal); lastWave=mono; lastWaveSR=audioCtx.sampleRate; clearGram();
-    const {freqs,magDb,peak}=computeSpectrum(mono,audioCtx.sampleRate,parseInt($('fftSize').value,10),$('windowFn').value,$('avgMode').value, gramPainter());
+    const g=newGram(), {freqs,magDb,peak}=computeSpectrum(mono,audioCtx.sampleRate,parseInt($('fftSize').value,10),$('windowFn').value,$('avgMode').value, g); setGram(g);
     lastFreqs=freqs; lastSpec=magDb; lastPeak=peak; $('tabSpec').checked=true; syncTabs(); redraw(); updateInfo(audioCtx.sampleRate, mono.length/audioCtx.sampleRate, peak);
     closeDrawer();
   });

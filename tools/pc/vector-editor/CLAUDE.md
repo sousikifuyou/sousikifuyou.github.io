@@ -67,7 +67,7 @@
     - ホーム画面用：`apple-touch-icon.png`、`sw.js`（ネットワーク優先・4秒でキャッシュ、https のときだけ登録）、`theme-color` はテーマに合わせて書き換え。iPhone では保存・書き出しを共有シート（`navigator.share` にファイル、使えなければダウンロード）
   - **ショートカット**（R0.8.0 で Illustrator に合わせて追加）：Ctrl+2／Ctrl+Alt+2（ロック／すべてロック解除）、Ctrl+3／Ctrl+Alt+3（隠す／すべて表示）、Ctrl+F／Ctrl+B／Ctrl+Shift+V（前面・背面・同じ位置に貼り付け、`pasteSpecial`）、Ctrl+5（選んだものからガイド）、Ctrl+Alt+;（ガイドをロック）、Ctrl+K（設定）、Ctrl+Alt+E（書き出し）、Ctrl+Alt+N（新規。Ctrl+N はブラウザが使う）、Ctrl+Shift+7（JIS の Ctrl+' ＝グリッドの表示）、Tab／Shift+Tab（パネルを隠す）。R0.8.1 で Ctrl+; を Illustrator と同じ「ガイドを隠す・表示」に（拡大は Ctrl++、日本語キーボードでは Ctrl+Shift+;）。Ctrl+Y はやり直しのまま（Illustrator ではアウトライン表示。ユーザーの判断でそのまま）
   - テーマ（`vectorEditor.v1.theme`）、「更新を確認」（タイトルを押した全般の設定。ルートの `CLAUDE.md` のとおり）、「この版の HTML を保存」、設定の書き出し・読み込み・フォルダへの自動保存（`SETTING_KEYS`：uiMode・theme・showGrid・gridSize・snapGrid・snapObj・snapPt・alTo・scaleStroke・nudge・defStyle・panelTab・textDef・toolOpt・refPt・swatches・recentColors・panelTab2・panelTab3・colorMode・uiScalePc・uiScaleTouch・dock・showCtrl・showTools・toolGrp、ファイル名 `vector-editor-settings.json`）
-- **今の状態**（2026-12-30 時点）：R1.7.1
+- **今の状態**（2026-12-31 時点）：R1.7.2（「更新を確認」の通信に `?check=…` を付け、`sw.js` はこれをキャッシュで代わりにしない（オフラインで「最新版です」と出るのを防ぐ））。R1.7.1
   - **読み込む値の確認**：ファイル・下書き・貼り付けのデータは `fixObjs`→`fixObj`→`fixVals` で、数値・決まった言葉・id をすべて確かめる（文字列がそのまま SVG の文字に入ると、仕込まれた命令が動くため）。**新しい項目を足したら、ここにも確認を足す**
   - **線のはみ出し**：書き出し・コピーの範囲は `fxGrow`（中で `lineBox` が線の太さ・とがった角・突出の線端を計算）
   - **画像の枠**：画像も `stroke`・`sw`・`dash`・`cap`・`join` を使う（塗りは付けない。`applyStyle` が元に戻す）。`imFrame` が画像の四角を変形込みのパスにし、画面・SVG・PDF ともこれを画像の前に描く

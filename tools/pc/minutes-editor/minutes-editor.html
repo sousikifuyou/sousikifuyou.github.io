@@ -2,6 +2,9 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- © 2026 sousikifuyou -->
+<!-- 開いたときの自動の更新確認。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる（公開中の HTML は常に on） -->
+<meta name="auto-update-check" content="on">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
 // テーマ：保存値（auto／light／dark）を描画前に適用。auto は OS の設定に合わせる
@@ -9,10 +12,16 @@
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>議事録エディタ_R0.4.5</title>
+<title>議事録エディタ_R0.4.6</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.4.6", "date": "2026-12-31", "changes": [
+    "Shift_JIS のファイルを保存すると、中身は UTF-8 なのに「Shift_JIS」の指定が残り、次に開くと文字化けするおそれがあったのを修正。保存するときに指定も UTF-8 にそろえます（以前に保存して文字化けするようになったファイルも、開いて保存し直すと直ります）",
+    "日本語の少ない Shift_JIS のファイルが文字化けして開かれることがあったのを修正",
+    "「この版の HTML を保存」「新しい版をダウンロード」に「自動の更新確認をオフにして保存」を追加。オフで保存した HTML は、開いたときに更新確認の通信をしません（手動の「更新を確認する」は使えます）",
+    "バージョン情報に著作権の表示を追加"
+  ] },
   { "version": "R0.4.5", "date": "2026-12-15", "changes": [
     "「新しい版をダウンロード」「この版の HTML を保存」で、前回エディタを保存したフォルダを開き、同じファイル名を入れておくようにしました（ファイルとして開いているときは、今のファイル名）",
     "議事録を開く・名前を付けて保存するときも、前に開いた・保存した議事録のフォルダを開くようにしました"
@@ -679,8 +688,11 @@ kbd{border:1px solid var(--field-line);border-bottom-width:2px;border-radius:4px
   <h4>バージョン情報・更新</h4>
   <div>議事録エディタ <b id="vcur"></b></div>
   <div class="fr" style="margin:8px 0 6px"><button class="tb pri" id="vcheck">更新を確認する</button><button class="tb out" id="vapply" hidden>更新する</button><button class="tb out" id="vsave" title="使っている版の HTML ファイルを保存する（会社の PC などに持って行き、ファイルとして開いて使えます）">この版の HTML を保存</button></div>
-  <div id="vmsg" style="margin-bottom:10px"></div>
+  <div><label class="chk" style="color:inherit;font-size:13px" title="開いたときに通信しない HTML にします。手動の「更新を確認する」は使えます"><input type="checkbox" id="vAutoOff"> <span>自動の更新確認をオフにして保存</span></label></div>
+  <div class="note" id="vAutoNote" hidden>自動の更新確認：オフ（この HTML の設定）</div>
+  <div id="vmsg" style="margin:6px 0 10px"></div>
   <details class="vhd"><summary>更新履歴<span class="note" id="vhcount"></span></summary><div id="vhist"></div></details>
+  <p class="note" style="margin:10px 0 0">© 2026 sousikifuyou</p>
 </div></div>
 
 <!-- ひな形（「新規」で使う）。textarea の中は &lt;/textarea&gt; 以外そのままの文字として扱われる -->
@@ -816,7 +828,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <script>
 'use strict';
-const VERSION='R0.4.5';
+const VERSION='R0.4.6';
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 const LS='minutesEditor.v1.';
 const $=id=>document.getElementById(id);
@@ -1015,6 +1027,9 @@ function serialize(){
   const root=D.documentElement.cloneNode(true);
   root.querySelectorAll('#me-style,[data-me-gen]').forEach(e=>e.remove());
   root.querySelectorAll('*').forEach(e=>{ for(const a of [...e.attributes]) if(a.name.startsWith('data-me-')) e.removeAttribute(a.name); });
+  // 保存は必ず UTF-8 なので、文字コードの指定もそろえる（Shift_JIS のままだと、次に開いたときに文字化けする）
+  root.querySelectorAll('meta[charset]').forEach(e=>{ if(!/^utf-?8$/i.test(e.getAttribute('charset').trim())) e.setAttribute('charset','UTF-8'); });
+  root.querySelectorAll('meta[http-equiv="content-type" i]').forEach(e=>{ const c=e.getAttribute('content')||'', n=c.replace(/charset\s*=\s*["']?(?!utf-?8\b)[^\s"';]+/i,'charset=UTF-8'); if(n!==c) e.setAttribute('content',n); });
   root.querySelectorAll('.me-flash').forEach(e=>e.classList.remove('me-flash'));
   root.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
   root.querySelectorAll('[spellcheck]').forEach(e=>e.removeAttribute('spellcheck'));
@@ -1984,11 +1999,20 @@ function nameFromTitle(){
 }
 
 /* ---------- ファイル ---------- */
+let openedEnc='';   // UTF-8 以外で読んだときの文字コード（保存は必ず UTF-8）
 function decode(buf){
-  let t=new TextDecoder('utf-8').decode(buf);
-  const bad=(t.match(/�/g)||[]).length;
-  if(bad>5){ try{ const s=new TextDecoder('shift_jis').decode(buf); if((s.match(/�/g)||[]).length<bad) t=s; }catch(e){} }
-  return t.replace(/^﻿/,'');
+  openedEnc='';
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(buf); }catch(e){}
+  const count=s=>(s.match(/\ufffd/g)||[]).length, b=new Uint8Array(buf,0,Math.min(2,buf.byteLength));
+  let t;
+  if(b[0]===0xFF&&b[1]===0xFE||b[0]===0xFE&&b[1]===0xFF){ openedEnc='UTF-16'; t=new TextDecoder(b[0]===0xFF?'utf-16le':'utf-16be').decode(buf); }
+  else{
+    t=new TextDecoder('utf-8').decode(buf);
+    const s=new TextDecoder('shift_jis').decode(buf); if(count(s)<count(t)){ openedEnc='Shift_JIS'; t=s; }
+  }
+  // 文字コードの指定が無いファイルは、保存した後（UTF-8）に文字化けしないよう指定を足す
+  if(openedEnc&&!/<meta[^>]+charset/i.test(t)) t=t.replace(/<head(\s[^>]*)?>/i,m=>m+'\n<meta charset="UTF-8">');
+  return t;
 }
 async function openText(text,name,handle){
   if(st.dirty&&!confirm('保存していない変更があります。破棄して開きますか？')) return;
@@ -1996,7 +2020,7 @@ async function openText(text,name,handle){
   $('spkList').innerHTML='';
   await loadIntoFrame(text);
   setDirty(false); showName(); clearDraft(); syncSrc(); runCheckBadge();
-  msg(st.report.length?`開きました（読込時の整理：${st.report.length} 種類。「チェック」で確認できます）`:'開きました');
+  msg((st.report.length?`開きました（読込時の整理：${st.report.length} 種類。「チェック」で確認できます）`:'開きました')+(openedEnc?`。${openedEnc} のファイルです。保存すると UTF-8 になります`:''));
   probeScripts();
 }
 // パネルを開いていなくても、チェックの件数だけボタンに出す
@@ -2391,6 +2415,10 @@ const verNum=v=>{ const m=String(v).match(/(\d+)\.(\d+)(?:\.(\d+))?/); if(!m) re
 const WEB=/^https?:/.test(location.protocol);
 const PUBLIC_URL='https://sousikifuyou.github.io/tools/pc/minutes-editor/minutes-editor.html';
 let latest=null, news=[];
+// この HTML の自動の更新確認（<head> の目印）。off の HTML では、開いたときの確認の通信をしない
+const AUTO_UPD=(document.querySelector('meta[name="auto-update-check"]')||{content:'on'}).content!=='off';
+const AUTO_META=/<meta name="auto-update-check" content="o[n]">/;   // [n]：この行そのものに一致させないため
+$('vAutoOff').checked=!AUTO_UPD; $('vAutoNote').hidden=AUTO_UPD;
 async function latestInfo(){
   const url=WEB?location.href.split('#')[0].split('?')[0]:PUBLIC_URL;
   const r=await fetch(url+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
@@ -2436,6 +2464,11 @@ async function saveHtmlFile(latest){
   let text;
   try{ const r=await fetch(url+'?t='+Date.now(),{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); text=await r.text(); }
   catch(e){ $('vmsg').textContent='HTML ファイルを取得できませんでした：'+e.message; return false; }
+  if($('vAutoOff').checked){
+    // 目印が無いときに、オンのまま黙って保存しない
+    if(!AUTO_META.test(text)){ $('vmsg').textContent='自動の更新確認をオフに書き換えられなかったため、保存しませんでした（チェックを外すと、オンのまま保存できます）'; return true; }
+    text=text.replace(AUTO_META,'<meta name="auto-update-check" content="off">');
+  }
   const done=latest?'保存しました。今使っているファイルに上書きしたときは、このページを開き直すと新しい版で起動します（別の場所・名前に保存したときは、今のファイルと置き換えてください。設定はブラウザに残っているので、そのまま使えます）。':'保存しました。ダブルクリックで Edge・Chrome で開いて使えます。';
   if(window.showSaveFilePicker){
     // 前回このエディタを保存したフォルダ・ファイル名で開く（ファイルとして開いているときは、今のファイル名）
@@ -2559,7 +2592,7 @@ setDock(lsGet('dock')||null);
     msg('前回の編集内容を復元しました。元のファイルへは「名前を付けて保存」で保存してください'); };
   $('bDiscard').onclick=()=>{ clearDraft(); $('restoreBox').hidden=true; };
 })();
-checkUpdate(false);
+if(AUTO_UPD) checkUpdate(false);
 </script>
 </body>
 </html>

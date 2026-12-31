@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8" />
+<!-- © 2026 sousikifuyou（音源・画像・ライブラリなど第三者の素材を除く） -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#0d1120">
@@ -12,7 +13,7 @@
   // ホーム画面に追加したアプリとして開いているとき（Safari のアドレスバーが無い全画面表示）
   if(navigator.standalone||(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)) document.documentElement.classList.add("standalone");
 </script>
-<title>原神素材_R1.0.4</title>
+<title>原神素材_R1.0.5</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="原神素材">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
@@ -458,6 +459,7 @@
       <div class="group-label">データ</div>
       <div class="list-group" id="dataInfo"></div>
       <div class="note">曜日素材の切替：ゲーム内の日付が変わる時刻（アジアサーバーで毎日 5:00）。この時刻に曜日が変わり、開放される天賦本・武器素材の秘境が入れ替わります。<br>データの自動更新：GitHub Actions が1日1回、genshin-db の最新データから genshin-data.json を作り直します（新キャラ・新武器の追加など）。genshin-db にまだ無いキャラ・武器・素材・画像は、Project Amber のデータで補います（genshin-db に入れば、そちらを優先）。実行時刻は GitHub の混雑具合で前後します。データに変更が無い日はそのままなので、「データ生成」の日時は変わりません。</div>
+      <div class="note">© 2026 sousikifuyou（第三者の素材を除く）</div>
 
 
       <div class="group-label">ローカルJSON（手動上書き）</div>
@@ -546,10 +548,11 @@ const FALLBACK_DATA={schema:1,generatedAt:null,source:{name:"内蔵データ",ve
   weaponSeries:[],characters:[],weapons:[]};
 
 /* ===== ストレージキー ===== */
-const APP_VERSION="R1.0.4";
+const APP_VERSION="R1.0.5";
 /* バージョン履歴（新しい順）。アプリを更新するときは先頭に1行追加する
    ※ 1件1行・この書式で書く（更新確認ダイアログが新しい版の内容をここから読み取る） */
 const CHANGELOG=[
+{v:"R1.0.5",d:"2026-12-31",t:"開いたまま朝5時をまたぐと、表示が前日の素材のまま残る問題を修正（5時を過ぎると自動で切り替わる）。情報の画面に著作権の表示を追加"},
 {v:"R1.0.4",d:"2026-12-21",t:"お気に入りの印をハート（♥／♡）に変更（レア度の★と見分けやすく）"},
 {v:"R1.0.3",d:"2026-12-21",t:"一覧のカードのお気に入りの印を「★お気に入り」から「★」だけにして、タグが2行に折り返さないようにした（お気に入りのカードは金色の枠でも分かる）"},
 {v:"R1.0.2",d:"2026-12-21",t:"お気に入りなどのタグが増えたとき、一覧のカードの「›」だけが次の行に回ってカードが縦に伸びていたのを修正（「›」をカードの右端に固定）"},
@@ -756,7 +759,13 @@ document.querySelectorAll("#orderSeg button").forEach(b=>b.onclick=()=>{try{loca
   };
   window.addEventListener("scroll",()=>{if(!ticking){ticking=true;requestAnimationFrame(update);}},{passive:true});
 })();
+let shownDay=gameDayKey();
 function updateSubtitle(){
+  // 開いたまま朝5時をまたいだら、今の画面を新しい曜日で作り直す（選んでいる曜日・絞り込み・スクロール位置はそのまま）
+  if(gameDayKey()!==shownDay){
+    shownDay=gameDayKey();
+    ({today:renderToday,characters:renderCharacters,weapons:renderWeapons})[currentRoute]?.();
+  }
   const s=appData.source||{};
   // ゲーム内の日付が変わる（曜日素材が切り替わる）までの残り時間
   $("#subtitle").textContent=`${s.gameVersion?`Ver.${s.gameVersion}まで収録 · `:""}日付切替まで ${untilReset()}`;
@@ -1456,6 +1465,7 @@ async function manualUpdateCheck(){
 window.addEventListener("pageshow",(e)=>{ if(e.persisted) checkAppUpdate(); });
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState!=="visible") return;
+  updateSubtitle();   // 閉じている間は時計が止まるので、戻ったときにすぐ確かめる
   const last=+(sessionStorage.getItem("app-update-checked")||0);
   if(Date.now()-last>30*60e3){ sessionStorage.setItem("app-update-checked",String(Date.now())); checkAppUpdate(); }
 });
