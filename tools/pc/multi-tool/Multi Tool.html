@@ -2,6 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- © 2026 sousikifuyou -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -18,10 +19,14 @@ if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: s
   var dark=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.setAttribute('data-theme',dark?'dark':'light'); })();
 </script>
-<title>Multi Tool_R0.11.2</title>
+<title>Multi Tool_R0.11.3</title>
 <!-- 更新履歴（新しいものを先頭に追記）。「更新を確認」は公開中の HTML のこのブロックを読んで、新しい版の変更内容を表示する -->
 <script type="application/json" id="versionHistory">
 [
+  { "version": "R0.11.3", "date": "2026-12-31", "changes": [
+    "3D 建機・油圧機器のしくみ：設定の JSON ファイルに細工がしてあると、読み込んだときに中のスクリプトが動いてしまう問題を修正。寸法・姿勢は数値だけを受け付け、それ以外の項目は初期値にします（保存済みの設定・機種を読むときも同じ）",
+    "バージョン情報に著作権の表示を追加"
+  ] },
   { "version": "R0.11.2", "date": "2026-12-24", "changes": [
     "油圧機器のしくみ：画像の保存で、部品・ポートの名前を入れるか選べるようにした（「表示・画像保存」の「PNG 画像に部品・ポートの名前を入れる」。初めはオフ）"
   ] },
@@ -433,6 +438,7 @@ button{touch-action:manipulation}
   <div class="row" id="vsaverow" style="margin-top:8px"><button class="btn" id="vsave">この版の HTML を保存</button><label class="note" title="開いたときに通信しない HTML にします。手動の「更新を確認する」は使えます"><input type="checkbox" id="vautooff"> 自動の更新確認をオフにして保存</label></div>
   <p class="note" id="vautonote" hidden>自動の更新確認：オフ（この HTML の設定）</p>
   <h4>更新履歴</h4><div id="vhist"></div>
+  <p class="note">© 2026 sousikifuyou</p>
 </div></div>
 <div id="appmenu" hidden><div class="mbox">
   <button data-go="ex">3D 建機</button>
@@ -738,7 +744,7 @@ button{touch-action:manipulation}
 
 <script>
 'use strict';
-const VERSION='R0.11.2';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
+const VERSION='R0.11.3';   // 旧版（R0.3.0／R0.3.1）の「更新を確認」はこの行を読むので残す
 const VERSION_HISTORY=(()=>{ try{ return JSON.parse(document.getElementById('versionHistory').textContent); }catch(e){ return [{version:VERSION,date:'',changes:[]}]; } })();
 /* ==================================================================
    共通
@@ -3755,11 +3761,14 @@ ${c.av<FC_DP?'⚠ P1 と負荷の差が 0.7 MPa より小さく、補償でき�
 const MACHINES={ex:EXC, wl:WLC, bp:BPC, gp:GPC, sp:SPC, vp:VPC, dv:DVC, rv:RVC, pc:PKC, pm:PMC, om:OMC, cb:CBC, rd:RDC, fc:FCC};
 const tabOf=m=>m.tab||'ex';   // その機種を表示するタブ
 const MACH_FILE={ex:'excavator',wl:'wheelloader',bp:'bent-axis-pump',gp:'gear-pump',sp:'swash-plate-pump',vp:'vane-pump',dv:'directional-valve',rv:'relief-valve',pc:'pilot-check-valve',pm:'piston-motor',om:'orbit-motor',cb:'counterbalance-valve',rd:'reducing-valve',fc:'flow-control-valve'};
+// ファイル・保存データから読んだ値：もとからある項目の、数値だけを受け付ける（文字列は画面の部品として入り込むため使わない）
+const numOnly=(src,base)=>{ const o={}; if(src&&typeof src==='object') for(const k of Object.keys(base)){ const v=src[k];
+  if(typeof base[k]==='boolean'){ if(typeof v==='boolean') o[k]=v; } else if(typeof v==='number'&&isFinite(v)) o[k]=v; } return o; };
 Object.values(MACHINES).forEach(m=>{
   m.def={}; m.dims.forEach(d=>{ if(d[0]!=='#'&&d[0]!=='+') m.def[d[0]]=d[2]; });
   m.p={...m.def}; m.st={...m.st0,...m.pose0};
-  try{ const s=JSON.parse(lsGet(m.id+'.dims')||'null'); if(s) Object.assign(m.p,s); }catch(e){}
-  try{ const s=JSON.parse(lsGet(m.id+'.pose')||'null'); if(s) Object.assign(m.st,s); }catch(e){}
+  try{ const s=JSON.parse(lsGet(m.id+'.dims')||'null'); Object.assign(m.p,numOnly(s,m.def)); }catch(e){}
+  try{ const s=JSON.parse(lsGet(m.id+'.pose')||'null'); Object.assign(m.st,numOnly(s,m.st)); }catch(e){}
   m.loadExtra();
 });
 const pick3D=t=>t==='hyd'?(MACHINES[$('ex-dev').value]||BPC):(MACHINES[$('ex-mach').value]||EXC);   // そのタブで選んでいる機種
@@ -4043,6 +4052,7 @@ function exSelectMachine(id,keepCam){
   redraw();
 }
 function exApply(np){
+  np={...np,...MC.def,...numOnly(np,MC.def)};
   const err=MC.validate(np); if(err){ alert(err); return; }
   MC.p=np; lsSet(MC.id+'.dims',JSON.stringify(np));
   MC.build(); exBuildForms(); exBuildPads(); exAttFlag(); redraw();
@@ -4310,8 +4320,8 @@ function exInit(){
     const f=e.target.files[0]; if(!f) return; e.target.value='';
     try{ const j=JSON.parse(await f.text()); if(!j.dims) throw new Error('dims がありません');
       exSelectMachine(MACHINES[j.machine]?j.machine:'ex'); if(currentTab!==tabOf(MC)) showTab(tabOf(MC));
-      if(j.pose) Object.assign(MC.st,j.pose);
-      if(MC.id==='ex'&&j.attachment){ Object.assign(EXC.att,j.attachment,{attached:true}); exAttUI(''); }
+      Object.assign(MC.st,numOnly(j.pose,MC.st));
+      if(MC.id==='ex'&&j.attachment){ const a=j.attachment; if(Object.hasOwn(ATT_NAME,a.type)) EXC.att.type=a.type; EXC.att.hitch=!!a.hitch; EXC.att.attached=true; exAttUI(''); }
       exApply({...MC.def,...j.dims}); exPoseSync(); savePose(); }
     catch(err){ alert('読込に失敗しました：'+err.message); }
   });

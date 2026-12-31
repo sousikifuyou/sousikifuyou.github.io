@@ -2,9 +2,12 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
+<!-- © 2026 sousikifuyou（音源・画像・ライブラリなど第三者の素材を除く） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<!-- 開いたときの自動の更新確認。「自動の更新確認をオフにして保存」で保存した HTML だけ off になる（公開中の HTML は常に on） -->
+<meta name="auto-update-check" content="on">
 <meta name="theme-color" content="#151515">
-<title>コードエディタ_R1.0.3</title>
+<title>コードエディタ_R1.0.4</title>
 <script>
   // 保存したテーマ（ライト／ダーク）を、画面が出る前に反映する（OSの設定に合わせるときはCSSだけで切り替わる）
   try { const t = (JSON.parse(localStorage.getItem('codeEditor.v1') || '{}').settings || {}).theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (_) {}
@@ -857,10 +860,13 @@
           <div class="setRow"><div class="lbl">使用中のバージョン</div><b id="curVersion"></b></div>
           <div class="setRow"><div class="lbl">開いたときに更新を確認する<small>新しい版があるときはお知らせだけします（勝手に読み込み直しません）</small></div><label class="switch"><input type="checkbox" id="setAutoUpdate"><span></span></label></div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button id="updCheck">更新を確認</button><button id="updApply" class="primary" disabled>更新する</button><button id="updDownload">この版の HTML を保存</button><button id="btnLicenses">ライセンス</button></div>
+          <label class="chk note" style="display:block;margin-top:8px" title="開いたときに通信しない HTML にします。手動の「更新を確認」は使えます"><input type="checkbox" id="updAutoOff"> 自動の更新確認をオフにして保存</label>
+          <div class="note" id="updAutoNote" hidden>自動の更新確認：オフ（この HTML の設定）</div>
           <div class="note" id="updResult"></div>
           <div class="note" id="updLocalNote" hidden></div>
           <h3>更新履歴</h3>
           <div class="ver" id="verHistory"></div>
+          <p class="note">© 2026 sousikifuyou（第三者の素材を除く）</p>
         </div>
       </div>
     </div>
@@ -944,6 +950,15 @@
 
 <script type="application/json" id="versionHistory">
 [
+  {
+    "version": "R1.0.4",
+    "date": "2026-12-31",
+    "changes": [
+      "保存している途中に打った文字が「保存済み」と扱われ、そのまま閉じると失われることがあったのを直しました。途中で打った分は未保存の印と控えが残り、自動保存がオンなら続けて保存します",
+      "「この版の HTML を保存」「新しい版をダウンロード」に「自動の更新確認をオフにして保存」を追加しました。オフで保存した HTML は、開いたときに更新確認の通信をしません（手動の「更新を確認」は使えます）",
+      "バージョン情報に著作権の表示を追加しました"
+    ]
+  },
   {
     "version": "R1.0.3",
     "date": "2026-12-20",
@@ -6091,6 +6106,14 @@ async function getBackup(path) { try { const r = await DB.get('backups', backupK
 function delBackup(path) { clearTimeout(backupSoon.get(path)); backupSoon.delete(path); DB.del('backups', backupKey(path)).catch(() => {}); }
 
 /* ---------- 保存 ---------- */
+// 保存した内容 doc を「保存済み」にする。書き込みを待つ間に打った文字があれば、未保存のまま残す
+function markSaved(d, doc) {
+  if (active === d.path) storeActive();
+  d.savedDoc = doc;
+  d.dirty = !d.state.doc.eq(doc);
+  if (!d.dirty) delBackup(d.path);
+  else { scheduleBackup(d.path); if (S.settings.autoSave === 'delay' && !d.untitled) autoSaveSoon(); }
+}
 async function saveDoc(path, opts = {}) {
   const d = docs.get(path || active);
   if (!d || d.kind !== 'text') return false;
@@ -6132,10 +6155,8 @@ async function saveDoc(path, opts = {}) {
     toast('保存できませんでした：' + fsErrMsg(e), 6000, 'err');
     return false;
   }
-  d.savedDoc = st.doc;
-  d.dirty = false;
+  markSaved(d, st.doc);
   fsGen++;
-  delBackup(d.path);
   await noteMtime(d);
   renderTabs(); renderTreeDirty(); renderStatus();
   if (!opts.quiet) flashStatus(`保存しました：${d.path}`);
@@ -6156,9 +6177,11 @@ async function saveAs(path) {
     try {
       if (!(await checkEncodingBeforeSave(d, d.state.doc.toString()))) return false;
       const h = await showSaveFilePicker({ suggestedName: basename(def) });
-      const w = await h.createWritable(); await w.write(encodeForSave(d, d.state.doc.toString())); await w.close();
+      if (active === d.path) storeActive();
+      const doc = d.state.doc;
+      const w = await h.createWritable(); await w.write(encodeForSave(d, doc.toString())); await w.close();
       flashStatus('パソコンに保存しました：' + h.name);
-      if (d.untitled) { d.savedDoc = d.state.doc; d.dirty = false; renderTabs(); }
+      if (d.untitled) { markSaved(d, doc); renderTabs(); }
       return true;
     } catch (e) { if (e.name !== 'AbortError') toast('保存できませんでした：' + fsErrMsg(e), 5000, 'err'); return false; }
   }
@@ -6170,16 +6193,18 @@ async function saveAs(path) {
     if (!ok) return false;
   }
   if (!(await checkEncodingBeforeSave(d, d.state.doc.toString()))) return false;
-  const text = d.state.doc.toString();
+  if (active === d.path) storeActive();
+  const doc = d.state.doc, text = doc.toString();
   try { await ws.fs.write(np, encodeForSave(d, text)); } catch (e) { toast('保存できませんでした：' + fsErrMsg(e), 6000, 'err'); return false; }
   addEntry(np, false); renderTree();
   if (d.untitled) {   // 無題のタブを、保存したファイルに置き換える
+    if (active === d.path) storeActive();
     docs.delete(d.path);
     const old = d.path;
     d.path = np; d.untitled = false; d.lang = langOf(np);
-    d.savedDoc = d.state.doc; d.dirty = false;
     docs.set(np, d);
     renameInGroups(old, np);
+    markSaved(d, doc);
     if (previewPath === old) { previewPath = np; lastPreviewHtml = ''; }
     if (active === np && view) { view.dispatch({ effects: [comp.lang.reconfigure(langExt(d.lang)), ...settingEffects(d.lang, view.state.doc)] }); d.state = view.state; d.gen = view._gen = settingsGen; }
     activate(np);
@@ -9040,6 +9065,10 @@ function renderVersionList(hist, target) {
     el('h4', null, h.version, h.date ? `（${h.date}）` : '', h.version === APP_VERSION ? el('span', { class: 'cur', text: '（使用中）' }) : null),
     el('ul', null, (h.changes || []).map(c => el('li', { text: c }))))));
 }
+// この HTML の自動の更新確認（<head> の目印）。off の HTML では、設定がオンでも開いたときの確認の通信をしない
+const AUTO_UPD = (document.querySelector('meta[name="auto-update-check"]') || { content: 'on' }).content !== 'off';
+const AUTO_META = /<meta name="auto-update-check" content="o[n]">/;   // [n]：この行そのものに一致させないため
+$('updAutoOff').checked = !AUTO_UPD; $('updAutoNote').hidden = AUTO_UPD;
 const UPDATE_APPLY_LABEL = IS_LOCAL_FILE ? '新しい版をダウンロード' : '更新する';
 function renderVersionInfo() {
   $('curVersion').textContent = APP_VERSION;
@@ -9103,7 +9132,13 @@ async function saveHtmlFile(latest) {
   try {
     const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    blob = new Blob([await res.arrayBuffer()], { type: 'text/html' });
+    let text = await res.text();
+    if ($('updAutoOff').checked) {
+      // 目印が無いときに、オンのまま黙って保存しない
+      if (!AUTO_META.test(text)) { toast('自動の更新確認をオフに書き換えられなかったため、保存しませんでした（チェックを外すと、オンのまま保存できます）', 8000, 'err'); return false; }
+      text = text.replace(AUTO_META, '<meta name="auto-update-check" content="off">');
+    }
+    blob = new Blob([text], { type: 'text/html' });
   } catch (e) { toast('HTML ファイルを取得できませんでした：' + e.message, 6000, 'err'); return false; }
   if (window.showSaveFilePicker) {
     try {
@@ -10123,7 +10158,7 @@ $('tmRestart').onclick = () => Term.restart();
   Term.renderState(); Term.help();
   SettingsSave.init();
   PyFolder.init();
-  if (S.settings.autoUpdate) setTimeout(() => checkUpdate(true), 1500);
+  if (AUTO_UPD && S.settings.autoUpdate) setTimeout(() => checkUpdate(true), 1500);
 })().catch(e => { console.error(e); toast('起動に失敗しました：' + e.message, 10000, 'err'); });
 </script>
 </body>
