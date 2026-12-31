@@ -1,4 +1,4 @@
-# ローカルLLM_R0.13.0（PC 向け）
+# ローカルLLM_R0.13.1（PC 向け）
 
 ブラウザの中だけで動く LLM チャットツールです。外部の CDN からライブラリを読み込みません。中身が同じ2つの版があります。
 
@@ -84,7 +84,7 @@
 |---|---|---|---|
 | `webllm` | `web-llm/web-llm.min.js` | @mlc-ai/web-llm 0.2.85（npm の lib/index.js を minify） | Apache-2.0 |
 | `pdf`・`pdfworker`・`cmaps` | `pdfjs/pdf.min.mjs`・`pdf.worker.min.mjs`・`cmaps/` | pdfjs-dist 4.10.38（standard_fonts は文字の取り出しに不要なので省略） | Apache-2.0 |
-| `mammoth` | `mammoth/mammoth.browser.min.js` | mammoth 1.8.0 | BSD-2-Clause |
+| `mammoth` | `mammoth/mammoth.browser.min.js` | mammoth 1.13.1 | BSD-2-Clause |
 | `xlsx`・`cpexcel` | `sheetjs/xlsx.mjs`・`cpexcel.full.mjs` | SheetJS CE 0.20.3 | Apache-2.0 |
 | `transformers`・`ortmjs`・`ortwasm` | `transformers/transformers.min.js`・`ort-wasm-simd-threaded.mjs`・`.wasm` | @huggingface/transformers 4.3.2・onnxruntime-web（CPU 版 WASM。ナレッジの意味検索用） | Apache-2.0・MIT |
 

@@ -12,9 +12,17 @@
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" type="image/png" href="./apple-touch-icon.png">
 <script>/* ホーム画面アプリ（全画面表示）なら html に standalone クラス（iOS は display-mode が効かないため JS で判定） */if(navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))document.documentElement.classList.add('standalone');</script>
-<title>こけにわ — 一筆書きの庭あるき R0.1.0</title>
+<title>こけにわ — 一筆書きの庭あるき R0.1.1</title>
 <script type="application/json" id="versionHistory">
 [
+ {
+  "version": "R0.1.1",
+  "date": "2026-12-31",
+  "changes": [
+   "鍵のかかった庭を続けて押すと、案内の文が元に戻らなくなるのを修正",
+   "サーバーがエラーを返したときは、保存済みのページを表示するようにした"
+  ]
+ },
  {
   "version": "R0.1.0",
   "date": "2026-12-31",
@@ -115,7 +123,7 @@ html.standalone .top{padding-top:4px;}
   </div>
   <div id="chapters"></div>
   <div class="foot">庭の数 30 ・ 進みぐあいはこの端末に保存されます</div>
-  <div class="ver">R0.1.0　© 2026 sousikifuyou</div>
+  <div class="ver">R0.1.1　© 2026 sousikifuyou</div>
 </section>
 
 <section id="game" class="screen">
@@ -343,7 +351,8 @@ function buildHome(){
   });
   $('#sndBtnH').textContent=save.sound?'音 あり':'音 なし';
 }
-function flashHome(t){const f=$('.foot');const o=f.textContent;f.textContent=t;f.style.color='#b8452f';setTimeout(()=>{f.textContent=o;f.style.color='';},1600);}
+let flashT=0,footText=null;   // 続けて押しても、元の文を1度だけ覚えておく
+function flashHome(t){const f=$('.foot');if(footText===null)footText=f.textContent;f.textContent=t;f.style.color='#b8452f';clearTimeout(flashT);flashT=setTimeout(()=>{f.textContent=footText;f.style.color='';},1600);}
 function goHome(){
   clearTimeout(clearTimer);   // クリアの画面を出す前に一覧へ戻ったときは、出さない
   // ホームの季節：最後に遊んだ章
